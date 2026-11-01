@@ -30,26 +30,15 @@ docs/ACCOUNTS.md        the accounts to create, in order, and the first login
 
 | Sprint | What it delivers | Status |
 | --- | --- | --- |
-| 3a Foundation | Login, roles editor, people, customers, recipe engine, offline copy, Drive upload test, Home with check-in and location | Started (see below) |
-| 3b CRM | Website form with ad tags, Make.com webhook, follow-up engine and Needs attention, survey board, survey with measurements, eligibility, quote history, Agentive IVR, technical site checks | Not started |
-| 3c Operations | Tasks with owners and helpers, locks, escalations, My Day, people on the job, documents, photos, scanners, installation check and approval | Not started |
-| 3d Money and customers | Token, cash plan, loan lane with documents and letters, WhatsApp, tracking page with stage contacts | Not started |
+| 3a Foundation | Login, roles editor, people, customers, recipe engine, offline copy, Drive upload test, Home with check-in and location | Mostly built: logins, forgot password, People, attendance; roles editor, offline copy and the Drive test to come |
+| 3b CRM | Website form with ad tags, Make.com webhook, follow-up engine and Needs attention, survey board, survey with measurements, eligibility, quote history, Agentive IVR, technical site checks | Leads list, add a lead, the lead page with every call outcome and next step, help, visits, technical checks, requirement, won, lost and later built; the website form, Make.com and IVR wait for their accounts |
+| 3c Operations | Tasks with owners and helpers, locks, escalations, My Day, people on the job, documents, photos, scanners, installation check and approval | My Day, Jobs list and the job page with stages, steps, people, documents, payments, collections, loans, cancel and service built; photos, scanners and escalations to come |
+| 3d Money and customers | Token, cash plan, loan lane with documents and letters, WhatsApp, tracking page with stage contacts | Collections and the loan lane basics are on the job page; the money page, WhatsApp and the tracking page to come |
 | 3e Owner and import | Dashboards, Settings, attendance reports, old leads typed in, running jobs entered, backups | Not started |
 | 3f Quote Maker | v2.11 rebuilt as a module for Windows and Android, with its Settings, both designs and its tests | Not started |
 
-Sprint 3a so far:
-
-- Database, tested (282 checks pass): staff, roles and rights, customers, Settings, holidays, the whole
-  attendance rule set (grace minutes, the 2-hour late block, days off, excused days, away and its
-  approval request, early leave, the 7 pm auto check-out, the monthly notice and alert, the month
-  report, the on-time streak, nobody deciding their own), the location trail with its 90-day limit,
-  notifications, the activity log, check-in selfies, phone-number logins, row security on every table,
-  and guards that keep later tables and functions closed by default.
-- App, written and waiting for its first build: login with phone number and password, the shell,
-  Home with check-in (selfie and location) and check-out, More with log out. Other tabs show which
-  sprint brings them.
-- Next in 3a: People and the roles editor (using the staff-admin function), customers, the offline
-  copy, the Google Drive upload test, the recipe engine.
+The database has 282 tests. The test database (arka-test) carries demo data: 30 leads, 10 jobs, tasks, checks
+and service tickets (supabase/demo; reload with Actions, "Load demo data (test database only)").
 
 ## How builds work
 
