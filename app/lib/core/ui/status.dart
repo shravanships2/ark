@@ -25,13 +25,17 @@ enum ArkaStatus {
 /// .tg: a status tag, 12/16 semibold on its soft colour, round. [small] is .tg.sm (11). [dot] puts
 /// the 8 px dot (.dt) before the words, as the Board's filter chips do.
 class ArkaTag extends StatelessWidget {
-  const ArkaTag(this.text, {super.key, this.status = ArkaStatus.wait, this.small = false, this.dot = false, this.icon});
+  const ArkaTag(this.text, {super.key, this.status = ArkaStatus.wait, this.small = false, this.dot = false, this.icon, this.wrap = false});
 
   final String text;
   final ArkaStatus status;
   final bool small;
   final bool dot;
   final IconData? icon;
+
+  /// Lets the words run to a second line (a board card); otherwise a tag that does not fit ends
+  /// in an ellipsis.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,11 @@ class ArkaTag extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (dot) ...[ArkaDot(color: status.foreground), const SizedBox(width: 5)],
         if (icon != null) ...[Icon(icon, size: small ? 12 : 14, color: status.foreground), const SizedBox(width: 5)],
-        Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Flexible(
+          child: wrap
+              ? Text(text, style: style.copyWith(height: 15 / style.fontSize!))
+              : Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
+        ),
       ]),
     );
   }

@@ -92,13 +92,13 @@ class ArkaSidebar extends StatelessWidget {
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var g = 0; g < groups.length; g++) ...[
-                if (g > 0) const SizedBox(height: 14),
+                const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
                   child: Text(groups[g].label.toUpperCase(), style: ArkaType.groupLabel),
                 ),
                 for (var i = 0; i < groups[g].links.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   _Link(link: groups[g].links[i], on: groups[g].links[i].path == on, onGo: onGo),
                 ],
               ],

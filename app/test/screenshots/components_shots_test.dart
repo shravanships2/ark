@@ -328,14 +328,14 @@ class _ComponentsSheet extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: ArkaBoardColumn(title: '1 Booking', count: 2, children: [
-                ArkaBoardCard(title: 'Geeta Devi', line: '2 kW · DVVNL · loan', tag: ArkaTag('We are 1 day late', status: ArkaStatus.late, small: true), note: 'Verify her documents · Akansha'),
-                ArkaBoardCard(title: 'Harish Pal', line: '4 kW · Torrent · own funds', tag: ArkaTag('Waiting for his PAN', status: ArkaStatus.cust, small: true), note: '2nd reminder sent · Akansha'),
+                ArkaBoardCard(title: 'Geeta Devi', line: '2 kW · DVVNL · loan', tag: ArkaTag('We are 1 day late', status: ArkaStatus.late, small: true, wrap: true), note: 'Verify her documents · Akansha'),
+                ArkaBoardCard(title: 'Harish Pal', line: '4 kW · Torrent · own funds', tag: ArkaTag('Waiting for his PAN', status: ArkaStatus.cust, small: true, wrap: true), note: '2nd reminder sent · Akansha'),
               ]),
             ),
             SizedBox(width: 10),
             Expanded(
               child: ArkaBoardColumn(title: '2 Registration', count: 1, children: [
-                ArkaBoardCard(title: 'Anil Bansal', line: '3 kW · Torrent · own funds', tag: ArkaTag('Needs his one-time code', status: ArkaStatus.cust, small: true), note: 'Approve the agreement · Akansha'),
+                ArkaBoardCard(title: 'Anil Bansal', line: '3 kW · Torrent · own funds', tag: ArkaTag('Needs his one-time code', status: ArkaStatus.cust, small: true, wrap: true), note: 'Approve the agreement · Akansha'),
               ]),
             ),
           ]),

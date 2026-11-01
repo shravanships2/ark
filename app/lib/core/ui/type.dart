@@ -212,9 +212,9 @@ class ArkaType {
   static final TextStyle boardCardTitle = _s(13.5, 18, weight: FontWeight.w600);
   static final TextStyle boardCardSub = _s(12, 16, color: ArkaColors.ink2);
 
-  /// .brand b: 15 700 -0.01em; .brand span: 12 ink2.
+  /// .brand b: 15 700 -0.01em; .brand span: 12 ink2, both on the Windows 20 px line.
   static final TextStyle brand = _s(15, 20, weight: FontWeight.w700, em: -0.01);
-  static final TextStyle brandSub = _s(12, 16, color: ArkaColors.ink2);
+  static final TextStyle brandSub = _s(12, 20, color: ArkaColors.ink2);
 
   /// .glbl: 11/16 600 ink3 uppercase .06em.
   static final TextStyle groupLabel = _s(11, 16, weight: FontWeight.w600, color: ArkaColors.ink3, em: 0.06);
@@ -226,8 +226,8 @@ class ArkaType {
   /// .side .badge: 11/16 700 white.
   static final TextStyle badge = _s(11, 16, weight: FontWeight.w700, color: Colors.white);
 
-  /// .me: the name, 13 600.
-  static final TextStyle meName = _s(13, 18, weight: FontWeight.w600);
+  /// .me: the name, 13 600 on the Windows 20 px line.
+  static final TextStyle meName = _s(13, 20, weight: FontWeight.w600);
 
   /// The Material text theme built from the same styles, so anything that reads the theme (dialogs,
   /// snack bars, menus) is in Inter too.
