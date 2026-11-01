@@ -56,3 +56,15 @@ class TeamDay {
   final String name;
   final AttendanceDay? day;
 }
+
+/// One person's month so far, for the three numbers on the profile.
+class MonthSummary {
+  const MonthSummary({required this.present, required this.lateDays, required this.lateMinutes});
+
+  final int present;
+  final int lateDays;
+  final int lateMinutes;
+
+  /// Late hours as the salary sheet counts them, in whole hours (2 hours a late day to start).
+  int get lateHours => (lateMinutes / 60).round();
+}

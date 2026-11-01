@@ -5,6 +5,7 @@
 // screen can be compared with its board in design/boards without a device.
 import 'dart:io';
 
+import 'package:arka/core/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,15 @@ const phone = Size(390, 844);
 /// Windows: 1366 by 900 at 1x, like the Windows boards (1366 wide).
 const windows = Size(1366, 900);
 
+/// The phone's system insets, as the boards draw them: 44 for the status bar (the OS draws it; the
+/// screen leaves the room) and 34 for the home indicator under the tab bar. With them a phone
+/// screenshot lines up with its board pixel for pixel.
+const phoneInsets = EdgeInsets.only(top: 44, bottom: 34);
+
 bool _fontsLoaded = false;
 
-/// Inter from the app's assets and the Material icons from the Flutter SDK, once per test run.
+/// Inter from the app's assets, the Lucide icons from their package and the Material icons from the
+/// Flutter SDK, once per test run. Without them text and icons render as blocks.
 Future<void> loadFonts() async {
   if (_fontsLoaded) return;
   _fontsLoaded = true;
@@ -27,6 +34,14 @@ Future<void> loadFonts() async {
     inter.addFont(rootBundle.load('assets/fonts/Inter-$f.ttf'));
   }
   await inter.load();
+  try {
+    final lucide = FontLoader('packages/lucide_icons/Lucide');
+    lucide.addFont(rootBundle.load('packages/lucide_icons/assets/lucide.ttf'));
+    await lucide.load();
+  } catch (e) {
+    // the icons render as blocks; the picture still shows the layout
+    stderr.writeln('Lucide font not loaded: $e');
+  }
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root != null) {
     final file = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
@@ -40,7 +55,8 @@ Future<void> loadFonts() async {
 
 /// Renders [screen] inside the app's theme at [size] and saves it as goldens/[name].png.
 /// [height] makes a taller canvas for long scrolling screens, so the whole page is in the picture.
-/// Providers that would reach the database are replaced through [overrides].
+/// Providers that would reach the database are replaced through [overrides] (see fakes.dart).
+/// A phone picture gets [phoneInsets] unless you pass [insets]; a Windows one gets none.
 Future<void> shoot(
   WidgetTester tester,
   String name,
@@ -49,11 +65,13 @@ Future<void> shoot(
   double? height,
   List<Override> overrides = const [],
   ThemeData? theme,
+  EdgeInsets? insets,
   Duration settle = const Duration(milliseconds: 600),
 }) async {
   await loadFonts();
   final logical = Size(size.width, height ?? size.height);
   final ratio = size == phone ? 2.0 : 1.0;
+  final padding = insets ?? (size == phone ? phoneInsets : EdgeInsets.zero);
   tester.view.physicalSize = logical * ratio;
   tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
@@ -61,10 +79,10 @@ Future<void> shoot(
     ProviderScope(
       overrides: overrides,
       child: MaterialApp(
-        theme: theme,
+        theme: theme ?? buildArkaTheme(),
         debugShowCheckedModeBanner: false,
         home: MediaQuery(
-          data: MediaQueryData(size: logical, devicePixelRatio: ratio),
+          data: MediaQueryData(size: logical, devicePixelRatio: ratio, padding: padding),
           child: screen,
         ),
       ),

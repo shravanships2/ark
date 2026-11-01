@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/ui/being_built.dart';
 import '../modules/attendance/check_in_screen.dart';
 import '../modules/auth/login_screen.dart';
 import '../modules/auth/set_password_screen.dart';
@@ -59,6 +60,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: 'password', builder: (context, state) => const SetPasswordScreen(forced: false)),
             ],
           ),
+          // the sidebar's pages that are still being built: a plain page each, so nothing crashes
+          for (final e in beingBuiltPages.entries)
+            GoRoute(
+              path: e.key,
+              builder: (context, state) => BeingBuiltScreen(title: e.value.title, line: e.value.line, icon: e.value.icon),
+            ),
         ],
       ),
     ],

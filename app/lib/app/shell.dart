@@ -1,99 +1,103 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/theme/tokens.dart';
+import '../core/ui/arka_ui.dart';
+import '../modules/attendance/attendance_repository.dart';
+import '../modules/people/people_repository.dart';
 
-typedef _Tab = ({String path, String label, IconData icon});
+/// How many things sit on Needs attention, for the red count in the sidebar. Null until the Needs
+/// attention module exists (then it replaces this provider); null hides the count.
+final attentionCountProvider = Provider<int?>((ref) => null);
 
-/// Phone: the five tabs at the bottom. Windows (wide): the sidebar on the left.
-class AppShell extends StatelessWidget {
+/// The two frames of the app. Phone (under 900 px): the five tabs at the bottom, the page scrolling
+/// under them. Windows (900 px and wider): the sidebar on the left with the five groups of pages and
+/// the signed-in person at the bottom, the page on the right.
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
   final String location;
   final Widget child;
 
-  static const List<_Tab> tabs = [
-    (path: '/home', label: 'Home', icon: Icons.home_outlined),
-    (path: '/my-day', label: 'My Day', icon: Icons.checklist_rounded),
-    (path: '/leads', label: 'Leads', icon: Icons.people_outline),
-    (path: '/jobs', label: 'Jobs', icon: Icons.wb_sunny_outlined),
-    (path: '/more', label: 'More', icon: Icons.grid_view_rounded),
+  /// The phone's tabs, as Main.dc.html draws them.
+  static const List<ArkaTab> tabs = [
+    ArkaTab(icon: ArkaIcons.home, label: 'Home', path: '/home'),
+    ArkaTab(icon: ArkaIcons.myDay, label: 'My Day', path: '/my-day'),
+    ArkaTab(icon: ArkaIcons.leads, label: 'Leads', path: '/leads'),
+    ArkaTab(icon: ArkaIcons.jobs, label: 'Jobs', path: '/jobs'),
+    ArkaTab(icon: ArkaIcons.more, label: 'More', path: '/more'),
   ];
 
-  int get _index {
-    final i = tabs.indexWhere((t) => location.startsWith(t.path));
+  /// The sidebar's five groups, as the Windows boards draw them. My Day and People are the app's own
+  /// pages that the boards reach another way; here they sit in Work and Team.
+  static List<ArkaSideGroup> sideGroups({int? attention, bool people = false}) => [
+        ArkaSideGroup('Work', [
+          const ArkaSideLink(icon: ArkaIcons.home, label: 'Home', path: '/home'),
+          const ArkaSideLink(icon: ArkaIcons.myDay, label: 'My Day', path: '/my-day'),
+          const ArkaSideLink(icon: ArkaIcons.jobs, label: 'Jobs', path: '/jobs'),
+          const ArkaSideLink(icon: ArkaIcons.leads, label: 'Leads', path: '/leads'),
+          const ArkaSideLink(icon: ArkaIcons.visits, label: 'Visits', path: '/visits'),
+          const ArkaSideLink(icon: ArkaIcons.quotes, label: 'Quotes', path: '/quotes'),
+          ArkaSideLink(icon: ArkaIcons.attention, label: 'Needs attention', path: '/attention', badge: attention),
+        ]),
+        const ArkaSideGroup('Money', [
+          ArkaSideLink(icon: ArkaIcons.money, label: 'Money', path: '/money'),
+          ArkaSideLink(icon: ArkaIcons.bank, label: 'Bank desk', path: '/bank'),
+        ]),
+        const ArkaSideGroup('Operations', [
+          ArkaSideLink(icon: ArkaIcons.discom, label: 'DISCOM desk', path: '/discom'),
+          ArkaSideLink(icon: ArkaIcons.serials, label: 'Serials and dispatch', path: '/serials'),
+        ]),
+        ArkaSideGroup('Team', [
+          const ArkaSideLink(icon: ArkaIcons.salesTeam, label: 'Sales team', path: '/team'),
+          const ArkaSideLink(icon: ArkaIcons.attendance, label: 'Attendance', path: '/attendance'),
+          const ArkaSideLink(icon: ArkaIcons.calls, label: 'Calls', path: '/calls'),
+          if (people) const ArkaSideLink(icon: ArkaIcons.people, label: 'People', path: '/more/people'),
+        ]),
+        const ArkaSideGroup('Settings', [
+          ArkaSideLink(icon: ArkaIcons.settings, label: 'Roles and Settings', path: '/settings'),
+        ]),
+      ];
+
+  int get _tabIndex {
+    final i = tabs.indexWhere((t) => location == t.path || location.startsWith('${t.path}/'));
     return i < 0 ? 0 : i;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wide = MediaQuery.sizeOf(context).width >= ArkaFrame.breakpoint;
     if (wide) {
-      return Scaffold(
-        body: Row(children: [
-          _Sidebar(selected: _index, onTap: (i) => context.go(tabs[i].path)),
-          const VerticalDivider(width: 1, color: ArkaColors.sep),
-          Expanded(child: child),
-        ]),
-      );
-    }
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => context.go(tabs[i].path),
-        destinations: [for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.label)],
-      ),
-    );
-  }
-}
-
-class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.selected, required this.onTap});
-
-  final int selected;
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 232,
-      color: const Color(0xFFF7F7F9),
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(8, 4, 8, 16),
-          child: Row(children: [
-            CircleAvatar(radius: 16, backgroundColor: ArkaColors.tint, child: Icon(Icons.wb_sunny, size: 18, color: Colors.white)),
-            SizedBox(width: 10),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Arka', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-              Text('ST Green Energy', style: TextStyle(fontSize: 12, color: ArkaColors.ink2)),
-            ]),
+      final me = ref.watch(meProvider).valueOrNull;
+      final person = ref.watch(myPersonProvider).valueOrNull;
+      final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
+      final attention = ref.watch(attentionCountProvider);
+      return ArkaFrame(
+        wide: true,
+        child: Scaffold(
+          backgroundColor: ArkaColors.bg,
+          body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ArkaSidebar(
+              groups: sideGroups(attention: attention, people: rights.contains('people.manage') || rights.contains('team.follow')),
+              location: location,
+              onGo: (path) => context.go(path),
+              name: me?.name,
+              role: person == null || person.roles.isEmpty ? null : person.roles.first,
+              onMe: () => context.go('/more'),
+            ),
+            Expanded(child: child),
           ]),
         ),
-        for (var i = 0; i < AppShell.tabs.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Material(
-              color: i == selected ? const Color(0x1F2E7D32) : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(9),
-                onTap: () => onTap(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Row(children: [
-                    Icon(AppShell.tabs[i].icon, size: 18, color: ArkaColors.tint),
-                    const SizedBox(width: 10),
-                    Text(AppShell.tabs[i].label,
-                        style: TextStyle(fontSize: 14, fontWeight: i == selected ? FontWeight.w600 : FontWeight.w500)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-      ]),
+      );
+    }
+    return ArkaFrame(
+      wide: false,
+      child: Scaffold(
+        backgroundColor: ArkaColors.bg,
+        extendBody: true,
+        body: child,
+        bottomNavigationBar: ArkaTabBar(tabs: tabs, index: _tabIndex, onTap: (i) => context.go(tabs[i].path)),
+      ),
     );
   }
 }

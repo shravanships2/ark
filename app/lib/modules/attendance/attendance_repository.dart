@@ -43,6 +43,30 @@ class AttendanceRepository {
     return (n as num?)?.toInt() ?? 0;
   }
 
+  /// The person's month so far (the month of [anyDay]): days present, late days and late minutes.
+  Future<MonthSummary> month(String staffId, DateTime anyDay) async {
+    final first = DateTime(anyDay.year, anyDay.month, 1);
+    final next = DateTime(anyDay.year, anyDay.month + 1, 1);
+    final rows = await _db
+        .from('attendance_days')
+        .select('check_in_at, late_counted_minutes, excused')
+        .eq('staff_id', staffId)
+        .gte('day', _day.format(first))
+        .lt('day', _day.format(next));
+    var present = 0;
+    var lateDays = 0;
+    var lateMinutes = 0;
+    for (final r in rows) {
+      if (r['check_in_at'] != null) present++;
+      final late = (r['late_counted_minutes'] as num?)?.toInt() ?? 0;
+      if (late > 0 && r['excused'] != true) {
+        lateDays++;
+        lateMinutes += late;
+      }
+    }
+    return MonthSummary(present: present, lateDays: lateDays, lateMinutes: lateMinutes);
+  }
+
   /// The selfie goes to the person's own private folder (Supabase Storage until the Drive test).
   Future<String> uploadSelfie(String staffId, Uint8List jpeg) async {
     final path = '$staffId/${_day.format(DateTime.now())}.jpg';
@@ -137,6 +161,12 @@ final todayProvider = FutureProvider<AttendanceDay?>((ref) async {
 final streakProvider = FutureProvider<int>((ref) async {
   await ref.watch(meProvider.future);
   return ref.watch(attendanceRepositoryProvider).onTimeStreak();
+});
+
+/// This month's days present, late days and late hours, for the profile.
+final monthProvider = FutureProvider<MonthSummary>((ref) async {
+  final me = await ref.watch(meProvider.future);
+  return ref.watch(attendanceRepositoryProvider).month(me.id, DateTime.now());
 });
 
 final teamTodayProvider = FutureProvider<List<TeamDay>>((ref) async {

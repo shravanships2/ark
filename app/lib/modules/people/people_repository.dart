@@ -162,3 +162,18 @@ final passwordRequestsProvider = FutureProvider<List<PasswordRequest>>((ref) asy
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).passwordRequests();
 });
+
+/// The signed-in person as People knows them: their roles and phone, for the profile and the
+/// sidebar. Null when the team list cannot be read (then only the name from meProvider is shown).
+final myPersonProvider = FutureProvider<Person?>((ref) async {
+  final me = await ref.watch(meProvider.future);
+  try {
+    final people = await ref.watch(peopleProvider.future);
+    for (final p in people) {
+      if (p.id == me.id) return p;
+    }
+  } catch (_) {
+    // the team list is a nicety here; the name alone is enough
+  }
+  return null;
+});
