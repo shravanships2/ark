@@ -23,7 +23,13 @@ class LeadsRepository {
 
   /// The lead page: the lead and everything on it. Null when the lead is not there or not the person's to see.
   Future<LeadPage?> page(String id) async {
-    final row = await _db.from('lead_list').select().eq('id', id).maybeSingle();
+    final Map<String, dynamic>? row;
+    try {
+      row = await _db.from('lead_list').select().eq('id', id).maybeSingle();
+    } on PostgrestException catch (e) {
+      if (e.code == '22P02') return null; // not a lead id at all
+      rethrow;
+    }
     if (row == null) return null;
     final r = await Future.wait<List<Map<String, dynamic>>>([
       _db.from('tasks').select().eq('lead_id', id).eq('status', 'open').order('due_at', ascending: true),

@@ -204,7 +204,8 @@ class _LeadBody extends ConsumerWidget {
         ]),
       ];
     }
-    if (!work || !lead.isOpen || lead.telecallerId == meId) return const [];
+    if (!work || !lead.isOpen) return const [];
+    final mine = lead.telecallerId == meId;
     return [
       const SizedBox(height: 12),
       Group(children: [
@@ -212,8 +213,8 @@ class _LeadBody extends ConsumerWidget {
           icon: Icons.support_agent,
           tile: ArkaColors.outBg,
           iconColor: ArkaColors.out,
-          title: 'Ask $helper to help',
-          lines: const [SubLine('She tries from the office number; the lead stays yours')],
+          title: mine ? 'Ask someone to help' : 'Ask $helper to help',
+          lines: [SubLine(mine ? 'Anyone in the team can be asked; the lead stays yours' : 'She tries from the office number; the lead stays yours')],
           trailing: chevron,
           onTap: () => openHelpAsk(context, page),
         ),
@@ -652,7 +653,7 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final lead = page.lead;
     final canBook = !lead.isClosed && (firstOr(page.visits, (v) => v.isOpen) != null || !page.visits.any((v) => v.status == 'met'));
-    final canHelp = lead.isOpen && page.openHelp == null && lead.telecallerId != meId;
+    final canHelp = lead.isOpen && page.openHelp == null;
     final movable = firstOr(page.visits, (v) => v.isOpen);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),

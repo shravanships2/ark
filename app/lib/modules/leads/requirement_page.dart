@@ -369,8 +369,8 @@ class _RequirementPageState extends ConsumerState<RequirementPage> {
             _label('Roof'),
             OneOf<String>(options: LeadWords.roofs, value: _roof, canClear: true, onChanged: (v) => setState(() => _roof = v)),
             const SizedBox(height: 12),
+            FormBox(controller: _sanctioned, label: 'Sanctioned load', suffix: 'kW', keyboard: TextInputType.number),
             Row(children: [
-              Expanded(child: FormBox(controller: _sanctioned, label: 'Sanctioned load', suffix: 'kW', keyboard: TextInputType.number)),
               Expanded(child: FormBox(controller: _units, label: 'Monthly units', keyboard: TextInputType.number)),
               Expanded(child: FormBox(controller: _bill, label: 'Monthly bill', suffix: '₹', keyboard: TextInputType.number)),
             ]),

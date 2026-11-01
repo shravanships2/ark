@@ -90,7 +90,8 @@ class _CallOutcomeSheetState extends ConsumerState<CallOutcomeSheet> {
   @override
   void initState() {
     super.initState();
-    _taskId = widget.task?.id;
+    final given = widget.task;
+    _taskId = given != null && _callTasks.any((t) => t.id == given.id) ? given.id : null;
     if (_taskId == null) {
       final me = ref.read(meProvider).valueOrNull?.id;
       _taskId = firstOr(_callTasks, (t) => t.ownerId == me)?.id;
@@ -278,7 +279,8 @@ class _CallOutcomeSheetState extends ConsumerState<CallOutcomeSheet> {
     final nextLabel = OfficeTime.daysBetween(today, next) == 1 ? 'Tomorrow 11 am' : '${DateFormat('EEE').format(next)} 11 am';
     final again = _againWall();
     final payKnown = lead.payWay == 'own_funds' || lead.payWay == 'bank_loan';
-    final canHelp = widget.page.openHelp == null && !_helpDone && lead.telecallerId != me?.id;
+    final canHelp = widget.page.openHelp == null && !_helpDone;
+    final helpWho = lead.telecallerId == me?.id ? 'someone' : helper;
     final canVisit = _movable != null || !_visitMet;
     final remaining = [for (final t in widget.page.tasks) if (t.id != _taskId) t];
 
@@ -396,7 +398,7 @@ class _CallOutcomeSheetState extends ConsumerState<CallOutcomeSheet> {
                   ),
                   if (canHelp || _helpDone)
                     _Step(
-                      title: 'Ask $helper to help',
+                      title: 'Ask $helpWho to help',
                       subtitle: _helpDone ? 'Sent' : 'The help page opens when you save; the lead stays yours',
                       on: _help || _helpDone,
                       onTap: _helpDone ? null : () => _tick('help'),

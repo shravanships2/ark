@@ -1,4 +1,5 @@
 import 'package:arka/modules/leads/leads_models.dart';
+import 'package:arka/modules/leads/leads_products.dart';
 import 'package:arka/modules/leads/leads_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -266,6 +267,26 @@ void main() {
     test('the next working day skips Sunday', () {
       expect(OfficeTime.nextWorkingDay(DateTime(2026, 11, 6)), DateTime(2026, 11, 7)); // Friday to Saturday
       expect(OfficeTime.nextWorkingDay(DateTime(2026, 11, 7)), DateTime(2026, 11, 9)); // Saturday to Monday
+    });
+
+    test('a product picked or typed in the same field', () {
+      expect(ProductList.wattFigures('545'), '545');
+      expect(ProductList.wattFigures('545 W'), '545');
+      expect(ProductList.wattFigures('550Wp'), '550');
+      expect(ProductList.wattFigures('545 W TOPCon'), isNull);
+      expect(ProductList.panel('waaree', '545 W TOPCon')?.cell, 'topcon');
+      expect(ProductList.panel('Waaree', '540')?.module, 'glass_backsheet');
+      expect(ProductList.panel('Adani', '545'), isNull);
+      expect(ProductList.inverter('Growatt', '3 kW on-grid, single phase')?.kw, 3);
+      expect(ProductList.inverter('Solis', 'S6 3 kW hybrid'), isNull);
+    });
+
+    test('what the rights offer', () {
+      expect(const LeadRights({'leads.assigned', 'quotes.make'}).canWork, isTrue);
+      expect(const LeadRights({'leads.assigned'}).canAssign, isFalse);
+      expect(const LeadRights({'leads.assign', 'leads.sales_team'}).followsTeam, isTrue);
+      expect(const LeadRights({'jobs.assigned', 'site_checks.do'}).onlySiteChecks, isTrue);
+      expect(const LeadRights({'jobs.all'}).canWork, isFalse);
     });
 
     test('rupees with Indian grouping', () {

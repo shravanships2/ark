@@ -158,8 +158,10 @@ class FormWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // heightFactor 1: only as tall as the form, also in a Scaffold's bottom bar, whose height is loose.
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: 1,
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
     );
   }
