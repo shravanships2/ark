@@ -315,7 +315,7 @@ class _NextUp extends StatelessWidget {
             Flexible(child: Text(who, style: ArkaType.cardName, maxLines: 1, overflow: TextOverflow.ellipsis)),
             if (t.dots != null) ...[const SizedBox(width: 8), ArkaDots(t.dots!)],
           ]),
-          if (line.isNotEmpty) Text(line, style: ArkaType.sub),
+          if (line.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(line, style: ArkaType.sub)),
           if (callBefore != null)
             Padding(
               padding: const EdgeInsets.only(top: 14),

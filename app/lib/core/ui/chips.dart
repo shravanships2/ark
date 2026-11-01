@@ -40,7 +40,6 @@ class ArkaChip extends StatelessWidget {
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
               Text(label, style: ArkaType.chip.copyWith(color: fg, fontWeight: weight)),

@@ -12,7 +12,7 @@ import 'shots.dart';
 
 void main() {
   testWidgets('components sheet', (tester) async {
-    await shoot(tester, 'components', const _ComponentsSheet(), height: 4700, insets: EdgeInsets.zero);
+    await shoot(tester, 'components', const _ComponentsSheet(), height: 6400, insets: EdgeInsets.zero);
   });
 }
 
