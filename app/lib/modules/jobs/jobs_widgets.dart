@@ -136,9 +136,14 @@ class KeyValue extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(children: [
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(label, style: const TextStyle(fontSize: 14, color: ArkaColors.ink2))),
-        Text(value, style: TextStyle(fontSize: 15, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: ArkaColors.ink)),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(value,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 15, fontWeight: strong ? FontWeight.w700 : FontWeight.w500, color: ArkaColors.ink)),
+        ),
         if (trailing != null) ...[const SizedBox(width: 8), trailing!],
       ]),
     );
@@ -304,17 +309,36 @@ class Field extends StatelessWidget {
 /// Where a photo or scan is kept. Files are text pointers until the Google Drive upload arrives
 /// (SCHEMA.md: "Paths are text pointers to files"); the app suggests a portal-ready name.
 class FileField extends StatelessWidget {
-  const FileField({super.key, required this.controller, required this.label});
+  const FileField({super.key, required this.controller, required this.label, this.suggestion});
 
   final TextEditingController controller;
   final String label;
 
+  /// The portal-ready name to fill in with one tap.
+  final String? suggestion;
+
   @override
   Widget build(BuildContext context) {
-    return Field(
-      controller: controller,
-      label: label,
-      help: 'Save the photo or scan in the job\'s Drive folder with this name. The app takes the photo itself once Drive is connected.',
+    final name = suggestion;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: label,
+          fillColor: ArkaColors.bg,
+          helperText: 'Save the photo or scan in the job\'s Drive folder with this name. '
+              'The app takes the photo itself once Drive is connected.',
+          helperMaxLines: 4,
+          suffixIcon: name == null
+              ? null
+              : IconButton(
+                  tooltip: 'Use the suggested name',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => controller.text = name,
+                ),
+        ),
+      ),
     );
   }
 }

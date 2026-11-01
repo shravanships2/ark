@@ -168,7 +168,7 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
     if (items.isEmpty) {
       content.add(const Note(icon: Icons.wb_sunny_outlined, text: 'No jobs yet. A job starts when a lead is marked Won.'));
     } else if (shown.isEmpty) {
-      content.add(const Note(icon: Icons.search_off, text: 'No job matches. Clear the search or a filter.'));
+      content.add(const Note(icon: Icons.search, text: 'No job matches. Clear the search or a filter.'));
     } else if (wide) {
       content.add(const SizedBox(height: 12));
       content.add(_JobTable(items: shown, names: names, staff: staff, showMoney: showMoney));
