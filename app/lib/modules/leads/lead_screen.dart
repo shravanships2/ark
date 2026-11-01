@@ -611,6 +611,15 @@ class _Header extends StatelessWidget {
         'telecaller ${lead.telecallerName ?? staff.nameOf(lead.telecallerId)}',
     ].join(' · ');
     final helpers = [for (final id in page.helperIds) if (id != lead.ownerId) staff.nameOf(id)];
+    final standing = [
+      lead.dotsGrey ? 'Not a fit' : lead.dotsWord,
+      lead.stageLabel ?? LeadWords.of(LeadWords.stages, lead.stage),
+      if (lead.status == 'later' && lead.reviveOn != null)
+        'Later until ${OfficeTime.date(lead.reviveOn!)}'
+      else
+        LeadWords.of(LeadWords.statuses, lead.status),
+    ].join(' · ');
+    final phone = lead.mainPhone;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -621,8 +630,19 @@ class _Header extends StatelessWidget {
             Text(lead.name, style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.6)),
             const SizedBox(height: 2),
             Text(line, style: const TextStyle(fontSize: 14, color: ArkaColors.ink2)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Dots(lead.dots, size: 8),
+              const SizedBox(width: 8),
+              Flexible(child: Text(standing, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+            ]),
             const SizedBox(height: 4),
             PayWayText(lead.payWay, bank: lead.loanBank, size: 14),
+            if (phone != null)
+              Row(children: [
+                Text(showPhone(phone), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+                _CopyButton(text: phone),
+              ]),
             if (helpers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
