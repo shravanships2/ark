@@ -28,12 +28,11 @@ class AppShell extends ConsumerWidget {
     ArkaTab(icon: ArkaIcons.more, label: 'More', path: '/more'),
   ];
 
-  /// The sidebar's five groups, as the Windows boards draw them. My Day and People are the app's own
-  /// pages that the boards reach another way; here they sit in Work and Team.
-  static List<ArkaSideGroup> sideGroups({int? attention, bool people = false}) => [
+  /// The sidebar's five groups, as the Windows boards draw them. My Day opens from Home (the day's
+  /// numbers and Your day) and People from the profile (the person at the bottom), as on the boards.
+  static List<ArkaSideGroup> sideGroups({int? attention}) => [
         ArkaSideGroup('Work', [
           const ArkaSideLink(icon: ArkaIcons.home, label: 'Home', path: '/home'),
-          const ArkaSideLink(icon: ArkaIcons.myDay, label: 'My Day', path: '/my-day'),
           const ArkaSideLink(icon: ArkaIcons.jobs, label: 'Jobs', path: '/jobs'),
           const ArkaSideLink(icon: ArkaIcons.leads, label: 'Leads', path: '/leads'),
           const ArkaSideLink(icon: ArkaIcons.visits, label: 'Visits', path: '/visits'),
@@ -48,11 +47,10 @@ class AppShell extends ConsumerWidget {
           ArkaSideLink(icon: ArkaIcons.discom, label: 'DISCOM desk', path: '/discom'),
           ArkaSideLink(icon: ArkaIcons.serials, label: 'Serials and dispatch', path: '/serials'),
         ]),
-        ArkaSideGroup('Team', [
-          const ArkaSideLink(icon: ArkaIcons.salesTeam, label: 'Sales team', path: '/team'),
-          const ArkaSideLink(icon: ArkaIcons.attendance, label: 'Attendance', path: '/attendance'),
-          const ArkaSideLink(icon: ArkaIcons.calls, label: 'Calls', path: '/calls'),
-          if (people) const ArkaSideLink(icon: ArkaIcons.people, label: 'People', path: '/more/people'),
+        const ArkaSideGroup('Team', [
+          ArkaSideLink(icon: ArkaIcons.salesTeam, label: 'Sales team', path: '/team'),
+          ArkaSideLink(icon: ArkaIcons.attendance, label: 'Attendance', path: '/attendance'),
+          ArkaSideLink(icon: ArkaIcons.calls, label: 'Calls', path: '/calls'),
         ]),
         const ArkaSideGroup('Settings', [
           ArkaSideLink(icon: ArkaIcons.settings, label: 'Roles and Settings', path: '/settings'),
@@ -70,7 +68,6 @@ class AppShell extends ConsumerWidget {
     if (wide) {
       final me = ref.watch(meProvider).valueOrNull;
       final person = ref.watch(myPersonProvider).valueOrNull;
-      final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
       final attention = ref.watch(attentionCountProvider);
       return ArkaFrame(
         wide: true,
@@ -78,7 +75,7 @@ class AppShell extends ConsumerWidget {
           backgroundColor: ArkaColors.bg,
           body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             ArkaSidebar(
-              groups: sideGroups(attention: attention, people: rights.contains('people.manage') || rights.contains('team.follow')),
+              groups: sideGroups(attention: attention),
               location: location,
               onGo: (path) => context.go(path),
               name: me?.name,

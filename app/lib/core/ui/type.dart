@@ -42,8 +42,8 @@ class ArkaType {
   /// .t.b
   static final TextStyle titleBold = title.copyWith(fontWeight: FontWeight.w600);
 
-  /// .t at 15px, the denser cells on Home and Check in.
-  static final TextStyle titleSmall = _s(15, 20, weight: FontWeight.w500, em: -0.01);
+  /// .t at 15px (its line stays 21), the denser cells on Home and Check in.
+  static final TextStyle titleSmall = _s(15, 21, weight: FontWeight.w500, em: -0.01);
 
   /// .s: the line under a title, 13/18 ink2.
   static final TextStyle sub = _s(13, 18, color: ArkaColors.ink2);

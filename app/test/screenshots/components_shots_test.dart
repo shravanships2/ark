@@ -57,7 +57,7 @@ class _ComponentsSheet extends StatelessWidget {
           child: Wrap(spacing: 8, runSpacing: 8, children: [
             for (final c in tiles) ArkaTile(icon: ArkaIcons.call, color: c),
             const ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.soft, large: true),
-            const ArkaTile(child: ArkaPanelIcon(size: 17), color: ArkaTileColor.teal),
+            const ArkaTile(color: ArkaTileColor.teal, child: ArkaPanelIcon(size: 17)),
           ]),
         ),
 

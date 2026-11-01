@@ -8,6 +8,8 @@ import 'package:arka/core/clock.dart';
 import 'package:arka/modules/attendance/attendance_models.dart';
 import 'package:arka/modules/attendance/attendance_repository.dart';
 import 'package:arka/modules/attendance/attendance_rules.dart';
+import 'package:arka/modules/leads/leads_models.dart';
+import 'package:arka/modules/leads/leads_repository.dart';
 import 'package:arka/modules/my_day/my_day_models.dart';
 import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:arka/modules/my_day/my_day_time.dart';
@@ -143,6 +145,19 @@ final MyDayData demoMyDay = MyDayData(
   names: const {'aryan': 'Aryan', 'anjali': 'Anjali', 'shravan': 'Shravan', 'gaurav': 'Gaurav'},
 );
 
+/// Four leads Aryan won in October, for the ladder on Home.
+final List<LeadRow> demoWon = [
+  for (final (i, name, day) in [(1, 'Geeta Devi', 6), (2, 'Anil Bansal', 14), (3, 'Harish Pal', 21), (4, 'Kavita Rawat', 28)])
+    LeadRow.fromMap({
+      'id': 'won$i',
+      'name': name,
+      'status': 'won',
+      'stage': 'won',
+      'owner_id': 'aryan',
+      'won_at': DateTime.utc(2026, 10, day, 6, 30).toIso8601String(),
+    }),
+];
+
 /// Shravan's day: nothing of his own on My Day beyond what the office sends him.
 const MyDayData demoOwnerMyDay = MyDayData(tasks: [], names: {'shravan': 'Shravan'});
 
@@ -177,6 +192,7 @@ List<Override> demoOverrides({
     myPersonProvider.overrideWith((ref) async => demoPeople.where((p) => p.id == me.id).firstOrNull),
     teamTodayProvider.overrideWith((ref) async => team ?? demoTeam),
     passwordRequestsProvider.overrideWith((ref) async => requests ?? (isOwner ? demoPasswordRequests : const <PasswordRequest>[])),
+    leadListProvider('won').overrideWith((ref) async => demoWon),
     attentionCountProvider.overrideWithValue(attention),
   ];
 }

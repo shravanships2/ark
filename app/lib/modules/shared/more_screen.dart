@@ -47,7 +47,7 @@ class MoreScreen extends ConsumerWidget {
 
     if (ArkaFrame.isWide(context)) {
       return ArkaWinPage(children: [
-        ArkaTop(title: 'Profile', sub: roleLine),
+        const ArkaTop(title: 'Profile'),
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(
             header: Row(children: [
@@ -78,7 +78,7 @@ class MoreScreen extends ConsumerWidget {
                     leading: ArkaTile(icon: s.icon, color: s.color),
                     title: s.title,
                     subtitle: s.subtitle,
-                    trailing: s.onTap == null ? null : const ArkaChevron(),
+                    trailing: s.onTap == null || s.red ? null : const ArkaChevron(),
                     onTap: s.onTap,
                   ),
               ]),
@@ -96,7 +96,7 @@ class MoreScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
           child: Column(children: [
             _PhotoAvatar(name: name),
-            Padding(padding: const EdgeInsets.only(top: 10), child: Text(name, style: ArkaType.profileName)),
+            Padding(padding: const EdgeInsets.only(top: 14), child: Text(name, style: ArkaType.profileName)),
             if (roleLine != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(roleLine, style: ArkaType.sub, textAlign: TextAlign.center)),
           ]),
         ),

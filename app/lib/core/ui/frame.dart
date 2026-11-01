@@ -284,6 +284,7 @@ class ArkaCaption extends StatelessWidget {
 
 /// Vertical room between pieces, in the design's steps: 12 between groups and cards on a page.
 class ArkaGap extends StatelessWidget {
+  // ignore: use_key_in_widget_constructors
   const ArkaGap([this.height = 12]);
 
   final double height;

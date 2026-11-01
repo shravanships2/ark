@@ -43,15 +43,22 @@ class ArkaTabBar extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onTap(i),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(tabs[i].icon, size: 25, color: i == index ? ArkaColors.tint : ArkaColors.muted),
-                    const SizedBox(height: 4),
-                    Text(
-                      tabs[i].label,
-                      style: i == index ? ArkaType.tab.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600) : ArkaType.tab,
-                      maxLines: 1,
-                    ),
-                  ]),
+                  // the label's line sits a little under the 42 (as the board's 20 px line box does);
+                  // the room under it belongs to the home indicator, so nothing is covered
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: 0,
+                    maxHeight: 48,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(tabs[i].icon, size: 25, color: i == index ? ArkaColors.tint : ArkaColors.muted),
+                      const SizedBox(height: 7.5),
+                      Text(
+                        tabs[i].label,
+                        style: i == index ? ArkaType.tab.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600) : ArkaType.tab,
+                        maxLines: 1,
+                      ),
+                    ]),
+                  ),
                 ),
               ),
             ),

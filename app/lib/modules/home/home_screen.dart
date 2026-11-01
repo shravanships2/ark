@@ -11,6 +11,7 @@ import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_rules.dart';
+import '../leads/leads_repository.dart';
 import '../my_day/my_day_models.dart';
 import '../my_day/my_day_repository.dart';
 import '../my_day/my_day_sections.dart';
@@ -87,6 +88,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (tracked) const _CheckInCell(),
         if (tracked) const _StreakNote(),
         if (day != null) _NextUp(day: day, now: now),
+        if (rights.contains('leads.assigned') && me != null) _WonThisMonth(me: me, now: now, day: day),
         if (counts != null) ...[
           const ArkaGap(),
           ArkaWidgetGrid(children: [
@@ -115,6 +117,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 }
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
+
+/// "10:00", the office time without am or pm, for "By 10:00" on the call before a visit.
+String _hourMinute(DateTime t) => DateFormat('h:mm').format(OfficeTime.wall(t));
 
 /// Today's check-in as one cell: not checked in yet (opens Check in), checked in (opens the
 /// check-out sheet), or checked out.
@@ -331,7 +336,7 @@ class _NextUp extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
-                              ['By ${OfficeTime.clock(callBefore.dueAt)}', if (callBefore.reason != null) callBefore.reason!].join(' · '),
+                              ['By ${_hourMinute(callBefore.dueAt)}', if (callBefore.reason != null) callBefore.reason!].join(' · '),
                               style: ArkaType.sub.copyWith(color: ArkaColors.onGoldSoft),
                             ),
                           ),
@@ -360,7 +365,56 @@ class _NextUp extends StatelessWidget {
   }
 }
 
-/// The words of a day's count by kind: "3 visits, 4 calls, 2 quotes, 1 collection".
+/// The ladder of jobs won this month (1, 3, 5, 7, 10), for a sales executive, with the strongest open
+/// lead under it so the first call of the day is the right one.
+class _WonThisMonth extends ConsumerWidget {
+  const _WonThisMonth({required this.me, required this.now, required this.day});
+
+  final Staff me;
+  final DateTime now;
+  final MyDayData? day;
+
+  static const List<int> rungs = [1, 3, 5, 7, 10];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final won = ref.watch(leadListProvider('won')).valueOrNull;
+    if (won == null) return const SizedBox.shrink();
+    final month = OfficeTime.wall(now);
+    var count = 0;
+    for (final l in won) {
+      final at = l.wonAt;
+      if (l.ownerId != me.id || at == null) continue;
+      final w = OfficeTime.wall(at);
+      if (w.year == month.year && w.month == month.month) count++;
+    }
+    final next = rungs.where((r) => r > count).firstOrNull;
+    DayTask? strongest;
+    for (final t in day?.tasks ?? const <DayTask>[]) {
+      if (!t.isOpen || t.dots == null || t.leadId == null) continue;
+      if (strongest == null || t.dots! > strongest.dots!) strongest = t;
+    }
+    final line = strongest == null
+        ? null
+        : 'Strongest open lead: ${strongest.name ?? strongest.title}, ${kindWord(strongest.kind).toLowerCase()} ${OfficeTime.when(strongest.dueAt, now)}.';
+    return Column(children: [
+      const ArkaGap(),
+      ArkaCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Expanded(child: Text(count == 1 ? '1 won this month' : '$count won this month', style: ArkaType.titleBold)),
+            if (next != null) Text('${next - count} more to $next', style: ArkaType.subGreen.copyWith(color: ArkaColors.tint)),
+          ]),
+          ArkaLadder(rungs: rungs, count: count),
+          if (line != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(line, style: ArkaType.sub)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// The words of a day's count by kind, visits first as the board reads: "3 visits, 4 calls, 2 quotes,
+/// 1 collection".
 String _breakdown(List<(String, int)> counts) {
   String word(String group, int n) => switch (group) {
         'calls' => n == 1 ? 'call' : 'calls',
@@ -369,7 +423,9 @@ String _breakdown(List<(String, int)> counts) {
         'money' => n == 1 ? 'collection' : 'collections',
         _ => 'other',
       };
-  return [for (final (g, n) in counts) if (n > 0) '$n ${word(g, n)}'].join(', ');
+  const order = ['visits', 'calls', 'quotes', 'money', 'other'];
+  final sorted = [...counts]..sort((a, b) => order.indexOf(a.$1).compareTo(order.indexOf(b.$1)));
+  return [for (final (g, n) in sorted) if (n > 0) '$n ${word(g, n)}'].join(', ');
 }
 
 /// The My Day line (the board's "10 to do: 3 visits, 4 calls, 2 quotes, 1 collection" with the late
@@ -481,7 +537,7 @@ class _TeamToday extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final team = ref.watch(teamTodayProvider);
     final rows = team.valueOrNull;
-    final inCount = rows == null ? null : rows.where((t) => t.day?.checkedIn ?? false).length;
+    final inCount = rows?.where((t) => t.day?.checkedIn ?? false).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ArkaLabel('Team today', trailing: rows == null ? null : Text('$inCount of ${rows.length} in', style: ArkaType.label)),
       team.when(

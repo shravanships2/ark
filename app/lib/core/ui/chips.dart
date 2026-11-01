@@ -103,7 +103,7 @@ class ArkaSegmented<T> extends StatelessWidget {
           onTap: () => onSelect(item.value),
           child: Container(
             height: compact ? 30 : 32,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 4),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 0),
             decoration: on
                 ? BoxDecoration(
                     color: ArkaColors.card,
@@ -115,18 +115,20 @@ class ArkaSegmented<T> extends StatelessWidget {
                   )
                 : null,
             alignment: Alignment.center,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (item.icon != null) ...[Icon(item.icon, size: 15, color: ArkaColors.ink), const SizedBox(width: 6)],
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: item.label),
-                  if (item.count != null) TextSpan(text: '  ${item.count}', style: ArkaType.segmentCount),
-                ]),
-                style: ArkaType.segment,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ]),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (item.icon != null) ...[Icon(item.icon, size: 15, color: ArkaColors.ink), const SizedBox(width: 6)],
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: item.label),
+                    if (item.count != null) TextSpan(text: '  ${item.count}', style: ArkaType.segmentCount),
+                  ]),
+                  style: ArkaType.segment,
+                  maxLines: 1,
+                ),
+              ]),
+            ),
           ),
         ),
       );
