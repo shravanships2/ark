@@ -13,7 +13,7 @@ on a Supabase database in Mumbai. Customers never install anything; they get a w
 ```
 app/                    the Flutter app (Android and Windows from one codebase)
   lib/app/              start-up, routes, the shell (tab bar on phones, sidebar on wide screens)
-  lib/core/             theme tokens, shared widgets, location
+  lib/core/             theme, tokens, the design system (lib/core/ui, read its UI.md), location
   lib/modules/<name>/   one folder per module; each has a MODULE.md
   test/                 rule tests that mirror the database tests
 supabase/
