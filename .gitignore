@@ -1,0 +1,26 @@
+# Flutter and Dart
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/
+app/windows/
+*.iml
+.idea/
+
+# Node (database tests)
+node_modules/
+
+# Supabase CLI working files
+supabase/.temp/
+supabase/.branches/
+
+# Secrets never live in the repository
+.env
+*.env
+*.jks
+*.keystore
+key.properties
+google-services.json
+ARKA_KEYSTORE_BASE64.txt
+ARKA_KEY_PASSWORD.txt

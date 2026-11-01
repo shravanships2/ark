@@ -1,0 +1,27 @@
+# Run once, by hand: makes the key that signs the Android app, so a new build installs over the old one.
+# Download the result from the run's Artifacts within a day, put the two text files into the repository
+# secrets as docs/ACCOUNTS.md (step 6) says, and keep arka.jks in the password manager. Never run it
+# again after the app is on staff phones: a new key means everyone reinstalls.
+name: Make the Android signing key
+on: workflow_dispatch
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Make the key
+        run: |
+          set -euo pipefail
+          mkdir key
+          pass="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore key/arka.jks -alias arka -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$pass" -keypass "$pass" -dname "CN=ST Green Energy, O=ST Green Energy, L=Agra, C=IN" >/dev/null
+          base64 -w0 key/arka.jks > key/ARKA_KEYSTORE_BASE64.txt
+          printf '%s' "$pass" > key/ARKA_KEY_PASSWORD.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arka-signing-key
+          path: key/
+          retention-days: 1

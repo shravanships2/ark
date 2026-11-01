@@ -1,0 +1,132 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'attendance_models.dart';
+import 'attendance_rules.dart';
+
+/// Everything attendance asks of the database. The rules run there; the app only reads and asks.
+class AttendanceRepository {
+  AttendanceRepository(this._db);
+
+  final SupabaseClient _db;
+  static final _day = DateFormat('yyyy-MM-dd');
+
+  Future<Staff> me() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) throw StateError('not_staff');
+    final row = await _db.from('staff').select('id, name, tracked').eq('auth_user_id', uid).maybeSingle();
+    if (row == null) throw StateError('not_staff');
+    return Staff.fromMap(row);
+  }
+
+  Future<AttendanceRules> rules() async {
+    final row = await _db.from('settings').select('value').eq('key', 'attendance').maybeSingle();
+    final value = row?['value'];
+    return value is Map<String, dynamic> ? AttendanceRules.fromSettings(value) : const AttendanceRules();
+  }
+
+  Future<AttendanceDay?> today(String staffId) async {
+    final row = await _db
+        .from('attendance_days')
+        .select()
+        .eq('staff_id', staffId)
+        .eq('day', _day.format(DateTime.now()))
+        .maybeSingle();
+    return row == null ? null : AttendanceDay.fromMap(row);
+  }
+
+  Future<int> onTimeStreak() async {
+    final n = await _db.rpc('attendance_on_time_streak');
+    return (n as num?)?.toInt() ?? 0;
+  }
+
+  /// The selfie goes to the person's own private folder (Supabase Storage until the Drive test).
+  Future<String> uploadSelfie(String staffId, Uint8List jpeg) async {
+    final path = '$staffId/${_day.format(DateTime.now())}.jpg';
+    await _db.storage.from('selfies').uploadBinary(
+          path,
+          jpeg,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+    return path;
+  }
+
+  Future<AttendanceDay> checkIn({required double lat, required double lng, required String selfiePath}) async {
+    final row = await _db.rpc('attendance_check_in', params: {
+      'p_lat': lat,
+      'p_lng': lng,
+      'p_place': null, // the database labels the place (office, or how far away)
+      'p_selfie_path': selfiePath,
+    });
+    return AttendanceDay.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  Future<AttendanceDay> checkOut({required double lat, required double lng}) async {
+    final row = await _db.rpc('attendance_check_out', params: {'p_lat': lat, 'p_lng': lng, 'p_place': null});
+    return AttendanceDay.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  /// Coming late, leaving early or checking in away; Shravan approves it in the app.
+  Future<void> ask({required String staffId, required String kind, required DateTime day, required String reason, String? atTime, String? place}) async {
+    await _db.from('attendance_requests').insert({
+      'staff_id': staffId,
+      'kind': kind,
+      'day': _day.format(day),
+      'reason': reason,
+      'at_time': atTime,
+      'place': place,
+    });
+  }
+
+  /// The database answers with short codes; these are the words people see.
+  static String explain(Object error) {
+    final text = error.toString();
+    const words = {
+      'already_checked_in': 'You have already checked in today.',
+      'not_tracked': 'Attendance is not kept for you, so there is nothing to check in.',
+      'selfie_required': 'The selfie did not save. Please take it again.',
+      'location_required': 'The phone did not give its location. Turn location on and try again.',
+      'not_checked_in': 'You have not checked in today.',
+      'not_staff': 'This login is not linked to anyone in the team yet. Ask Shravan.',
+      'TimeoutException': 'The phone could not find its place in time. Step near a window or outside and try again.',
+    };
+    for (final e in words.entries) {
+      if (text.contains(e.key)) return e.value;
+    }
+    return 'That did not go through. Check the network and try again.';
+  }
+}
+
+final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) => AttendanceRepository(Supabase.instance.client));
+
+/// The signed-in login's id. Whatever belongs to one person reloads when it changes, so after one
+/// person logs out and another logs in (a shared office PC) nobody sees the last person's day.
+final authUserIdProvider = Provider<String?>((ref) {
+  final auth = Supabase.instance.client.auth;
+  final current = auth.currentUser?.id;
+  final sub = auth.onAuthStateChange.listen((state) {
+    if (state.session?.user.id != current) ref.invalidateSelf();
+  });
+  ref.onDispose(sub.cancel);
+  return current;
+});
+
+final meProvider = FutureProvider<Staff>((ref) {
+  ref.watch(authUserIdProvider);
+  return ref.watch(attendanceRepositoryProvider).me();
+});
+final rulesProvider = FutureProvider<AttendanceRules>((ref) {
+  ref.watch(authUserIdProvider);
+  return ref.watch(attendanceRepositoryProvider).rules();
+});
+final todayProvider = FutureProvider<AttendanceDay?>((ref) async {
+  final me = await ref.watch(meProvider.future);
+  return ref.watch(attendanceRepositoryProvider).today(me.id);
+});
+final streakProvider = FutureProvider<int>((ref) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(attendanceRepositoryProvider).onTimeStreak();
+});

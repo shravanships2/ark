@@ -1,0 +1,19 @@
+# Supabase CLI project settings (only what Arka changes from the defaults).
+project_id = "arka"
+
+[db]
+# match the Postgres version shown on the project's dashboard
+major_version = 17
+
+[db.seed]
+# the starting data is a migration (20261101120500_starting_data.sql), so there is no seed file
+enabled = false
+
+[auth]
+# Staff log in with their phone number and a password the owner sets; nobody signs up. The live
+# project gets the same setting from the Database workflow.
+enable_signup = false
+
+[functions.staff-admin]
+# The function checks the caller itself (a real login, then the people.manage right).
+verify_jwt = false

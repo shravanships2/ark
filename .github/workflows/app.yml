@@ -1,0 +1,83 @@
+# Tests the app, then builds the Android app (APK) and the Windows app on every change to app/.
+# The download links appear on the run's page under Artifacts, for 7 days.
+name: App
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'tool/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+concurrency:   # a newer push replaces an older build
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.29.3'   # pinned; upgraded on purpose, never by surprise
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: bash ../tool/platforms.sh
+      - run: flutter pub get
+      - name: Signing key, once it is set up (docs/ACCOUNTS.md, step 6)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARKA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/arka.jks"
+            echo "ARKA_KEYSTORE=$RUNNER_TEMP/arka.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key yet. Uninstall the old Arka before installing this build."
+          fi
+      - env:
+          ARKA_KEY_PASSWORD: ${{ secrets.ARKA_KEY_PASSWORD }}
+        run: >
+          flutter build apk --release --build-number=${{ github.run_number }}
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arka-android
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7   # the free plan has 500 MB for build files
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: bash ../tool/platforms.sh
+      - run: flutter pub get
+      - run: >
+          flutter build windows --release --build-number=${{ github.run_number }}
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      # the Visual C++ runtime files go next to arka.exe, so it runs on PCs that do not have them
+      - run: cp /c/Windows/System32/{msvcp140.dll,vcruntime140.dll,vcruntime140_1.dll} build/windows/x64/runner/Release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arka-windows
+          path: app/build/windows/x64/runner/Release
+          retention-days: 7

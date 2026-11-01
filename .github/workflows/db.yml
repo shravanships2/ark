@@ -1,0 +1,45 @@
+# Tests the database on every change, then applies new migrations to the Supabase project.
+# Applying needs the repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD and the variable
+# SUPABASE_PROJECT_REF; until they exist only the tests run.
+name: Database
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/db.yml']
+  workflow_dispatch:
+
+concurrency: { group: db, cancel-in-progress: false }   # never two pushes to the database at once
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci
+        working-directory: supabase/tests
+      - run: node supabase/tests/run.mjs
+
+  apply:
+    needs: test
+    if: github.ref == 'refs/heads/main' && vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with: { version: latest }
+      # the CLI reads SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD from the environment above
+      - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
+      - run: supabase db push
+      - run: supabase functions deploy staff-admin --project-ref "${{ vars.SUPABASE_PROJECT_REF }}" --no-verify-jwt
+      # Staff never sign up: Shravan makes every login. This keeps public sign-ups off even if the
+      # switch in the dashboard is missed or turned back on.
+      - name: Keep public sign-ups off
+        run: >
+          curl -fsS -o /dev/null -X PATCH "https://api.supabase.com/v1/projects/${{ vars.SUPABASE_PROJECT_REF }}/config/auth"
+          -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json"
+          -d '{"disable_signup": true}'
