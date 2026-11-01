@@ -1,0 +1,205 @@
+import 'package:intl/intl.dart';
+
+/// India time for every date and time on the job screens. The database sends UTC; the office works in
+/// Asia/Kolkata, which has no summer time, so the fixed offset is exact on any phone or PC.
+class Ist {
+  static const offset = Duration(hours: 5, minutes: 30);
+
+  /// The wall clock in India at [moment], held in a UTC DateTime so nothing converts it again.
+  static DateTime of(DateTime moment) => moment.toUtc().add(offset);
+
+  static DateTime now() => of(DateTime.now());
+
+  /// The office date in India today, at midnight.
+  static DateTime today() => dateOf(now());
+
+  /// The date part of an India wall-clock time (or of a date already at midnight).
+  static DateTime dateOf(DateTime wall) => DateTime.utc(wall.year, wall.month, wall.day);
+
+  /// The office date in India of [moment].
+  static DateTime dayOf(DateTime moment) => dateOf(of(moment));
+
+  /// The moment of a wall-clock time in India: [day] gives the date, [hour] and [minute] the time.
+  static DateTime moment(DateTime day, int hour, int minute) =>
+      DateTime.utc(day.year, day.month, day.day, hour, minute).subtract(offset);
+
+  /// Whole days from [from] to [to], both office dates.
+  static int daysBetween(DateTime from, DateTime to) => dateOf(to).difference(dateOf(from)).inDays;
+
+  /// yyyy-mm-dd, as the database takes a date.
+  static String dateParam(DateTime day) => DateFormat('yyyy-MM-dd').format(dateOf(day));
+}
+
+final _whole = NumberFormat('#,##,##0', 'en_IN');
+final _paise = NumberFormat('#,##,##0.00', 'en_IN');
+
+/// Rupees as the spec writes them, with Indian grouping: ₹1,20,000. Paise show only when there are any.
+String inr(num? value) {
+  if (value == null) return '';
+  final v = value.toDouble();
+  return '₹${v == v.roundToDouble() ? _whole.format(v) : _paise.format(v)}';
+}
+
+/// A number without trailing zeros: 3, 3.5, 3.24.
+String plainNumber(num? value) {
+  if (value == null) return '';
+  final v = value.toDouble();
+  if (v == v.roundToDouble()) return v.toInt().toString();
+  return v.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+}
+
+/// System size: 3 kW.
+String kw(num? value) => value == null ? 'Size not set' : '${plainNumber(value)} kW';
+
+/// A day in words: Today, Tomorrow, Yesterday, Mon 2 Nov, or 2 Nov 2025 in another year.
+/// [date] is an office date (midnight) or an India wall-clock time.
+String dayWords(DateTime? date, {bool relative = true}) {
+  if (date == null) return '';
+  final day = Ist.dateOf(date);
+  final today = Ist.today();
+  final diff = day.difference(today).inDays;
+  if (relative) {
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Tomorrow';
+    if (diff == -1) return 'Yesterday';
+  }
+  return DateFormat(day.year == today.year ? 'EEE d MMM' : 'd MMM y').format(day);
+}
+
+/// The time of a moment in India: 11:30 am.
+String clockWords(DateTime moment) => DateFormat('h:mm a').format(Ist.of(moment)).toLowerCase();
+
+/// A moment in India in words: Today, 11:30 am, or Mon 2 Nov, 6:00 pm.
+String momentWords(DateTime? moment) {
+  if (moment == null) return '';
+  return '${dayWords(Ist.of(moment))}, ${clockWords(moment)}';
+}
+
+/// The office date of a moment in words: Today, Mon 2 Nov.
+String momentDay(DateTime? moment) => moment == null ? '' : dayWords(Ist.of(moment));
+
+/// The words for a stored value, from a list of words; unknown values read as plain words.
+String wordFor(Map<String, String> words, String? key) {
+  if (key == null || key.isEmpty) return '';
+  final known = words[key];
+  if (known != null) return known;
+  final plain = key.replaceAll('_', ' ');
+  return plain[0].toUpperCase() + plain.substring(1);
+}
+
+/// "1 day", "3 days".
+String dayCount(int n) => n == 1 ? '1 day' : '$n days';
+
+const kindWords = {'do': 'Do', 'check': 'Check', 'ask': 'Ask'};
+
+const payWayWords = {'own_funds': 'own funds', 'bank_loan': 'loan'};
+
+const systemTypeWords = {'on_grid': 'on-grid', 'hybrid': 'hybrid', 'off_grid': 'off-grid'};
+
+/// People on the job: who did what (Module 2, "People on every job").
+const personRoleWords = {
+  'telecaller': 'Telecaller',
+  'sales_executive': 'Sales executive',
+  'surveyor': 'Surveyed the site',
+  'documents': 'Collected the documents',
+  'installation_lead': 'Installation lead',
+  'installer': 'Installer',
+  'checker': 'Checked the installation',
+  'approver': 'Approved the installation',
+  'discom': 'DISCOM work',
+  'bank': 'Bank work',
+  'closer': 'Closed the job',
+};
+
+const documentStatusWords = {'missing': 'Missing', 'received': 'Received', 'verified': 'Verified', 'rejected': 'Rejected'};
+
+/// Every document kind the checklist takes, in the order the booking scan uses.
+const documentKinds = [
+  'aadhaar_front', 'aadhaar_back', 'pan', 'bill', 'passbook', 'bank_stamp_page', 'photo', 'ownership_proof',
+  'loan_papers', 'income_proof', 'co_borrower_kyc', 'jan_samarth_etoken', 'sanction_letter', 'loan_agreement',
+  'quotation', 'feasibility_report', 'agreement', 'wcr', 'satisfaction_letter', 'dcr_certificate', 'handover_sheet',
+];
+
+/// The same labels the database gives a document it adds (private.doc_label).
+const documentKindWords = {
+  'aadhaar_front': 'Aadhaar front',
+  'aadhaar_back': 'Aadhaar back',
+  'pan': 'PAN',
+  'bill': 'Electricity bill',
+  'passbook': 'Passbook or cancelled cheque',
+  'bank_stamp_page': 'Bank stamp page',
+  'photo': 'Photo',
+  'ownership_proof': 'Ownership proof or NOC',
+  'loan_papers': 'Loan papers',
+  'income_proof': 'Income proof',
+  'co_borrower_kyc': 'Co-borrower KYC',
+  'jan_samarth_etoken': 'Jan Samarth e-token',
+  'sanction_letter': 'Sanction letter',
+  'loan_agreement': 'Loan agreement',
+  'quotation': 'Quotation',
+  'feasibility_report': 'Feasibility report',
+  'agreement': 'Agreement',
+  'wcr': 'WCR',
+  'satisfaction_letter': 'Satisfaction letter',
+  'dcr_certificate': 'DCR certificate',
+  'handover_sheet': 'Handover sheet',
+};
+
+/// The Bank folder kinds (private.doc_folder).
+const bankFolderKinds = {
+  'loan_papers', 'income_proof', 'co_borrower_kyc', 'jan_samarth_etoken', 'sanction_letter', 'loan_agreement', 'wcr',
+  'satisfaction_letter',
+};
+
+const modeWords = {'cash': 'Cash', 'cheque': 'Cheque', 'upi': 'UPI', 'bank_transfer': 'Bank transfer'};
+
+const ticketKindWords = {
+  'complaint': 'Complaint',
+  'amc_visit': 'AMC visit',
+  'portal_complaint': 'Portal complaint',
+  'inspection_defect': 'Inspection defect',
+  'first_bill_check': 'First bill check',
+};
+
+const ticketCategoryWords = {
+  'no_generation': 'No generation',
+  'low_generation': 'Low generation',
+  'inverter_error': 'Inverter error',
+  'bill_not_reduced': 'Bill not reduced',
+  'panel_damage': 'Panel damage',
+  'leakage': 'Leakage',
+  'loose_wire': 'Loose wire or sparking',
+  'app_offline': 'App offline',
+  'meter': 'Meter',
+  'structure': 'Structure',
+  'other': 'Other',
+};
+
+const ticketSourceWords = {
+  'call': 'Call',
+  'whatsapp': 'WhatsApp',
+  'page': 'Customer page',
+  'portal': 'Portal',
+  'inspection': 'Inspection',
+  'schedule': 'Schedule',
+  'staff': 'Staff',
+};
+
+/// Why a booked customer cancels (the spec's list); the last choice lets staff type it in.
+const cancelReasons = [
+  'Price or a better offer',
+  'Loan rejected',
+  'Family decided against',
+  'DISCOM or portal problem',
+  'Name or property problem',
+  'Roof problem found late',
+  'Moved or sold the house',
+  'Unhappy with our delay',
+];
+
+/// A portal-ready file name (letters, numbers and underscores), with the job number in front:
+/// jobs/STG_2026_045/STG_2026_045_Aadhaar_front.pdf
+String fileFor(String jobNo, String what, {String ext = 'jpg'}) {
+  final clean = what.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+  return 'jobs/$jobNo/${jobNo}_$clean.$ext';
+}
