@@ -17,7 +17,11 @@ jobs:
       REF: ${{ vars.SUPABASE_PROJECT_REF }}
       URL: ${{ secrets.SUPABASE_URL }}
     steps:
+      - uses: supabase/setup-cli@v3
+        with: { version: latest }
       - name: Make the test logins
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           api="https://api.supabase.com/v1/projects/$REF"
@@ -26,9 +30,26 @@ jobs:
               curl -sS --fail-with-body -X POST "$api/database/query" \
                 -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
           }
-          # the project's server key: the legacy service_role key or the new secret key
-          keys=$(curl -sS --fail-with-body "$api/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN")
-          key=$(echo "$keys" | jq -r '(map(select(.name == "service_role")) + map(select(.type == "secret"))) | .[0].api_key // empty')
+          echo "Database reachable: $(sql 'select 1 as ok;' | jq -c .)"
+
+          # the project's server key: the legacy service_role key or the new secret key.
+          # Error replies are shown; a good reply holds keys, so it is never printed.
+          key=""
+          for q in "?reveal=true" ""; do
+            code=$(curl -sS -o keys.json -w '%{http_code}' "$api/api-keys$q" -H "Authorization: Bearer $TOKEN")
+            if [ "$code" = 200 ]; then
+              key=$(jq -r '(map(select(.name == "service_role")) + map(select(.type == "secret"))) | map(select(.api_key | test("[.]{3}|\\*") | not)) | .[0].api_key // empty' keys.json)
+              [ -n "$key" ] && break
+              echo "api-keys$q answered, but without a full server key"
+            else
+              echo "api-keys$q answered $code: $(cat keys.json)"
+            fi
+          done
+          if [ -z "$key" ]; then
+            supabase projects api-keys --project-ref "$REF" -o json > keys.json || true
+            key=$(jq -r '(map(select(.name == "service_role")) + map(select(.type == "secret"))) | .[0].api_key // empty' keys.json 2>/dev/null || true)
+          fi
+          rm -f keys.json
           [ -n "$key" ] || { echo "No server key found"; exit 1; }
           echo "::add-mask::$key"
           if [[ "$key" == sb_* ]]; then auth=(-H "apikey: $key"); else auth=(-H "apikey: $key" -H "Authorization: Bearer $key"); fi
