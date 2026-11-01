@@ -39,7 +39,7 @@ docs/ACCOUNTS.md        the accounts to create, in order, and the first login
 
 Sprint 3a so far:
 
-- Database, tested (80 checks pass): staff, roles and rights, customers, Settings, holidays, the whole
+- Database, tested (282 checks pass): staff, roles and rights, customers, Settings, holidays, the whole
   attendance rule set (grace minutes, the 2-hour late block, days off, excused days, away and its
   approval request, early leave, the 7 pm auto check-out, the monthly notice and alert, the month
   report, the on-time streak, nobody deciding their own), the location trail with its 90-day limit,

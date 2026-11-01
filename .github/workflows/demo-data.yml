@@ -1,0 +1,32 @@
+# Loads supabase/demo/demo_data.sql into the TEST database: 30 invented leads across every stage, 10 jobs
+# after booking, tasks due yesterday, today and tomorrow, technical site checks and two service tickets, so
+# the Leads, Jobs and My Day screens have something real to show. Safe to run again: it replaces the demo
+# it made before and leaves everything else alone. Never for the live database: the run stops unless the
+# Supabase project's name contains "test" (arka-test).
+# Run it from Actions, "Load demo data (test database only)", Run workflow.
+name: Load demo data (test database only)
+on:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load the demo data
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$REF"
+          sql() {
+            jq -n --rawfile q "$1" '{query: $q}' |
+              curl -sS --fail-with-body -X POST "$api/database/query" \
+                -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
+          }
+          name=$(curl -sS --fail-with-body "$api" -H "Authorization: Bearer $TOKEN" | jq -r '.name // empty')
+          [[ "$name" == *test* ]] || { echo "Project \"$name\" is not a test project; the demo data goes only to arka-test."; exit 1; }
+          echo "Loading the demo data into $name"
+          sql supabase/demo/demo_data.sql | jq -r '.[] | "Demo loaded: \(.leads) leads, \(.jobs) jobs, \(.open_lead_tasks) open lead tasks, \(.service_tickets) service tickets"'

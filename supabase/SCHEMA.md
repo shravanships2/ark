@@ -1,0 +1,901 @@
+# Arka database: Sales CRM and Operations
+
+The contract for the Leads, Jobs and My Day screens. It covers migration
+`supabase/migrations/20261102090000_crm_and_jobs.sql`; staff, roles, customers, attendance and
+notifications come from the foundation migration. The tests in `supabase/tests/run.mjs` show every
+function in use.
+
+## How to use it
+
+- **Read** tables and the two views with `supabase.from('<name>').select()`. Row security returns only the
+  rows the signed-in person may see, so the app never filters for safety, only for the screen.
+- **Change** nothing directly: inserts, updates and deletes are refused (`permission denied`). Every change
+  is a function: `supabase.rpc('<name>', params: {'p_lead': id, ...})`. Each returns the row it made or
+  changed, as one JSON object (my_day returns a list). Parameters with a default can be left out.
+- **Errors** come back as an exception whose message is a short code (`PostgrestException.message`), like
+  the attendance codes: map them to plain words in the repository. `duplicate_phone` also carries the
+  open lead's id in `details`. The codes are listed at the end.
+- **Times** are `timestamptz` (UTC on the wire); show them in Asia/Kolkata. Dates are office dates.
+  Money is rupees (`numeric`). Paths are text pointers to files (Drive later).
+- **Values** are lower-case keys made from the draft's words (`survey_booked` is "Survey booked",
+  `couldnt_meet` is "Couldn't meet"). Every stage's words and order are in `stage_names`. The exact values
+  of every other column are in its notes below.
+- **jsonb parameters** (`p_details`, `p_answers`, `p_data`) take the table's column names as keys; keys
+  that are not editable are ignored, and a JSON `null` clears a field.
+- **Phones** can be typed any way (`+91 98370 10001`); they are stored as 10 digits.
+
+## Things to know that the columns do not say
+
+1. **The outcome sheet.** Every call ends with `lead_log_call`. For "call again" pass `p_next_at`. For any
+   other next step, do that action first (`survey_book` or `survey_move`, `help_ask`, `task_add`,
+   `lead_mark_later`, `lead_mark_lost`, `lead_mark_won`), then call `lead_log_call` without `p_next_at`.
+   On an open lead it fails with `next_step_required` when no open task is left. Pass `p_task` (the task the
+   call came from) to close it with the result. A call on a closed lead is kept as history only.
+2. **Whose next step.** A next step from a call, note or visit goes to the person writing it when they own
+   or help on the lead, otherwise to the lead's owner.
+3. **The lead's next step** (`next_step`, `next_step_at`, `next_step_owner`) is the earliest open task on
+   the lead, kept by the database. The Leads list sorts by `next_step_at`. A lead with nothing there has no
+   next date.
+4. **Stage and status.** `stage` is how far the lead got and never goes back; `status` says whether it is
+   open. A Later lead comes back to `open` when a call is logged on or after `revive_on`, or when someone
+   books a visit, sends a quote or wins it.
+5. **Dots** are worked out by the database after every action and again each night (the date lines);
+   show `dots`, `dots_word`, and the lines in `dots_why`. Grey (`dots_why.grey`) means Not a fit.
+6. **Tasks close through their own action**, which `task_done` refuses with `use_its_action`: calls
+   (`lead_log_call` with `p_task`), `help_request` (`help_close`), `visit` and `call_before_visit` of a booking
+   (`visit_log`, `survey_record`), `assign_visit` (`survey_move` with an executive), `site_check`
+   (`site_check_record`), `job_step` (`job_step_done`), `collection` (`payment_collect`), `service`
+   (`ticket_close`). `task_done` closes the rest with an outcome. A quote task closes by itself when every
+   active requirement line has a sent quote made from its latest version, or by `task_done` ("Not needed").
+7. **My Day** (`my_day`): sections `help` (open help requests, always first), `late`, `today` (an open
+   `assign_visit` shows here from the moment the visit is booked), `tomorrow`, `done` (done today). Show
+   rows in `sort_order`. `paused` is true on a call whose lead has an open help request from its owner:
+   show "Anjali is trying". Filters use `filter_group`.
+8. **Visits.** Booking makes the executive's `call_before_visit` (an hour before, Settings) and `visit`
+   tasks, or `assign_visit` for the person who booked when no executive is set yet (due at `assign_by`).
+   Moving a visit moves them. A visit beyond the comfortable number in the slot is `pencilled` with
+   `over_cap`; only that executive confirms it (`survey_confirm`).
+9. **Job steps.** Only the current stage's steps can be done (`step_not_now`). Some take a value or a
+   photo (table below). Three are done by the database: `token` at Won, `scan_documents` when every
+   required document is in, `verify_documents` when every required document is verified. Optional steps
+   do not hold a stage; `job_next_stage` marks the ones left as not needed. A stage with no steps on this
+   job is skipped (Subsidy on commercial and Give It Up jobs).
+10. **Money.** Won makes the payment plan; `job_list.price` (the plan's total) shows only to those who see
+    money. Each step's `amount_paid` is worked out from all collections in step order, so less than agreed
+    leaves the balance on the step and more moves on to the next one by itself. A step falls due when the
+    job reaches its `due_stage`. A bounced cheque stops counting, the step is due again and the collector
+    gets a `cheque_bounced` task.
+11. **Won** (`lead_mark_won`) makes the customer (matched by phone, else from the lead), the job with
+    `job_no` and `tracking_code`, people on the job, every step from the recipe, the Booking stage's tasks,
+    the documents checklist (Missing), the payment plan with the token as collected, the loan track on loan
+    jobs, and a `fix` task for each eligibility check the survey found false. The lead's calls and quote
+    task stop; booked visits stay.
+12. **Cancelling.** Anyone on the job flags it (`job_ask_cancel`): `jobs.state` becomes `cancel_asked`
+    and the owner is told. The owner decides (`job_decide_cancel`). A cancelled job is never deleted and
+    refuses every action (`job_not_active`).
+13. **The timeline.** Sales lines carry `lead_id`; job lines carry `job_id` (the Won line is on the lead).
+    The job page's Activity reads `timeline` by `job_id`; add `lead_id = jobs.lead_id` for the whole story.
+14. **Pushes** are rows in `notifications` (`to_staff`, `kind`, `title`, `body`, `ref_table`, `ref_id`) with
+    these kinds: `task` (a task given to you), `lead_moved`, `help_answer`, `visit_moved`,
+    `site_check_moved`, `site_check_result`, `task_helper`, `job_person`, `won` (play the won moment),
+    `cancel_asked`, `cancel_decided`. Nobody gets a push for their own action.
+15. **Customers** are made at Won. The foundation lets every staff member read `customers`; leads keep
+    their own contact details under lead row security.
+16. **Not built yet** (later sprints): the follow-up cadence and Needs attention list, IVR call matching
+    (`verified` stays false), WhatsApp messages, escalations, AMC scheduling, Drive file access, the
+    product lists for the requirement form, expenses, and help requests on jobs.
+
+## Who sees what (starting roles)
+
+"Works the lead" means: `leads.all`; or owns it, is its telecaller, helps on it, or has a task on it
+(other than a technical check); or holds `leads.sales_team` and the lead is unassigned or the sales team's.
+
+| Role (rights) | Leads, their tasks, history and quotes | Jobs | Money and loans | ID and bank documents |
+| --- | --- | --- | --- | --- |
+| Owner (`leads.all`, `jobs.all`, `money.all`) | all | all | all | all |
+| Manager (`leads.all`, `jobs.all`, `money.view`) | all | all | all, view | all |
+| Telecaller (`leads.sales_team`, `team.follow`) | her own, unassigned and the sales team's; every lead task | jobs where she is the telecaller | none | none |
+| Sales executive (`leads.assigned`, `money.collect`) | the leads he works | his jobs (sales executive, a step, a task) | his jobs | his jobs (to capture) |
+| Document coordinator (`jobs.all`, `documents.view`) | none | all | all, view | all; she verifies |
+| Inventory manager (`jobs.assigned`) | none | jobs with his steps, tasks or tickets | none | none |
+| Installation lead and installer (`site_checks.do`) | the lead of a technical check given to him, read only: no history, no quotes | jobs with his steps, tasks or tickets, or that he is added to | none | none |
+| Bank coordinator (`jobs.loans`, `loans.files`) | none | loan jobs | loan jobs | Bank folder |
+
+The recipe gives the inventory manager and the installation lead steps on every job, so today they see
+every job. The job timeline's `payment` lines need money rights.
+
+## Tables
+
+### stage_names
+The words and order of every stage. Read only: the keys and the order are part of the rules.
+
+| column | type | notes |
+| --- | --- | --- |
+| pipeline | text not null | `lead`, `lead_status`, `job`, `loan` |
+| key | text not null | the value stored in the other tables |
+| label | text not null | the words to show |
+| position | integer not null | the order |
+
+### job_step_recipe
+The steps inside each job stage (Module 2), copied onto each job at Won. Settings (`settings.edit`) can
+change who does a step and its days.
+
+| column | type | notes |
+| --- | --- | --- |
+| key | text not null |  |
+| pipeline | text not null |  |
+| stage | text not null |  |
+| position | integer not null |  |
+| kind | text not null | `do`, `check`, `ask` |
+| title | text not null |  |
+| role_key | text not null | role that does it by default; `sales_exec` means the job's own sales executive |
+| staff_id | uuid | or one named person |
+| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey` |
+| optional | boolean not null | the stage moves on without it |
+| due_days | integer not null | Do: days to do it; Check: the normal window |
+| skip_for | text[] not null | `give_it_up`, `commercial` skip it |
+
+### leads
+One row per enquiry. The Leads list reads `lead_list` (below).
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| customer_id | uuid | set for a returning customer, and at Won |
+| name | text not null |  |
+| phones | text[] not null | 10-digit mobile numbers, the first is the main one |
+| second_contact_name | text |  |
+| second_contact_phone | text |  |
+| address | text |  |
+| area | text |  |
+| lat | float8 |  |
+| lng | float8 |  |
+| source | text not null | `website` `ivr` `whatsapp` `call` `walk_in` `camp` `referral` `meta_form` `indiamart` `justdial` `list` `old_crm` `other` |
+| campaign | text |  |
+| ad | text |  |
+| utm | jsonb not null | every tag on the ad link |
+| referrer_customer_id | uuid |  |
+| referrer_name | text |  |
+| form_answers | jsonb not null | website form fields as sent |
+| own_house | boolean | false: rented, Not a fit for now |
+| name_on_bill | text |  |
+| names_match | boolean | same name on Aadhaar, bill and bank |
+| monthly_bill | numeric(10,2) |  |
+| monthly_units | integer |  |
+| discom | text | `Torrent Power`, `DVVNL` |
+| consumer_no | text |  |
+| connection_type | text |  |
+| sanctioned_kw | numeric(6,2) |  |
+| phase | text | `single`, `three` |
+| roof_type | text | `rcc`, `tin_shed`, `tiled` |
+| shadow_free_sqft | integer |  |
+| floors | integer |  |
+| pay_way | text not null | `not_asked`, `own_funds`, `bank_loan`, `not_decided` |
+| loan_bank | text |  |
+| customer_age | integer |  |
+| aadhaar_mobile_linked | boolean |  |
+| running_emis | boolean |  |
+| loan_precheck_done | boolean not null | set when the loan pre-check is done |
+| decider | text | who decides |
+| decides_by | date |  |
+| wanted_by | date |  |
+| wants | text | what they want, if they know |
+| fit | text | `fit`, `fit_with_fixes`, `not_a_fit` |
+| suggested_kw | numeric(6,2) | from the units (4.2 a day per kW) and the roof (100 sq ft per kW) |
+| owner_id | uuid | the one person working it now |
+| telecaller_id | uuid |  |
+| stage | text not null | how far it got: `new` `contacted` `survey_booked` `survey_done` `quote_sent` `won`; never goes back |
+| status | text not null | `open`, `later`, `lost`, `not_a_fit`, `won` |
+| temperature | text | `hot`, `warm`, `cold` |
+| dots | smallint not null | 0 to 5 |
+| dots_why | jsonb not null | `{"adds": [text], "takes": [text], "grey": bool}`: the lines in words; grey means Not a fit |
+| dots_word | text, generated | Very strong, Strong, Good, Unsure, Weak, Cold |
+| next_step | text | title of the earliest open task (kept by the database) |
+| next_step_at | timestamptz | its due time; the Leads list sorts by this |
+| next_step_owner | uuid | whose task it is |
+| close_reason | text | Lost or Not a fit: the reason; Later: why |
+| competitor | text |  |
+| competitor_price | numeric(12,2) |  |
+| revive_on | date | Later: the call-back date |
+| won_at | timestamptz |  |
+| created_at | timestamptz not null |  |
+| created_by | uuid |  |
+| updated_at | timestamptz not null |  |
+
+### lead_helpers
+People helping on a lead (Ask Anjali to help, task helpers): they see and work the lead.
+
+| column | type | notes |
+| --- | --- | --- |
+| lead_id | uuid not null |  |
+| staff_id | uuid not null |  |
+| added_by | uuid |  |
+| added_at | timestamptz not null |  |
+
+### timeline
+One line for everything that happened on a lead or a job, with who and when. Newest first: `order at desc, id desc`.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | bigint not null |  |
+| at | timestamptz not null |  |
+| by_staff | uuid |  |
+| lead_id | uuid |  |
+| job_id | uuid |  |
+| kind | text not null | `created` `details` `call` `visit` `note` `stage` `status` `assigned` `help` `survey` `site_check` `requirement` `quote` `task` `won` `step` `person` `document` `payment` `loan` `cancel` `ticket` |
+| summary | text not null | one line in plain words, with names |
+| note | text | the person's own words |
+| result | text | calls: `talked` `no_answer` `busy` `switched_off` `call_back` `wrong_number`; visits: `met` `couldnt_meet`; checks: their result |
+| tags | text[] not null | picks; these count in the dots: `not_answering` `price` `comparing` `replied_whatsapp` `asked_quote_or_visit` |
+| next_step_at | timestamptz |  |
+| verified | boolean | calls: false until the IVR or phone call log is connected |
+| ref_table | text |  |
+| ref_id | uuid |  |
+| detail | jsonb not null | extra facts (from and to, changes) |
+
+### survey_bookings
+The survey booking board: days across, executives down, three slots a day.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| day | date not null |  |
+| slot | text not null | `morning`, `afternoon`, `evening` |
+| exact_time | time | when the customer gave one |
+| visit_at | timestamptz not null | the exact time, or the start of the slot |
+| executive_id | uuid | null: executive not picked yet |
+| status | text not null | `pencilled` `confirmed` `met` `couldnt_meet` `done` `cancelled` |
+| over_cap | boolean not null | more visits than the comfortable number in the slot: only the executive confirms it |
+| assign_by | timestamptz not null | deadline to pick the executive |
+| area | text |  |
+| booked_by | uuid not null |  |
+| booked_at | timestamptz not null |  |
+| confirmed_by | uuid |  |
+| confirmed_at | timestamptz |  |
+| reached_at | timestamptz |  |
+| reached_lat | float8 |  |
+| reached_lng | float8 |  |
+| outcome_note | text | Couldn't meet: the reason; cancelled: why |
+| updated_at | timestamptz not null |  |
+
+### surveys
+The site survey and "How did it go?".
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| booking_id | uuid |  |
+| done_by | uuid not null |  |
+| done_at | timestamptz not null |  |
+| plot_sqft | numeric(8,1) |  |
+| roof_length_ft | numeric(6,1) |  |
+| roof_width_ft | numeric(6,1) |  |
+| shadow_free_sqft | numeric(8,1) |  |
+| floors | integer |  |
+| building_height_ft | numeric(6,1) |  |
+| parapet_height_ft | numeric(4,1) |  |
+| roof_objects | jsonb not null | `[{"object": text, "spot": text}]` |
+| sketch_path | text |  |
+| bill_photo_path | text |  |
+| consumer_no | text |  |
+| name_on_bill | text |  |
+| sanctioned_kw | numeric(6,2) |  |
+| phase | text |  |
+| category | text |  |
+| inverter_spot | text |  |
+| cable_route_m | numeric(6,1) |  |
+| earthing_spot | text |  |
+| meter_distance_m | numeric(6,1) |  |
+| main_board | text |  |
+| stairs | text |  |
+| lifting_path | text |  |
+| eligibility | jsonb not null | object of booleans: `names_match` `own_name` `no_dues` `load_ok` `phase_ok` `domestic` `no_earlier_subsidy` `aadhaar_seeded` `loan_ready`; false makes a fix task at Won |
+| photos | jsonb not null | object: `house_front` `roof_corners` `shade_objects` `meter_bill` `board_inverter` `earthing_cable`, each an array of paths |
+| recommended_kw | numeric(6,2) |  |
+| panel_count | integer |  |
+| structure | text |  |
+| result | text not null | `feasible`, `feasible_with_fixes`, `not_feasible` |
+| keen | text | `hot`, `warm`, `cold` |
+| said | text[] not null | quick picks from "How did it go?" |
+| notes | text |  |
+| roof_design_wanted | boolean |  |
+
+### site_checks
+Technical site checks by the installation team.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| booking_id | uuid |  |
+| asked_by | uuid not null |  |
+| asked_at | timestamptz not null |  |
+| installer_id | uuid not null |  |
+| check_at | timestamptz not null |  |
+| what | text[] not null | `roof_strength` `structure_height` `shadow_area` `cable_route` `earthing` `customer_request` `other` |
+| note | text |  |
+| photos | text[] not null | survey photo paths sent with the ask |
+| status | text not null | `asked`, `done`, `cancelled` |
+| result | text | `feasible`, `feasible_with_changes`, `not_feasible` (Couldn't check keeps it `asked` with a new `check_at`) |
+| changes | text | what has to change, in his words |
+| result_note | text |  |
+| result_photos | text[] not null |  |
+| reached_at | timestamptz |  |
+| reached_lat | float8 |  |
+| reached_lng | float8 |  |
+| done_at | timestamptz |  |
+
+### requirement_lines
+The requirement form, one line per quote the customer wants.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| version | integer not null | goes up on every saved change |
+| name | text not null |  |
+| name_custom | boolean not null | false: the name is made from the fields |
+| basis | text not null | `before_survey`, `measured` |
+| made_by | uuid not null |  |
+| made_how | text not null | `call`, `visit`, `whatsapp`, `office` |
+| made_at | timestamptz not null |  |
+| updated_by | uuid not null |  |
+| updated_at | timestamptz not null |  |
+| active | boolean not null |  |
+| discom | text |  |
+| roof_type | text |  |
+| sanctioned_kw | numeric(6,2) |  |
+| phase | text |  |
+| monthly_units | integer |  |
+| monthly_bill | numeric(10,2) |  |
+| load_enhancement | boolean |  |
+| load_enhancement_kw | numeric(6,2) |  |
+| system_type | text | `on_grid`, `hybrid`, `off_grid` |
+| system_kw | numeric(6,2) |  |
+| subsidy | text | `central_and_state`, `central_only`, `none` |
+| panel_brand | text |  |
+| panel_watt | text | picked or typed |
+| panel_cell | text | `mono_perc`, `topcon` |
+| panel_module | text | `glass_glass_bifacial`, `glass_backsheet` |
+| panel_dcr | boolean |  |
+| panel_count | integer |  |
+| panel_kwp | numeric(6,2), generated | count x watt / 1000 |
+| panel_in_list | boolean | false or null: Not in our list |
+| panel_note | text |  |
+| inverter_brand | text |  |
+| inverter_model | text |  |
+| inverter_kw | numeric(6,2) |  |
+| inverter_type | text | `on_grid_string`, `hybrid`, `micro` |
+| inverter_in_list | boolean |  |
+| inverter_note | text |  |
+| structure_material | text | `hdg`, `gi`, `zam` |
+| structure_mounting | text | `standard`, `elevated` |
+| structure_height | text | `4x6`, `6x8`, `8x10`, `custom` |
+| structure_legs | integer | custom: legs a frame has |
+| structure_leg_heights_ft | numeric(4,1)[] | custom: the height of each leg |
+| structure_note | text |  |
+| battery_brand | text |  |
+| battery_model | text |  |
+| battery_type | text | `lfp`, `tubular`; battery fields stay null on `on_grid` |
+| battery_kwh | numeric(6,2) |  |
+| battery_in_list | boolean |  |
+| battery_note | text |  |
+| pay_way | text | `own_funds`, `bank_loan` |
+| loan_bank | text |  |
+| token_mode | text | `upi`, `cash` |
+| roof_design_wanted | boolean |  |
+| decides_by | date |  |
+| notes | text |  |
+| site_check_id | uuid | the technical check whose note shows beside the line |
+
+### requirement_versions
+Every saved version of a line, with what changed.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | bigint not null |  |
+| line_id | uuid not null |  |
+| lead_id | uuid not null |  |
+| version | integer not null |  |
+| data | jsonb not null | the line as saved |
+| changes | jsonb not null | `{"field": [old, new]}` |
+| made_by | uuid not null |  |
+| made_at | timestamptz not null |  |
+| made_how | text |  |
+
+### quotes
+Quote history: every quote, newest is the highest `version`. Not visible to the installation team.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| line_id | uuid |  |
+| line_version | integer | the line version it was made from |
+| version | integer not null | 1, 2, 3 on the lead; highest is newest |
+| quote_no | text |  |
+| status | text not null | `not_sent`, `sent`, `booked`, `lost` |
+| is_estimate | boolean not null | made before any survey: Estimate, before survey |
+| system_kw | numeric(6,2) |  |
+| kit | text |  |
+| price | numeric(12,2) |  |
+| discount | numeric(12,2) not null |  |
+| discount_by | uuid |  |
+| net_cost | numeric(12,2) | after subsidy |
+| sent_at | timestamptz |  |
+| sent_by | uuid |  |
+| sent_how | text | `quote_maker`, `whatsapp`, `by_hand` |
+| link_url | text |  |
+| file_path | text |  |
+| note | text |  |
+| requirement_changed | boolean not null | the line changed after this quote: show Revise |
+| made_by | uuid not null |  |
+| made_at | timestamptz not null |  |
+
+### tasks
+Everything on My Day.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| kind | text not null | `first_call` `understand_call` `follow_up` `call_back` `call_before_visit` `visit` `assign_visit` `quote` `help_request` `site_check` `collection` `cheque_bounced` `job_step` `document` `fix` `cancel_paperwork` `stock_return` `refund` `service` `other` |
+| filter_group | text, generated | `calls` `visits` `quotes` `money` `other`: the My Day filters |
+| title | text not null |  |
+| reason | text | why it is due |
+| lead_id | uuid |  |
+| job_id | uuid |  |
+| ref_table | text | what it is about: `survey_bookings` `site_checks` `job_steps` `payment_steps` `help_requests` `documents` `collections` `service_tickets` `job_cancellations` |
+| ref_id | uuid |  |
+| owner_id | uuid | null only for a quote task in the office queue |
+| due_at | timestamptz not null |  |
+| status | text not null | `open`, `done`, `cancelled` |
+| outcome | text |  |
+| done_by | uuid |  |
+| done_at | timestamptz |  |
+| created_by | uuid |  |
+| created_at | timestamptz not null |  |
+
+### task_helpers
+
+| column | type | notes |
+| --- | --- | --- |
+| task_id | uuid not null |  |
+| staff_id | uuid not null |  |
+| added_by | uuid |  |
+| added_at | timestamptz not null |  |
+
+### help_requests
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid |  |
+| job_id | uuid |  |
+| from_staff | uuid not null |  |
+| to_staff | uuid not null |  |
+| message | text not null |  |
+| asks | text[] not null | `try_office_number` `remind_take_call` `find_visit_time` `check_interest` `other` |
+| status | text not null | `open`, `closed` |
+| outcome | text | `back_to_owner` `taken` `reassigned` `later` `lost` `not_reachable` `done` |
+| outcome_note | text |  |
+| task_id | uuid |  |
+| created_at | timestamptz not null |  |
+| closed_by | uuid |  |
+| closed_at | timestamptz |  |
+
+### jobs
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| job_no | text not null | `STG_2026_045` |
+| job_year | integer not null |  |
+| job_seq | integer not null |  |
+| lead_id | uuid not null |  |
+| customer_id | uuid not null |  |
+| quote_id | uuid |  |
+| segment | text not null | `residential`, `commercial` |
+| variant | text not null | `standard`, `give_it_up` |
+| pay_way | text not null | `own_funds`, `bank_loan` |
+| discom | text |  |
+| system_kw | numeric(6,2) | applied capacity |
+| system_type | text |  |
+| installed_kw | numeric(6,2) |  |
+| stage | text not null | `booking` `registration` `discom_approval` `payment` `installation` `net_meter` `solar_on` `subsidy` `service` |
+| stage_since | timestamptz not null |  |
+| state | text not null | `active`, `cancel_asked`, `cancelled` |
+| portal_app_no | text |  |
+| portal_registered_on | date | starts the portal age clock |
+| discom_approved_on | date |  |
+| dcr_cert_no | text |  |
+| net_meter_no | text |  |
+| solar_on_at | timestamptz |  |
+| handover_at | timestamptz |  |
+| central_subsidy_on | date |  |
+| state_subsidy_on | date |  |
+| second_contact_name | text |  |
+| second_contact_phone | text |  |
+| tracking_code | text not null | the customer's page link code (64 hex characters) |
+| booked_by | uuid not null |  |
+| booked_at | timestamptz not null |  |
+
+### job_stage_history
+
+| column | type | notes |
+| --- | --- | --- |
+| id | bigint not null |  |
+| job_id | uuid not null |  |
+| stage | text not null |  |
+| entered_at | timestamptz not null |  |
+| entered_by | uuid |  |
+| left_at | timestamptz |  |
+| note | text |  |
+
+### job_people
+Who did what on the job.
+
+| column | type | notes |
+| --- | --- | --- |
+| job_id | uuid not null |  |
+| staff_id | uuid not null |  |
+| role | text not null | `telecaller` `sales_executive` `surveyor` `documents` `installation_lead` `installer` `checker` `approver` `discom` `bank` `closer` |
+| added_by | uuid |  |
+| added_at | timestamptz not null |  |
+
+### job_steps
+The steps of this job, Do, Check or Ask, each with one owner.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| job_id | uuid not null |  |
+| recipe_key | text not null |  |
+| stage | text not null |  |
+| position | integer not null |  |
+| kind | text not null | `do`, `check`, `ask` |
+| title | text not null |  |
+| optional | boolean not null |  |
+| owner_id | uuid |  |
+| status | text not null | `todo`, `done`, `skipped` |
+| next_check_on | date | Check steps: when someone looks again |
+| value | text | what the step recorded (application, DCR or meter number, installed kW) |
+| proof_path | text |  |
+| note | text |  |
+| done_by | uuid |  |
+| done_at | timestamptz |  |
+
+### documents
+The documents checklist. Visible only to those who see ID and bank documents (table above).
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| job_id | uuid not null |  |
+| kind | text not null | `aadhaar_front` `aadhaar_back` `pan` `bill` `passbook` `bank_stamp_page` `photo` `ownership_proof` `loan_papers` `income_proof` `co_borrower_kyc` `jan_samarth_etoken` `sanction_letter` `loan_agreement` `quotation` `feasibility_report` `agreement` `wcr` `satisfaction_letter` `dcr_certificate` `handover_sheet` |
+| label | text not null |  |
+| folder | text not null | `documents`, `bank` |
+| required | boolean not null | the booking checklist; `bank_stamp_page` is not required |
+| status | text not null | `missing`, `received`, `verified`, `rejected` |
+| reject_reason | text |  |
+| file_path | text | a pointer to the file; opening ID and bank files is checked where files are served (Drive, later) |
+| received_by | uuid |  |
+| received_at | timestamptz |  |
+| verified_by | uuid |  |
+| verified_at | timestamptz |  |
+
+### payment_steps
+The payment plan: token, cash plan or loan split. Visible only with money rights.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| job_id | uuid not null |  |
+| position | integer not null |  |
+| kind | text not null | `token` `booking` `before_dispatch` `after_installation` `balance` `bank_first` `bank_last` |
+| label | text not null |  |
+| payer | text not null | `customer`, `bank` |
+| amount_due | numeric(12,2) not null |  |
+| due_stage | text | the job stage at which it falls due |
+| is_due | boolean not null |  |
+| collect_at | timestamptz | the agreed date and time |
+| collector_id | uuid |  |
+| promised_reason | text | set with a new date: a promise or a slip |
+| on_hold | boolean not null | not set by any function yet (money on hold for a complaint comes later) |
+| hold_reason | text |  |
+| amount_paid | numeric(12,2) not null | worked out from collections in step order (more moves on to the next step) |
+| amount_verified | numeric(12,2) not null | the part verified or cleared |
+| status | text not null | `not_due` `due` `collection_set` `promised` `collected` `cheque_clearing` `verified` `on_hold` |
+
+### collections
+Money that came in, and where each cheque is.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| receipt_no | integer not null | numbered by the app |
+| job_id | uuid not null |  |
+| step_id | uuid not null |  |
+| payer | text not null |  |
+| amount | numeric(12,2) not null |  |
+| mode | text not null | `cash`, `cheque`, `upi`, `bank_transfer` |
+| reference | text | UPI or bank reference, UTR for a bank payment |
+| receipt_path | text |  |
+| cheque_no | text |  |
+| cheque_bank | text |  |
+| cheque_date | date |  |
+| cheque_photo_path | text |  |
+| state | text not null | cash, UPI, bank: `collected` then `verified`; cheque: `with_executive` `at_office` `deposited` `cleared` or `bounced` |
+| held_by | uuid | cheques: who has it now |
+| state_at | timestamptz not null | since when |
+| deposit_bank | text |  |
+| deposit_on | date |  |
+| deposit_slip_path | text |  |
+| collected_by | uuid not null |  |
+| collected_at | timestamptz not null |  |
+| lat | float8 |  |
+| lng | float8 |  |
+| verified_by | uuid |  |
+| verified_at | timestamptz |  |
+| note | text |  |
+
+### loans
+The loan track on loan jobs (one row per job).
+
+| column | type | notes |
+| --- | --- | --- |
+| job_id | uuid not null |  |
+| step | text not null | `pre_check` `jan_samarth` `branch_visit` `sanction` `wcr_bank_visit` `bank_payments` `done` |
+| bank | text |  |
+| branch | text |  |
+| officer_name | text |  |
+| officer_phone | text |  |
+| pre_check | jsonb not null | free object: CIBIL, running loans, age, co-borrower... |
+| e_token | text |  |
+| sanction_amount | numeric(12,2) |  |
+| loan_account_no | text |  |
+| sanctioned_on | date |  |
+| bank_checked_on | date |  |
+| wcr_sent_on | date |  |
+| bank_visit_asked_on | date |  |
+| next_check_on | date |  |
+| updated_by | uuid |  |
+| updated_at | timestamptz not null |  |
+
+### job_cancellations
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| job_id | uuid not null |  |
+| reason | text not null |  |
+| note | text |  |
+| stage_reached | text not null |  |
+| asked_by | uuid not null |  |
+| asked_at | timestamptz not null |  |
+| status | text not null | `asked`, `cancelled`, `kept` |
+| decided_by | uuid |  |
+| decided_at | timestamptz |  |
+| decision_note | text |  |
+| paid_amount | numeric(12,2) | what the customer had paid when decided |
+| refund_amount | numeric(12,2) |  |
+| refund_how | text |  |
+| refund_paid_on | date | null with a refund amount: still to pay |
+| kept_amount | numeric(12,2) |  |
+
+### service_tickets
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| ticket_no | integer not null |  |
+| job_id | uuid not null |  |
+| kind | text not null | `complaint` `amc_visit` `portal_complaint` `inspection_defect` `first_bill_check` |
+| category | text | `no_generation` `low_generation` `inverter_error` `bill_not_reduced` `panel_damage` `leakage` `loose_wire` `app_offline` `meter` `structure` `other` |
+| source | text not null | `call` `whatsapp` `page` `portal` `inspection` `schedule` `staff` |
+| description | text not null |  |
+| owner_id | uuid not null |  |
+| status | text not null | `open`, `closed` |
+| reply_by | timestamptz | complaints: the end of the office day |
+| due_at | timestamptz not null | the clock: 2 days to visit, 8 for a portal complaint, 15 for a defect (Settings) |
+| opened_by | uuid not null |  |
+| opened_at | timestamptz not null |  |
+| closed_by | uuid |  |
+| closed_at | timestamptz |  |
+| resolution | text |  |
+| customer_confirmed | boolean |  |
+| rating | smallint | 1 to 5 |
+| inverter_reading | text |  |
+| photos | text[] not null |  |
+| task_id | uuid |  |
+
+## Views
+
+- **`lead_list`**: every `leads` column plus `owner_name`, `telecaller_name`, `stage_label`, `help_open`
+  (an open help request).
+- **`job_list`**: every `jobs` column plus `customer_name`, `customer_phones`, `customer_area`,
+  `sales_executive_name`, `stage_label`, `steps_open` (required steps left in this stage),
+  `next_step_title`, `portal_age_days` (days since registration, until Service; amber from 45, red from 60,
+  `settings.operations`), `price` and `paid_by_customer` (null without money rights).
+
+## Job steps: keys and what they need
+
+| Stage | `recipe_key` (kind, default owner) | Needs |
+| --- | --- | --- |
+| booking | `site_survey` (do, sales exec, only when the token came before any survey), `token` (do, done at Won), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
+| registration | `portal_register`, `feasibility_report`, `agreement_sent`, `agreement_approved` (do, document coordinator) | `portal_register`: `p_value` = application number (starts the portal age clock) |
+| discom_approval | `discom_feasibility` (check, 15 days), `discom_fixes` (do, optional) | sets `discom_approved_on` |
+| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional) | `cash_before_dispatch`: the before-dispatch payment `verified`; `loan_sanctioned`: the loan past its sanction step |
+| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `install`: `p_value` = installed kW, within 10% of `system_kw` (`capacity_mismatch`); `install_approve`: done by the owner or manager role only |
+| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid`, `net_meter` (check, 15 days, inventory) | `dcr_number`: 16 digits; `portal_upload`: `locked` until `agreement_approved` is done; `net_meter`: `p_value` = meter number and `p_proof_path` |
+| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional) | `handover`: `p_proof_path` (the signed sheet) |
+| subsidy | `jcr_submitted`, `central_subsidy` (check, 45 days), `state_subsidy` (check, 90 days) | not on commercial or Give It Up jobs |
+| service | `closure` (inventory, 45 days) | Service is the last stage (`last_stage`) |
+
+## Functions
+
+Call with `supabase.rpc(name, params: {...})`. Each takes the signed-in person and the server's clock.
+
+### Leads
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `lead_create(p_name text, p_phone text, p_area text = null, p_source text = 'walk_in', p_details jsonb = '{}', p_owner uuid = null)` | leads | `leads.all`, `leads.assign`, `leads.assigned` or `leads.sales_team`; `p_owner` other than yourself needs `leads.assign` | Quick add or any new enquiry. `p_details` may hold any lead field plus `campaign`, `ad`, `utm`, `referrer_customer_id`, `referrer_name`, `form_answers`. Makes the first call task, due 5 minutes later in office time. `duplicate_phone` when the number has an open or Later lead |
+| `lead_update(p_lead uuid, p_details jsonb)` | leads | works the lead | Corrects contact, connection and need fields (any status) |
+| `lead_qualify(p_lead uuid, p_answers jsonb, p_fit text, p_reason text = null)` | leads | works the lead | The qualifying questions: answers, then `fit`, `fit_with_fixes` or `not_a_fit` (reason required; closes the lead). Sets `suggested_kw`; New becomes Contacted |
+| `lead_assign(p_lead uuid, p_to uuid, p_first_task text = 'understand_call', p_note text = null)` | leads | `leads.assign` | Gives the lead: first task `understand_call`, `quote` or `visit`, or null for none, due within the hour of office time. Cancels the waiting calls; the old owner is told |
+| `lead_log_call(p_lead uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_task uuid = null)` | timeline | works the lead | The outcome sheet after a call (see "Things to know" 1). Talked on a New lead makes it Contacted |
+| `lead_add_note(p_lead uuid, p_note text, p_tags text[] = '{}', p_next_at timestamptz = null)` | timeline | works the lead | A note with picks as tags and an optional next step |
+| `help_ask(p_lead uuid, p_message text, p_asks text[] = '{}', p_to uuid = null)` | help_requests | works the lead | Ask Anjali to help (`p_to` defaults to the lead's telecaller). One open request per lead |
+| `help_close(p_request uuid, p_outcome text, p_note text = null, p_next_at timestamptz = null, p_to uuid = null, p_until date = null)` | help_requests | the helper, or `leads.assign` | `back_to_owner` (note and `p_next_at` required), `taken` (she keeps it), `reassigned` (`p_to`), `later` (`p_until`), `lost` (note is the reason), `not_reachable` (hers, Later in 30 days) |
+| `lead_mark_lost(p_lead uuid, p_reason text, p_note text = null, p_competitor text = null, p_competitor_price numeric = null, p_not_a_fit boolean = false)` | leads | works the lead | Lost, or Not a fit, with the reason. Cancels open tasks, visits and checks; sent quotes become `lost` |
+| `lead_mark_later(p_lead uuid, p_until date, p_reason text = null)` | leads | works the lead | Later until a date: calls stop, one `call_back` is due on the date at 11 am |
+| `lead_mark_won(p_lead uuid, p_price numeric, p_pay_way text, p_token numeric = null, p_token_mode text = null, p_receipt_path text = null, p_bank_amount numeric = null, p_quote uuid = null, p_segment text = 'residential', p_variant text = 'standard')` | jobs | a lead right, and works the lead | Won (see "Things to know" 11). Own funds need a token; a token needs `p_token_mode` (`upi`, `cash`) and the receipt photo; a loan needs `p_bank_amount`. `p_quote` becomes `booked` |
+
+### Visits, surveys and technical checks
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `survey_book(p_lead uuid, p_day date, p_slot text, p_time time = null, p_executive uuid = null, p_confirm boolean = true)` | survey_bookings | works the lead; `leads.assign` books for anyone, an executive only for himself | Books the visit (one open visit per lead). Confirmed when an executive is set and the slot has room, else pencilled. Survey booked |
+| `survey_move(p_booking uuid, p_day date, p_slot text, p_time time = null, p_executive uuid = null, p_reason text = null)` | survey_bookings | `leads.assign`; the executive moves his own visit but keeps it | New day, slot, time or executive; pass the executive again to keep him |
+| `survey_confirm(p_booking uuid)` | survey_bookings | the executive, or `leads.assign` unless `over_cap` | Pencilled to confirmed |
+| `survey_cancel(p_booking uuid, p_reason text)` | survey_bookings | `leads.assign` or the executive | Calls the visit off |
+| `visit_log(p_booking uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | survey_bookings | the executive, or `leads.all` | At the visit: `met` or `couldnt_meet` (reason and a next step). The place goes on his trail |
+| `survey_record(p_booking uuid, p_data jsonb, p_quote_by text = 'me', p_next_at timestamptz = null)` | surveys | the executive, or `leads.all` | The survey with "How did it go?" (`p_data` keys are the `surveys` columns; `result` required). Survey done; the quotation task is `me`, `office` (queue) or `none` |
+| `site_check_ask(p_lead uuid, p_check_at timestamptz, p_what text[], p_note text = null, p_photos text[] = '{}', p_installer uuid = null, p_booking uuid = null)` | site_checks | works the lead | Asks the installation team (Saurav by default) for a date and time; his task and push |
+| `site_check_move(p_check uuid, p_check_at timestamptz, p_reason text = null)` | site_checks | the installer (reason required), the asker, or whoever works the lead | A new time; the other person is told |
+| `site_check_record(p_check uuid, p_result text, p_changes text = null, p_note text = null, p_photos text[] = '{}', p_new_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | site_checks | the installer on it (`site_checks.do`), or `leads.all` | `feasible`, `feasible_with_changes` (`p_changes`), `not_feasible` (reason in `p_note`), or `couldnt_check` (reason and `p_new_at`; stays open) |
+
+### Requirement, quotes and tasks
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `requirement_save(p_lead uuid, p_line uuid = null, p_data jsonb = '{}', p_how text = 'office')` | requirement_lines | works the lead | New line (null `p_line`) or a change; `p_data` keys are the line's columns, plus `name` to name it by hand. Keeps every version; older quotes get `requirement_changed` |
+| `quote_add(p_lead uuid, p_data jsonb, p_line uuid = null)` | quotes | `quotes.make` or `leads.all`, and works the lead | Records a quote: `quote_no`, `status` (`sent` by default, or `not_sent`), `system_kw`, `kit`, `price`, `discount`, `net_cost`, `sent_how`, `link_url`, `file_path`, `note`. Discount within the role's limit (`discount_over_limit`) |
+| `quote_mark_sent(p_quote uuid, p_quote_no text = null, p_how text = 'by_hand')` | quotes | `quotes.make` or `leads.all` | A quote that went by WhatsApp or by hand |
+| `task_add(p_kind text, p_title text, p_due_at timestamptz = null, p_lead uuid = null, p_job uuid = null, p_owner uuid = null, p_reason text = null, p_queue boolean = false)` | tasks | works the lead or sees the job; for someone else `leads.assign` (lead) or `jobs.all` (job) | A task by hand: `follow_up` `call_back` `understand_call` `visit` `quote` `document` `fix` `other`. A `quote` task with `p_queue` goes to the office queue; one open quote task per lead, due 7 pm by default |
+| `task_done(p_task uuid, p_outcome text)` | tasks | its owner or helper; `leads.all` or `jobs.all` | Done with an outcome (see "Things to know" 6) |
+| `task_take(p_task uuid)` | tasks | `quotes.make` or `leads.all`, and works the lead | Takes a quote task from the office queue |
+| `task_add_helper(p_task uuid, p_staff uuid)` | tasks | its owner; `leads.assign` or `jobs.all` | Adds a helper, who gets a push |
+| `my_day(p_staff uuid = null)` | list (below) | yourself; anyone's with `team.follow` or `leads.all` | My Day, in order |
+
+`my_day` returns rows of: `task_id, kind, filter_group, title, reason, due_at, status, section, is_late,
+paused, is_helper, lead_id, lead_name, lead_area, dots, pay_way, job_id, job_no, customer_name, ref_table,
+ref_id, owner_id, outcome, done_at, sort_order`.
+
+### Jobs, money and service
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `job_step_done(p_step uuid, p_value text = null, p_note text = null, p_proof_path text = null)` | job_steps | the step's owner, a helper on its task, or `jobs.all` | Done, with what the step needs (table above) |
+| `job_step_skip(p_step uuid, p_reason text)` | job_steps | `jobs.all` | Not needed on this job, or done before the app |
+| `job_next_stage(p_job uuid, p_note text = null)` | jobs | `jobs.all`, or the owner of a step in this stage | Moves on when every required step is done (`steps_open`); makes the next stage's tasks; payments of that stage fall due |
+| `job_add_person(p_job uuid, p_staff uuid, p_role text)` | job_people | `jobs.all`; the installation lead may add an `installer` | People on the job |
+| `document_mark(p_job uuid, p_kind text, p_status text, p_file_path text = null, p_reason text = null)` | documents | received: whoever sees the documents; verified or rejected: `documents.view` (`loans.files` for the Bank folder) | `received` (file required), `verified`, `rejected` (reason; a task back to the sales executive). An unlisted kind is added |
+| `payment_schedule(p_step uuid, p_collect_at timestamptz, p_collector uuid = null, p_reason text = null)` | payment_steps | `money.all`, the collector or the job's sales executive; a new collector needs `money.all` | The date, time and collector; with a reason it is a promise or a slip. Makes the collection task |
+| `payment_collect(p_step uuid, p_amount numeric, p_mode text, p_details jsonb = '{}', p_next_at timestamptz = null)` | collections | `money.all`, the collector, the job's sales executive (`money.collect`); `jobs.loans` for bank steps | What actually came in. `p_details`: cash `receipt_path`; cheque `cheque_no`, `cheque_bank`, `cheque_date`, `cheque_photo_path`; UPI or bank `reference`; any `lat`, `lng`, `note`. Bank steps take `bank_transfer` only. `p_next_at` sets the date for a balance left |
+| `cheque_move(p_collection uuid, p_to text, p_details jsonb = '{}')` | collections | `at_office`, `deposited`: `money.all`, `jobs.all` or whoever holds it; `cleared`, `bounced`: `money.all` | Hand to hand, forward only. `deposited` needs `deposit_bank`, `deposit_on`, `deposit_slip_path` |
+| `collection_verify(p_collection uuid)` | collections | `money.all` | Cash, UPI or bank transfer checked against the bank |
+| `loan_save(p_job uuid, p_data jsonb = '{}', p_step_done boolean = false, p_note text = null)` | loans | `jobs.loans`, `jobs.all`, or the job's sales executive | Saves loan fields; with `p_step_done` moves the track on. Jan Samarth needs the portal registration and `e_token`; branch visit `officer_name`; sanction `sanction_amount`, `loan_account_no`, `bank_checked_on`; WCR `wcr_sent_on`, `bank_visit_asked_on`; bank payments both bank steps verified |
+| `job_ask_cancel(p_job uuid, p_reason text, p_note text = null)` | job_cancellations | anyone who sees the job | Customer wants to cancel |
+| `job_decide_cancel(p_job uuid, p_cancel boolean, p_refund_amount numeric = null, p_refund_how text = null, p_refund_paid_on date = null, p_note text = null)` | job_cancellations | `jobs.cancel` (the owner) | Goes on (`kept`) or cancelled; makes the paperwork, stock return and refund tasks as needed |
+| `job_refund_paid(p_job uuid, p_how text, p_paid_on date)` | job_cancellations | `money.refund` | Marks the refund paid |
+| `ticket_open(p_job uuid, p_kind text, p_description text, p_category text = null, p_source text = 'call', p_owner uuid = null, p_due_at timestamptz = null)` | service_tickets | anyone who sees the job; another owner needs `jobs.all` | A complaint, AMC visit, portal complaint, inspection defect or first bill check, with its clock; owner defaults to the inventory manager |
+| `ticket_close(p_ticket uuid, p_resolution text, p_customer_confirmed boolean = null, p_rating int = null, p_photos text[] = '{}', p_inverter_reading text = null)` | service_tickets | its owner, or `jobs.all` | Closed with what was done |
+
+`can_see_lead(p_lead, p_full)`, `can_see_job`, `can_see_money`, `can_see_documents(p_job, p_folder)` and
+`can_see_task` answer true or false for the signed-in person; row security uses them.
+
+## Settings
+
+`settings.crm`: `first_call_minutes` 5, `first_task_minutes` 60, `follow_up_time` 11:00, `quote_due_time`
+19:00, `slots` (morning 10 to 13, afternoon 13 to 16, evening 16 to 19), `visits_per_slot` 2,
+`assign_morning_by` 19:00 the day before, `assign_later_by` 13:00 the same day,
+`call_before_visit_minutes` 60, `not_reachable_days` 30, `units_per_kw_day` 4.2, `sqft_per_kw` 100,
+`dots` (`bill_min` 2500, `decides_within_days` 30, `no_answer_tries` 3, `decides_after_days` 60),
+`discount_limits` by role key (telecaller 0, sales_exec 2000, manager 5000).
+`settings.operations`: `cash_plan` (35, 50, 15), `bank_first_percent` 70, `capacity_tolerance_percent` 10,
+`portal_age_amber_days` 45, `portal_age_red_days` 60, `ticket_days` (complaint 2, portal_complaint 8,
+inspection_defect 15, amc_visit 7, first_bill_check 45). Office hours and days off come from
+`settings.attendance`.
+
+## Demo data (test database only)
+
+`supabase/demo/demo_data.sql`, loaded by the "Load demo data (test database only)" workflow: 30 leads in
+every stage, 10 jobs in every stage after booking, tasks due yesterday, today and tomorrow, three technical
+checks, a help request on Anjali's My Day, a visit to assign, cheques in several places and two service
+tickets. Demo leads carry `form_answers.demo = true`; running it again replaces them.
+
+## Error codes
+
+| Code | Means |
+| --- | --- |
+| `not_staff` | the login, or the person named, is not an active staff member |
+| `not_allowed` | the rights or role do not allow this, on this record |
+| `not_found` | no such record (or not on that lead) |
+| `invalid_value` | a value outside its list |
+| `phone_invalid` | not a 10-digit Indian mobile number |
+| `duplicate_phone` | an open or Later lead has this number; `details` is its id |
+| `lead_closed` | the lead is Lost, Not a fit or Won |
+| `next_step_required` | an open lead would be left with no open task, or a help answer has no next step |
+| `next_step_in_past` | the next step time has passed |
+| `note_required` | a note needs words or a tag |
+| `reason_required` | a reason is needed |
+| `help_already_open` | the lead already has an open help request |
+| `help_not_open` | the help request is closed |
+| `date_in_past` | the day or time has passed |
+| `date_required` | a later date is needed (Later, Couldn't check) |
+| `visit_already_booked` | the lead has an open visit: move it instead |
+| `visit_not_open` | the visit is done, cancelled or already met |
+| `result_required` | the survey needs its result |
+| `not_installer` | the person named for a technical check does not hold `site_checks.do` |
+| `what_required` | say what to check |
+| `check_not_open` | the technical check is done or cancelled |
+| `changes_required` | Feasible with changes says what has to change |
+| `discount_over_limit` | the discount is above the role's limit |
+| `quote_not_open` | the quote was already sent |
+| `lead_or_job_required` | a task belongs to a lead or a job |
+| `title_required` | a task needs a title |
+| `due_required` | a task needs its due time |
+| `task_not_open` | the task is done or cancelled |
+| `outcome_required` | a task closes with an outcome |
+| `use_its_action` | this task closes through its own action |
+| `not_in_queue` | the quote task is not waiting in the office queue |
+| `job_not_active` | the job is cancelled |
+| `step_not_open` | the step is done or skipped |
+| `step_not_now` | the step belongs to another stage |
+| `value_required` | the step needs its value (or its photo too) |
+| `dcr_number_invalid` | the DCR certificate number is not 16 digits |
+| `locked` | the installation upload waits for the customer's agreement approval |
+| `capacity_mismatch` | installed kW is outside the tolerance of the applied kW |
+| `proof_required` | the step needs its photo |
+| `payment_not_verified` | the before-dispatch payment is not verified yet |
+| `loan_not_sanctioned` | the loan has not passed its sanction step |
+| `steps_open` | required steps of this stage are still open |
+| `last_stage` | Service is the last stage |
+| `file_required` | a received document needs its file |
+| `document_missing` | verify or reject a document only once it is received |
+| `payment_done` | the step is fully paid |
+| `amount_required` | the amount must be more than 0 |
+| `receipt_required` | a token or cash needs its receipt photo |
+| `cheque_details_required` | a cheque needs its number, bank, date and photo |
+| `reference_required` | UPI and bank transfers need the reference |
+| `cheque_not_there` | a cheque moves forward only, and not after cleared or bounced |
+| `deposit_details_required` | a deposit needs the bank, the date and the slip photo |
+| `not_to_verify` | only collected cash, UPI or bank money is verified |
+| `not_a_loan_job` | the job has no loan track |
+| `loan_done` | the loan track is complete |
+| `registration_first` | bank work starts after the portal registration |
+| `sanction_details_required` | the sanction needs its amount, the loan account and the bank's check date |
+| `bank_payments_open` | both bank payments must be verified first |
+| `cancel_already_asked` | a cancel already waits for the owner |
+| `cancel_not_asked` | nobody asked to cancel this job |
+| `refund_over_paid` | the refund is more than the customer paid |
+| `no_refund_due` | no refund waits to be paid |
+| `description_required` | a ticket needs a description |
+| `ticket_not_open` | the ticket is closed |
+| `resolution_required` | a ticket closes with what was done |
+| `token_required` | an own-funds job needs a token |
+| `price_required` | the price must be more than 0 |
+| `bank_amount_required` | a loan job needs the bank amount, up to the price |

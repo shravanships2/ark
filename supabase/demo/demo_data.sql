@@ -1,0 +1,348 @@
+-- Arka demo data, for the TEST database only. Never run it on the live database.
+-- 30 invented leads across every stage, 10 of them won and running as jobs across the stages after
+-- booking, with timelines, tasks due yesterday, today and tomorrow, payments and cheques, documents,
+-- technical site checks, a help request and two service tickets. Names, numbers and addresses are made up;
+-- phone numbers are 98370100xx (never the test logins 9000000001 to 9000000003).
+-- Everything is made through the same functions the app calls, at times relative to now (Asia/Kolkata),
+-- so the data obeys every rule. Safe to run again: it first deletes what an earlier run made (each demo
+-- lead carries form_answers.demo = true), with the jobs, customers and pushes that hang off it.
+-- Load it with the GitHub workflow "Load demo data (test database only)", or paste it into the SQL editor.
+
+-- ============================================================ 1. remove an earlier run
+do $demo$
+declare
+  v_leads uuid[] := array(select id from public.leads where form_answers->>'demo' = 'true');
+  v_custs uuid[] := array(select customer_id from public.leads where id = any (v_leads) and customer_id is not null
+                          union select customer_id from public.jobs where lead_id = any (v_leads));
+begin
+  delete from public.jobs where lead_id = any (v_leads);
+  delete from public.leads where id = any (v_leads);
+  delete from public.customers c where c.id = any (v_custs)
+     and not exists (select 1 from public.leads l where l.customer_id = c.id or l.referrer_customer_id = c.id)
+     and not exists (select 1 from public.jobs j where j.customer_id = c.id);
+  delete from public.notifications n where n.ref_id is not null and (
+       (n.ref_table = 'tasks' and not exists (select 1 from public.tasks x where x.id = n.ref_id))
+    or (n.ref_table = 'leads' and not exists (select 1 from public.leads x where x.id = n.ref_id))
+    or (n.ref_table = 'jobs' and not exists (select 1 from public.jobs x where x.id = n.ref_id))
+    or (n.ref_table = 'help_requests' and not exists (select 1 from public.help_requests x where x.id = n.ref_id))
+    or (n.ref_table = 'site_checks' and not exists (select 1 from public.site_checks x where x.id = n.ref_id))
+    or (n.ref_table = 'survey_bookings' and not exists (select 1 from public.survey_bookings x where x.id = n.ref_id))
+    or (n.ref_table = 'job_cancellations' and not exists (select 1 from public.job_cancellations x where x.id = n.ref_id)));
+end
+$demo$;
+
+-- ============================================================ 2. the demo
+do $demo$
+declare
+  anjali  uuid := (select id from public.staff where name = 'Anjali' and active);
+  aryan   uuid := (select id from public.staff where name = 'Aryan' and active);
+  gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
+  akansha uuid := (select id from public.staff where name = 'Akansha' and active);
+  pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
+  saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
+  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  mgr     uuid := (select id from public.staff where name = 'Shravan (Manager)' and active);
+  d0      date := private.local_day(now());
+  docs    text[] := array['aadhaar_front', 'aadhaar_back', 'pan', 'bill', 'passbook', 'photo', 'ownership_proof'];
+  r       record;
+  s       record;
+  l       public.leads%rowtype;
+  b       public.survey_bookings%rowtype;
+  q       public.quotes%rowtype;
+  j       public.jobs%rowtype;
+  c       public.collections%rowtype;
+  v_line  uuid;
+  v_owner uuid;
+  v_rank  int;
+  t       timestamptz;
+  v_next  timestamptz;
+  v_won   timestamptz;
+  tc      timestamptz;
+  v_gap   interval;
+  v_goal  text;
+  v_price numeric;
+  v_bank  numeric;
+  v_token numeric;
+  v_check uuid;
+  v_task  uuid;
+  k       text;
+begin
+  if anjali is null or aryan is null or gaurav is null or akansha is null or pankaj is null or saurav is null or ceo is null or mgr is null then
+    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav, Shravan (CEO) and Shravan (Manager))';
+  end if;
+
+  for r in select * from (values
+    -- n, name, area, DISCOM, kW, bill, who, what it reaches, pay way, source, days ago it came in
+    ( 1, 'Rakesh Agarwal',          'Kamla Nagar',    'Torrent Power', 3, 2800, 'aryan',  'new',                 'own_funds',   'website',  0),
+    ( 2, 'Sunita Chauhan',          'Sikandra',       'Torrent Power', 2, 1900, 'gaurav', 'new',                 'not_decided', 'ivr',      0),
+    ( 3, 'Mahesh Kumar Gupta',      'Shahganj',       'Torrent Power', 5, 4600, 'anjali', 'new',                 'not_asked',   'website',  1),
+    ( 4, 'Neha Jain',               'Dayal Bagh',     'Torrent Power', 3, 3100, 'aryan',  'new',                 'own_funds',   'whatsapp', 2),
+    ( 5, 'Prakash Chandra Sharma',  'Lohamandi',      'Torrent Power', 4, 3900, 'gaurav', 'contacted',           'bank_loan',   'call',     3),
+    ( 6, 'Kavita Verma',            'Tajganj',        'Torrent Power', 3, 2600, 'aryan',  'contacted',           'own_funds',   'website',  4),
+    ( 7, 'Dinesh Yadav',            'Fatehabad Road', 'DVVNL',         6, 5200, 'gaurav', 'contacted',           'bank_loan',   'walk_in',  2),
+    ( 8, 'Anita Singhal',           'Sanjay Place',   'Torrent Power', 2, 2100, 'anjali', 'contacted',           'not_decided', 'referral', 3),
+    ( 9, 'Vijay Pal Singh',         'Khandari',       'Torrent Power', 5, 4800, 'aryan',  'survey_booked',       'own_funds',   'website',  3),
+    (10, 'Rekha Bansal',            'Bodla',          'Torrent Power', 3, 2900, 'gaurav', 'survey_booked',       'bank_loan',   'call',     4),
+    (11, 'Satish Kushwaha',         'Etmadpur',       'DVVNL',         4, 3600, 'aryan',  'survey_booked',       'own_funds',   'camp',     5),
+    (12, 'Manoj Tiwari',            'Kamla Nagar',    'Torrent Power', 5, 5100, 'gaurav', 'survey_done',         'own_funds',   'website',  6),
+    (13, 'Pooja Mittal',            'Dayal Bagh',     'Torrent Power', 3, 3000, 'aryan',  'survey_done',         'bank_loan',   'whatsapp', 7),
+    (14, 'Harish Chandra Pandey',   'Kheragarh',      'DVVNL',         8, 7400, 'gaurav', 'survey_done',         'own_funds',   'call',     8),
+    (15, 'Ritu Agrawal',            'Sikandra',       'Torrent Power', 4, 3800, 'aryan',  'quote_sent',          'own_funds',   'website',  10),
+    (16, 'Ashok Kumar Rathore',     'Shahganj',       'Torrent Power', 10, 9800, 'gaurav', 'quote_sent',         'own_funds',   'referral', 12),
+    (17, 'Geeta Devi Sharma',       'Fatehabad Road', 'DVVNL',         3, 2700, 'aryan',  'quote_sent',          'bank_loan',   'call',     9),
+    (18, 'Naresh Goel',             'Tajganj',        'Torrent Power', 3, 2400, 'gaurav', 'lost',                'own_funds',   'website',  14),
+    (19, 'Sarita Upadhyay',         'Lohamandi',      'Torrent Power', 4, 3300, 'aryan',  'later',               'own_funds',   'call',     11),
+    (20, 'Imran Qureshi',           'Sanjay Place',   'Torrent Power', 2, 1500, 'anjali', 'not_a_fit',           'not_decided', 'whatsapp', 5),
+    (21, 'Ramesh Chandra Saxena',   'Kamla Nagar',    'Torrent Power', 3, 3200, 'aryan',  'won:booking',         'own_funds',   'website',  9),
+    (22, 'Usha Kiran Gupta',        'Dayal Bagh',     'Torrent Power', 5, 4900, 'gaurav', 'won:booking',         'bank_loan',   'referral', 10),
+    (23, 'Brijesh Kumar Singh',     'Sikandra',       'Torrent Power', 4, 4100, 'aryan',  'won:registration',    'own_funds',   'website',  16),
+    (24, 'Lalita Parashar',         'Shahganj',       'Torrent Power', 3, 2900, 'gaurav', 'won:discom_approval', 'own_funds',   'call',     24),
+    (25, 'Rajendra Prasad Bhatt',   'Fatehabad Road', 'DVVNL',         6, 5600, 'aryan',  'won:payment',         'bank_loan',   'walk_in',  34),
+    (26, 'Kamlesh Yadav',           'Bodla',          'Torrent Power', 5, 4700, 'gaurav', 'won:installation',    'own_funds',   'website',  40),
+    (27, 'Seema Khandelwal',        'Khandari',       'Torrent Power', 3, 3000, 'aryan',  'won:net_meter',       'bank_loan',   'call',     45),
+    (28, 'Om Prakash Dixit',        'Lohamandi',      'Torrent Power', 4, 3700, 'gaurav', 'won:solar_on',        'own_funds',   'referral', 55),
+    (29, 'Shanti Devi Garg',        'Tajganj',        'Torrent Power', 3, 2800, 'aryan',  'won:subsidy',         'own_funds',   'website',  70),
+    (30, 'Vikram Malhotra',         'Kamla Nagar',    'Torrent Power', 7, 6500, 'gaurav', 'won:service',         'own_funds',   'website',  110)
+  ) as v(n, name, area, discom, kw, bill, who, goal, pay, source, age) order by n
+  loop
+    v_owner := case r.who when 'aryan' then aryan when 'gaurav' then gaurav else anjali end;
+    v_rank := case split_part(r.goal, ':', 1) when 'new' then 1 when 'contacted' then 2 when 'survey_booked' then 3
+                when 'survey_done' then 4 when 'quote_sent' then 5 when 'won' then 6 else 2 end;
+    -- the next step of a lead that is still being worked: yesterday (late), today or tomorrow
+    v_next := case r.n % 3 when 0 then private.local_at(d0 - 1, '16:00') when 1 then private.local_at(d0, '15:30')
+                           else private.local_at(d0 + 1, '11:00') end;
+
+    -- it comes in, and Anjali gives it to the executive
+    t := case when r.age = 0 then now() - make_interval(mins => 20 + r.n * 25) else private.local_at(d0 - r.age, '10:00') + make_interval(mins => r.n * 7) end;
+    l := private.lead_create(anjali, t, r.name, '98370100' || lpad(r.n::text, 2, '0'), r.area, r.source,
+           jsonb_build_object('monthly_bill', r.bill, 'discom', r.discom, 'own_house', r.goal <> 'not_a_fit',
+             'form_answers', jsonb_build_object('demo', true, 'house', case when r.goal = 'not_a_fit' then 'Rented' else 'Own' end, 'bill', r.bill),
+             'campaign', case when r.source = 'website' then 'Rooftop November' end, 'ad', case when r.source = 'website' then 'Reel ' || (r.n % 3 + 1) end,
+             'utm', case when r.source = 'website' then jsonb_build_object('utm_source', 'facebook', 'utm_campaign', 'rooftop_nov') else '{}'::jsonb end,
+             'referrer_name', case when r.source = 'referral' then 'Vikram Malhotra (customer)' end,
+             'second_contact_name', case when r.n in (5, 15, 21, 26) then 'Son, ' || split_part(r.name, ' ', 1) end,
+             'second_contact_phone', case when r.n in (5, 15, 21, 26) then '98370200' || lpad(r.n::text, 2, '0') end),
+           v_owner);
+    continue when v_rank = 1 and r.n <> 4;
+    if r.n = 4 then   -- a new lead tried once with no answer, the retry already late
+      perform private.lead_log_call(v_owner, t + interval '10 minutes', l.id, 'no_answer', 'WhatsApp intro sent', array['not_answering'],
+                t + interval '70 minutes', (select id from public.tasks where lead_id = l.id and kind = 'first_call'));
+      continue;
+    end if;
+
+    -- a visit already on the board when the executive first calls (from survey booked on)
+    if v_rank >= 3 then
+      k := case r.n % 3 when 0 then 'afternoon' when 1 then 'morning' else 'evening' end;
+      b := private.survey_book(anjali, t + interval '15 minutes', l.id,
+             case when v_rank = 3 then d0 + (r.n - 9) else (d0 - r.age) + 2 end, k,
+             case when r.n % 2 = 0 then private.slot_start(k) + interval '90 minutes' end,
+             case when r.n = 11 then null else v_owner end);   -- Satish Kushwaha: booked, executive not picked yet
+    end if;
+    perform private.lead_log_call(v_owner, t + interval '25 minutes', l.id, 'talked', 'Spoke about the bill and the roof',
+              case when r.n = 7 then array['asked_quote_or_visit'] else '{}'::text[] end,
+              case when v_rank >= 3 then null when r.goal = 'contacted' and r.n <> 6 then v_next else t + interval '1 day' end,
+              (select id from public.tasks where lead_id = l.id and kind = 'first_call'));
+    perform private.lead_qualify(v_owner, t + interval '30 minutes', l.id, jsonb_build_object(
+              'own_house', r.goal <> 'not_a_fit', 'monthly_units', round(r.bill / 7.5), 'sanctioned_kw', greatest(1, r.kw - case when r.n = 23 then 1 else 0 end),
+              'phase', case when r.kw > 5 then 'three' else 'single' end, 'roof_type', 'rcc', 'shadow_free_sqft', r.kw * 110 + 40,
+              'pay_way', r.pay, 'loan_bank', case when r.pay = 'bank_loan' then 'SBI' end, 'names_match', true,
+              'decider', case r.n % 3 when 0 then 'Husband and wife' when 1 then 'Himself' else 'His son' end,
+              'decides_by', d0 + case when r.n % 4 = 0 then 70 else 12 + r.n end),
+            case when r.goal = 'not_a_fit' then 'not_a_fit' when r.n = 14 then 'fit_with_fixes' else 'fit' end,
+            case when r.goal = 'not_a_fit' then 'Rented house' end);
+    if r.n = 6 then   -- talked once, then stopped answering: Aryan asks Anjali to help (at the end)
+      perform private.lead_log_call(v_owner, t + interval '1 day', l.id, 'no_answer', 'Second try, no answer', array['not_answering'], v_next,
+                (select id from public.tasks where lead_id = l.id and kind = 'follow_up' and status = 'open' limit 1));
+    end if;
+    continue when r.goal in ('not_a_fit', 'contacted', 'survey_booked');
+
+    if r.goal = 'lost' then
+      perform private.lead_mark_lost(v_owner, t + interval '2 days', l.id, 'Price', 'Went with a cheaper local vendor', 'Local vendor in Tajganj', 148000);
+      perform private.lead_log_call(v_owner, t + interval '2 days 1 minute', l.id, 'talked', 'Found a cheaper offer', array['price', 'comparing']);
+      continue;
+    elsif r.goal = 'later' then
+      perform private.lead_mark_later(v_owner, t + interval '2 days', l.id, d0 + 25, 'After Diwali, the family will decide');
+      perform private.lead_log_call(v_owner, t + interval '2 days 1 minute', l.id, 'talked', 'Call after Diwali');
+      continue;
+    end if;
+
+    -- the visit and the survey (survey done and on)
+    perform private.visit_log(v_owner, b.visit_at + interval '10 minutes', b.id, 'met', 'Owner at home, roof open');
+    perform private.survey_record(v_owner, b.visit_at + interval '50 minutes', b.id, jsonb_build_object(
+              'plot_sqft', 900 + r.n * 25, 'roof_length_ft', 30, 'roof_width_ft', 20 + r.n % 6, 'shadow_free_sqft', r.kw * 110,
+              'floors', 1 + r.n % 3, 'building_height_ft', 12 + (r.n % 3) * 10, 'parapet_height_ft', 3,
+              'roof_objects', '[{"object": "Water tank", "spot": "North-east corner"}, {"object": "Stair room", "spot": "South side"}]'::jsonb,
+              'sketch_path', 'demo/' || r.n || '/sketch.jpg', 'bill_photo_path', 'demo/' || r.n || '/bill.jpg',
+              'consumer_no', '21' || lpad((40000000 + r.n * 7311)::text, 8, '0'), 'name_on_bill', r.name, 'sanctioned_kw', r.kw,
+              'phase', case when r.kw > 5 then 'three' else 'single' end, 'category', 'Domestic', 'inverter_spot', 'Stair room wall',
+              'cable_route_m', 12 + r.n % 10, 'earthing_spot', 'Front lawn', 'meter_distance_m', 8 + r.n % 7, 'main_board', 'Good',
+              'stairs', 'Inside stairs', 'lifting_path', 'Rope from the front',
+              'eligibility', jsonb_build_object('names_match', r.n <> 26, 'own_name', true, 'no_dues', true, 'load_ok', r.n <> 23,
+                             'phase_ok', true, 'domestic', true, 'no_earlier_subsidy', true, 'aadhaar_seeded', true),
+              'photos', jsonb_build_object('house_front', jsonb_build_array('demo/' || r.n || '/front.jpg'),
+                        'roof_corners', jsonb_build_array('demo/' || r.n || '/roof1.jpg', 'demo/' || r.n || '/roof2.jpg')),
+              'recommended_kw', r.kw, 'panel_count', ceil(r.kw * 1000 / 540), 'structure', 'GI, 6x8 ft',
+              'result', case when r.n = 14 then 'feasible_with_fixes' else 'feasible' end,
+              'keen', case when r.n % 3 = 0 then 'warm' else 'hot' end, 'said', jsonb_build_array('wants_quote'),
+              'notes', 'Measured with the owner; shadow-free on the south side'),
+            case when r.n = 12 then 'office' else 'me' end, null);
+    if r.n in (12, 13, 15) then   -- technical site checks by the installation team
+      v_check := (private.site_check_ask(v_owner, b.visit_at + interval '1 hour', l.id,
+                   case r.n when 12 then private.local_at(d0 + 1, '11:00') when 13 then private.local_at(d0 - 1, '11:00')
+                        else b.visit_at + interval '1 day' end,
+                   array['structure_height'], 'Customer wants an elevated structure with a walkway')).id;
+      if r.n = 13 then
+        perform private.site_check_move(saurav, private.local_at(d0 - 1, '09:00'), v_check, private.local_at(d0, '16:00'),
+                  'At a site in Fatehabad till noon');
+      elsif r.n = 15 then
+        perform private.site_check_record(saurav, b.visit_at + interval '1 day 1 hour', v_check, 'feasible_with_changes',
+                  'Elevated structure 8x10 with extra bracing', 'Roof slab is strong; parapet 3 ft');
+      end if;
+    end if;
+    continue when v_rank = 4;
+
+    -- the requirement and the quote (quote sent and won)
+    v_line := (private.requirement_save(v_owner, b.visit_at + interval '2 days', l.id, null, jsonb_build_object(
+                'system_type', 'on_grid', 'system_kw', r.kw, 'subsidy', 'central_and_state',
+                'panel_brand', (array['Waaree', 'Adani', 'Rayzon'])[r.n % 3 + 1], 'panel_watt', '540', 'panel_cell', 'topcon',
+                'panel_module', 'glass_glass_bifacial', 'panel_dcr', true, 'panel_count', ceil(r.kw * 1000 / 540), 'panel_in_list', true,
+                'inverter_brand', (array['Growatt', 'Sungrow'])[r.n % 2 + 1], 'inverter_model', r.kw || ' kW string', 'inverter_kw', r.kw,
+                'inverter_type', 'on_grid_string', 'inverter_in_list', true, 'structure_material', 'gi',
+                'structure_mounting', case when r.n = 15 then 'elevated' else 'standard' end,
+                'structure_height', case when r.n = 15 then '8x10' else '6x8' end, 'token_mode', 'upi', 'roof_design_wanted', false,
+                'site_check_id', case when r.n = 15 then v_check end), 'visit')).id;
+    v_price := case when r.pay = 'bank_loan' then case r.kw when 3 then 190000 when 5 then 300000 else 345000 end
+                    else round(r.kw * 57000, -3) end;
+    v_bank  := case when r.pay = 'bank_loan' then case r.kw when 3 then 179000 when 5 then 270000 else 300000 end end;
+    q := private.quote_add(v_owner, b.visit_at + interval '2 days 4 hours', l.id, v_line, jsonb_build_object(
+           'quote_no', 'Q-2026-' || (200 + r.n), 'system_kw', ceil(r.kw * 1000 / 540) * 0.54,
+           'kit', ceil(r.kw * 1000 / 540) || ' x 540 W TopCon, ' || r.kw || ' kW inverter, GI structure', 'price', v_price,
+           'discount', case when r.n % 4 = 0 then 2000 else 0 end, 'net_cost', v_price - 78000,
+           'link_url', 'https://quotes.stgreenenergy.in/demo/' || r.n));
+    if v_rank = 5 then   -- the follow-up after the quote, and the next step
+      v_task := (select id from public.tasks where lead_id = l.id and kind = 'follow_up' and status = 'open' order by due_at limit 1);
+      perform private.lead_log_call(v_owner, b.visit_at + interval '3 days 30 minutes', l.id, 'talked',
+                case r.n when 16 then 'Wants to see a running system nearby' else 'Thinking it over with the family' end,
+                case r.n when 16 then array['replied_whatsapp'] when 17 then array['price'] else '{}'::text[] end, v_next, v_task);
+      if r.n = 15 then
+        perform private.lead_add_note(v_owner, b.visit_at + interval '3 days 40 minutes', l.id, 'Sent the EMI sheet on WhatsApp', array['replied_whatsapp']);
+      end if;
+      continue;
+    end if;
+
+    -- won: the token, and the job runs through its stages up to where this one is now
+    v_goal  := split_part(r.goal, ':', 2);
+    v_won   := b.visit_at + interval '3 days 2 hours';
+    v_token := case r.n when 22 then null when 23 then 10000 when 26 then 2000 when 30 then 10000 else 5000 end;
+    j := private.lead_mark_won(v_owner, v_won, l.id, v_price, r.pay, v_token, case when v_token is not null then 'upi' end,
+           case when v_token is not null then 'demo/' || r.n || '/token.jpg' end, v_bank, q.id);
+    if v_token is not null then
+      perform private.collection_verify(ceo, v_won + interval '20 hours', (select id from public.collections where job_id = j.id));
+    end if;
+    v_gap := ((now() - interval '4 hours') - v_won) / greatest(1, private.stage_pos('job', v_goal) - 1 + case when v_goal = 'booking' then 1 else 0 end);
+    tc := v_won;
+
+    if r.n = 21 then   -- at Booking: three documents in, the booking payment set for this evening
+      foreach k in array docs[1:3] loop
+        perform private.document_mark(v_owner, tc + interval '1 hour', j.id, k, 'received', 'demo/' || j.job_no || '/' || k || '.pdf');
+      end loop;
+      perform private.payment_schedule(v_owner, now() - interval '2 hours', (select id from public.payment_steps where job_id = j.id and kind = 'booking'),
+                greatest(private.local_at(d0, '17:30'), now() + interval '1 hour'));
+    end if;
+
+    while j.stage <> v_goal loop
+      if j.stage = 'booking' then
+        foreach k in array docs loop
+          perform private.document_mark(v_owner, tc + v_gap * 0.1, j.id, k, 'received', 'demo/' || j.job_no || '/' || k || '.pdf');
+          perform private.document_mark(akansha, tc + v_gap * 0.3, j.id, k, 'verified');
+        end loop;
+        if r.pay = 'own_funds' then   -- the rest of the 35% at booking: cash, or a cheque still at the office
+          if r.n = 23 then
+            c := private.payment_collect(v_owner, tc + v_gap * 0.2, (select id from public.payment_steps where job_id = j.id and kind = 'booking'),
+                   (select amount_due from public.payment_steps where job_id = j.id and kind = 'booking'), 'cheque',
+                   jsonb_build_object('cheque_no', '00' || (4500 + r.n), 'cheque_bank', 'SBI Sikandra', 'cheque_date', private.local_day(tc + v_gap * 0.2),
+                                      'cheque_photo_path', 'demo/' || r.n || '/cheque.jpg'));
+            perform private.cheque_move(akansha, tc + v_gap * 0.4, c.id, 'at_office');
+          else
+            c := private.payment_collect(v_owner, tc + v_gap * 0.2, (select id from public.payment_steps where job_id = j.id and kind = 'booking'),
+                   (select amount_due from public.payment_steps where job_id = j.id and kind = 'booking'), 'cash',
+                   jsonb_build_object('receipt_path', 'demo/' || r.n || '/receipt.jpg'));
+            perform private.collection_verify(ceo, tc + v_gap * 0.4, c.id);
+          end if;
+        else
+          perform private.loan_save(v_owner, tc + v_gap * 0.2, j.id, '{"bank": "SBI", "pre_check": {"cibil": 735, "running_loans": "none"}}', true);
+        end if;
+      elsif j.stage = 'payment' then
+        if r.pay = 'own_funds' then   -- 50% before dispatch: a cheque hand to hand, or a bank transfer
+          if r.n = 28 then
+            c := private.payment_collect(v_owner, tc + v_gap * 0.1, (select id from public.payment_steps where job_id = j.id and kind = 'before_dispatch'),
+                   (select amount_due from public.payment_steps where job_id = j.id and kind = 'before_dispatch'), 'bank_transfer',
+                   jsonb_build_object('reference', 'NEFT' || (880000 + r.n)));
+            perform private.collection_verify(ceo, tc + v_gap * 0.3, c.id);
+          else
+            c := private.payment_collect(v_owner, tc + v_gap * 0.1, (select id from public.payment_steps where job_id = j.id and kind = 'before_dispatch'),
+                   (select amount_due from public.payment_steps where job_id = j.id and kind = 'before_dispatch'), 'cheque',
+                   jsonb_build_object('cheque_no', '00' || (5100 + r.n), 'cheque_bank', 'PNB Agra', 'cheque_date', private.local_day(tc + v_gap * 0.1),
+                                      'cheque_photo_path', 'demo/' || r.n || '/cheque2.jpg'));
+            perform private.cheque_move(akansha, tc + v_gap * 0.15, c.id, 'at_office');
+            perform private.cheque_move(akansha, tc + v_gap * 0.2, c.id, 'deposited',
+                      jsonb_build_object('deposit_bank', 'HDFC Sanjay Place', 'deposit_on', private.local_day(tc + v_gap * 0.2), 'deposit_slip_path', 'demo/' || r.n || '/slip.jpg'));
+            perform private.cheque_move(ceo, tc + v_gap * 0.35, c.id, 'cleared');
+          end if;
+        else   -- the loan track to the bank's sanction and check
+          perform private.loan_save(v_owner, tc + v_gap * 0.1, j.id, jsonb_build_object('e_token', 'JS' || (700100 + r.n)), true);
+          perform private.loan_save(v_owner, tc + v_gap * 0.2, j.id, jsonb_build_object('branch', 'SBI ' || r.area, 'officer_name', 'Mr. Bhardwaj',
+                    'officer_phone', '98370300' || lpad(r.n::text, 2, '0')), true);
+          perform private.loan_save(v_owner, tc + v_gap * 0.3, j.id, jsonb_build_object('sanction_amount', v_bank, 'loan_account_no', '4123' || (900000 + r.n),
+                    'sanctioned_on', private.local_day(tc + v_gap * 0.3), 'bank_checked_on', private.local_day(tc + v_gap * 0.3)), true);
+          if (select amount_due from public.payment_steps where job_id = j.id and kind = 'balance') > 0 then
+            c := private.payment_collect(v_owner, tc + v_gap * 0.35, (select id from public.payment_steps where job_id = j.id and kind = 'balance'),
+                   (select amount_due from public.payment_steps where job_id = j.id and kind = 'balance'), 'upi', jsonb_build_object('reference', 'UPI' || (551000 + r.n)));
+            perform private.collection_verify(ceo, tc + v_gap * 0.4, c.id);
+          end if;
+        end if;
+      elsif j.stage = 'discom_approval' then   -- the fix tasks from booking day are done by now
+        for s in select id from public.tasks where job_id = j.id and kind = 'fix' and status = 'open' loop
+          perform private.task_done((select owner_id from public.tasks where id = s.id), tc + v_gap * 0.4, s.id, 'Done at the DISCOM office');
+        end loop;
+      elsif j.stage = 'solar_on' then   -- the last 15%, in cash
+        c := private.payment_collect(v_owner, tc + v_gap * 0.2, (select id from public.payment_steps where job_id = j.id and kind = 'after_installation'),
+               (select amount_due from public.payment_steps where job_id = j.id and kind = 'after_installation'), 'cash',
+               jsonb_build_object('receipt_path', 'demo/' || r.n || '/receipt3.jpg'));
+        perform private.collection_verify(ceo, tc + v_gap * 0.3, c.id);
+      end if;
+      for s in select st.id, st.recipe_key, st.owner_id, st.position from public.job_steps st
+                where st.job_id = j.id and st.stage = j.stage and st.status = 'todo' and not st.optional order by st.position loop
+        perform private.job_step_done(coalesce(s.owner_id, mgr), tc + v_gap * (0.5 + s.position * 0.06), s.id,
+                  case s.recipe_key when 'portal_register' then 'PMSG/UP/2026/' || (104000 + r.n * 37)
+                                    when 'dcr_number' then '2026' || lpad((r.n * 104729)::text, 12, '0')
+                                    when 'install' then j.system_kw::text when 'net_meter' then 'NM-' || (66000 + r.n) end,
+                  null, case when s.recipe_key in ('net_meter', 'handover') then 'demo/' || r.n || '/' || s.recipe_key || '.jpg' end);
+      end loop;
+      tc := tc + v_gap;
+      j := private.job_next_stage((select owner_id from public.job_steps where job_id = j.id and stage = j.stage order by position limit 1),
+             tc, j.id, null);
+    end loop;
+
+    if r.n = 28 then   -- Solar ON: the last 15% is to be collected this evening, and a complaint is open
+      perform private.payment_schedule(v_owner, now() - interval '1 hour', (select id from public.payment_steps where job_id = j.id and kind = 'after_installation'),
+                greatest(private.local_at(d0, '18:00'), now() + interval '1 hour'));
+      perform private.ticket_open(anjali, now() - interval '20 hours', j.id, 'complaint', 'Generation looks low since the weekend', 'low_generation', 'call');
+    elsif r.n = 30 then
+      perform private.ticket_open(pankaj, now() - interval '2 days', j.id, 'amc_visit', 'First AMC visit: cleaning and inverter check', null,
+                'schedule', null, private.local_at(d0 + 1, '11:00'));
+    end if;
+  end loop;
+
+  -- Ask Anjali to help: Kavita Verma has not answered Aryan for two days
+  perform private.help_ask(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
+            'No answer for two days, 4 tries', array['try_office_number']);
+end
+$demo$;
+
+-- What the demo made (the workflow prints this).
+select (select count(*) from public.leads where form_answers->>'demo' = 'true') as leads,
+       (select count(*) from public.jobs j join public.leads l on l.id = j.lead_id where l.form_answers->>'demo' = 'true') as jobs,
+       (select count(*) from public.tasks t join public.leads l on l.id = t.lead_id where l.form_answers->>'demo' = 'true' and t.status = 'open') as open_lead_tasks,
+       (select count(*) from public.service_tickets k join public.jobs j on j.id = k.job_id join public.leads l on l.id = j.lead_id
+         where l.form_answers->>'demo' = 'true') as service_tickets;
