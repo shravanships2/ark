@@ -423,7 +423,8 @@ class ChoiceField<T> extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: DropdownButtonFormField<T>(
-        value: value,
+        // a value missing from the list (a name that did not load) shows as no choice, never an error
+        value: items.containsKey(value) ? value : null,
         isExpanded: true,
         decoration: InputDecoration(labelText: label, fillColor: ArkaColors.bg),
         items: [for (final e in items.entries) DropdownMenuItem<T>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))],
