@@ -66,6 +66,7 @@ for (const r of await all(`select id, name from public.staff`)) {
   await db.query(`update public.staff set auth_user_id = $1 where id = $2`, [uid, r.id]);
   who[r.name] = { staff: r.id, uid };
 }
+who.Shravan = who['Shravan (CEO)'];   // the owner login; the tests call him Shravan
 const as = async (name, fn) => {
   await db.exec(`set role authenticated`);
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [who[name].uid]);
@@ -96,6 +97,14 @@ const ask = (name, kind, day, reason, at_time = null, place = null) =>
   one(`insert into public.attendance_requests (staff_id, kind, day, reason, at_time, place) values ($1,$2,$3,$4,$5,$6) returning *`,
       [who[name].staff, kind, day, reason, at_time, place]);
 const decide = (req, approve) => one(`select * from private.decide_request($1, $2, $3)`, [who.Shravan.staff, req.id, approve]);
+
+console.log('\nShravan: two logins');
+const roleKeys = async (name) => (await all(`select r.key from public.staff_roles sr join public.roles r on r.id = sr.role_id
+  join public.staff s on s.id = sr.staff_id where s.name = $1 order by r.key`, [name])).map(r => r.key).join(',');
+ok('Shravan (CEO) holds the owner role only', await roleKeys('Shravan (CEO)') === 'owner');
+ok('Shravan (Manager) holds the manager role only', await roleKeys('Shravan (Manager)') === 'manager');
+ok('neither is tracked', (await one(`select count(*)::int as n from public.staff where name like 'Shravan%' and not tracked`)).n === 2);
+ok('the manager login cannot approve attendance', !(await as('Shravan (Manager)', () => one(`select public.has_right('attendance.approve') as v`))).v);
 
 console.log('\nrules: the late block and grace');
 ok('09:04 is on time', (await checkIn('Aryan', IST('2026-10-30', '09:04'))).late_counted_minutes === 0);
@@ -176,7 +185,7 @@ ok('month report: present, late, excused, absent', rep && rep.present_days === 3
 const repSelf = await as('Aryan', () => all(`select name from public.attendance_month_report('2026-11-01', '2026-11-05')`));
 ok('an executive sees only his own month', repSelf.length === 1 && repSelf[0].name === 'Aryan', JSON.stringify(repSelf));
 const repAll = await as('Shravan', () => all(`select name from public.attendance_month_report('2026-11-01', '2026-11-05')`));
-ok('the owner sees everyone tracked, not himself', repAll.length === 6 && !repAll.some(r => r.name === 'Shravan'), JSON.stringify(repAll));
+ok('the owner sees everyone tracked, not himself', repAll.length === 6 && !repAll.some(r => r.name.startsWith('Shravan')), JSON.stringify(repAll));
 // streak: Akansha on time 21 to 29 Oct (Sunday 25 off), late on 20 Oct
 await checkIn('Akansha', IST('2026-10-20', '10:30'));
 for (const d of ['21', '22', '23', '24', '26', '27', '28', '29']) await checkIn('Akansha', IST(`2026-10-${d}`, '09:58'));
