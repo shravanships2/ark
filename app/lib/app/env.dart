@@ -14,6 +14,9 @@ class Env {
   static String get supabaseKey => _rawKey.trim();
   static const _rawKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// The GitHub build number, shown in More so you can tell which build is installed.
+  static const build = String.fromEnvironment('ARKA_BUILD');
+
   /// Builds made before the database exists still open, and say so.
   static bool get isConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 

@@ -1,10 +1,12 @@
 // staff-admin: makes and looks after staff logins, for the People screen.
 // Only someone whose role has the people.manage right can use it (Shravan, as owner).
 //
-// The app calls it with supabase.functions.invoke('staff-admin', body: {action, staff_id, password}).
+// The app calls it with supabase.functions.invoke('staff-admin', body: {action, staff_id, password?}).
 //   create_login   makes the login for a staff member who has a phone number and no login yet
 //   set_password   sets a new password, and moves the login to the person's current phone number
 //                  (a forgotten password, or a new phone)
+// Both make the password themselves when none is sent, and return it once so Shravan can pass it on.
+// It is temporary: the person chooses their own at the next login (user_metadata.temp_password).
 //   turn_off       stops the login and marks the person inactive (someone who left)
 //   turn_on        lets the login in again
 //
@@ -33,6 +35,12 @@ const FOREVER = '876000h'; // about 100 years: how Supabase Auth writes a block 
 
 type Action = 'create_login' | 'set_password' | 'turn_off' | 'turn_on';
 const ACTIONS: readonly string[] = ['create_login', 'set_password', 'turn_off', 'turn_on'];
+
+// Easy to read out on a call: "arka" and six digits. It only lasts until the person logs in.
+function makePassword(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000;
+  return `arka${100000 + n}`;
+}
 
 function reply(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -67,10 +75,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return reply(400, { error: 'bad_request' });
   }
   const action = input.action as Action;
-  const password = typeof input.password === 'string' ? input.password : '';
-  if ((action === 'create_login' || action === 'set_password') && password.length < MIN_PASSWORD) {
-    return reply(400, { error: 'password_too_short', min: MIN_PASSWORD });
-  }
+  const sent = typeof input.password === 'string' ? input.password : '';
+  if (sent && sent.length < MIN_PASSWORD) return reply(400, { error: 'password_too_short', min: MIN_PASSWORD });
+  const password = sent || makePassword();
 
   // 3. Do it with the service key, which only this function holds.
   const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -91,6 +98,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ref_id: staff.id,
       detail: { name: staff.name },
     });
+  // a forgotten-password request is answered once a new password exists
+  const closeRequests = () =>
+    admin
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('kind', 'password_reset')
+      .eq('ref_id', staff.id)
+      .is('read_at', null);
 
   if (action === 'create_login') {
     if (staff.auth_user_id) return reply(409, { error: 'login_exists' });
@@ -99,13 +114,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       email: `${staff.phone}@${LOGIN_DOMAIN}`,
       password,
       email_confirm: true,
-      user_metadata: { name: staff.name },
+      user_metadata: { name: staff.name, temp_password: true },
     });
     if (error || !data.user) return reply(400, { error: 'login_not_made', detail: error?.message });
     // The database links a new login to its staff row by the phone number; this makes sure of it.
     await admin.from('staff').update({ auth_user_id: data.user.id }).eq('id', staff.id).is('auth_user_id', null);
+    await closeRequests();
     await log('created');
-    return reply(200, { ok: true });
+    return reply(200, { ok: true, password });
   }
 
   if (!staff.auth_user_id) return reply(400, { error: 'no_login_yet' });
@@ -114,7 +130,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const attributes =
     action === 'set_password'
-      ? { password, email: `${staff.phone}@${LOGIN_DOMAIN}`, email_confirm: true }
+      ? { password, email: `${staff.phone}@${LOGIN_DOMAIN}`, email_confirm: true, user_metadata: { temp_password: true } }
       : action === 'turn_off'
         ? { ban_duration: FOREVER }
         : { ban_duration: 'none' };
@@ -123,6 +139,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (action !== 'set_password') {
     await admin.from('staff').update({ active: action === 'turn_on' }).eq('id', staff.id);
   }
+  if (action === 'set_password') await closeRequests();
   await log(action === 'set_password' ? 'password_set' : action === 'turn_off' ? 'turned_off' : 'turned_on');
-  return reply(200, { ok: true });
+  return reply(200, action === 'set_password' ? { ok: true, password } : { ok: true });
 });

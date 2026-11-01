@@ -278,13 +278,24 @@ ok('once confirmed by the owner, it joins', (await one(`select auth_user_id from
 ok('a phone must be a 10-digit mobile number', /staff_phone_is_mobile/.test(await fails(`update public.staff set phone = '12345' where id = $1`, [late.id])));
 ok('the link functions are not callable by staff', /permission denied/.test(await as('Shravan', () => fails(`select private.staff_login_email('9876500001')`))));
 
+console.log('\nforgot password');
+await db.query(`update public.staff set phone = '9123456789' where name = 'Gaurav'`);
+const askAsAnon = async (phone) => { await db.exec('set role anon'); try { return await fails(`select public.ask_password_reset($1)`, [phone]); } finally { await db.exec('reset role'); } };
+ok('a signed-out phone can ask for a new password', null === await askAsAnon('9123456789'));
+const resets = async () => (await one(`select count(*)::int as n from public.notifications where kind = 'password_reset' and ref_id = $1`, [who.Gaurav.staff])).n;
+ok('the request reaches Shravan (CEO)', (await all(`select title from public.notifications where kind = 'password_reset' and to_staff = $1`, [who.Shravan.staff])).some(n => n.title === 'Gaurav forgot the password'));
+ok('the manager login is not asked (no people.manage)', (await one(`select count(*)::int as n from public.notifications n join public.staff s on s.id = n.to_staff where n.kind = 'password_reset' and s.name = 'Shravan (Manager)'`)).n === 0);
+await askAsAnon('+91 91234 56789');
+ok('asking again within 15 minutes adds nothing', await resets() === 1);
+ok('an unknown number gets the same quiet answer', null === await askAsAnon('9999999999'));
+
 console.log('\nguards for later migrations');
 const noRls = await all(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`);
 ok('every table has row security on', noRls.length === 0, JSON.stringify(noRls));
 const anonFns = await all(`select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
-ok('signed-out visitors can run no function', anonFns.length === 0, JSON.stringify(anonFns));
+ok('signed-out visitors can run only the forgot-password request', anonFns.every(f => f.f === 'public.ask_password_reset') && anonFns.length === 1, JSON.stringify(anonFns));
 const PURE = ['att_settings', 'att_tz', 'att_today', 'att_actual_late', 'att_counted_late', 'att_early', 'is_working_day', 'distance_m', 'day_list', 'fmt_minutes'];
 const openPrivate = (await all(`select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')`)).map(r => r.f);

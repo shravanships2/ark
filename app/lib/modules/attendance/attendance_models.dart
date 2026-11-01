@@ -48,3 +48,11 @@ class AttendanceDay {
   bool get checkedIn => checkInAt != null;
   bool get waitingForApproval => away && awayStatus == 'pending';
 }
+
+/// One person's line on Team today.
+class TeamDay {
+  const TeamDay({required this.name, required this.day});
+
+  final String name;
+  final AttendanceDay? day;
+}

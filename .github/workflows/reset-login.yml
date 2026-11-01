@@ -1,0 +1,64 @@
+# Spare key: makes a login, or gives it a new temporary password, from GitHub. For when nobody who
+# manages people can log in (Shravan (CEO) forgot his own password), or for the very first login.
+# Run it from Actions, "Make or reset a login", Run workflow. The temporary password shows at the end of
+# the run; the person chooses their own at the next login. Delete the run afterwards (its ... menu).
+name: Make or reset a login
+on:
+  workflow_dispatch:
+    inputs:
+      phone:
+        description: 'The 10-digit phone number of the login'
+        required: true
+      name:
+        description: 'Optional: the name as it is in People, to give that person this phone number first'
+        required: false
+
+jobs:
+  login:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PHONE: ${{ inputs.phone }}
+      NAME: ${{ inputs.name }}
+    steps:
+      - name: Make or reset the login
+        run: |
+          set -euo pipefail
+          phone=$(echo "$PHONE" | tr -cd '0-9'); [ ${#phone} = 12 ] && phone=${phone#91}
+          [[ "$phone" =~ ^[6-9][0-9]{9}$ ]] || { echo "Not a 10-digit mobile number: $PHONE"; exit 1; }
+          api="https://api.supabase.com/v1/projects/$REF"
+          base="https://$REF.supabase.co"
+          sql() {
+            jq -n --arg q "$1" '{query: $q}' |
+              curl -sS --fail-with-body -X POST "$api/database/query" \
+                -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
+          }
+          key=$(curl -sS --fail-with-body "$api/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" |
+            jq -r '(map(select(.name == "service_role")) + map(select(.type == "secret"))) | .[0].api_key // empty')
+          [ -n "$key" ] || { echo "No server key found"; exit 1; }
+          echo "::add-mask::$key"
+          if [[ "$key" == sb_* ]]; then auth=(-H "apikey: $key"); else auth=(-H "apikey: $key" -H "Authorization: Bearer $key"); fi
+
+          if [ -n "$NAME" ]; then
+            name_sql=$(printf '%s' "$NAME" | sed "s/'/''/g")
+            found=$(sql "update public.staff set phone = '$phone' where name = '$name_sql' returning name;" | jq 'length')
+            [ "$found" = 1 ] || { echo "Nobody called \"$NAME\" in People"; exit 1; }
+          fi
+
+          pass="arka$(shuf -i 100000-999999 -n 1)"
+          email="$phone@staff.stgreenenergy.in"
+          id=$(curl -sS --fail-with-body "$base/auth/v1/admin/users?per_page=1000" "${auth[@]}" |
+            jq -r --arg e "$email" '.users[]? | select(.email == $e) | .id' | head -1)
+          body=$(jq -n --arg e "$email" --arg p "$pass" '{email: $e, password: $p, email_confirm: true, user_metadata: {temp_password: true}}')
+          if [ -n "$id" ]; then
+            curl -sS --fail-with-body -o /dev/null -X PUT "$base/auth/v1/admin/users/$id" "${auth[@]}" -H "Content-Type: application/json" -d "$body"
+            echo "New temporary password set for $phone."
+          else
+            curl -sS --fail-with-body -o /dev/null -X POST "$base/auth/v1/admin/users" "${auth[@]}" -H "Content-Type: application/json" -d "$body"
+            echo "Login made for $phone."
+          fi
+          sql "select name, auth_user_id is not null as linked from public.staff where phone = '$phone';" |
+            jq -r '.[] | "Staff record: \(.name), linked=\(.linked)"'
+          echo "TEMPORARY PASSWORD: $pass"

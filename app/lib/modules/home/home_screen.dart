@@ -9,8 +9,11 @@ import '../../core/widgets/grouped.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_rules.dart';
+import '../people/people_actions.dart';
+import '../people/people_repository.dart';
 
-/// Home: who you are, today's check-in, the on-time streak, and what comes next.
+/// Home: who you are, today's check-in, the on-time streak, what needs you, the team today, and what
+/// comes next.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -19,11 +22,12 @@ class HomeScreen extends ConsumerWidget {
     final me = ref.watch(meProvider).valueOrNull;
     final streak = ref.watch(streakProvider).valueOrNull ?? 0;
     final tracked = me?.tracked ?? true;
+    final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            ref.invalidate(meProvider); // today and the streak follow it
+            ref.invalidate(meProvider); // today, the streak, the requests and the team follow it
             ref.invalidate(rulesProvider);
             try {
               await ref.read(todayProvider.future);
@@ -45,6 +49,8 @@ class HomeScreen extends ConsumerWidget {
             if (tracked) const _TodayCard(),
             if (tracked && streak > 0)
               Note(icon: Icons.verified_outlined, text: 'On time $streak ${streak == 1 ? 'day' : 'days in a row'}. Thank you.'),
+            if (rights.contains('people.manage')) const _PasswordRequests(),
+            if (rights.contains('attendance.view_all')) const _TeamToday(),
             const SectionLabel('Coming in the next sprints'),
             const Group(children: [
               Cell(icon: Icons.checklist_rounded, title: 'My Day', subtitle: 'Every call, visit, quote and collection in time order'),
@@ -149,5 +155,74 @@ class _TodayCardState extends ConsumerState<_TodayCard> {
             ]);
           },
         );
+  }
+}
+
+/// Forgotten-password requests, for Shravan (CEO): one tap sets a new password to pass on.
+class _PasswordRequests extends ConsumerWidget {
+  const _PasswordRequests();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requests = ref.watch(passwordRequestsProvider).valueOrNull ?? const <PasswordRequest>[];
+    if (requests.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionLabel('Needs you'),
+      Group(children: [
+        for (final r in requests)
+          Cell(
+            icon: Icons.lock_reset,
+            tile: ArkaColors.goldSoft,
+            iconColor: ArkaColors.goldInk,
+            title: '${r.name} forgot the password',
+            subtitle: 'Set a new one and tell them',
+            trailing: const Icon(Icons.chevron_right, color: Color(0xFFC7C7CC)),
+            onTap: () => newPasswordFor(context, ref, staffId: r.staffId, name: r.name),
+          ),
+      ]),
+    ]);
+  }
+}
+
+/// Who checked in today, when and where, for those who see everyone's attendance.
+class _TeamToday extends ConsumerWidget {
+  const _TeamToday();
+
+  static String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionLabel('Team today'),
+      ref.watch(teamTodayProvider).when(
+            loading: () => const Group(children: [Cell(icon: Icons.groups_outlined, title: 'Looking at the team')]),
+            error: (e, _) => Group(children: [
+              Cell(icon: Icons.wifi_off_rounded, title: 'The team could not load', subtitle: AttendanceRepository.explain(e)),
+            ]),
+            data: (rows) => Group(children: [for (final t in rows) _line(t)]),
+          ),
+    ]);
+  }
+
+  Widget _line(TeamDay t) {
+    final d = t.day;
+    if (d == null || !d.checkedIn) {
+      return Cell(icon: Icons.schedule, tile: ArkaColors.waitBg, iconColor: ArkaColors.wait, title: t.name, subtitle: 'Not checked in yet');
+    }
+    final isLate = d.lateCountedMinutes > 0 && !d.excused;
+    final parts = <String>['In ${_clock(d.checkInAt!)}'];
+    if (d.place != null) parts.add(d.place!);
+    if (d.checkOutAt != null) parts.add('out ${_clock(d.checkOutAt!)}${d.autoCheckOut ? ' (closed by Arka)' : ''}');
+    if (d.waitingForApproval) {
+      parts.add('away, waiting for approval');
+    } else if (isLate) {
+      parts.add('counts late');
+    }
+    final (Color tile, Color fg, IconData icon) = d.waitingForApproval
+        ? (ArkaColors.goldSoft, ArkaColors.goldInk, Icons.place_outlined)
+        : isLate
+            ? (ArkaColors.lateBg, ArkaColors.late, Icons.timer_outlined)
+            : (ArkaColors.okBg, ArkaColors.ok, Icons.check_circle_outline);
+    return Cell(icon: icon, tile: tile, iconColor: fg, title: t.name, subtitle: parts.join(', '));
   }
 }

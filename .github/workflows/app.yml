@@ -58,6 +58,7 @@ jobs:
           flutter build apk --release --build-number=${{ github.run_number }} ${VERSION_FLAG/=v/=}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=ARKA_BUILD=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: arka-android
@@ -80,6 +81,7 @@ jobs:
           flutter build windows --release --build-number=${{ github.run_number }} ${VERSION_FLAG/=v/=}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=ARKA_BUILD=${{ github.run_number }}
       # the Visual C++ runtime files go next to arka.exe, so it runs on PCs that do not have them
       - run: cp /c/Windows/System32/{msvcp140.dll,vcruntime140.dll,vcruntime140_1.dll} build/windows/x64/runner/Release/
       - uses: actions/upload-artifact@v4

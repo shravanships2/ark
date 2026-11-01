@@ -69,6 +69,14 @@ class AttendanceRepository {
     return AttendanceDay.fromMap(Map<String, dynamic>.from(row as Map));
   }
 
+  /// Everyone tracked, with today's row if they checked in (needs attendance.view_all).
+  Future<List<TeamDay>> teamToday() async {
+    final staff = await _db.from('staff').select('id, name').eq('tracked', true).eq('active', true).order('name');
+    final days = await _db.from('attendance_days').select().eq('day', _day.format(DateTime.now()));
+    final byStaff = {for (final d in days) d['staff_id'] as String: AttendanceDay.fromMap(d)};
+    return [for (final s in staff) TeamDay(name: s['name'] as String, day: byStaff[s['id'] as String])];
+  }
+
   /// Coming late, leaving early or checking in away; Shravan approves it in the app.
   Future<void> ask({required String staffId, required String kind, required DateTime day, required String reason, String? atTime, String? place}) async {
     await _db.from('attendance_requests').insert({
@@ -129,4 +137,9 @@ final todayProvider = FutureProvider<AttendanceDay?>((ref) async {
 final streakProvider = FutureProvider<int>((ref) async {
   await ref.watch(meProvider.future);
   return ref.watch(attendanceRepositoryProvider).onTimeStreak();
+});
+
+final teamTodayProvider = FutureProvider<List<TeamDay>>((ref) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(attendanceRepositoryProvider).teamToday();
 });
