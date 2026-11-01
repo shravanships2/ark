@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Savera app icon</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#32893A"/>
+      <stop offset="1" stop-color="#1B5E20"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="232"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <g stroke="#F9B233" stroke-width="46" stroke-linecap="round">
+      <line x1="612" y1="166" x2="612" y2="108"/>
+      <line x1="452" y1="232" x2="414" y2="190"/>
+      <line x1="772" y1="232" x2="810" y2="190"/>
+      <line x1="388" y1="380" x2="330" y2="368"/>
+      <line x1="836" y1="380" x2="894" y2="368"/>
+    </g>
+    <circle cx="612" cy="430" r="178" fill="#F9B233"/>
+    <path d="M285 540 H785 L895 840 H175 Z" fill="#FFFFFF"/>
+    <g stroke="#2E7D32" stroke-width="20" stroke-linecap="butt">
+      <line x1="452" y1="540" x2="415" y2="840"/>
+      <line x1="618" y1="540" x2="655" y2="840"/>
+      <line x1="225" y1="690" x2="845" y2="690"/>
+    </g>
+  </g>
+</svg>

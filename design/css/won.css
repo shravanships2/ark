@@ -1,0 +1,36 @@
+/* Arka: Won this month, the new-win moment.
+   In the app it plays once when the page opens after a new win.
+   On the design canvas it loops (7 s) so it can be watched.
+   Base styles are the END state, so with reduced motion the page simply shows the new number. */
+.won{--T:7s}
+.won .ringw{position:relative;width:184px;height:184px;margin:4px auto 0}
+.won .ringw svg{position:absolute;left:0;top:0;transform:rotate(-90deg)}
+.won .ringw .trk{fill:none;stroke:#E5E5EA;stroke-width:12}
+.won .ringw .prg{fill:none;stroke:#2E7D32;stroke-width:12;stroke-linecap:round;stroke-dasharray:477.5;stroke-dashoffset:238.8;animation:wonRing var(--T) cubic-bezier(.2,.8,.2,1) infinite}
+.won .num{position:absolute;left:0;right:0;top:48px;height:68px;overflow:hidden;text-align:center}
+.won .num b{position:absolute;left:0;right:0;top:0;font-size:60px;line-height:68px;font-weight:700;letter-spacing:-0.04em;font-variant-numeric:tabular-nums;color:#1C1C1E}
+.won .num .o{opacity:0;animation:wonOld var(--T) ease-in-out infinite}
+.won .num .n{animation:wonNew var(--T) cubic-bezier(.2,.9,.3,1.2) infinite}
+.won .ringw small{position:absolute;left:0;right:0;top:116px;text-align:center;font-size:13px;line-height:16px;color:#6B6B70}
+.won .cf{position:absolute;left:50%;top:50%;width:8px;height:12px;border-radius:2px;margin:-6px 0 0 -4px;opacity:0;animation:wonConf var(--T) ease-out infinite}
+.won .pic{animation:wonPop var(--T) cubic-bezier(.2,.9,.3,1.2) infinite;transform-origin:50% 80%}
+.won .msg{animation:wonUp var(--T) ease-out infinite}
+.won .wl{display:flex;justify-content:space-between;align-items:flex-start;position:relative;padding-top:2px}
+.won .wl::before{content:"";position:absolute;left:22px;right:22px;top:24px;height:4px;border-radius:2px;background:#E5E5EA}
+.won .wl .fl{position:absolute;left:22px;top:24px;height:4px;border-radius:2px;background:#2E7D32;width:calc((100% - 44px) * .5);animation:wonFill var(--T) ease-in-out infinite}
+.won .wl .r{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;width:44px}
+.won .wl .r i{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:#FFFFFF;box-shadow:inset 0 0 0 2px #D9D9DE;color:#8E8E93;position:relative;font-style:normal}
+.won .wl .r.d i{background:#2E7D32;color:#FFFFFF;box-shadow:none}
+.won .wl .r.nx i,.won .wl .r.nw i{background:#FFF4DB;box-shadow:0 0 0 2px #F9B233;color:#7A4B00}
+.won .wl .r.nw em{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:22px;background:#2E7D32;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-style:normal;animation:wonRung var(--T) cubic-bezier(.2,.9,.3,1.3) infinite}
+.won .wl .r b{font-size:13px;line-height:16px;font-weight:700;color:#1C1C1E}
+.won .wl .r span{font-size:11px;line-height:13px;color:#6B6B70;text-align:center;width:68px}
+@keyframes wonRing{0%,7%{stroke-dashoffset:286.5}19%,91%{stroke-dashoffset:238.8}100%{stroke-dashoffset:286.5}}
+@keyframes wonOld{0%,7%{transform:translateY(0);opacity:1;filter:blur(0)}16%{transform:translateY(-42px);opacity:0;filter:blur(4px)}95%{transform:translateY(0);opacity:0;filter:blur(0)}100%{transform:translateY(0);opacity:1;filter:blur(0)}}
+@keyframes wonNew{0%,7%{transform:translateY(42px) scale(.9);opacity:0;filter:blur(4px)}14%{transform:translateY(-4px) scale(1.06);opacity:1;filter:blur(0)}18%,91%{transform:translateY(0) scale(1);opacity:1;filter:blur(0)}96%,100%{transform:translateY(0) scale(1);opacity:0;filter:blur(0)}}
+@keyframes wonConf{0%,14%{transform:translate(calc(var(--dx) * .82),calc(var(--dy) * .82)) rotate(0deg);opacity:0}16%{opacity:1}30%{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:1}42%,100%{transform:translate(var(--dx),calc(var(--dy) + 26px)) rotate(var(--r));opacity:0}}
+@keyframes wonPop{0%,17%{transform:scale(.86);opacity:0}25%{transform:scale(1.03);opacity:1}29%,91%{transform:scale(1);opacity:1}96%,100%{transform:scale(1);opacity:0}}
+@keyframes wonUp{0%,22%{transform:translateY(10px);opacity:0}31%,91%{transform:translateY(0);opacity:1}96%,100%{transform:translateY(0);opacity:0}}
+@keyframes wonFill{0%,20%{width:calc((100% - 44px) * .25)}29%,91%{width:calc((100% - 44px) * .5)}100%{width:calc((100% - 44px) * .25)}}
+@keyframes wonRung{0%,21%{transform:scale(.5);opacity:0}26%{transform:scale(1.18);opacity:1}31%,91%{transform:scale(1);opacity:1}96%,100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion: reduce){.won *,.won *::before{animation:none!important}}

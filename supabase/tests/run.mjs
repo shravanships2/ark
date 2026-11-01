@@ -633,9 +633,13 @@ const updStep = (await one(`select id from public.job_steps where job_id = $1 an
 ok('nobody else does a step that is not theirs', /not_allowed/.test(await err('Pankaj', `select public.job_step_done($1)`, [updStep])));
 await asOne('Aryan', `select * from public.job_step_done($1, null, 'Saved on his phone')`, [updStep]);
 const reg = await asOne('Aryan', `select * from public.job_next_stage($1, 'Documents verified')`, [J1.id]);
-ok('Booking done: the job moves to Registration and the document coordinator gets its steps', reg.stage === 'registration'
-  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'job_step' and status = 'open' and owner_id = $2`, [J1.id, who.Akansha.staff])).length === 4
+ok('Booking done: the job moves to Registration and the document coordinator gets her 5 steps', reg.stage === 'registration'
+  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'job_step' and status = 'open' and owner_id = $2`, [J1.id, who.Akansha.staff])).length === 5
   && (await one(`select count(*)::int as n from public.job_stage_history where job_id = $1`, [J1.id])).n === 2);
+ok('Registration runs: register, agreement made, stamped by Pankaj, uploaded, feasibility report, approved last',
+  (await all(`select recipe_key, owner_id from public.job_steps where job_id = $1 and stage = 'registration' order by position`, [J1.id]))
+    .map(r => r.recipe_key + (r.owner_id === who.Pankaj.staff ? '*' : '')).join(',')
+    === 'portal_register,agreement_made,agreement_stamped*,agreement_sent,feasibility_report,agreement_approved');
 const stepId = async (job, key) => (await one(`select id from public.job_steps where job_id = $1 and recipe_key = $2`, [job, key])).id;
 ok('registration needs the application number', /value_required/.test(await err('Akansha', `select public.job_step_done($1)`, [await stepId(J1.id, 'portal_register')])));
 await asOne('Akansha', `select * from public.job_step_done($1, 'PMSG/UP/2026/100045')`, [await stepId(J1.id, 'portal_register')]);

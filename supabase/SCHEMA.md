@@ -724,7 +724,7 @@ The loan track on loan jobs (one row per job).
 | Stage | `recipe_key` (kind, default owner) | Needs |
 | --- | --- | --- |
 | booking | `site_survey` (do, sales exec, only when the token came before any survey), `token` (do, done at Won), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
-| registration | `portal_register`, `feasibility_report`, `agreement_sent`, `agreement_approved` (do, document coordinator) | `portal_register`: `p_value` = application number (starts the portal age clock) |
+| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `p_value` = application number (starts the portal age clock) |
 | discom_approval | `discom_feasibility` (check, 15 days), `discom_fixes` (do, optional) | sets `discom_approved_on` |
 | payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional) | `cash_before_dispatch`: the before-dispatch payment `verified`; `loan_sanctioned`: the loan past its sanction step |
 | installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `install`: `p_value` = installed kW, within 10% of `system_kw` (`capacity_mismatch`); `install_approve`: done by the owner or manager role only |
