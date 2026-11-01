@@ -313,6 +313,10 @@ class JobsRepository {
     'date_required': 'Pick a later date.',
     'note_required': 'Write a note.',
     'task_not_open': 'This task is already done.',
+    // Won's codes, so a longer code is never read as a shorter one inside it (bank_amount_required).
+    'bank_amount_required': 'A loan job needs the bank amount, up to the price.',
+    'token_required': 'An own-funds job needs a token.',
+    'price_required': 'The price must be more than ₹0.',
   };
 
   static final _codes = _words.keys.toList()..sort((a, b) => b.length.compareTo(a.length));

@@ -60,8 +60,12 @@ class JobContext {
 
   /// job_step_done: the step's owner or jobs.all, on a step of the job's own stage. The three steps the
   /// database does itself have no button.
-  bool canDoStep(JobStep s) =>
-      active && s.isTodo && s.stage == job.stage && !s.doneByItself && (office || (meId != null && s.ownerId == meId));
+  bool canDoStep(JobStep s) {
+    if (!active || !s.isTodo || s.stage != job.stage || s.doneByItself) return false;
+    // The final installation approval is the manager's or the owner's, whoever owns the step.
+    if (s.recipeKey == 'install_approve' && !(myRoles.contains('owner') || myRoles.contains('manager'))) return false;
+    return office || (meId != null && s.ownerId == meId);
+  }
 
   /// job_step_skip: jobs.all.
   bool canSkipStep(JobStep s) => active && office && s.isTodo;
