@@ -1,10 +1,18 @@
 /// Build-time settings, passed by the GitHub build with --dart-define (never typed into the code).
 class Env {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const _rawUrl = String.fromEnvironment('SUPABASE_URL');
+
+  /// The project's address only (https://<ref>.supabase.co), so a pasted trailing slash or a path such
+  /// as /rest/v1 in the secret does not break the app.
+  static String get supabaseUrl {
+    final uri = Uri.tryParse(_rawUrl.trim());
+    return (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || uri.host.isEmpty) ? '' : uri.origin;
+  }
 
   /// The project's publishable key (older projects call it the anon key). It is safe inside the app:
   /// it only opens what row security allows a signed-in person to see.
-  static const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static String get supabaseKey => _rawKey.trim();
+  static const _rawKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   /// Builds made before the database exists still open, and say so.
   static bool get isConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
