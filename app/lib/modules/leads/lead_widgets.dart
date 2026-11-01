@@ -400,6 +400,125 @@ class LoadingList extends StatelessWidget {
   }
 }
 
+/// A row like the shared Cell, with any number of lines under the title (late times in red, tags).
+class LeadCell extends StatelessWidget {
+  const LeadCell({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.lines = const [],
+    this.trailing,
+    this.tile = ArkaColors.mint,
+    this.iconColor = ArkaColors.tintDark,
+    this.titleColor = ArkaColors.ink,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<Widget> lines;
+  final Widget? trailing;
+  final Color tile;
+  final Color iconColor;
+  final Color titleColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, size: 17, color: iconColor),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: 15, color: titleColor, fontWeight: titleColor == ArkaColors.ink ? FontWeight.w400 : FontWeight.w600)),
+              for (final l in lines) Padding(padding: const EdgeInsets.only(top: 3), child: l),
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ]),
+      ),
+    );
+  }
+}
+
+/// The small grey line under a title.
+class SubLine extends StatelessWidget {
+  const SubLine(this.text, {super.key, this.color = ArkaColors.ink2, this.italic = false, this.bold = false});
+
+  final String text;
+  final Color color;
+  final bool italic;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.35,
+          color: color,
+          fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+        ),
+      );
+}
+
+/// A small action on the right of a row.
+class RowAction extends StatelessWidget {
+  const RowAction(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      );
+}
+
+/// The uppercase label above a group, with an action or a note on the right.
+class LabelRow extends StatelessWidget {
+  const LabelRow(this.text, {super.key, this.action, this.onTap, this.note});
+
+  final String text;
+  final String? action;
+  final VoidCallback? onTap;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 10, 4),
+      child: Row(children: [
+        Expanded(
+          child: Text(text.toUpperCase(),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ArkaColors.ink2, letterSpacing: 0.5)),
+        ),
+        if (note != null) Padding(padding: const EdgeInsets.only(right: 10), child: Text(note!, style: const TextStyle(fontSize: 13, color: ArkaColors.ink3))),
+        if (action != null) RowAction(action!, onPressed: onTap),
+      ]),
+    );
+  }
+}
+
+const chevron = Icon(Icons.chevron_right, color: Color(0xFFC7C7CC));
+
 /// A read number from a box: "3,400" or "3.5" is a number, anything else is nothing.
 num? numberFrom(String typed) {
   final t = typed.replaceAll(',', '').replaceAll('₹', '').trim();
