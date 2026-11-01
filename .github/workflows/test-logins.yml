@@ -54,6 +54,12 @@ jobs:
           echo "::add-mask::$key"
           if [[ "$key" == sb_* ]]; then auth=(-H "apikey: $key"); else auth=(-H "apikey: $key" -H "Authorization: Bearer $key"); fi
 
+          # the app's URL secret should be exactly https://<project ref>.supabase.co; say if it is not
+          base="https://$REF.supabase.co"
+          if [ "$URL" = "$base" ]; then echo "SUPABASE_URL secret: right";
+          else echo "SUPABASE_URL secret: differs from https://<project ref>.supabase.co (trailing slash: $([[ "$URL" == */ ]] && echo yes || echo no), has a path: $([[ "${URL#https://*/}" != "$URL" ]] && echo yes || echo no))"; fi
+          URL="$base"
+
           pass="arka$(shuf -i 100000-999999 -n 1)"
           users=$(curl -sS --fail-with-body "$URL/auth/v1/admin/users?per_page=1000" "${auth[@]}")
           while IFS='|' read -r name phone; do
