@@ -9,6 +9,7 @@ import '../../core/widgets/grouped.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_rules.dart';
+import '../my_day/my_day_summary.dart';
 import '../people/people_actions.dart';
 import '../people/people_repository.dart';
 
@@ -46,16 +47,18 @@ class HomeScreen extends ConsumerWidget {
                     style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.8, color: ArkaColors.ink)),
               ]),
             ),
+            const MyDaySummary(),
             if (tracked) const _TodayCard(),
             if (tracked && streak > 0)
               Note(icon: Icons.verified_outlined, text: 'On time $streak ${streak == 1 ? 'day' : 'days in a row'}. Thank you.'),
             if (rights.contains('people.manage')) const _PasswordRequests(),
             if (rights.contains('attendance.view_all')) const _TeamToday(),
-            const SectionLabel('Coming in the next sprints'),
+            const SectionLabel('Coming next'),
             const Group(children: [
-              Cell(icon: Icons.checklist_rounded, title: 'My Day', subtitle: 'Every call, visit, quote and collection in time order'),
-              Cell(icon: Icons.people_outline, title: 'Leads', subtitle: 'From the website form to the quote'),
-              Cell(icon: Icons.wb_sunny_outlined, title: 'Jobs', subtitle: 'From booking to Solar ON and the subsidy'),
+              Cell(icon: Icons.currency_rupee, title: 'Money and bank loans', subtitle: 'The money page, collections by person, the loan lane'),
+              Cell(icon: Icons.photo_camera_outlined, title: 'Photos and documents', subtitle: 'Saved to Google Drive, scanners on the phone'),
+              Cell(icon: Icons.calculate_outlined, title: 'Quote Maker', subtitle: 'Built in, for Windows and Android'),
+              Cell(icon: Icons.insights_outlined, title: 'Owner dashboards and service', subtitle: 'The whole business on one page, service tickets'),
             ]),
           ]),
         ),

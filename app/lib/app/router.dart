@@ -9,8 +9,10 @@ import '../modules/attendance/check_in_screen.dart';
 import '../modules/auth/login_screen.dart';
 import '../modules/auth/set_password_screen.dart';
 import '../modules/home/home_screen.dart';
+import '../modules/jobs/jobs_routes.dart';
+import '../modules/leads/leads_routes.dart';
+import '../modules/my_day/my_day_routes.dart';
 import '../modules/people/people_screen.dart';
-import '../modules/shared/coming_screen.dart';
 import '../modules/shared/more_screen.dart';
 import '../modules/shared/not_connected_screen.dart';
 import 'env.dart';
@@ -46,9 +48,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
-          GoRoute(path: '/my-day', builder: (context, state) => const ComingScreen(title: 'My Day', sprint: '3c')),
-          GoRoute(path: '/leads', builder: (context, state) => const ComingScreen(title: 'Leads', sprint: '3b')),
-          GoRoute(path: '/jobs', builder: (context, state) => const ComingScreen(title: 'Jobs', sprint: '3c')),
+          ...myDayRoutes,
+          ...leadsRoutes,
+          ...jobsRoutes,
           GoRoute(
             path: '/more',
             builder: (context, state) => const MoreScreen(),
