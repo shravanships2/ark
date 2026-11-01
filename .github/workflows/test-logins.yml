@@ -1,0 +1,61 @@
+# TEST DATABASE ONLY. Makes (or fixes) the three test logins and gives them one new password, which is
+# printed at the end of the run. Runs when this file changes, or by hand from Actions. Delete this file
+# before the live database exists.
+name: Test logins (test database only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/test-logins.yml']
+
+jobs:
+  logins:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      URL: ${{ secrets.SUPABASE_URL }}
+    steps:
+      - name: Make the test logins
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$REF"
+          sql() {
+            jq -n --arg q "$1" '{query: $q}' |
+              curl -sS --fail-with-body -X POST "$api/database/query" \
+                -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @-
+          }
+          # the project's server key: the legacy service_role key or the new secret key
+          keys=$(curl -sS --fail-with-body "$api/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN")
+          key=$(echo "$keys" | jq -r '(map(select(.name == "service_role")) + map(select(.type == "secret"))) | .[0].api_key // empty')
+          [ -n "$key" ] || { echo "No server key found"; exit 1; }
+          echo "::add-mask::$key"
+          if [[ "$key" == sb_* ]]; then auth=(-H "apikey: $key"); else auth=(-H "apikey: $key" -H "Authorization: Bearer $key"); fi
+
+          pass="arka$(shuf -i 100000-999999 -n 1)"
+          users=$(curl -sS --fail-with-body "$URL/auth/v1/admin/users?per_page=1000" "${auth[@]}")
+          while IFS='|' read -r name phone; do
+            sql "update public.staff set phone = '$phone' where name = '$name';" > /dev/null
+            email="$phone@staff.stgreenenergy.in"
+            id=$(echo "$users" | jq -r --arg e "$email" '.users[]? | select(.email == $e) | .id' | head -1)
+            body=$(jq -n --arg e "$email" --arg p "$pass" '{email: $e, password: $p, email_confirm: true}')
+            if [ -n "$id" ]; then
+              curl -sS --fail-with-body -o /dev/null -X PUT "$URL/auth/v1/admin/users/$id" "${auth[@]}" \
+                -H "Content-Type: application/json" -d "$body"
+              echo "$name ($phone): password set"
+            else
+              curl -sS --fail-with-body -o /dev/null -X POST "$URL/auth/v1/admin/users" "${auth[@]}" \
+                -H "Content-Type: application/json" -d "$body"
+              echo "$name ($phone): login made"
+            fi
+          done <<'LIST'
+          Shravan (CEO)|9000000001
+          Gaurav|9000000002
+          Shravan (Manager)|9000000003
+          LIST
+
+          echo "Linked to their staff records:"
+          sql "select name, phone, auth_user_id is not null as linked from public.staff where phone is not null order by phone;" |
+            jq -r '.[] | "  \(.name)  \(.phone)  linked=\(.linked)"'
+          echo "TEST PASSWORD FOR ALL THREE LOGINS: $pass"
