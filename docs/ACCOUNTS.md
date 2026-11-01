@@ -74,10 +74,10 @@ One time only, in the Supabase dashboard:
 2. Authentication, Users, Add user, Create new user: the email is the same 10 digits followed by
    `@staff.stgreenenergy.in` (no mail is ever sent there), and a password for Shravan. Tick Auto
    Confirm User: an unconfirmed login cannot be used. The login joins Shravan's staff row by itself.
-3. On GitHub, open Actions, the latest App run, Artifacts, and download `arka-android`. Unzip it,
-   copy `app-release.apk` to the office phone and install it (Android asks once to allow installs
-   from that app). A build made before step 4 opens on "not connected"; in that case run Actions,
-   App, Run workflow, and use the new build.
+3. On GitHub, open the repository's Releases (right side of its main page), then Latest test build,
+   and download `arka-android.apk` on the office phone and install it (Android asks once to allow
+   installs from that app). A build made before step 4 opens on "not connected"; in that case run
+   Actions, App, Run workflow, and use the new build.
 4. Open Arka, log in with Shravan's phone number and password, and check in.
 
 Until the People screen arrives later in this sprint, repeat steps 1 and 2 for each person, with

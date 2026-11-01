@@ -1,9 +1,11 @@
 # Tests the app, then builds the Android app (APK) and the Windows app on every change to app/.
-# The download links appear on the run's page under Artifacts, for 7 days.
+# Each good build on main replaces the "Latest test build" release on the repository page.
+# A version tag (v0.1.0, v0.2.0, ...) makes a permanent release of that version.
 name: App
 on:
   push:
     branches: [main]
+    tags: ['v*']          # path filters do not apply to tags
     paths: ['app/**', 'tool/**', '.github/workflows/app.yml']
   workflow_dispatch:
 
@@ -13,6 +15,8 @@ concurrency:   # a newer push replaces an older build
 
 env:
   FLUTTER_VERSION: '3.29.3'   # pinned; upgraded on purpose, never by surprise
+  # a version tag sets the version people see (v0.2.0 shows 0.2.0); other builds keep pubspec.yaml's
+  VERSION_FLAG: ${{ startsWith(github.ref, 'refs/tags/v') && format('--build-name={0}', github.ref_name) || '' }}
 
 jobs:
   test:
@@ -51,7 +55,7 @@ jobs:
       - env:
           ARKA_KEY_PASSWORD: ${{ secrets.ARKA_KEY_PASSWORD }}
         run: >
-          flutter build apk --release --build-number=${{ github.run_number }}
+          flutter build apk --release --build-number=${{ github.run_number }} ${VERSION_FLAG/=v/=}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-artifact@v4
@@ -73,7 +77,7 @@ jobs:
       - run: bash ../tool/platforms.sh
       - run: flutter pub get
       - run: >
-          flutter build windows --release --build-number=${{ github.run_number }}
+          flutter build windows --release --build-number=${{ github.run_number }} ${VERSION_FLAG/=v/=}
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       # the Visual C++ runtime files go next to arka.exe, so it runs on PCs that do not have them
@@ -83,3 +87,41 @@ jobs:
           name: arka-windows
           path: app/build/windows/x64/runner/Release
           retention-days: 7
+
+  # Puts both apps on the repository's Releases page. Release files do not expire.
+  release:
+    needs: [android, windows]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - name: Name the files
+        run: |
+          mv dist/arka-android/app-release.apk dist/arka-android.apk
+          mv dist/arka-windows dist/Arka
+          (cd dist && zip -qr arka-windows.zip Arka)
+      - name: Publish
+        run: |
+          cat > notes.md <<EOF
+          Build ${{ github.run_number }}, from commit ${GITHUB_SHA::7}.
+
+          **Windows:** download arka-windows.zip, unzip it, open the Arka folder and run arka.exe.
+          If Windows warns, choose More info, then Run anyway.
+
+          **Android:** download arka-android.apk on the phone, open it and allow the install.
+          Until the signing key is set up, uninstall the old Arka first.
+          EOF
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" dist/arka-android.apk dist/arka-windows.zip \
+              --title "Arka ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          else
+            gh release delete test-latest --yes --cleanup-tag || true
+            gh release create test-latest dist/arka-android.apk dist/arka-windows.zip \
+              --target "$GITHUB_SHA" --prerelease --title "Latest test build" --notes-file notes.md
+          fi

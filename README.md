@@ -56,9 +56,10 @@ Sprint 3a so far:
 Nothing needs Flutter on a PC. Every push to GitHub runs:
 
 - **App** (when `app/` changes): analyses and tests the code, then builds the Android app (APK) and
-  the Windows app. Download them from the run's page under Artifacts; they are kept 7 days. Android:
-  copy the APK to the phone and install it. Windows: unzip the folder anywhere and run `arka.exe`
-  (Windows may warn about an unknown publisher the first time; choose More info, then Run anyway).
+  the Windows app, and puts both on the repository's Releases page as **Latest test build**, replacing
+  the one before. A version tag (`v0.1.0`) makes a permanent release of that version. Android: open
+  `arka-android.apk` on the phone and install it. Windows: unzip `arka-windows.zip` and run
+  `Arka\arka.exe` (Windows may warn about an unknown publisher; choose More info, then Run anyway).
 - **Database** (when `supabase/` changes): runs the database tests, then applies new migrations and
   deploys the staff-admin function to the Supabase project. Until the project's secrets exist, only
   the tests run.
