@@ -11,6 +11,7 @@ ThemeData buildArkaTheme() {
   final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(ArkaRadius.button));
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
     colorScheme: scheme,
     scaffoldBackgroundColor: ArkaColors.bg,
     appBarTheme: const AppBarTheme(
