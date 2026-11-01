@@ -24,3 +24,6 @@ key.properties
 google-services.json
 ARKA_KEYSTORE_BASE64.txt
 ARKA_KEY_PASSWORD.txt
+
+# screenshots brought back from CI
+ci/

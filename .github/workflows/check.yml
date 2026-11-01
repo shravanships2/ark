@@ -1,5 +1,6 @@
-# Quick check for work in progress: on any branch except main, analyse and test the app (about 3 minutes).
-# tool/ci_check.sh pushes the branch and prints the result.
+# Quick check for work in progress: on any branch except main, analyse and test the app, and render the
+# screens in test/screenshots to pictures. The pictures go to the branch shots/<branch>, which
+# tool/ci_check.sh brings back next to the design boards for comparing.
 name: Check
 on:
   push:
@@ -16,4 +17,33 @@ jobs:
         with: { flutter-version: '3.29.3', channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - run: flutter test --exclude-tags=screenshots
+
+  screenshots:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.29.3', channel: stable, cache: true }
+      - run: flutter pub get
+        working-directory: app
+      - name: Render the screens
+        working-directory: app
+        run: |
+          rm -rf test/screenshots/goldens && mkdir -p test/screenshots/goldens
+          flutter test test/screenshots --update-goldens 2>&1 | tee ../shots.log
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Push the pictures to shots/<branch>
+        if: always()
+        run: |
+          set -euo pipefail
+          name="shots/${GITHUB_REF_NAME//\//-}"
+          cd app/test/screenshots/goldens
+          cp ../../../../shots.log ./shots.log 2>/dev/null || true
+          git init -q && git checkout -q -b "$name"
+          git -c user.name=arka-ci -c user.email=ci@stgreenenergy.in add -A
+          git -c user.name=arka-ci -c user.email=ci@stgreenenergy.in commit -q -m "Screens of $GITHUB_SHA" --allow-empty
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$name"
+          echo "pushed $name"

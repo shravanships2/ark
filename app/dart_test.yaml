@@ -1,0 +1,3 @@
+tags:
+  screenshots:
+    description: Renders screens to pictures; run with --update-goldens on CI only
