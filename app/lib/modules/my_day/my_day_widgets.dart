@@ -8,11 +8,25 @@ import 'my_day_time.dart';
 /// The widest the content goes on a wide Windows window; the list stays scrollable edge to edge.
 const double myDayMaxWidth = 720;
 
-/// Side padding that keeps content at [myDayMaxWidth] in the middle of a wide window.
-EdgeInsets wideListPadding(BuildContext context, {double bottom = 32}) {
-  final w = MediaQuery.sizeOf(context).width;
-  final side = w > myDayMaxWidth ? (w - myDayMaxWidth) / 2 : 0.0;
-  return EdgeInsets.fromLTRB(side, 0, side, bottom);
+/// A scrolling list whose content stays [myDayMaxWidth] wide in the middle of the space it has (next to
+/// the sidebar on Windows), while the whole area still scrolls and pulls to refresh.
+class WideList extends StatelessWidget {
+  const WideList({super.key, required this.children, this.bottom = 32});
+
+  final List<Widget> children;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final side = box.maxWidth > myDayMaxWidth ? (box.maxWidth - myDayMaxWidth) / 2 : 0.0;
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(side, 0, side, bottom),
+        children: children,
+      );
+    });
+  }
 }
 
 /// The icon and colour of a task's kind, the same soft tiles as Home's cells.

@@ -147,12 +147,14 @@ class _CheckBodyState extends ConsumerState<_CheckBody> {
     final repo = ref.read(myDayRepositoryProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
+    // Only the installer's own phone marks where the site is; someone saving for him from the office does not.
+    final atSite = ref.read(meProvider).valueOrNull?.id == check.installerId;
     setState(() {
       _busy = true;
-      _locating = true;
+      _locating = atSite;
       _error = null;
     });
-    final place = await _place();
+    final place = atSite ? await _place() : null;
     if (mounted) setState(() => _locating = false);
     try {
       await repo.recordCheck(check.id,
@@ -246,9 +248,8 @@ class _CheckBodyState extends ConsumerState<_CheckBody> {
           ];
     final surveyLines = v.survey?.lines ?? const <String>[];
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: wideListPadding(context, bottom: 40),
+    return WideList(
+      bottom: 40,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),

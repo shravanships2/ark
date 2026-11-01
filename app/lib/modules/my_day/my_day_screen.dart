@@ -100,9 +100,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     final filter = filters.any((f) => f.$1 == _filter) ? _filter : null;
     final groups = groupDay(d.tasks, now, filter: filter);
     final counts = countDay(d.tasks, now);
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: wideListPadding(context),
+    return WideList(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),

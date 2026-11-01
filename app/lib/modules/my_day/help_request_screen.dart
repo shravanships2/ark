@@ -186,9 +186,8 @@ class _HelpBodyState extends ConsumerState<_HelpBody> {
     final canAnswer = r.isOpen && (me?.id == r.toStaff || rights.contains('leads.assign'));
     final phone = lead == null || lead.phones.isEmpty ? null : lead.phones.first;
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: wideListPadding(context, bottom: 40),
+    return WideList(
+      bottom: 40,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
