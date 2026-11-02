@@ -102,12 +102,58 @@ class JobContext {
 
   // ---------------------------------------------------------------- steps and stages
 
-  /// A step is ticked by its owner only, on the job's own stage. The three steps the database does
-  /// itself have no button.
+  /// The stage from which a step can be done: its recipe's start stage (the DISCOM corrections start at
+  /// booking), else its own stage.
+  String startStageOf(JobStep s) {
+    final start = recipe[s.recipeKey]?.startStage;
+    return start == null || start.isEmpty ? s.stage : start;
+  }
+
+  /// A step to do now: the job has reached its start stage. That is every open step of the stage now,
+  /// a DISCOM correction from booking on, and a reopened step of a stage already passed.
+  bool openNow(JobStep s) => active && s.isTodo && names.position('job', startStageOf(s)) <= names.position('job', job.stage);
+
+  /// Open steps of other stages that can be done now: a DISCOM correction early, or a reopened step.
+  List<JobStep> get stepsFromOtherStages {
+    final list = [for (final s in detail.steps) if (s.stage != job.stage && openNow(s)) s];
+    list.sort((a, b) {
+      final p = names.position('job', a.stage).compareTo(names.position('job', b.stage));
+      return p != 0 ? p : a.position.compareTo(b.position);
+    });
+    return list;
+  }
+
+  /// A step is ticked by its owner only, once the job has reached its start stage. The steps the
+  /// database does itself (the booking amount, the documents, the payment milestones) have no button.
   bool canDoStep(JobStep s) {
-    if (!active || !s.isTodo || s.stage != job.stage || s.doneByItself) return false;
+    if (!openNow(s) || s.noButton) return false;
     if (s.recipeKey == 'install_approve' && !(myRoles.contains('owner') || myRoles.contains('manager'))) return false;
     return meId != null && s.ownerId == meId;
+  }
+
+  /// job_step_reopen: back to to do with a reason. The person who did it, while the job is in that
+  /// stage and no other step of the stage was done after it; anyone holding jobs.reopen at any stage.
+  /// The steps the database does itself follow their documents and receipts, so they are not reopened.
+  bool canReopen(JobStep s) => mayReopen(
+        step: s,
+        steps: detail.steps,
+        jobStage: job.stage,
+        meId: meId,
+        reopenRight: can('jobs.reopen'),
+        active: active,
+      );
+
+  /// The conditional steps (Name correction, Load enhancement) this job does not have yet, that the
+  /// person may add by hand (job_step_add): jobs.all, the job's sales executive, or a holder of the
+  /// step's role.
+  List<RecipeStep> get addableSteps {
+    if (!active) return const [];
+    final have = {for (final s in detail.steps) s.recipeKey};
+    final list = [
+      for (final r in recipe.values)
+        if (r.conditional && !have.contains(r.key) && (office || isSalesExec || myRoles.contains(r.roleKey))) r,
+    ]..sort((a, b) => a.position.compareTo(b.position));
+    return list;
   }
 
   /// Whose step it is, for the words when it is not yours.
@@ -115,7 +161,12 @@ class JobContext {
 
   /// The owner or the manager closes the stage from the top (job_step_done on the steps left, then
   /// job_next_stage): one action, with only the proof the DISCOM or the bank will want later.
-  bool get canCloseStage => active && isBoss && job.stage != 'service' && detail.currentSteps.any((s) => s.isTodo && !s.optional && !s.doneByItself);
+  /// Not while a payment milestone of the stage is open: it clears by itself once the money is in.
+  bool get canCloseStage {
+    if (!active || !isBoss || job.stage == 'service') return false;
+    final left = [for (final s in detail.currentSteps) if (s.isTodo && !s.optional) s];
+    return left.any((s) => !s.noButton) && !left.any((s) => s.clearsByLedger);
+  }
 
   /// job_step_skip: the owner or the manager, for a step this job does not need.
   bool canSkipStep(JobStep s) => active && isBoss && s.isTodo && s.stage == job.stage;
@@ -169,7 +220,28 @@ class JobContext {
       : can('money.all') || office || (meId != null && c.heldBy == meId);
 
   /// collection_verify: money.all, for collected cash, UPI or bank money.
-  bool canVerify(Collection c) => c.state == 'collected' && can('money.all');
+  bool canVerify(Collection c) => c.state == 'collected' && can('money.all') && !c.isReversed && !c.isReversal;
+
+  /// The job's money shows: the plan and the receipts come back (row security).
+  bool get seesMoney => detail.payments.isNotEmpty || detail.money != null || job.seesMoney;
+
+  /// receipt_record, as payment_collect: money.all, the job's sales executive (money.collect), a
+  /// collector of one of its dues, or jobs.loans (the bank's money).
+  bool get canRecordReceipt =>
+      active &&
+      (can('money.all') || can('jobs.loans') || (can('money.collect') && isSalesExec) || (meId != null && detail.payments.any((p) => p.collectorId == meId)));
+
+  /// The bank's money is recorded by money.all or jobs.loans.
+  bool get canRecordBank => can('money.all') || can('jobs.loans');
+
+  /// receipt_reverse: money.all; a receipt is reversed once, and a reversal never.
+  bool canReverse(Collection c) => can('money.all') && !c.isReversed && !c.isReversal && !c.isRefund;
+
+  /// payment_variation_add: money.all.
+  bool get canAddVariation => active && can('money.all');
+
+  /// receipt_refund: money.refund, while there is credit to pay back.
+  bool canRefund(double credit) => can('money.refund') && credit > 0;
 
   // ---------------------------------------------------------------- loan, cancelling, service
 
@@ -191,4 +263,24 @@ class JobContext {
 
   /// ticket_close: its owner, or jobs.all.
   bool canCloseTicket(ServiceTicket t) => t.isOpen && (office || (meId != null && t.ownerId == meId));
+}
+
+/// Who may reopen a step (job_step_reopen), as a rule of its own so it can be tested: the person who did
+/// it while the job is in that stage and no other step of the stage was done after it, or anyone with
+/// [reopenRight] (jobs.reopen) at any stage. Steps still to do, and the steps the database does itself,
+/// are not reopened.
+bool mayReopen({
+  required JobStep step,
+  required List<JobStep> steps,
+  required String jobStage,
+  required String? meId,
+  required bool reopenRight,
+  bool active = true,
+}) {
+  if (!active || step.isTodo || step.noButton) return false;
+  if (reopenRight) return true;
+  if (meId == null || step.doneBy != meId || step.stage != jobStage) return false;
+  final at = step.doneAt;
+  if (at == null) return true;
+  return !steps.any((x) => x.id != step.id && x.stage == step.stage && x.isDone && x.doneAt != null && x.doneAt!.isAfter(at));
 }

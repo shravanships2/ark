@@ -5,11 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/ui/arka_ui.dart';
 import '../people/people_photo.dart';
 import 'job_access.dart';
+import 'job_proof.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
-import 'jobs_words.dart';
+import 'money_entry.dart';
+import 'money_sheets.dart';
+import 'step_sheets.dart';
 
 // The sheets of the job pages. Each one calls one database function and stays open with the reason in
 // plain words when the database refuses (SavingState); when it went through, the job and the list read
@@ -109,79 +112,7 @@ class ChoiceGroup<T> extends StatelessWidget {
 
 // ------------------------------------------------------------------ steps
 
-/// A step done by its owner, with the value and the photo it needs. When it was the last required
-/// step, the stage closes by itself.
-class StepDoneSheet extends StatefulWidget {
-  const StepDoneSheet({super.key, required this.c, required this.step});
-
-  final JobContext c;
-  final JobStep step;
-
-  @override
-  State<StepDoneSheet> createState() => _StepDoneSheetState();
-}
-
-class _StepDoneSheetState extends State<StepDoneSheet> with SavingState<StepDoneSheet> {
-  final _value = TextEditingController();
-  final _note = TextEditingController();
-  late final StepGuide _guide = stepGuide(widget.step, widget.c.job, bank: widget.c.bank, sales: widget.c.salesName);
-  late final TextEditingController _proof = TextEditingController(text: _guide.proofLabel == null ? '' : fileFor(widget.c.job.jobNo, widget.step.recipeKey));
-
-  @override
-  void dispose() {
-    _value.dispose();
-    _note.dispose();
-    _proof.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final s = widget.step;
-    final value = _value.text.trim();
-    final label = _guide.valueLabel;
-    if (label != null && value.isEmpty) return refuse('Type the ${label.toLowerCase()}.');
-    if (s.recipeKey == 'dcr_number' && !RegExp(r'^[0-9]{16}$').hasMatch(value)) return refuse('The DCR certificate number has 16 digits.');
-    if (s.recipeKey == 'install' && double.tryParse(value) == null) return refuse('Type the installed kW as a number, for example 3.24.');
-    if (_guide.proofRequired && _proof.text.trim().isEmpty) return refuse('Add the photo.');
-    save(
-      () => widget.c.repo.stepDoneAndMoveOn(widget.c.detail, s, value: value, note: _note.text, proofPath: _proof.text),
-      words: {
-        if (s.recipeKey == 'install_approve') 'not_allowed': 'Only the manager or the owner gives the final approval.',
-        'value_required': 'This step needs its ${(label ?? 'value').toLowerCase()}${_guide.proofLabel == null ? '' : ' and its photo'}.',
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.step;
-    final c = widget.c;
-    final tolerance = c.settings.capacityTolerancePercent;
-    final applied = c.job.systemKw;
-    return ArkaSheet(
-      title: s.title,
-      subtitle: '${c.names.numbered(s.stage)} · ${c.name(s.ownerId)}',
-      children: [
-        if (_guide.what != null) sheetWords(_guide.what!),
-        if (s.recipeKey == 'install' && applied != null)
-          sheetWords('Applied ${kw(applied)}: the installed kW must be within ${plainNumber(tolerance)}%, '
-              '${plainNumber(applied * (1 - tolerance / 100))} to ${plainNumber(applied * (1 + tolerance / 100))} kW.'),
-        const ArkaGap(14),
-        ArkaForm(children: [
-          if (_guide.valueLabel != null)
-            textField(_guide.valueLabel!, _value, autofocus: true, keyboard: s.recipeKey == 'dcr_number' || s.recipeKey == 'install' ? const TextInputType.numberWithOptions(decimal: true) : null),
-          if (_guide.proofLabel != null) fileField('${_guide.proofLabel!}${_guide.proofRequired ? '' : ' (optional)'}', _proof),
-          textField('Note (optional)', _note),
-        ]),
-        if (_guide.proofLabel != null) const ArkaCaption(_fileWords),
-        ProblemNote(problem),
-        sheetButtons(context, save: _guide.doneWords, onSave: _save, saving: saving, icon: ArkaIcons.check),
-      ],
-    );
-  }
-}
-
-/// The owner or the manager marks a step not needed on this job.
+/// The owner or the manager marks a step not applicable on this job, with a reason.
 class SkipStepSheet extends StatefulWidget {
   const SkipStepSheet({super.key, required this.c, required this.step});
 
@@ -209,21 +140,21 @@ class _SkipStepSheetState extends State<SkipStepSheet> with SavingState<SkipStep
   @override
   Widget build(BuildContext context) {
     return ArkaSheet(
-      title: 'Not needed on this job',
+      title: 'Not applicable',
       subtitle: widget.step.title,
       children: [
-        sheetWords('For a step this job does not need, or one done before the app. The reason stays in the activity.'),
+        sheetWords('For a step this job does not need, or one done before the app. The reason stays in its history.'),
         const ArkaGap(14),
         ArkaForm(children: [textField('Reason', _reason, autofocus: true)]),
         ProblemNote(problem),
-        sheetButtons(context, save: 'Skip it', onSave: _save, saving: saving),
+        sheetButtons(context, save: 'Not applicable', onSave: _save, saving: saving),
       ],
     );
   }
 }
 
-/// The owner or the manager closes the stage from the top: the steps left are ticked, with only the
-/// proof the DISCOM or the bank will want later, and the job moves on.
+/// The owner or the manager closes the stage from the top: the steps left are ticked, each with the
+/// proof it requires (the database refuses without it), and the job moves on.
 class CloseStageSheet extends StatefulWidget {
   const CloseStageSheet({super.key, required this.c});
 
@@ -234,42 +165,34 @@ class CloseStageSheet extends StatefulWidget {
 }
 
 class _CloseStageSheetState extends State<CloseStageSheet> with SavingState<CloseStageSheet> {
-  final _values = <String, TextEditingController>{};
-  final _proofs = <String, TextEditingController>{};
+  late final List<JobStep> _left = [for (final s in widget.c.detail.currentSteps) if (s.isTodo && !s.optional && !s.noButton) s]..sort((a, b) => a.position.compareTo(b.position));
+
+  /// The required proof of each step left, by step id.
+  late final Map<String, ProofDraft> _drafts = {
+    for (final s in _left)
+      if (s.proof.any((f) => f.required)) s.id: ProofDraft(jobId: widget.c.job.id, stepId: s.id, fields: [for (final f in s.proof) if (f.required) f]),
+  };
   final _note = TextEditingController();
-
-  List<JobStep> get _left => [for (final s in widget.c.detail.currentSteps) if (s.isTodo && !s.optional && !s.doneByItself) s]..sort((a, b) => a.position.compareTo(b.position));
-
-  @override
-  void initState() {
-    super.initState();
-    for (final s in _left) {
-      final g = stepGuide(s, widget.c.job, bank: widget.c.bank);
-      if (g.valueLabel != null) _values[s.id] = TextEditingController();
-      if (g.proofRequired) _proofs[s.id] = TextEditingController(text: fileFor(widget.c.job.jobNo, s.recipeKey));
-    }
-  }
 
   @override
   void dispose() {
-    for (final t in [..._values.values, ..._proofs.values, _note]) {
-      t.dispose();
+    for (final d in _drafts.values) {
+      d.dispose();
     }
+    _note.dispose();
     super.dispose();
   }
 
   void _save() {
-    final proofs = <String, ({String? value, String? proof})>{};
+    final values = <String, Map<String, dynamic>>{};
     for (final s in _left) {
-      final g = stepGuide(s, widget.c.job, bank: widget.c.bank);
-      final value = _values[s.id]?.text.trim();
-      final proof = _proofs[s.id]?.text.trim();
-      if (g.valueLabel != null && (value == null || value.isEmpty)) return refuse('Type the ${g.valueLabel!.toLowerCase()} for ${s.title.toLowerCase()}.');
-      if (s.recipeKey == 'dcr_number' && !RegExp(r'^[0-9]{16}$').hasMatch(value ?? '')) return refuse('The DCR certificate number has 16 digits.');
-      if (g.proofRequired && (proof == null || proof.isEmpty)) return refuse('Add the photo for ${s.title.toLowerCase()}.');
-      proofs[s.id] = (value: value, proof: proof);
+      final d = _drafts[s.id];
+      if (d == null) continue;
+      final wrong = d.problem();
+      if (wrong != null) return refuse('${s.title}: $wrong');
+      values[s.id] = d.values();
     }
-    save(() => widget.c.repo.closeStage(widget.c.detail, proofs: proofs, note: _note.text));
+    save(() => widget.c.repo.closeStage(widget.c.detail, values: values, note: _note.text));
   }
 
   @override
@@ -277,23 +200,21 @@ class _CloseStageSheetState extends State<CloseStageSheet> with SavingState<Clos
     final c = widget.c;
     final left = _left;
     final next = c.detail.nextStage(c.names);
-    final fields = <Widget>[];
-    for (final s in left) {
-      final g = stepGuide(s, c.job, bank: c.bank);
-      if (g.valueLabel != null) fields.add(textField(g.valueLabel!, _values[s.id]!, keyboard: s.recipeKey == 'dcr_number' || s.recipeKey == 'install' ? const TextInputType.numberWithOptions(decimal: true) : null));
-      if (g.proofRequired) fields.add(fileField(g.proofLabel!, _proofs[s.id]!));
-    }
     return ArkaSheet(
       title: 'Close ${c.names.stage(c.job.stage)}',
       subtitle: next == null ? 'The job moves on' : 'The job moves on to ${c.names.numbered(next)}',
       children: [
         sheetWords('${left.length == 1 ? 'The step left is ticked' : 'The ${left.length} steps left are ticked'} as done by you, with today\'s date. '
-            '${fields.isEmpty ? 'None of them needs a value or a photo.' : 'Only what the DISCOM or the bank will want later is asked for.'}'),
+            '${_drafts.isEmpty ? 'None of them asks for proof.' : 'Each one asks only for the proof it requires.'}'),
         const ArkaGap(14),
         ArkaGroup(children: [
           for (final s in left) StepCell(check: ArkaCheckState.open, title: s.title, line: c.name(s.ownerId), minHeight: 54),
         ]),
-        if (fields.isNotEmpty) ...[const ArkaLabel('What they will want later'), ArkaForm(children: fields)],
+        for (final s in left)
+          if (_drafts[s.id] != null) ...[
+            Padding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 0), child: Text(s.title, style: ArkaType.titleBold)),
+            ProofFields(draft: _drafts[s.id]!, now: c.now, onProblem: refuse, extra: false),
+          ],
         const ArkaLabel('Note'),
         ArkaForm(children: [textField('Why you closed it (optional)', _note)]),
         ProblemNote(problem),
@@ -702,23 +623,23 @@ class DepositSheet extends StatefulWidget {
 
 class _DepositSheetState extends State<DepositSheet> with SavingState<DepositSheet> {
   final _bank = TextEditingController();
-  late final TextEditingController _slip = TextEditingController(text: fileFor(widget.c.job.jobNo, 'Deposit slip ${widget.collection.chequeNo ?? ''}'));
+  final _slip = MoneyPhoto();
   late DateTime _on = Ist.dayOf(widget.c.now);
 
   @override
   void dispose() {
     _bank.dispose();
-    _slip.dispose();
     super.dispose();
   }
 
   void _save() {
     if (_bank.text.trim().isEmpty) return refuse('Type the bank it went into.');
-    if (_slip.text.trim().isEmpty) return refuse('Add the photo of the slip.');
+    final photo = _slip.problem('photo of the slip');
+    if (photo != null) return refuse(photo);
     save(() => widget.c.repo.moveCheque(widget.collection.id, 'deposited', details: {
           'deposit_bank': _bank.text.trim(),
           'deposit_on': Ist.dateParam(_on),
-          'deposit_slip_path': _slip.text.trim(),
+          'deposit_slip_path': _slip.path,
         }));
   }
 
@@ -727,10 +648,14 @@ class _DepositSheetState extends State<DepositSheet> with SavingState<DepositShe
     final col = widget.collection;
     return ArkaSheet(
       title: 'Deposited in the bank',
-      subtitle: 'Cheque ${col.chequeNo ?? ''}, ${col.chequeBank ?? ''}, ${inr(col.amount)}',
+      subtitle: '${col.mode == 'demand_draft' ? 'Draft' : 'Cheque'} ${col.chequeNo ?? ''}, ${col.chequeBank ?? ''}, ${inr(col.amount)}',
       children: [
         const ArkaGap(14),
-        ArkaForm(children: [textField('Bank and branch it went into', _bank, autofocus: true), fileField('Photo of the deposit slip', _slip)]),
+        ArkaForm(children: [textField('Bank and branch it went into', _bank, autofocus: true)]),
+        const ArkaGap(),
+        ArkaGroup(children: [
+          MoneyPhotoCell(what: 'Photo of the deposit slip', jobId: widget.c.job.id, file: 'deposit-slip', photo: _slip, onChanged: () => setState(() {}), onProblem: refuse),
+        ]),
         const ArkaGap(),
         ArkaGroup(children: [
           PickCell(
@@ -749,91 +674,24 @@ class _DepositSheetState extends State<DepositSheet> with SavingState<DepositShe
   }
 }
 
-const _placeWords = {
+const chequePlaceWords = {
   'at_office': 'Received at the office',
   'deposited': 'Deposited in the bank',
   'cleared': 'Cleared',
   'bounced': 'Bounced',
 };
 
-const _placeHelp = {
+const chequePlaceHelp = {
   'at_office': 'When it is handed over to you; the time is saved',
   'deposited': 'The bank, the date and a photo of the slip',
   'cleared': 'After checking the bank: it counts as received',
   'bounced': 'Back to the collector as a task; the payment is due again',
 };
 
-bool collectionHasActions(JobContext c, Collection col) => c.canVerify(col) || col.nextPlaces.any((to) => c.canMoveCheque(col, to));
+bool collectionHasActions(JobContext c, Collection col) => c.canVerify(col) || c.canReverse(col) || col.nextPlaces.any((to) => c.canMoveCheque(col, to));
 
-/// A receipt or cheque: where it is, and the next tap.
-void showCollectionSheet(BuildContext context, JobContext c, Collection col) {
-  showArkaSheet<void>(
-    context,
-    builder: (sheet) {
-      void run(WidgetBuilder builder, String done) {
-        Navigator.pop(sheet);
-        openJobSheet(context, c.job.id, builder, done: done);
-      }
-
-      String? collector;
-      for (final p in c.detail.payments) {
-        if (p.id == col.stepId) collector = p.collectorId;
-      }
-      final who = c.name(collector ?? col.collectedBy);
-      final now = c.now;
-      return ArkaSheet(
-        title: '${inr(col.amount)} ${modeIn(col.mode)}',
-        subtitle: 'Receipt ${col.receiptNo} · ${momentWords(col.collectedAt, now: now)} · ${c.name(col.collectedBy)}',
-        children: [
-          const ArkaGap(14),
-          ArkaGroup(inset: ArkaInset.none, children: [
-            if (col.isCheque) ArkaKeyValue(label: 'Cheque', value: '${col.chequeBank ?? ''} ${col.chequeNo ?? ''}, dated ${dayWords(col.chequeDate, relative: false, now: now)}'),
-            if (col.reference != null) ArkaKeyValue(label: 'Reference', value: col.reference!),
-            if (col.depositBank != null) ArkaKeyValue(label: 'Deposited', value: '${col.depositBank}, ${dayWords(col.depositOn, now: now)}'),
-            if (col.note != null) ArkaKeyValue(label: 'Note', value: col.note!),
-            for (final path in [col.receiptPath, col.chequePhotoPath, col.depositSlipPath])
-              if (path != null) ArkaKeyValue(label: 'Photo', value: path),
-            ArkaKeyValue(label: 'Where it is', value: collectionTag(col, who).text),
-          ]),
-          if (collectionHasActions(c, col)) const ArkaGap(14),
-          if (collectionHasActions(c, col))
-            ArkaGroup(children: [
-              if (c.canVerify(col))
-                ArkaCell(
-                  leading: const ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.green),
-                  title: 'Verify against the bank',
-                  subtitle: 'You found it in the bank statement',
-                  chevron: true,
-                  onTap: () => run((_) => ConfirmSheet(title: 'Verify ${inr(col.amount)}', words: 'Receipt ${col.receiptNo}, ${modeIn(col.mode)}. It counts as received once verified.', save: 'Verify', action: () => c.repo.verifyCollection(col.id)), 'Verified.'),
-                ),
-              for (final to in col.nextPlaces)
-                if (c.canMoveCheque(col, to))
-                  ArkaCell(
-                    leading: ArkaTile(icon: to == 'bounced' ? ArkaIcons.problem : ArkaIcons.chevron, color: to == 'bounced' ? ArkaTileColor.red : ArkaTileColor.soft),
-                    title: _placeWords[to] ?? to,
-                    subtitle: _placeHelp[to],
-                    chevron: true,
-                    onTap: () => run(
-                      (_) => to == 'deposited'
-                          ? DepositSheet(c: c, collection: col)
-                          : ConfirmSheet(
-                              title: _placeWords[to] ?? to,
-                              words: to == 'bounced'
-                                  ? 'Cheque ${col.chequeNo ?? ''} for ${inr(col.amount)} stops counting. It goes back to $who as a task, and the payment is due again.'
-                                  : 'Cheque ${col.chequeNo ?? ''} for ${inr(col.amount)}.',
-                              save: _placeWords[to] ?? 'Save',
-                              red: to == 'bounced',
-                              action: () => c.repo.moveCheque(col.id, to),
-                            ),
-                      to == 'bounced' ? 'Marked bounced.' : 'Saved: ${(_placeWords[to] ?? '').toLowerCase()}.',
-                    ),
-                  ),
-            ]),
-        ],
-      );
-    },
-  );
-}
+/// A receipt or cheque: what it is, where it went, where it is, its PDF and the next tap.
+void showCollectionSheet(BuildContext context, JobContext c, Collection col) => showReceiptSheet(context, c, col);
 
 // ------------------------------------------------------------------ the loan track
 
@@ -1284,6 +1142,24 @@ void showJobMenu(BuildContext context, JobContext c) {
               chevron: true,
               onTap: () => then(() => copyWords(context, j.trackingCode, 'The page code is copied.')),
             ),
+            if (c.seesMoney)
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.rupee, color: ArkaTileColor.yellow),
+                title: 'Money: receipts and dues',
+                subtitle: 'Every receipt, what it cleared, the credit',
+                dense: true,
+                chevron: true,
+                onTap: () => then(() => context.push('/jobs/${j.id}/money')),
+              ),
+            if (c.addableSteps.isNotEmpty)
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.add, color: ArkaTileColor.purple),
+                title: 'Add a step',
+                subtitle: joinAnd([for (final r in c.addableSteps) r.title]),
+                dense: true,
+                chevron: true,
+                onTap: () => then(() => openJobSheet(context, j.id, (_) => AddStepSheet(c: c), done: 'Step added. Its owner has the task.')),
+              ),
             if (c.canAddPerson)
               ArkaCell(
                 leading: const ArkaTile(icon: ArkaIcons.addPerson, color: ArkaTileColor.blue),

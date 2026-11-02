@@ -172,7 +172,7 @@ class _CancelBodyState extends State<_CancelBody> {
     final reasons = [...cancelReasons, _typeIt];
     final refunds = <(String, String)>[
       ('all', 'Refund all of it, ${inr(paid)}'),
-      ('none', paid > 0 ? 'Keep the token' : 'Nothing to refund'),
+      ('none', paid > 0 ? 'Keep the booking amount' : 'Nothing to refund'),
       ('other', 'Another amount'),
     ];
     final happens = _happens(c);
@@ -334,7 +334,7 @@ class _CancelBodyState extends State<_CancelBody> {
 
   static String _stepLabel(JobContext c, String stepId) {
     for (final p in c.detail.payments) {
-      if (p.id == stepId) return p.label;
+      if (p.id == stepId) return paymentLabel(c, p);
     }
     return 'Payment';
   }
@@ -373,7 +373,7 @@ class _CancelBodyState extends State<_CancelBody> {
             : 'Nothing was dispatched for this job. Had it been, he would get a return task against the dispatch list, and the serials go back to stock.',
       ),
       _Happens(ArkaIcons.rupee, ArkaTileColor.yellow, amount > 0 ? 'Money shows the refund to pay' : 'Nothing to refund',
-          amount > 0 ? '${inr(amount)}${_by == null ? '' : ' by ${dayWords(_by, now: c.now)}'}, until it is marked paid' : 'The token stays with us, as decided'),
+          amount > 0 ? '${inr(amount)}${_by == null ? '' : ' by ${dayWords(_by, now: c.now)}'}, until it is marked paid' : 'The booking amount stays with us, as decided'),
       _Happens(ArkaIcons.whatsapp, ArkaTileColor.blue, '${possessive(firstName(j.customerName))} page closes with a short, polite line', 'No more stage updates go out'),
       _Happens(ArkaIcons.attention, ArkaTileColor.red, 'Reports count it as Lost after booking', 'By reason${reason == null ? '' : ', $reason'}, and the stage it reached, ${c.names.numbered(j.stage)}'),
       const _Happens(ArkaIcons.lock, ArkaTileColor.green, 'Owner only', 'Cancel and refund are owner rights in Roles and Settings. Everyone on the job can flag Customer wants to cancel.'),

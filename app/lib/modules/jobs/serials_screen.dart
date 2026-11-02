@@ -3,18 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
+import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
 import 'job_access.dart';
-import 'job_sheets.dart';
+import 'job_proof.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
+import 'step_sheets.dart';
 
 /// The serial scanner (Module 3), as the SerialScanner board draws it: the camera frame with the
 /// count, the last serial added, the serials on this job (typed ones marked, blocked ones in red),
-/// and the buttons. The camera comes later; each serial is typed for now. Finishing does the job's
-/// Serials step and keeps every serial in its note.
+/// and the buttons. The camera comes later; each serial is typed for now. Finishing opens the Serials
+/// step's confirm sheet with the photo of the labels in and every serial as its note.
 class SerialsScreen extends ConsumerWidget {
   const SerialsScreen({super.key, required this.id});
 
@@ -106,8 +108,8 @@ class _SerialsBody extends StatelessWidget {
           ArkaCell(
             leading: ArkaTile(icon: ArkaIcons.camera, color: state.labelsPhoto == null ? ArkaTileColor.gray : ArkaTileColor.green),
             title: 'One photo of the labels',
-            subtitle: state.labelsPhoto ?? 'The proof that the serials are the ones on the roof',
-            trailing: ArkaButton(state.labelsPhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context)),
+            subtitle: state.labelsPhoto == null ? 'The proof that the serials are the ones on the roof' : 'Added, kept with the Serials step',
+            trailing: ArkaButton(state.labelsPhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)),
           ),
         ]),
       const ArkaGap(24),
@@ -139,25 +141,36 @@ class _SerialsBody extends StatelessWidget {
     onChange(state.add(typed, what: what, at: c.now, by: c.name(c.meId), typed: true));
   }
 
-  Future<void> _photo(BuildContext context) async {
-    final name = await showArkaSheet<String>(context, builder: (_) => _LabelsSheet(suggested: fileFor(c.job.jobNo, 'Serial labels')));
-    if (name != null) onChange(state.copyWith(labelsPhoto: name));
+  /// The photo of the labels: taken on the phone (chosen from files on a PC), uploaded under the step.
+  Future<void> _photo(BuildContext context, JobStep? step) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final store = container.read(jobPhotoStoreProvider);
+    final jobId = c.job.id;
+    PhotoSlot? added;
+    final words = await addPhotoTo(
+      store,
+      camera: store.hasCamera,
+      path: () => stepPhotoPath(jobId, step?.id ?? 'serials', 'labels_photo'),
+      onAdded: (slot) {
+        added = slot;
+        messenger.showSnackBar(const SnackBar(content: Text('Uploading the photo.')));
+      },
+      onChanged: () {},
+      place: store.place,
+    );
+    if (words != null) messenger.showSnackBar(SnackBar(content: Text(words)));
+    final stored = added?.stored;
+    if (added != null && stored == null) messenger.showSnackBar(const SnackBar(content: Text('The photo did not upload. Take it again.')));
+    if (stored == null) return;
+    final notifier = container.read(serialsProvider(jobId).notifier);
+    notifier.state = (notifier.state ?? state).copyWith(labelsPhoto: stored.path);
   }
 
   Future<void> _finish(BuildContext context, JobStep? step) async {
     if (step == null) return;
-    await openJobSheet(
-      context,
-      c.job.id,
-      (_) => ConfirmSheet(
-        title: 'Save the serials',
-        subtitle: c.job.customerName,
-        words: '${state.summary}. They reach the office the moment you save, and the DCR entry uses them.',
-        save: 'Save on the job',
-        action: () => c.repo.stepDoneAndMoveOn(c.detail, step, proofPath: state.labelsPhoto, note: state.summary),
-      ),
-      done: 'Serials saved on the job.',
-    );
+    final photo = state.labelsPhoto;
+    await openStepDone(context, c, step, note: state.summary, photos: [if (photo != null) StoredPhoto(path: photo, at: c.now)]);
   }
 }
 
@@ -337,45 +350,6 @@ class _TypeSheetState extends State<_TypeSheet> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           child: ArkaActions(children: [
             ArkaButton('Add it', icon: ArkaIcons.check, block: true, onPressed: _done),
-            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
-          ]),
-        ),
-      ],
-    );
-  }
-}
-
-/// Types the file's name for the photo of the labels, until the in-app camera arrives.
-class _LabelsSheet extends StatefulWidget {
-  const _LabelsSheet({required this.suggested});
-
-  final String suggested;
-
-  @override
-  State<_LabelsSheet> createState() => _LabelsSheetState();
-}
-
-class _LabelsSheetState extends State<_LabelsSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.suggested);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ArkaSheet(
-      title: 'One photo of the labels',
-      subtitle: 'The in-app camera comes with the Drive upload',
-      children: [
-        const ArkaGap(14),
-        ArkaForm(children: [fileField('File name in the job\'s Drive folder', _name)]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-          child: ArkaActions(children: [
-            ArkaButton('Use this name', block: true, onPressed: () => Navigator.of(context).pop(_name.text.trim().isEmpty ? null : _name.text.trim())),
             ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
           ]),
         ),

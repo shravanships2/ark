@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/data/live.dart';
 import '../attendance/attendance_repository.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
@@ -27,7 +28,7 @@ class JobsRepository {
   }
 
   Future<Map<String, RecipeStep>> recipe() async {
-    final rows = await _db.from('job_step_recipe').select('key, stage, position, kind, title, role_key, optional, due_days');
+    final rows = await _db.from('job_step_recipe').select('key, stage, position, kind, title, role_key, optional, due_days, condition, start_stage, proof');
     return {for (final r in _rows(rows)) r['key'] as String: RecipeStep.fromMap(r)};
   }
 
@@ -38,9 +39,40 @@ class JobsRepository {
   }
 
   Future<OpsSettings> settings() async {
-    final row = await _db.from('settings').select('value').eq('key', 'operations').maybeSingle();
+    final value = await _setting('operations');
+    return value == null ? const OpsSettings() : OpsSettings.fromMap(value);
+  }
+
+  Future<Map<String, dynamic>?> _setting(String key) async {
+    final row = await _db.from('settings').select('value').eq('key', key).maybeSingle();
     final value = row?['value'];
-    return value is Map ? OpsSettings.fromMap(Map<String, dynamic>.from(value)) : const OpsSettings();
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  }
+
+  /// The company's details for receipts (settings.company); empty fields stay off the receipt.
+  Future<CompanyDetails> company() async {
+    final value = await _setting('company');
+    return value == null ? const CompanyDetails() : CompanyDetails.fromMap(value);
+  }
+
+  /// The WhatsApp texts from Settings (settings.crm.whatsapp), by key: referral_ask and the rest.
+  Future<Map<String, String>> whatsappTexts() async {
+    final crm = await _setting('crm');
+    final texts = crm?['whatsapp'];
+    if (texts is! Map) return const {};
+    return {for (final e in texts.entries) if (e.key is String && e.value is String) e.key as String: e.value as String};
+  }
+
+  /// Every `step` line of a job, oldest first, with its facts: the history of each step.
+  Future<List<TimelineLine>> stepLines(String jobId) async {
+    final rows = await _db
+        .from('timeline')
+        .select('id, at, by_staff, kind, summary, note, detail')
+        .eq('job_id', jobId)
+        .eq('kind', 'step')
+        .order('at', ascending: true)
+        .order('id', ascending: true);
+    return [for (final r in _rows(rows)) TimelineLine.fromMap(r)];
   }
 
   /// The Jobs list: every job the person sees, the steps of each job's own stage (one small read per
@@ -131,11 +163,13 @@ class JobsRepository {
       _db.from('loans').select().eq('job_id', id).maybeSingle(),
       _db.from('job_cancellations').select().eq('job_id', id).order('asked_at', ascending: false),
       _db.from('service_tickets').select().eq('job_id', id).order('opened_at', ascending: false),
-      _db.from('timeline').select('id, at, by_staff, kind, summary, note').eq('job_id', id).order('at', ascending: false).order('id', ascending: false).limit(40),
+      _db.from('timeline').select('id, at, by_staff, kind, summary, note, detail').eq('job_id', id).order('at', ascending: false).order('id', ascending: false).limit(40),
+      _money(id),
     ]);
     final job = _row(reads[0]);
     if (job == null) return null;
     final loan = _row(reads[7]);
+    final money = _row(reads[11]);
     final docs = [for (final r in _rows(reads[4])) JobDocument.fromMap(r)];
     docs.sort((a, b) => _docOrder(a.kind).compareTo(_docOrder(b.kind)));
     return JobDetail(
@@ -150,7 +184,17 @@ class JobsRepository {
       cancellations: [for (final r in _rows(reads[8])) Cancellation.fromMap(r)],
       tickets: [for (final r in _rows(reads[9])) ServiceTicket.fromMap(r)],
       timeline: [for (final r in _rows(reads[10])) TimelineLine.fromMap(r)],
+      money: money == null ? null : JobMoney.fromMap(money),
     );
+  }
+
+  /// The job_money view's row; null without money rights (row security), or when the view cannot be read.
+  Future<Map<String, dynamic>?> _money(String jobId) async {
+    try {
+      return _row(await _db.from('job_money').select().eq('job_id', jobId).maybeSingle());
+    } catch (_) {
+      return null;
+    }
   }
 
   /// The kit the quote was made for: the lead's active requirement line, when the person may read it
@@ -179,38 +223,53 @@ class JobsRepository {
 
   // ---------------------------------------------------------------- job steps and stages
 
-  Future<void> stepDone(String stepId, {String? value, String? note, String? proofPath}) async {
+  /// A step done with its proof: [values] by proof field key (photos as lists of stored photos,
+  /// `extra_photos` for more). The database checks every required field (proof_missing).
+  Future<void> stepDone(String stepId, {String? note, Map<String, dynamic>? values}) async {
     await _db.rpc('job_step_done', params: {
       'p_step': stepId,
-      'p_value': _clean(value),
       'p_note': _clean(note),
-      'p_proof_path': _clean(proofPath),
+      'p_values': values ?? const <String, dynamic>{},
     });
   }
 
-  /// A step done by its owner; when it was the last required step of the stage, the stage closes by
-  /// itself (job_next_stage). Returns true when the job moved on.
-  Future<bool> stepDoneAndMoveOn(JobDetail d, JobStep step, {String? value, String? note, String? proofPath}) async {
-    await stepDone(step.id, value: value, note: note, proofPath: proofPath);
-    final left = d.currentSteps.where((s) => s.isTodo && !s.optional && s.id != step.id);
-    if (left.isNotEmpty || d.job.stage == 'service') return false;
+  /// Takes back a Done within its seconds (undo_expired after; undo_blocked when the job changed since).
+  Future<void> stepUndo(String stepId) async {
+    await _db.rpc('job_step_undo', params: {'p_step': stepId});
+  }
+
+  /// Back to to do, with the reason; its values move into the history.
+  Future<void> stepReopen(String stepId, String reason) async {
+    await _db.rpc('job_step_reopen', params: {'p_step': stepId, 'p_reason': reason.trim()});
+  }
+
+  /// A conditional step added by hand (Name correction, Load enhancement), with the reason.
+  Future<void> stepAdd(String jobId, String key, String reason) async {
+    await _db.rpc('job_step_add', params: {'p_job': jobId, 'p_key': key, 'p_reason': reason.trim()});
+  }
+
+  /// When [step] is the last required step of the stage now, the stage closes after it (job_next_stage).
+  static bool closesStage(JobDetail d, JobStep step) =>
+      step.stage == d.job.stage && d.job.stage != 'service' && !d.currentSteps.any((s) => s.isTodo && !s.optional && s.id != step.id);
+
+  /// The stage closes by itself after its last required step. Returns true when the job moved on;
+  /// false when it stays (another step was added meanwhile, or Service is the last stage).
+  Future<bool> moveOnAfter(String jobId) async {
     try {
-      await nextStage(d.job.id);
+      await nextStage(jobId);
       return true;
     } on PostgrestException catch (e) {
-      // steps_open: another step was added meanwhile; last_stage: Service. The page shows where it is.
       if (e.message.contains('steps_open') || e.message.contains('last_stage')) return false;
       rethrow;
     }
   }
 
-  /// The owner or the manager closes the stage from the top: the steps left are ticked in order, with
-  /// the values and photos the database needs (from [proofs], by step id), then the job moves on.
-  Future<void> closeStage(JobDetail d, {Map<String, ({String? value, String? proof})> proofs = const {}, String? note}) async {
-    final left = [for (final s in d.currentSteps) if (s.isTodo && !s.optional && !s.doneByItself) s]..sort((a, b) => a.position.compareTo(b.position));
+  /// The owner or the manager closes the stage from the top: the steps left are ticked in order, each
+  /// with its proof (from [values], by step id), then the job moves on.
+  Future<void> closeStage(JobDetail d, {Map<String, Map<String, dynamic>> values = const {}, String? note}) async {
+    final left = [for (final s in d.currentSteps) if (s.isTodo && !s.optional && !s.noButton) s]..sort((a, b) => a.position.compareTo(b.position));
     for (final s in left) {
-      final p = proofs[s.id];
-      await stepDone(s.id, value: p?.value, proofPath: p?.proof, note: note);
+      await stepDone(s.id, values: values[s.id], note: note);
     }
     await nextStage(d.job.id, note: note);
   }
@@ -252,21 +311,42 @@ class JobsRepository {
     });
   }
 
-  /// What actually came in. Returns the receipt number the database gave it.
-  Future<int?> collect(String stepId, double amount, String mode, Map<String, dynamic> details, {DateTime? nextAt}) async {
-    final row = await _db.rpc('payment_collect', params: {
-      'p_step': stepId,
+  /// Any amount received, with what it is for ([kind]: booking, advance, margin, loan_disbursement,
+  /// milestone, variation), who paid and how; [stepId] is the due it is for (else the oldest open dues
+  /// take it). Returns the receipt the database made.
+  Future<Collection?> recordReceipt(String jobId, double amount, String mode, String kind,
+      {String payer = 'customer', Map<String, dynamic> details = const {}, String? stepId}) async {
+    final row = await _db.rpc('receipt_record', params: {
+      'p_job': jobId,
       'p_amount': amount,
       'p_mode': mode,
-      'p_details': {
-        for (final e in details.entries)
-          if (e.value != null && !(e.value is String && (e.value as String).trim().isEmpty)) e.key: e.value is String ? (e.value as String).trim() : e.value,
-      },
-      'p_next_at': nextAt?.toUtc().toIso8601String(),
+      'p_kind': kind,
+      'p_payer': payer,
+      'p_details': _details(details),
+      'p_step': stepId,
     });
     final made = _row(row);
-    final no = made?['receipt_no'];
-    return no is num ? no.toInt() : null;
+    return made == null || made['id'] is! String ? null : Collection.fromMap(made);
+  }
+
+  static Map<String, dynamic> _details(Map<String, dynamic> details) => {
+        for (final e in details.entries)
+          if (e.value != null && !(e.value is String && (e.value as String).trim().isEmpty)) e.key: e.value is String ? (e.value as String).trim() : e.value,
+      };
+
+  /// No edits, only reversals: a reversing row, and the receipt marked (money.all).
+  Future<void> reverseReceipt(String collectionId, String reason) async {
+    await _db.rpc('receipt_reverse', params: {'p_collection': collectionId, 'p_reason': reason.trim()});
+  }
+
+  /// Extra work the customer agreed to, as a due at [dueStage] (money.all).
+  Future<void> addVariation(String jobId, double amount, String reason, String dueStage) async {
+    await _db.rpc('payment_variation_add', params: {'p_job': jobId, 'p_amount': amount, 'p_reason': reason.trim(), 'p_due_stage': dueStage});
+  }
+
+  /// Pays credit back to the customer (money.refund; refund_over_credit above the credit).
+  Future<void> refundCredit(String jobId, double amount, String mode, String reference, String reason) async {
+    await _db.rpc('receipt_refund', params: {'p_job': jobId, 'p_amount': amount, 'p_mode': mode, 'p_reference': reference.trim(), 'p_reason': reason.trim()});
   }
 
   /// Hand to hand, forward only: at_office, deposited (bank, date and slip), cleared or bounced.
@@ -382,8 +462,18 @@ class JobsRepository {
     'task_not_open': 'This task is already done.',
     // Won's codes, so a longer code is never read as a shorter one inside it (bank_amount_required).
     'bank_amount_required': 'A loan job needs the bank amount, up to the price.',
-    'token_required': 'An own-funds job needs a token.',
+    'token_required': 'An own-funds job needs a booking amount.',
     'price_required': 'The price must be more than ₹0.',
+    // Build 14: step proof, undo, reopen, added steps and the receipts ledger
+    'proof_missing': 'This step needs its proof: the photos and values marked Required.',
+    'undo_expired': 'Too late to undo: its 30 seconds have passed. Reopen the step with a reason instead.',
+    'undo_blocked': 'Something else changed on this job since, so this Done cannot be undone. Reopen the step with a reason instead.',
+    'already_on_job': 'This step is already on the job.',
+    'locked_field': 'Arka\'s own rules need this field, so it cannot be taken out or made looser.',
+    'done_by_ledger': 'This payment step clears by itself when its dues are paid. Record the money as a receipt on the Money page.',
+    'payment_due': 'The payments due before dispatch are not in yet. Dispatch opens once they are received.',
+    'already_reversed': 'This receipt is already reversed.',
+    'refund_over_credit': 'The refund is more than the credit on this job.',
   };
 
   static final _codes = _words.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
@@ -393,6 +483,11 @@ class JobsRepository {
   static String explain(Object error, [Map<String, String> special = const {}]) {
     final text = error is PostgrestException ? error.message : error.toString();
     final exact = text.trim();
+    // proof_missing names the field: its key as the detail, its label as the hint
+    if (error is PostgrestException && text.contains('proof_missing') && !special.containsKey('proof_missing')) {
+      final hint = error.hint;
+      if (hint != null && hint.trim().isNotEmpty) return 'Needs the ${lowerFirst(hint.trim())}.';
+    }
     if (special.containsKey(exact)) return special[exact]!;
     if (_words.containsKey(exact)) return _words[exact]!;
     for (final code in _codes) {
@@ -419,17 +514,38 @@ final jobRecipeProvider = FutureProvider<Map<String, RecipeStep>>((ref) async {
 });
 
 final jobStaffProvider = FutureProvider<Map<String, StaffInfo>>((ref) async {
+  watchLive(ref, {'staff', 'staff_roles'});
   await ref.watch(meProvider.future);
   return ref.watch(jobsRepositoryProvider).staff();
 });
 
 final jobSettingsProvider = FutureProvider<OpsSettings>((ref) async {
+  watchLive(ref, {'settings'}, where: (c) => c['key'] == 'operations');
   await ref.watch(meProvider.future);
   return ref.watch(jobsRepositoryProvider).settings();
 });
 
-/// The Jobs list. It reloads each time the list opens again, and after every action on a job.
+/// The company's details for receipts (settings.company).
+final jobCompanyProvider = FutureProvider<CompanyDetails>((ref) async {
+  watchLive(ref, {'settings'}, where: (c) => c['key'] == 'company');
+  await ref.watch(meProvider.future);
+  return ref.watch(jobsRepositoryProvider).company();
+});
+
+/// The WhatsApp texts from Settings (settings.crm.whatsapp): the referral ask and the others.
+final jobWhatsappTextsProvider = FutureProvider<Map<String, String>>((ref) async {
+  watchLive(ref, {'settings'}, where: (c) => c['key'] == 'crm');
+  await ref.watch(meProvider.future);
+  return ref.watch(jobsRepositoryProvider).whatsappTexts();
+});
+
+/// The tables a job page shows, for its live updates.
+const jobLiveTables = {'jobs', 'job_steps', 'payment_steps', 'collections', 'documents', 'loans', 'tasks', 'timeline'};
+
+/// The Jobs list. It reloads each time the list opens again, after every action on a job, and when a
+/// job, a step, a payment or a loan changes on any phone or PC.
 final jobListProvider = FutureProvider.autoDispose<List<JobListItem>>((ref) async {
+  watchLive(ref, {'jobs', 'job_steps', 'payment_steps', 'collections', 'loans'});
   await ref.watch(meProvider.future);
   Map<String, RecipeStep> recipe;
   try {
@@ -440,15 +556,25 @@ final jobListProvider = FutureProvider.autoDispose<List<JobListItem>>((ref) asyn
   return ref.watch(jobsRepositoryProvider).list(recipe);
 });
 
-/// One job page, by job id.
+/// One job page, by job id, live: it reloads when the job, its steps, payments, receipts, documents,
+/// loan, tasks or timeline change on any phone or PC.
 final jobDetailProvider = FutureProvider.autoDispose.family<JobDetail?, String>((ref, id) async {
+  watchLive(ref, jobLiveTables, where: (c) => c['job_id'] == id || (c.table == 'jobs' && c['id'] == id));
   await ref.watch(meProvider.future);
   return ref.watch(jobsRepositoryProvider).detail(id);
 });
 
-/// After an action: the job page and the list read again.
+/// Every step line of a job (the history of each step), by job id, live.
+final jobStepLinesProvider = FutureProvider.autoDispose.family<List<TimelineLine>, String>((ref, id) async {
+  watchLive(ref, {'timeline', 'job_steps'}, where: (c) => c['job_id'] == id);
+  await ref.watch(meProvider.future);
+  return ref.watch(jobsRepositoryProvider).stepLines(id);
+});
+
+/// After an action: the job page, its step history and the list read again.
 void reloadJob(ProviderContainer container, String jobId) {
   container.invalidate(jobDetailProvider(jobId));
+  container.invalidate(jobStepLinesProvider(jobId));
   container.invalidate(jobListProvider);
 }
 

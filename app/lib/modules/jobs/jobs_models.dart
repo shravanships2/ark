@@ -23,6 +23,149 @@ DateTime? readDate(Object? v) {
 
 List<String> _texts(Object? v) => v is List ? [for (final x in v) if (x is String) x] : const [];
 
+Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
+
+// ------------------------------------------------------------------ step proof (job_steps.proof)
+
+/// One proof field of a step: what its owner gives when the step is done (a photo, a number with its
+/// unit, a text with its pattern, a date, a choice, yes or no). The list comes from the recipe and is
+/// copied onto each step; `locked` fields are the ones Arka's own rules need.
+class ProofField {
+  const ProofField({
+    required this.key,
+    required this.label,
+    required this.type,
+    this.required = false,
+    this.min = 1,
+    this.unit,
+    this.options = const [],
+    this.pattern,
+    this.locked = false,
+  });
+
+  factory ProofField.fromMap(Map<String, dynamic> m) => ProofField(
+        key: _textOr(m['key'], ''),
+        label: _textOr(m['label'], wordFor(const {}, _text(m['key']))),
+        type: _textOr(m['type'], 'text'),
+        required: _bool(m['required']),
+        min: math.max(1, _int(m['min']) ?? 1),
+        unit: _text(m['unit']),
+        options: _texts(m['options']),
+        pattern: _text(m['pattern']),
+        locked: _bool(m['locked']),
+      );
+
+  /// The fields of a stored proof list, in order; entries without a key are left out.
+  static List<ProofField> listOf(Object? v) => v is List
+      ? [
+          for (final x in v)
+            if (x is Map && x['key'] is String && (x['key'] as String).isNotEmpty) ProofField.fromMap(Map<String, dynamic>.from(x)),
+        ]
+      : const [];
+
+  final String key;
+  final String label;
+
+  /// `photo` `number` `text` `date` `choice` `yesno`.
+  final String type;
+  final bool required;
+
+  /// The number of photos a required photo field needs.
+  final int min;
+
+  /// What a number counts: ₹, kW, units.
+  final String? unit;
+  final List<String> options;
+
+  /// A regular expression a text must match.
+  final String? pattern;
+  final bool locked;
+
+  bool get isPhoto => type == 'photo';
+
+  /// Typed into a form row (the rest are chips or photos).
+  bool get isTyped => type == 'number' || type == 'text' || type == 'date';
+}
+
+/// The key of the extra photos any step takes (job_steps.values.extra_photos).
+const extraPhotosKey = 'extra_photos';
+
+/// The photos in a stored value: a list of photo objects (or plain paths, from older rows).
+int photoCountOf(Object? v) => v is List ? v.where((x) => (x is Map && x['path'] is String) || (x is String && x.isNotEmpty)).length : 0;
+
+/// The paths of the photos in a stored value.
+List<String> photoPathsOf(Object? v) => v is List
+    ? [
+        for (final x in v)
+          if (x is Map && x['path'] is String && (x['path'] as String).isNotEmpty) x['path'] as String else if (x is String && x.isNotEmpty) x,
+      ]
+    : const [];
+
+bool _blank(Object? v) => v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
+
+/// "16 digits" for the patterns people meet (a number of a set length), else null.
+String? patternWords(String pattern) {
+  final exact = RegExp(r'^\^(?:\[0-9\]|\\d)\{(\d+)\}\$$').firstMatch(pattern);
+  if (exact != null) return '${exact.group(1)} digits';
+  final range = RegExp(r'^\^(?:\[0-9\]|\\d)\{(\d+),(\d+)\}\$$').firstMatch(pattern);
+  if (range != null) return '${range.group(1)} to ${range.group(2)} digits';
+  return null;
+}
+
+/// What is wrong with one proof value: [missing] when a required one is not given (the words then name
+/// the thing: "the receipt photo"), else the words of the problem. Null when it is fine.
+({bool missing, String words})? proofIssue(ProofField f, Object? v) {
+  final name = lowerFirst(f.label);
+  switch (f.type) {
+    case 'photo':
+      final n = photoCountOf(v);
+      final want = f.required ? f.min : 0;
+      if (n >= want) return null;
+      if (n == 0) return (missing: true, words: want <= 1 ? 'the $name' : 'at least $want $name');
+      return (missing: false, words: 'Needs at least $want $name, $n so far');
+    case 'number':
+      if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;
+      final x = v is num ? v : double.tryParse('$v'.replaceAll(',', '').replaceAll('₹', '').trim());
+      return x == null ? (missing: false, words: 'Type the $name as a number') : null;
+    case 'date':
+      if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;
+      return readDate(v) == null ? (missing: false, words: 'Pick the $name from the calendar') : null;
+    case 'choice':
+      if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;
+      return f.options.isNotEmpty && !f.options.contains(v) ? (missing: false, words: 'Pick one of the choices for the $name') : null;
+    case 'yesno':
+      if (v is bool) return null;
+      return f.required ? (missing: true, words: 'a yes or no for the $name') : null;
+  }
+  // text
+  if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;
+  final p = f.pattern;
+  if (p == null || p.isEmpty) return null;
+  RegExp? re;
+  try {
+    re = RegExp(p);
+  } catch (_) {
+    return null; // a pattern the phone cannot read: the database checks it
+  }
+  if (re.hasMatch('$v'.trim())) return null;
+  final shape = patternWords(p);
+  return (missing: false, words: shape == null ? 'The $name is not in the right form' : 'The $name has $shape');
+}
+
+/// Everything still wrong with a step's proof, in one or two plain sentences ("Needs the receipt photo
+/// and the date paid."); null when the step can be saved.
+String? proofWords(List<ProofField> fields, Map<String, Object?> values) {
+  final missing = <String>[];
+  final other = <String>[];
+  for (final f in fields) {
+    final issue = proofIssue(f, values[f.key]);
+    if (issue == null) continue;
+    (issue.missing ? missing : other).add(issue.words);
+  }
+  if (missing.isEmpty && other.isEmpty) return null;
+  return [if (missing.isNotEmpty) 'Needs ${joinAnd(missing)}.', for (final o in other) '$o.'].join(' ');
+}
+
 /// One row of the job_list view: the job, its customer, and the counts the list needs.
 class JobRow {
   const JobRow({
@@ -193,6 +336,9 @@ class JobStep {
     this.note,
     this.doneBy,
     this.doneAt,
+    this.proof = const [],
+    this.values = const {},
+    this.undoUntil,
   });
 
   factory JobStep.fromMap(Map<String, dynamic> m) => JobStep(
@@ -212,6 +358,31 @@ class JobStep {
         note: _text(m['note']),
         doneBy: _text(m['done_by']),
         doneAt: readMoment(m['done_at']),
+        proof: ProofField.listOf(m['proof']),
+        values: _map(m['values']),
+        undoUntil: readMoment(m['undo_until']),
+      );
+
+  JobStep copyWith({String? status, String? doneBy, DateTime? doneAt, List<ProofField>? proof, Map<String, dynamic>? values, String? note, DateTime? undoUntil, String? stage}) => JobStep(
+        id: id,
+        jobId: jobId,
+        recipeKey: recipeKey,
+        stage: stage ?? this.stage,
+        position: position,
+        kind: kind,
+        title: title,
+        optional: optional,
+        status: status ?? this.status,
+        ownerId: ownerId,
+        nextCheckOn: nextCheckOn,
+        value: value,
+        proofPath: proofPath,
+        note: note ?? this.note,
+        doneBy: doneBy ?? this.doneBy,
+        doneAt: doneAt ?? this.doneAt,
+        proof: proof ?? this.proof,
+        values: values ?? this.values,
+        undoUntil: undoUntil ?? this.undoUntil,
       );
 
   final String id;
@@ -231,18 +402,52 @@ class JobStep {
   final String? doneBy;
   final DateTime? doneAt;
 
+  /// The proof fields the step asks for when it is done, and what was given (photos as lists of
+  /// stored photos, `extra_photos` for more on any step).
+  final List<ProofField> proof;
+  final Map<String, dynamic> values;
+
+  /// Until when the person who did it may still undo it (the database allows 30 seconds).
+  final DateTime? undoUntil;
+
   bool get isTodo => status == 'todo';
   bool get isDone => status == 'done';
   bool get isSkipped => status == 'skipped';
 
-  /// The database does these itself: the token at Won, the scan when every document is in, and the
-  /// verification when every document is verified (SCHEMA.md, Things to know 9).
+  /// The database does these itself: the booking amount at Won, the scan when every document is in,
+  /// and the verification when every document is verified (SCHEMA.md, Things to know 9).
   bool get doneByItself => const {'token', 'scan_documents', 'verify_documents'}.contains(recipeKey);
+
+  /// The payment milestones: the database clears them as soon as their dues are paid (the receipts
+  /// ledger), so nobody ticks them.
+  bool get clearsByLedger => paymentMilestones.contains(recipeKey);
+
+  /// Steps without a Done button for anyone.
+  bool get noButton => doneByItself || clearsByLedger;
+
+  /// Extra photos added on this step.
+  List<String> get extraPhotos => photoPathsOf(values[extraPhotosKey]);
 }
 
-/// A step's defaults from the recipe (Settings): its kind and normal days.
+/// The payment steps of the stages that clear themselves from the receipts.
+const paymentMilestones = {'cash_before_dispatch', 'loan_balance', 'cash_last_15'};
+
+/// A step's defaults from the recipe (Settings): its kind and normal days, and for a conditional step
+/// its condition and the stage from which it can be done.
 class RecipeStep {
-  const RecipeStep({required this.key, required this.stage, required this.position, required this.kind, required this.title, required this.roleKey, required this.optional, required this.dueDays});
+  const RecipeStep({
+    required this.key,
+    required this.stage,
+    required this.position,
+    required this.kind,
+    required this.title,
+    required this.roleKey,
+    required this.optional,
+    required this.dueDays,
+    this.condition,
+    this.startStage,
+    this.proof = const [],
+  });
 
   factory RecipeStep.fromMap(Map<String, dynamic> m) => RecipeStep(
         key: m['key'] as String,
@@ -253,6 +458,9 @@ class RecipeStep {
         roleKey: _textOr(m['role_key'], ''),
         optional: _bool(m['optional']),
         dueDays: _int(m['due_days']) ?? 1,
+        condition: _text(m['condition']),
+        startStage: _text(m['start_stage']),
+        proof: ProofField.listOf(m['proof']),
       );
 
   final String key;
@@ -263,6 +471,15 @@ class RecipeStep {
   final String roleKey;
   final bool optional;
   final int dueDays;
+
+  /// `name_mismatch` or `load_short`: a step added when its condition holds (or by hand).
+  final String? condition;
+
+  /// The stage from which the step can be done (its own stage when null).
+  final String? startStage;
+  final List<ProofField> proof;
+
+  bool get conditional => condition != null && condition!.isNotEmpty;
 }
 
 /// The words and order of the job stages and the loan steps (stage_names).
@@ -456,7 +673,7 @@ class JobDocument {
   bool get inBankFolder => folder == 'bank';
 }
 
-/// One step of the payment plan: token, cash plan or loan split.
+/// One step of the payment plan: the booking amount, the cash plan or the loan split.
 class PaymentStep {
   const PaymentStep({
     required this.id,
@@ -554,6 +771,13 @@ class Collection {
     this.verifiedBy,
     this.verifiedAt,
     this.note,
+    this.kind = 'milestone',
+    this.payerName,
+    this.reverses,
+    this.reversedBy,
+    this.reverseReason,
+    this.lat,
+    this.lng,
   });
 
   factory Collection.fromMap(Map<String, dynamic> m) => Collection(
@@ -561,6 +785,13 @@ class Collection {
         receiptNo: _int(m['receipt_no']) ?? 0,
         jobId: _textOr(m['job_id'], ''),
         stepId: _textOr(m['step_id'], ''),
+        kind: _textOr(m['kind'], 'milestone'),
+        payerName: _text(m['payer_name']),
+        reverses: _text(m['reverses']),
+        reversedBy: _text(m['reversed_by']),
+        reverseReason: _text(m['reverse_reason']),
+        lat: _num(m['lat']),
+        lng: _num(m['lng']),
         payer: _textOr(m['payer'], 'customer'),
         amount: _num(m['amount']) ?? 0,
         mode: _textOr(m['mode'], 'cash'),
@@ -586,7 +817,11 @@ class Collection {
   final String id;
   final int receiptNo;
   final String jobId;
+
+  /// The due it was given for; empty when none (the oldest open dues take it).
   final String stepId;
+
+  /// `customer`, `bank` or `other` ([payerName] says who).
   final String payer;
   final double amount;
   final String mode;
@@ -608,7 +843,27 @@ class Collection {
   final DateTime? verifiedAt;
   final String? note;
 
-  bool get isCheque => mode == 'cheque';
+  /// What it is for: `booking` `advance` `margin` `loan_disbursement` `milestone` `variation` `refund`.
+  final String kind;
+  final String? payerName;
+
+  /// A reversing row names the receipt it reverses; the reversed receipt names its reversal.
+  final String? reverses;
+  final String? reversedBy;
+  final String? reverseReason;
+  final double? lat;
+  final double? lng;
+
+  /// A cheque or a demand draft: it counts once it is cleared.
+  bool get isCheque => mode == 'cheque' || mode == 'demand_draft';
+
+  bool get isReversal => reverses != null;
+  bool get isReversed => reversedBy != null;
+  bool get isRefund => kind == 'refund';
+  bool get hasStep => stepId.isNotEmpty;
+
+  /// The photos kept with it: the receipt, the cheque, the deposit slip.
+  List<String> get photos => [for (final p in [receiptPath, chequePhotoPath, depositSlipPath]) if (p != null && p.isNotEmpty) p];
 
   /// A cheque that is still on its way: in hand, at the office or deposited.
   bool get clearing => const {'with_executive', 'at_office', 'deposited'}.contains(state);
@@ -821,7 +1076,7 @@ class ServiceTicket {
 
 /// One line of the job's activity.
 class TimelineLine {
-  const TimelineLine({required this.id, required this.at, required this.kind, required this.summary, this.byStaff, this.note});
+  const TimelineLine({required this.id, required this.at, required this.kind, required this.summary, this.byStaff, this.note, this.detail = const {}});
 
   factory TimelineLine.fromMap(Map<String, dynamic> m) => TimelineLine(
         id: _int(m['id']) ?? 0,
@@ -830,6 +1085,7 @@ class TimelineLine {
         summary: _textOr(m['summary'], ''),
         byStaff: _text(m['by_staff']),
         note: _text(m['note']),
+        detail: _map(m['detail']),
       );
 
   final int id;
@@ -838,6 +1094,90 @@ class TimelineLine {
   final String summary;
   final String? byStaff;
   final String? note;
+
+  /// The facts behind the line; a `step` line has `step_id`, `recipe_key`, `action` (`done`
+  /// `skipped` `reopened` `added`), `values` and `reason`.
+  final Map<String, dynamic> detail;
+}
+
+/// One event in a step's history, from its `step` timeline lines.
+class StepEvent {
+  const StepEvent({required this.action, required this.at, this.by, this.values = const {}, this.reason, this.summary = ''});
+
+  /// `done`, `skipped`, `reopened` or `added`.
+  final String action;
+  final DateTime at;
+  final String? by;
+  final Map<String, dynamic> values;
+  final String? reason;
+  final String summary;
+}
+
+/// The history of one step, oldest first: every done, skip, reopen and add from the timeline. A step
+/// done before its lines carried the facts gets its done from the step itself.
+List<StepEvent> stepHistory(JobStep s, List<TimelineLine> lines) {
+  final out = <StepEvent>[];
+  for (final l in lines) {
+    if (l.kind != 'step' || l.detail['step_id'] != s.id) continue;
+    final reason = l.detail['reason'];
+    out.add(StepEvent(
+      action: _textOr(l.detail['action'], 'done'),
+      at: l.at,
+      by: l.byStaff,
+      values: _map(l.detail['values']),
+      reason: reason is String && reason.trim().isNotEmpty ? reason.trim() : l.note,
+      summary: l.summary,
+    ));
+  }
+  out.sort((a, b) => a.at.compareTo(b.at));
+  if (!s.isTodo && s.doneAt != null && !out.any((e) => e.action == 'done' || e.action == 'skipped')) {
+    out.add(StepEvent(action: s.isDone ? 'done' : 'skipped', at: s.doneAt!, by: s.doneBy, values: s.values, reason: s.isSkipped ? s.note : null));
+    out.sort((a, b) => a.at.compareTo(b.at));
+  }
+  return out;
+}
+
+/// The job's money as the database counts it (the job_money view): what is planned, what came in and
+/// counts, what is due now, the credit and what was paid back. Null without money rights.
+class JobMoney {
+  const JobMoney({this.planned = 0, this.received = 0, this.dueNow = 0, this.credit = 0, this.refunded = 0, this.bankPlanned = 0, this.bankReceived = 0});
+
+  factory JobMoney.fromMap(Map<String, dynamic> m) => JobMoney(
+        planned: _num(m['planned']) ?? 0,
+        received: _num(m['received']) ?? 0,
+        dueNow: _num(m['due_now']) ?? 0,
+        credit: _num(m['credit']) ?? 0,
+        refunded: _num(m['refunded']) ?? 0,
+        bankPlanned: _num(m['bank_planned']) ?? 0,
+        bankReceived: _num(m['bank_received']) ?? 0,
+      );
+
+  final double planned;
+  final double received;
+  final double dueNow;
+  final double credit;
+  final double refunded;
+  final double bankPlanned;
+  final double bankReceived;
+}
+
+/// The company's details for receipts (settings.company). Empty fields stay off the receipt.
+class CompanyDetails {
+  const CompanyDetails({this.name = '', this.address = '', this.phone = '', this.email = '', this.gstin = ''});
+
+  factory CompanyDetails.fromMap(Map<String, dynamic> m) => CompanyDetails(
+        name: _textOr(m['name'], '').trim(),
+        address: _textOr(m['address'], '').trim(),
+        phone: _textOr(m['phone'], '').trim(),
+        email: _textOr(m['email'], '').trim(),
+        gstin: _textOr(m['gstin'], '').trim(),
+      );
+
+  final String name;
+  final String address;
+  final String phone;
+  final String email;
+  final String gstin;
 }
 
 /// Everything the job page shows. Lists the person may not see come back empty (row security).
@@ -854,7 +1194,23 @@ class JobDetail {
     required this.cancellations,
     required this.tickets,
     required this.timeline,
+    this.money,
   });
+
+  JobDetail copyWith({JobRow? job, List<JobStep>? steps, List<PaymentStep>? payments, List<Collection>? collections, List<TimelineLine>? timeline, JobMoney? money}) => JobDetail(
+        job: job ?? this.job,
+        steps: steps ?? this.steps,
+        history: history,
+        people: people,
+        documents: documents,
+        payments: payments ?? this.payments,
+        collections: collections ?? this.collections,
+        loan: loan,
+        cancellations: cancellations,
+        tickets: tickets,
+        timeline: timeline ?? this.timeline,
+        money: money ?? this.money,
+      );
 
   final JobRow job;
   final List<JobStep> steps;
@@ -867,6 +1223,9 @@ class JobDetail {
   final List<Cancellation> cancellations;
   final List<ServiceTicket> tickets;
   final List<TimelineLine> timeline;
+
+  /// The job_money view's row, for those who see the job's money.
+  final JobMoney? money;
 
   List<JobStep> stepsOf(String stage) {
     final list = [for (final s in steps) if (s.stage == stage) s];

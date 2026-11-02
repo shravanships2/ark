@@ -3,19 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
+import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
 import 'job_access.dart';
+import 'job_proof.dart';
 import 'job_sheets.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'step_sheets.dart';
 
 /// The dispatch list (Module 3), as the Dispatch board draws it: the kit from the quote and the
 /// standard items, each ticked as it is packed, the serials from the scanner, a photo of the loaded
-/// vehicle, and Dispatch, which is locked until every item is ticked. The list lives in the app while
-/// it is packed; Dispatch does the job's Dispatch step with the photo and keeps the list in its note.
+/// vehicle (uploaded to job-files under the step), and Dispatch, which is locked until every item is
+/// ticked. The list lives in the app while it is packed; Dispatch opens the step's confirm sheet with the
+/// photo in and the list as its note. The database waits for the dues before dispatch (payment_due).
 class DispatchScreen extends ConsumerWidget {
   const DispatchScreen({super.key, required this.id});
 
@@ -99,6 +103,11 @@ class _DispatchBody extends StatelessWidget {
     final packedCount = list.total - left.length;
     final leftCount = left.length + (list.vehiclePhoto == null ? 1 : 0);
     final complete = left.isEmpty && list.vehiclePhoto != null;
+    // the dues before dispatch: the customer's dues of the stages up to Payment not cleared yet
+    final paymentPos = c.names.position('job', 'payment');
+    final dueBefore = c.detail.customerSteps
+        .where((p) => p.dueStage != null && c.names.position('job', p.dueStage!) <= paymentPos && c.names.position('job', p.dueStage!) > 0)
+        .fold(0.0, (sum, p) => sum + p.balance);
 
     final children = <Widget>[
       JobHeader(name: j.customerName, photo: false, bottom: 14, lines: [
@@ -134,11 +143,18 @@ class _DispatchBody extends StatelessWidget {
         ArkaCell(
           leading: ArkaTile(icon: ArkaIcons.camera, color: list.vehiclePhoto == null ? ArkaTileColor.gray : ArkaTileColor.green),
           title: 'Photo of the loaded vehicle',
-          subtitle: list.vehiclePhoto ?? 'Needed before dispatch',
-          trailing: ArkaButton(list.vehiclePhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context)),
+          subtitle: list.vehiclePhoto == null ? 'Needed before dispatch' : 'Added, kept with the Dispatch step',
+          trailing: ArkaButton(list.vehiclePhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)),
         ),
       ]),
       const ArkaNote(icon: ArkaIcons.truck, text: 'Saved on the job as what went to the customer. When the inventory module comes, each dispatch takes these items out of stock.'),
+      if (dueBefore > 0)
+        ArkaNote(
+          icon: ArkaIcons.rupee,
+          kind: ArkaNoteKind.gold,
+          strong: '${inr(dueBefore)} is due before dispatch.',
+          text: 'Dispatch opens once it is received; each payment is a receipt on the Money page.',
+        ),
       if (step != null && step.isDone)
         ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: 'Dispatched${outAt == null ? '' : ' ${dayLower(Ist.of(outAt), now)}'}.', text: step.note ?? 'The list is on the job.'),
       const ArkaGap(24),
@@ -200,25 +216,36 @@ class _DispatchBody extends StatelessWidget {
     if (added != null) onChange(list.withItem(added));
   }
 
-  Future<void> _photo(BuildContext context) async {
-    final name = await showArkaSheet<String>(context, builder: (_) => _NameSheet(title: 'Photo of the loaded vehicle', suggested: fileFor(c.job.jobNo, 'Dispatch vehicle')));
-    if (name != null) onChange(list.copyWith(vehiclePhoto: name));
+  /// The loading photo: taken on the phone (chosen from files on a PC), uploaded under the Dispatch step.
+  Future<void> _photo(BuildContext context, JobStep? step) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final store = container.read(jobPhotoStoreProvider);
+    final jobId = c.job.id;
+    PhotoSlot? added;
+    final words = await addPhotoTo(
+      store,
+      camera: store.hasCamera,
+      path: () => stepPhotoPath(jobId, step?.id ?? 'dispatch', 'loading_photo'),
+      onAdded: (slot) {
+        added = slot;
+        messenger.showSnackBar(const SnackBar(content: Text('Uploading the photo.')));
+      },
+      onChanged: () {},
+      place: store.place,
+    );
+    if (words != null) messenger.showSnackBar(SnackBar(content: Text(words)));
+    final stored = added?.stored;
+    if (added != null && stored == null) messenger.showSnackBar(const SnackBar(content: Text('The photo did not upload. Take it again.')));
+    if (stored == null) return;
+    final notifier = container.read(dispatchListProvider(jobId).notifier);
+    notifier.state = (notifier.state ?? list).copyWith(vehiclePhoto: stored.path);
   }
 
   Future<void> _dispatch(BuildContext context, JobStep? step) async {
     if (step == null) return;
-    await openJobSheet(
-      context,
-      c.job.id,
-      (_) => ConfirmSheet(
-        title: 'Dispatch ${list.total} items',
-        subtitle: c.job.customerName,
-        words: 'The list is saved on the job as what went to the customer, with the loading photo and who packed it. ${list.summary}',
-        save: 'Dispatch',
-        action: () => c.repo.stepDoneAndMoveOn(c.detail, step, proofPath: list.vehiclePhoto, note: list.summary),
-      ),
-      done: 'Dispatched: ${list.total} items.',
-    );
+    final photo = list.vehiclePhoto;
+    await openStepDone(context, c, step, note: list.summary, photos: [if (photo != null) StoredPhoto(path: photo, at: c.now)]);
   }
 }
 
@@ -296,46 +323,6 @@ class _ItemSheetState extends State<_ItemSheet> {
               if (name.isEmpty) return;
               Navigator.of(context).pop(DispatchItem(key: 'extra_${DateTime.now().microsecondsSinceEpoch}', title: name, quantity: _quantity.text.trim().isEmpty ? '1' : _quantity.text.trim()));
             }),
-            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
-          ]),
-        ),
-      ],
-    );
-  }
-}
-
-/// Types the file's name for a photo, until the in-app camera and the Drive upload arrive.
-class _NameSheet extends StatefulWidget {
-  const _NameSheet({required this.title, required this.suggested});
-
-  final String title;
-  final String suggested;
-
-  @override
-  State<_NameSheet> createState() => _NameSheetState();
-}
-
-class _NameSheetState extends State<_NameSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.suggested);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ArkaSheet(
-      title: widget.title,
-      subtitle: 'The in-app camera comes with the Drive upload',
-      children: [
-        const ArkaGap(14),
-        ArkaForm(children: [fileField('File name in the job\'s Drive folder', _name)]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-          child: ArkaActions(children: [
-            ArkaButton('Use this name', block: true, onPressed: () => Navigator.of(context).pop(_name.text.trim().isEmpty ? null : _name.text.trim())),
             ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
           ]),
         ),

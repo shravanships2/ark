@@ -9,6 +9,8 @@ import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'money_ledger.dart';
+import 'step_sheets.dart';
 
 // The pieces of the job page, each as the phone group and the Windows card: the stage now with its
 // steps, all stages, money, the loan track, people, documents, service, cancelling and the activity.
@@ -36,10 +38,14 @@ class StageNow {
     next = c.detail.nextStage(c.names);
     line = nowLine(job: c.job, waiting: waiting, staff: c.staff, usualDays: usual, now: c.now, bank: c.bank, nextStage: next == null ? null : c.names.stage(next!));
     since = waitingSince(steps, c.job.stageSince, c.now);
+    others = c.stepsFromOtherStages;
   }
 
   final JobContext c;
   late final List<JobStep> steps;
+
+  /// Open steps of other stages that can be done now: a DISCOM correction early, a reopened step.
+  late final List<JobStep> others;
   late final JobStep? waiting;
   late final int? usual;
   late final JobStatus status;
@@ -81,7 +87,7 @@ String stepButtonWords(JobStep s) {
 }
 
 /// What the open step's button does for its owner: opens the dispatch list or the scanner, the
-/// installation page, or the Done sheet.
+/// installation page, or the confirm sheet with the step's proof (then the Undo bar).
 void doStep(BuildContext context, JobContext c, JobStep s) {
   final j = c.job;
   switch (s.recipeKey) {
@@ -90,39 +96,46 @@ void doStep(BuildContext context, JobContext c, JobStep s) {
     case 'serials':
       context.push('/jobs/${j.id}/serials');
     case 'install':
-      context.push('/jobs/${j.id}/installation');
+      if (s.stage == j.stage) {
+        context.push('/jobs/${j.id}/installation');
+      } else {
+        openStepDone(context, c, s);
+      }
     default:
-      final next = c.detail.nextStage(c.names);
-      openJobSheet(context, j.id, (_) => StepDoneSheet(c: c, step: s),
-          done: '${s.title}: done.${next == null ? '' : ' ${c.names.stage(j.stage)} closes by itself when its last step is ticked.'}');
+      openStepDone(context, c, s);
   }
 }
 
 /// The step cells of the stage now, as the Stage board draws them: done ones with who and when, the
-/// open one in soft gold with its button for its owner only.
+/// open one in soft gold with its button for its owner only; then the steps of other stages that can
+/// be done now (a DISCOM correction from booking on, a reopened step). A tap opens the step's sheet:
+/// its proof, its history, Reopen.
 List<Widget> stepCells(BuildContext context, JobContext c, StageNow now, {bool onStagePage = false}) {
   final cells = <Widget>[];
-  for (final s in now.steps) {
-    final open = s.isTodo && s.id == now.waiting?.id;
+  for (final s in [...now.steps, ...now.others]) {
+    final elsewhere = s.stage != c.job.stage;
+    final open = s.isTodo && (s.id == now.waiting?.id || elsewhere);
     final mine = c.canDoStep(s) && !c.locked(s);
     final guide = stepGuide(s, c.job, bank: c.bank, sales: c.salesName);
-    final tag = stepNeedsCustomer(s) ? 'Needs ${possessive(c.job.customerName)} one-time code' : (c.locked(s) ? 'Locked until the agreement is approved' : null);
+    final tag = stepNeedsCustomer(s)
+        ? 'Needs ${possessive(c.job.customerName)} one-time code'
+        : (c.locked(s) ? 'Locked until the agreement is approved' : (elsewhere ? (c.names.position('job', s.stage) < c.names.position('job', c.job.stage) ? 'Reopened' : 'From ${c.names.numbered(s.stage)}') : null));
     cells.add(StepCell(
       check: s.isDone ? ArkaCheckState.done : (open ? ArkaCheckState.part : ArkaCheckState.open),
       title: s.title,
       bold: open,
       line: open && onStagePage ? guide.what : stepLine(s: s, staff: c.staff, now: c.now, current: true),
-      above: open && onStagePage
+      above: (open && onStagePage) || elsewhere
           ? Row(children: [
               ArkaKind(s.kind == 'check' ? ArkaTaskKind.check : (s.kind == 'ask' ? ArkaTaskKind.ask : ArkaTaskKind.doIt)),
-              if (tag != null) ...[const SizedBox(width: 6), Flexible(child: ArkaTag(tag, status: ArkaStatus.cust, small: true))],
+              if (tag != null) ...[const SizedBox(width: 6), Flexible(child: ArkaTag(tag, status: elsewhere ? ArkaStatus.out : ArkaStatus.cust, small: true))],
             ])
           : null,
-      background: open ? ArkaColors.attentionRow : ArkaColors.card,
+      background: open && !elsewhere ? ArkaColors.attentionRow : ArkaColors.card,
       trailing: open && mine && !onStagePage
           ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s))
           : null,
-      onTap: onStagePage ? null : () => context.push('/jobs/${c.job.id}/stage/${s.stage}'),
+      onTap: () => showStepSheet(context, c, s),
     ));
   }
   return cells;
@@ -130,7 +143,7 @@ List<Widget> stepCells(BuildContext context, JobContext c, StageNow now, {bool o
 
 /// The owner's or the manager's one button that closes the stage from the top.
 Widget closeStageButton(BuildContext context, JobContext c, {bool block = true}) {
-  final left = c.detail.currentSteps.where((s) => s.isTodo && !s.optional && !s.doneByItself).length;
+  final left = c.detail.currentSteps.where((s) => s.isTodo && !s.optional && !s.noButton).length;
   return ArkaButton(
     'Close ${c.names.stage(c.job.stage)}: tick the ${left == 1 ? 'step' : '$left steps'} left',
     icon: ArkaIcons.check,
@@ -229,13 +242,8 @@ class AllStages extends StatelessWidget {
 
 // ------------------------------------------------------------------ money
 
-/// The label of a payment step on the job page: "Token", "Balance above the loan", "From SBI".
-String paymentLabel(JobContext c, PaymentStep p) {
-  if (!p.fromBank) return p.label;
-  final bank = c.bank ?? 'the bank';
-  final two = c.detail.bankSteps.length > 1;
-  return 'From $bank${two ? (p.kind == 'bank_first' ? ', first' : ', last') : ''}';
-}
+/// The label of a payment step on the job page: "Booking amount", "Margin money", "Loan disbursement 1".
+String paymentLabel(JobContext c, PaymentStep p) => dueLabel(p, bankDues: c.detail.bankSteps.length);
 
 /// The gold note when the material went out before the bank paid.
 Widget? bankRiskNote(JobContext c, {EdgeInsets? margin}) {
@@ -282,7 +290,7 @@ class MoneySection extends StatelessWidget {
     final j = d.job;
     final note = bankRiskNote(c);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const ArkaLabel('Money'),
+      ArkaLabel('Money', action: 'Receipts', onAction: () => context.push('/jobs/${j.id}/money')),
       ArkaGroup(inset: ArkaInset.none, children: [
         MoneyCell(label: 'Price', amount: inr(j.price ?? (d.customerTotal + d.bankTotal))),
         for (final p in d.payments)
@@ -317,7 +325,7 @@ class _CollectionCell extends StatelessWidget {
     String? collector;
     for (final p in c.detail.payments) {
       if (p.id == col.stepId) {
-        stepLabel = p.label;
+        stepLabel = paymentLabel(c, p);
         collector = p.collectorId;
       }
     }
@@ -354,7 +362,11 @@ class WinMoneyCard extends StatelessWidget {
     final note = bankRiskNote(c, margin: const EdgeInsets.only(top: 10));
     return ArkaWinCard(
       title: 'Money',
-      trailing: Text('Price ${inr(j.price ?? (d.customerTotal + d.bankTotal))}', style: ArkaType.small),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('Price ${inr(j.price ?? (d.customerTotal + d.bankTotal))}', style: ArkaType.small),
+        const SizedBox(width: 10),
+        ArkaButton('Receipts', kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/jobs/${j.id}/money')),
+      ]),
       children: [
         ArkaRows(children: [
           for (final p in d.payments)
@@ -674,7 +686,7 @@ String documentLine(JobContext c, JobDocument d) {
     case 'rejected':
       return 'Rejected: ${d.rejectReason ?? 'no reason given'}';
   }
-  return d.required ? 'Needed for the booking' : 'Only where it is needed';
+  return d.required ? 'Needed for the booking' : 'Optional';
 }
 
 /// The documents checklist (Module 3), for those who see ID and bank documents; hidden otherwise.
