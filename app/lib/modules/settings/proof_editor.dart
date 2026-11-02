@@ -1,0 +1,351 @@
+import 'package:flutter/material.dart';
+
+import '../../core/ui/arka_ui.dart';
+import 'proof_rules.dart';
+
+/// The icon and tile colour of a kind of proof.
+(IconData, ArkaTileColor) proofLook(String type) => switch (type) {
+      'photo' => (ArkaIcons.camera, ArkaTileColor.green),
+      'number' => (ArkaIcons.netMeter, ArkaTileColor.indigo),
+      'date' => (ArkaIcons.visits, ArkaTileColor.blue),
+      'choice' => (ArkaIcons.list, ArkaTileColor.orange),
+      'yesno' => (ArkaIcons.check, ArkaTileColor.teal),
+      _ => (ArkaIcons.edit, ArkaTileColor.gray),
+    };
+
+/// The Proof section of a step (note 18): what Done needs, in order. A field opens its sheet; hold one and drag
+/// it to move it; Add puts a new one at the end. Locked fields (Arka's own rules need them) show a lock and
+/// cannot be taken off. [before] is the list as saved, for the locked fields' rules.
+class ProofEditor extends StatelessWidget {
+  const ProofEditor({super.key, required this.fields, required this.before, required this.onChanged, this.enabled = true});
+
+  final List<ProofField> fields;
+  final List<ProofField> before;
+  final ValueChanged<List<ProofField>> onChanged;
+  final bool enabled;
+
+  Future<void> _edit(BuildContext context, int? index) async {
+    final field = index == null ? null : fields[index];
+    final result = await showArkaSheet<ProofEdit>(
+      context,
+      builder: (_) => ProofFieldSheet(
+        field: field,
+        before: field == null ? null : before.where((b) => b.key == field.key).firstOrNull,
+        taken: [for (final f in fields) f.key],
+        otherLabels: [for (var i = 0; i < fields.length; i++) if (i != index) fields[i].label.trim().toLowerCase()],
+      ),
+    );
+    if (result == null) return;
+    final next = [...fields];
+    if (result.removed && index != null) {
+      next.removeAt(index);
+    } else if (result.field != null) {
+      if (index == null) {
+        next.add(result.field!);
+      } else {
+        next[index] = result.field!;
+      }
+    }
+    onChanged(next);
+  }
+
+  void _move(int from, int to) {
+    final next = [...fields];
+    final f = next.removeAt(from);
+    next.insert(to > from ? to - 1 : to, f);
+    onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(int i) {
+      final f = fields[i];
+      final (icon, color) = proofLook(f.type);
+      final cell = ArkaCell(
+        leading: ArkaTile(icon: icon, color: color),
+        title: f.label.trim().isEmpty ? 'No words yet' : f.label.trim(),
+        subtitle: proofLine(f),
+        trailing: f.locked ? const Icon(ArkaIcons.lock, size: 16, color: ArkaColors.ink3) : null,
+        chevron: enabled,
+        onTap: enabled ? () => _edit(context, i) : null,
+      );
+      return ReorderableDelayedDragStartListener(
+        key: ValueKey('proof-${f.key}'),
+        index: i,
+        enabled: enabled && fields.length > 1,
+        child: i == 0
+            ? cell
+            : Stack(children: [
+                cell,
+                Positioned(top: 0, left: ArkaInset.icon.left, right: 0, height: 1, child: const ColoredBox(color: ArkaColors.sep)),
+              ]),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      ArkaLabel('Proof to finish', action: enabled ? 'Add' : null, onAction: enabled ? () => _edit(context, null) : null),
+      if (fields.isEmpty)
+        ArkaGroup(inset: ArkaInset.none, children: [
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.softGray),
+            title: 'Nothing to fill in',
+            subtitle: 'Done needs one tap. Add a photo, a number or a date it should ask for.',
+            onTap: enabled ? () => _edit(context, null) : null,
+          ),
+        ])
+      else
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.card)),
+          clipBehavior: Clip.antiAlias,
+          child: ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            padding: EdgeInsets.zero,
+            onReorder: _move,
+            proxyDecorator: (child, index, animation) => Material(color: ArkaColors.card, elevation: 6, shadowColor: const Color(0x33000000), child: child),
+            children: [for (var i = 0; i < fields.length; i++) row(i)],
+          ),
+        ),
+      ArkaCaption(fields.length > 1
+          ? 'Done waits until the required proof is in. Hold a field and drag it to change the order. A lock marks what Arka\'s rules need.'
+          : 'Done waits until the required proof is in. Any step can also take extra photos.'),
+    ]);
+  }
+}
+
+/// What the field sheet decided: the field as saved, or taken off.
+class ProofEdit {
+  const ProofEdit.saved(ProofField this.field) : removed = false;
+  const ProofEdit.removed()
+      : field = null,
+        removed = true;
+
+  final ProofField? field;
+  final bool removed;
+}
+
+/// One proof field: what to ask for, its kind, whether Done waits for it, and what its kind needs (how many
+/// photos, the unit of a number, the check on a text, the options to pick from). A locked field keeps its kind,
+/// stays required and keeps its check; its words can change and it can ask for more photos.
+class ProofFieldSheet extends StatefulWidget {
+  const ProofFieldSheet({super.key, this.field, this.before, this.taken = const [], this.otherLabels = const []});
+
+  /// Null for a new field.
+  final ProofField? field;
+
+  /// The field as saved.
+  final ProofField? before;
+
+  /// The keys on the step, so a new field gets its own.
+  final List<String> taken;
+
+  /// The other fields' words, lower case, so two never read the same.
+  final List<String> otherLabels;
+
+  @override
+  State<ProofFieldSheet> createState() => _ProofFieldSheetState();
+}
+
+class _ProofFieldSheetState extends State<ProofFieldSheet> {
+  late ProofField _f = widget.field ?? const ProofField(key: '', label: '', type: 'photo', min: 1);
+  late final _label = TextEditingController(text: _f.label);
+  late final _unit = TextEditingController(text: _f.unit ?? '');
+  late final _options = TextEditingController(text: (_f.options ?? const <String>[]).join('\n'));
+  late final _pattern = TextEditingController(text: checkOf(_f.pattern) == TextCheck.pattern ? (_f.pattern ?? '') : '');
+  late final _digits = TextEditingController(text: exactDigits(_f.pattern)?.toString() ?? '');
+  late TextCheck _check = checkOf(_f.pattern);
+  String? _problem;
+
+  bool get _isNew => widget.field == null;
+  bool get _locked => widget.field?.locked ?? false;
+  ProofField? get _before => widget.before ?? (_locked ? widget.field : null);
+
+  @override
+  void dispose() {
+    for (final c in [_label, _unit, _options, _pattern, _digits]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _setType(String type) {
+    setState(() {
+      _f = _f.withType(type);
+      _unit.text = '';
+      _options.text = '';
+      _pattern.text = '';
+      _digits.text = '';
+      _check = TextCheck.any;
+      _problem = null;
+    });
+  }
+
+  /// The field as the sheet has it now, or null with [_problem] set.
+  ProofField? _current() {
+    var f = _f.copyWith(label: _label.text.trim());
+    switch (f.type) {
+      case 'number':
+        f = f.copyWith(unit: _unit.text.trim());
+      case 'choice':
+        f = f.copyWith(options: optionsFrom(_options.text));
+      case 'text':
+        final pattern = patternFor(_check, digits: _digits.text, pattern: _pattern.text);
+        if (pattern == null) {
+          _problem = 'Say how many digits, from 1 to 30.';
+          return null;
+        }
+        f = f.copyWith(pattern: pattern);
+    }
+    return f;
+  }
+
+  void _save() {
+    final f = _current();
+    if (f == null) {
+      setState(() {});
+      return;
+    }
+    final problem = proofFieldProblem(f, before: _before) ??
+        (widget.otherLabels.contains(f.label.trim().toLowerCase()) ? 'Another field is called ${f.label.trim()}. Give this one its own words.' : null);
+    if (problem != null) {
+      setState(() => _problem = problem);
+      return;
+    }
+    if (_isNew) {
+      final key = proofKeyFor(f.label, widget.taken);
+      Navigator.pop(
+        context,
+        ProofEdit.saved(ProofField(
+          key: key,
+          label: f.label,
+          type: f.type,
+          isRequired: f.isRequired,
+          min: f.min,
+          unit: f.unit,
+          options: f.options,
+          pattern: f.pattern,
+        )),
+      );
+      return;
+    }
+    Navigator.pop(context, ProofEdit.saved(f));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final before = _before;
+    final lockedRequired = _locked && (before?.isRequired ?? true);
+    final minFloor = _locked ? (before?.min ?? 1) : 1;
+    final photoCounts = {...proofPhotoCounts, if (_f.min != null) _f.min!}.toList()..sort();
+    void clearProblem() => setState(() => _problem = null);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ArkaSheet(
+        title: _isNew ? 'New proof' : (_f.label.trim().isEmpty ? 'Proof' : _f.label.trim()),
+        subtitle: _locked
+            ? 'Arka\'s rules need this one. Its words can change, and it can ask for more photos.'
+            : 'What Done asks for on this step, on every job.',
+        children: [
+          const ArkaGap(14),
+          ArkaForm(children: [
+            ArkaField(
+              label: 'What to ask for',
+              child: ArkaFieldText(controller: _label, hint: 'Receipt photo', onChanged: (_) => clearProblem()),
+            ),
+          ]),
+          ArkaLabel('Kind', trailing: _locked ? const Icon(ArkaIcons.lock, size: 14, color: ArkaColors.ink3) : null),
+          ArkaChips(children: [
+            for (final t in proofTypes)
+              ArkaChip(proofTypeWords(t), state: _f.type == t ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked || _f.type == t ? null : () => _setType(t)),
+          ]),
+          if (_f.type == 'photo') ...[
+            const ArkaLabel('Photos, at least'),
+            ArkaChips(children: [
+              for (final n in photoCounts)
+                ArkaChip('$n',
+                    state: (_f.min ?? 1) == n ? ArkaChipState.on : ArkaChipState.plain,
+                    onTap: n < minFloor ? null : () => setState(() => _f = _f.copyWith(min: n))),
+            ]),
+          ],
+          if (_f.type == 'number') ...[
+            const ArkaLabel('Unit'),
+            ArkaForm(children: [
+              ArkaField(
+                label: 'After the number',
+                child: _locked
+                    ? Text(_unit.text.isEmpty ? 'None' : _unit.text, style: ArkaType.fieldValue)
+                    : ArkaFieldText(controller: _unit, hint: 'kW', textCapitalization: TextCapitalization.none, onChanged: (_) => clearProblem()),
+              ),
+            ]),
+            if (!_locked)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: ArkaChips(children: [
+                  for (final u in proofUnits)
+                    ArkaChip(u, state: _unit.text.trim() == u ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _unit.text = u)),
+                  ArkaChip('None', state: _unit.text.trim().isEmpty ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _unit.text = '')),
+                ]),
+              ),
+          ],
+          if (_f.type == 'text') ...[
+            ArkaLabel('Check', trailing: _locked ? const Icon(ArkaIcons.lock, size: 14, color: ArkaColors.ink3) : null),
+            ArkaChips(children: [
+              for (final (c, words) in const [(TextCheck.any, 'Any text'), (TextCheck.digits, 'Digits only'), (TextCheck.exact, 'A set number of digits'), (TextCheck.pattern, 'A pattern')])
+                ArkaChip(words, state: _check == c ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked ? null : () => setState(() => _check = c)),
+            ]),
+            if (_check == TextCheck.exact) ...[
+              const ArkaGap(10),
+              ArkaForm(children: [
+                ArkaField(
+                  label: 'How many digits',
+                  child: _locked
+                      ? Text(_digits.text, style: ArkaType.fieldValue)
+                      : ArkaFieldText(controller: _digits, hint: '16', keyboardType: TextInputType.number, onChanged: (_) => clearProblem()),
+                ),
+              ]),
+            ],
+            if (_check == TextCheck.pattern) ...[
+              const ArkaGap(10),
+              ArkaForm(children: [
+                ArkaField(
+                  label: 'Pattern (a regular expression)',
+                  child: _locked
+                      ? Text(_pattern.text, style: ArkaType.fieldValue)
+                      : ArkaFieldText(controller: _pattern, hint: r'^[A-Z]{2}[0-9]{8}$', textCapitalization: TextCapitalization.none, onChanged: (_) => clearProblem()),
+                ),
+              ]),
+            ],
+          ],
+          if (_f.type == 'choice') ...[
+            const ArkaLabel('Options, one on each line'),
+            _locked
+                ? ArkaCard(child: Text((_f.options ?? const <String>[]).join('\n'), style: ArkaType.textArea))
+                : ArkaTextArea(hint: 'Paid in cash\nPaid online', controller: _options, lines: 3, margin: const EdgeInsets.symmetric(horizontal: 16), onChanged: (_) => clearProblem()),
+          ],
+          const ArkaLabel('Done waits for it'),
+          ArkaGroup(inset: ArkaInset.none, children: [
+            ArkaCell(
+              title: 'Required',
+              subtitle: _f.isRequired ? 'Done is refused until it is in' : 'Optional: asked for, not needed for Done',
+              trailing: ArkaSwitch(
+                value: _f.isRequired,
+                onChanged: lockedRequired && _f.isRequired ? null : (v) => setState(() => _f = _f.copyWith(isRequired: v)),
+              ),
+            ),
+          ]),
+          if (_problem != null) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(_problem!, style: ArkaType.subRed)),
+          ArkaActions(padding: const EdgeInsets.fromLTRB(16, 20, 16, 0), children: [
+            ArkaButton(_isNew ? 'Add this proof' : 'Done', block: true, onPressed: _save),
+            if (!_isNew && canRemoveProof(widget.field!))
+              ArkaButton('Take it off the step', kind: ArkaButtonKind.red, block: true, onPressed: () => Navigator.pop(context, const ProofEdit.removed())),
+            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(context)),
+          ]),
+          if (_locked) const ArkaCaption('A lock marks what Arka\'s rules need, so it stays on the step.', center: true),
+        ],
+      ),
+    );
+  }
+}

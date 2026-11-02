@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ui/arka_ui.dart';
 import '../people/people_actions.dart';
 import '../people/people_repository.dart';
+import 'proof_editor.dart';
+import 'proof_rules.dart';
 import 'settings_words.dart';
 
 /// Opens the sheet for one step of the recipe, or for a new step in [stage] (then [stageSteps] are the
@@ -22,8 +24,9 @@ Future<void> openStepSheet(
   if (done != null) messenger.showSnackBar(SnackBar(content: Text(done)));
 }
 
-/// One step: what is done, who does it (a role, or one named person in its place), in how many days,
-/// whether it is only needed sometimes; for a new step also its kind, which jobs and where it goes.
+/// One step: what is done, its kind (the team's own steps), who does it (a role, or one named person in its
+/// place), in how many days, whether it is optional, and the proof Done needs; for a new step also which jobs
+/// and where it goes.
 class StepSheet extends ConsumerStatefulWidget {
   const StepSheet({super.key, this.step, required this.stage, this.stageSteps = const []});
 
@@ -42,12 +45,16 @@ class _StepSheetState extends ConsumerState<StepSheet> {
   late String? _staff = widget.step?.staffId;
   late int _days = widget.step?.dueDays ?? 1;
   late bool _optional = widget.step?.optional ?? false;
+  late List<ProofField> _proof = widget.step?.proof ?? const [];
   String _applies = 'all';
   String? _after;
   bool _moveOpen = true;
   bool _busy = false;
 
   bool get _isNew => widget.step == null;
+
+  /// The kind can change on a new step and on the team's own steps; Arka's own steps keep theirs.
+  bool get _kindEditable => _isNew || widget.step!.custom;
 
   bool get _whoChanged => !_isNew && (_role != widget.step!.roleKey || _staff != widget.step!.staffId);
 
@@ -61,6 +68,11 @@ class _StepSheetState extends ConsumerState<StepSheet> {
     final title = _title.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Say what is done in the step.')));
+      return;
+    }
+    final proofProblem = proofListProblem(_proof, widget.step?.proof ?? const []);
+    if (proofProblem != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(proofProblem)));
       return;
     }
     final navigator = Navigator.of(context);
@@ -80,12 +92,23 @@ class _StepSheetState extends ConsumerState<StepSheet> {
           optional: _optional,
           appliesTo: _applies,
           afterKey: _after,
+          proof: _proof,
         );
         refreshPeople(container);
         navigator.pop('Step added. It is on the running jobs that have not passed ${widget.stage.label}.');
       } else {
-        await repo.updateStep(widget.step!,
-            title: title, roleKey: _role, staffId: _staff, dueDays: _days, optional: _optional, moveOpen: _moveOpen);
+        final step = widget.step!;
+        await repo.updateStep(
+          step,
+          title: title,
+          roleKey: _role,
+          staffId: _staff,
+          dueDays: _days,
+          optional: _optional,
+          moveOpen: _moveOpen,
+          kind: step.custom && _kind != step.kind ? _kind : null,
+          proof: sameProof(_proof, step.proof) ? null : _proof,
+        );
         refreshPeople(container);
         navigator.pop(_whoChanged && _moveOpen ? 'Saved. The open ones on running jobs moved too.' : 'Saved.');
       }
@@ -119,14 +142,9 @@ class _StepSheetState extends ConsumerState<StepSheet> {
   @override
   Widget build(BuildContext context) {
     final roles = ref.watch(rolesProvider).valueOrNull ?? const <Role>[];
-    final people = [for (final p in ref.watch(peopleProvider).valueOrNull ?? const <Person>[]) if (p.active) p];
+    final people = teamOf(ref.watch(peopleProvider).valueOrNull ?? const <Person>[]);
     final step = widget.step;
     final stageName = widget.stage.label;
-    final kindHelp = switch (_kind) {
-      'check' => 'Check: we wait for someone outside (Torrent, DVVNL, the bank) and look again after the days.',
-      'ask' => 'Ask: we wait for the customer.',
-      _ => 'Do: someone in the team does it.',
-    };
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -136,7 +154,7 @@ class _StepSheetState extends ConsumerState<StepSheet> {
             ? 'It goes on every running job that has not passed $stageName.'
             : step!.custom
                 ? 'One of the team\'s own steps.'
-                : 'One of Arka\'s steps: change the words, who does it and the days.',
+                : 'One of Arka\'s steps: change the words, who does it, the days and the proof.',
         children: [
           const ArkaGap(14),
           ArkaForm(children: [
@@ -145,14 +163,27 @@ class _StepSheetState extends ConsumerState<StepSheet> {
               child: ArkaFieldText(controller: _title, hint: 'Call the customer about the agreement', onChanged: (_) => setState(() {})),
             ),
           ]),
-          if (_isNew) ...[
-            const ArkaLabel('Kind'),
+          const ArkaLabel('Kind'),
+          if (_kindEditable) ...[
             ArkaSegmented<String>(
               items: const [ArkaSegment('do', 'Do'), ArkaSegment('check', 'Check'), ArkaSegment('ask', 'Ask')],
               selected: _kind,
               onSelect: (k) => setState(() => _kind = k),
             ),
-            ArkaCaption(kindHelp),
+            ArkaCaption(kindHelp(_kind)),
+          ] else ...[
+            ArkaGroup(inset: ArkaInset.none, children: [
+              ArkaCell(
+                title: kindWords(_kind),
+                subtitle: kindHelp(_kind),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  ArkaKind(kindOf(_kind)),
+                  const SizedBox(width: 10),
+                  const Icon(ArkaIcons.lock, size: 16, color: ArkaColors.ink3),
+                ]),
+              ),
+            ]),
+            const ArkaCaption('Arka\'s own steps keep their kind: the rules wait on it.'),
           ],
           const ArkaLabel('Who does it'),
           ArkaChips(children: [
@@ -171,10 +202,10 @@ class _StepSheetState extends ConsumerState<StepSheet> {
             for (final d in dayChoices(_days))
               ArkaChip(d == 0 ? 'Same day' : '$d', state: _days == d ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _days = d)),
           ]),
-          const ArkaLabel('When it is needed'),
+          const ArkaLabel('Required or optional'),
           ArkaGroup(inset: ArkaInset.none, children: [
             ArkaCell(
-              title: 'Only when needed',
+              title: 'Optional',
               subtitle: 'The stage can move on without it',
               trailing: ArkaSwitch(value: _optional, onChanged: (v) => setState(() => _optional = v)),
             ),
@@ -185,6 +216,7 @@ class _StepSheetState extends ConsumerState<StepSheet> {
                 trailing: ArkaSwitch(value: _moveOpen, onChanged: (v) => setState(() => _moveOpen = v)),
               ),
           ]),
+          ProofEditor(fields: _proof, before: step?.proof ?? const [], onChanged: (fields) => setState(() => _proof = fields)),
           if (_isNew) ...[
             const ArkaLabel('Which jobs'),
             ArkaChips(children: [

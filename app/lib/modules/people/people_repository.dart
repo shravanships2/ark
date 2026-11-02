@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/data/live.dart';
 import '../attendance/attendance_repository.dart';
+import '../settings/proof_rules.dart';
 
 /// One person in the team, as People shows them.
 class Person {
@@ -19,6 +21,9 @@ class Person {
     this.roleKeys = const [],
     this.photoPath,
     this.awayPreapproved = false,
+    this.backupId,
+    this.archivedAt,
+    this.archivedBy,
   });
 
   factory Person.fromMap(Map<String, dynamic> m) {
@@ -51,6 +56,9 @@ class Person {
       hasLogin: m['auth_user_id'] != null,
       photoPath: m['photo_path'] as String?,
       awayPreapproved: m['away_preapproved'] as bool? ?? false,
+      backupId: m['backup_id'] as String?,
+      archivedAt: m['archived_at'] is String ? DateTime.tryParse(m['archived_at'] as String)?.toLocal() : null,
+      archivedBy: m['archived_by'] as String?,
     );
   }
 
@@ -69,7 +77,22 @@ class Person {
 
   /// A check-in away from the office counts as approved at once (the installation team on sites).
   final bool awayPreapproved;
+
+  /// Who takes their calls on a day they have not checked in (leave cover, staff_set_backup).
+  final String? backupId;
+
+  /// Archived (staff_archive): out of every list and picker, their name kept on the history.
+  final DateTime? archivedAt;
+  final String? archivedBy;
+
+  bool get archived => archivedAt != null;
+
+  /// In the team today: active and not archived. Every picker offers only these.
+  bool get inTeam => active && !archived;
 }
+
+/// The people every picker offers: active and not archived, without [except].
+List<Person> teamOf(List<Person> people, {String? except}) => [for (final p in people) if (p.inTeam && p.id != except) p];
 
 /// One role in the roles editor.
 class Role {
@@ -104,9 +127,18 @@ class Role {
   bool get isOwner => key == 'owner';
 }
 
-/// One tick of the roles editor: a right, with the words the editor shows.
+/// One right: a tick of the roles editor (scope `role`) or a switch on a person's page (scope `person`),
+/// with the words they show.
 class RightInfo {
-  const RightInfo({required this.key, required this.area, required this.position, required this.label, required this.detail});
+  const RightInfo({
+    required this.key,
+    required this.area,
+    required this.position,
+    required this.label,
+    required this.detail,
+    this.scope = 'role',
+    this.ownerLocked = false,
+  });
 
   factory RightInfo.fromMap(Map<String, dynamic> m) => RightInfo(
         key: m['key'] as String,
@@ -114,6 +146,8 @@ class RightInfo {
         position: m['position'] is num ? (m['position'] as num).toInt() : 0,
         label: m['label'] as String,
         detail: m['detail'] as String? ?? '',
+        scope: m['scope'] as String? ?? 'role',
+        ownerLocked: m['owner_locked'] as bool? ?? false,
       );
 
   final String key;
@@ -121,6 +155,14 @@ class RightInfo {
   final int position;
   final String label;
   final String detail;
+
+  /// `role`: ticked on a role in the roles editor. `person`: switched on for one person on their page.
+  final String scope;
+
+  /// The owner role always keeps it (note 3): locked on in the editor, and role_save refuses dropping it.
+  final bool ownerLocked;
+
+  bool get forPerson => scope == 'person';
 }
 
 /// The areas of the editor, in order, with their headings.
@@ -131,8 +173,13 @@ const List<(String, String)> rightAreas = [
   ('team', 'Team and Settings'),
 ];
 
-/// The rights the owner role always keeps, so nobody locks the team out of People and Settings.
-const Set<String> ownerKeeps = {'people.manage', 'settings.edit'};
+/// The rights the owner role always keeps, so nobody locks the team out of the leads, the jobs, the money,
+/// People and Settings. The database marks them (`rights.owner_locked`); this is the same list for a catalogue
+/// read without the mark.
+const Set<String> ownerKeeps = {'leads.all', 'jobs.all', 'money.all', 'people.manage', 'settings.edit'};
+
+/// Whether [right] is locked on for [role]: only the owner role, only its kept rights.
+bool lockedOn(Role? role, RightInfo right) => role != null && role.isOwner && (right.ownerLocked || ownerKeeps.contains(right.key));
 
 /// One step of the job recipe, for the role page: which stage, what, whose, in how many days.
 class RecipeStepInfo {
@@ -150,6 +197,7 @@ class RecipeStepInfo {
     required this.appliesTo,
     this.kind = 'do',
     this.custom = false,
+    this.proof = const [],
   });
 
   final String key;
@@ -173,6 +221,26 @@ class RecipeStepInfo {
 
   /// One of the team's own steps, added in Settings; Arka's own steps cannot be taken out.
   final bool custom;
+
+  /// What Done needs (note 18): photos, numbers, text, a date, a pick from a list, yes or no.
+  final List<ProofField> proof;
+
+  RecipeStepInfo copyWith({String? kind, List<ProofField>? proof, bool? custom}) => RecipeStepInfo(
+        key: key,
+        stage: stage,
+        stageName: stageName,
+        stagePosition: stagePosition,
+        position: position,
+        title: title,
+        roleKey: roleKey,
+        staffId: staffId,
+        optional: optional,
+        dueDays: dueDays,
+        appliesTo: appliesTo,
+        kind: kind ?? this.kind,
+        custom: custom ?? this.custom,
+        proof: proof ?? this.proof,
+      );
 }
 
 /// A job stage in its order, for the step recipe.
@@ -218,16 +286,21 @@ class PeopleRepository {
   Future<List<Person>> all() async {
     final rows = await _db
         .from('staff')
-        .select('id, name, phone, tracked, active, auth_user_id, photo_path, away_preapproved, '
+        .select('id, name, phone, tracked, active, auth_user_id, photo_path, away_preapproved, backup_id, archived_at, archived_by, '
             'staff_roles(role_id, roles(id, key, name, position))')
         .order('name');
     return [for (final r in rows) Person.fromMap(r)];
   }
 
+  /// Everything the person may do: the rights of their roles and the rights given to them alone
+  /// (staff_rights, such as Watch the sales team's leads), as private.can counts them.
   Future<Set<String>> rightsOf(String staffId) async {
-    final rows = await _db.from('staff_roles').select('roles(rights)').eq('staff_id', staffId);
+    final read = await Future.wait<List<Map<String, dynamic>>>([
+      _db.from('staff_roles').select('roles(rights)').eq('staff_id', staffId),
+      _db.from('staff_rights').select('right_key').eq('staff_id', staffId),
+    ]);
     final out = <String>{};
-    for (final r in rows) {
+    for (final r in read[0]) {
       final role = r['roles'];
       final rights = role is Map ? role['rights'] : null;
       if (rights is List) {
@@ -235,6 +308,22 @@ class PeopleRepository {
           if (right is String) out.add(right);
         }
       }
+    }
+    for (final r in read[1]) {
+      final key = r['right_key'];
+      if (key is String) out.add(key);
+    }
+    return out;
+  }
+
+  /// The rights given to one person alone, by staff id (every active staff member may read them).
+  Future<Map<String, Set<String>>> personRights() async {
+    final rows = await _db.from('staff_rights').select('staff_id, right_key');
+    final out = <String, Set<String>>{};
+    for (final r in rows) {
+      final id = r['staff_id'];
+      final key = r['right_key'];
+      if (id is String && key is String) (out[id] ??= <String>{}).add(key);
     }
     return out;
   }
@@ -245,7 +334,7 @@ class PeopleRepository {
   }
 
   Future<List<RightInfo>> rights() async {
-    final rows = await _db.from('rights').select('key, area, position, label, detail').order('position');
+    final rows = await _db.from('rights').select('key, area, position, label, detail, scope, owner_locked').order('position');
     final list = [for (final r in rows) RightInfo.fromMap(r)];
     final order = [for (final a in rightAreas) a.$1];
     list.sort((a, b) {
@@ -261,7 +350,7 @@ class PeopleRepository {
     final names = {for (final s in stages) s['key'] as String: (s['label'] as String, (s['position'] as num).toInt())};
     final rows = await _db
         .from('job_step_recipe')
-        .select('key, stage, position, kind, title, role_key, staff_id, optional, due_days, applies_to, custom')
+        .select('key, stage, position, kind, title, role_key, staff_id, optional, due_days, applies_to, custom, proof')
         .neq('applies_to', 'off');
     final steps = [
       for (final r in rows)
@@ -279,6 +368,7 @@ class PeopleRepository {
           appliesTo: r['applies_to'] as String? ?? 'all',
           kind: r['kind'] as String? ?? 'do',
           custom: r['custom'] as bool? ?? false,
+          proof: proofFrom(r['proof']),
         ),
     ];
     steps.sort((a, b) => a.stagePosition != b.stagePosition ? a.stagePosition.compareTo(b.stagePosition) : a.position.compareTo(b.position));
@@ -293,8 +383,19 @@ class PeopleRepository {
 
   /// Changes a step: its words, whose it is (a role, and a named person in its place or none), its days and
   /// whether it is optional. [moveOpen] moves the open steps on running jobs, and their tasks, to the new owner.
-  Future<void> updateStep(RecipeStepInfo step,
-      {required String title, required String roleKey, String? staffId, required int dueDays, required bool optional, bool moveOpen = true}) async {
+  /// [kind] (the team's own steps only) and [proof] are left as they are when null; a proof list replaces the
+  /// old one, and the open copies on running jobs take it.
+  Future<void> updateStep(
+    RecipeStepInfo step, {
+    required String title,
+    required String roleKey,
+    String? staffId,
+    required int dueDays,
+    required bool optional,
+    bool moveOpen = true,
+    String? kind,
+    List<ProofField>? proof,
+  }) async {
     await _db.rpc('recipe_step_update', params: {
       'p_key': step.key,
       'p_title': title.trim(),
@@ -303,10 +404,12 @@ class PeopleRepository {
       'p_due_days': dueDays,
       'p_optional': optional,
       'p_move_open': moveOpen,
+      'p_kind': kind,
+      'p_proof': proof == null ? null : proofJson(proof),
     });
   }
 
-  /// Adds one of the team's own steps to [stage], after the step [afterKey] or at the end.
+  /// Adds one of the team's own steps to [stage], after the step [afterKey] or at the end, with its [proof].
   Future<void> addStep({
     required String stage,
     required String title,
@@ -317,6 +420,7 @@ class PeopleRepository {
     required bool optional,
     required String appliesTo,
     String? afterKey,
+    List<ProofField> proof = const [],
   }) async {
     await _db.rpc('recipe_step_add', params: {
       'p_stage': stage,
@@ -328,7 +432,42 @@ class PeopleRepository {
       'p_optional': optional,
       'p_applies_to': appliesTo,
       'p_after': afterKey,
+      'p_proof': proofJson(proof),
     });
+  }
+
+  /// Switches a right of one person (scope `person`) on or off.
+  Future<void> setPersonRight(String staffId, String right, bool on) async {
+    await _db.rpc('staff_set_right', params: {'p_staff': staffId, 'p_right': right, 'p_on': on});
+  }
+
+  /// The backup for leave cover; null takes it off.
+  Future<void> setBackup(String staffId, String? backupId) async {
+    await _db.rpc('staff_set_backup', params: {'p_staff': staffId, 'p_backup': backupId});
+  }
+
+  /// Archives a person: [nameTyped] confirms it, [toId] takes their open leads and tasks.
+  Future<void> archive(String staffId, {required String nameTyped, String? toId}) async {
+    await _db.rpc('staff_archive', params: {'p_staff': staffId, 'p_name_typed': nameTyped.trim(), 'p_to': toId});
+  }
+
+  Future<void> restore(String staffId) async {
+    await _db.rpc('staff_restore', params: {'p_staff': staffId});
+  }
+
+  /// Deletes someone with no work at all; the database refuses anyone with history (has_history).
+  Future<void> delete(String staffId, {required String nameTyped}) async {
+    await _db.rpc('staff_delete', params: {'p_staff': staffId, 'p_name_typed': nameTyped.trim()});
+  }
+
+  /// How many open leads (open or Nurture) and open tasks the person owns, for the hand-over when they are
+  /// archived. Row security counts only what the signed-in person sees; the database decides the hand-over.
+  Future<({int leads, int tasks})> openWork(String staffId) async {
+    final counts = await Future.wait<PostgrestResponse<PostgrestList>>([
+      _db.from('leads').select('id').eq('owner_id', staffId).inFilter('status', ['open', 'later']).limit(1).count(CountOption.exact),
+      _db.from('tasks').select('id').eq('owner_id', staffId).eq('status', 'open').limit(1).count(CountOption.exact),
+    ]);
+    return (leads: counts[0].count, tasks: counts[1].count);
   }
 
   Future<void> removeStep(RecipeStepInfo step) async {
@@ -482,8 +621,9 @@ class PeopleRepository {
         'not_allowed' => 'Only someone with People and roles can change this.',
         'name_required' => 'Give it a name.',
         'name_taken' => 'Another role already has this name.',
-        'unknown_right' => 'One of the ticks is not known to Arka. Refresh and try again.',
+        'unknown_right' => 'That is not a right Arka knows here. Refresh and try again.',
         'owner_keeps_people' => 'The owner role always keeps People and roles, and Settings.',
+        'owner_keeps_rights' => 'The owner role always keeps Every lead, Every job, All money, People and roles, and Settings.',
         'owner_needed' => 'Someone in the team must keep the owner role.',
         'keep_your_own' => 'You would lose People and roles yourself. Ask another owner to do this.',
         'role_required' => 'Give everyone at least one role.',
@@ -492,12 +632,17 @@ class PeopleRepository {
         'role_has_steps' => 'This role does steps on every job. Give those steps to another role first.',
         'phone_taken' => 'This number already belongs to someone in the team.',
         'phone_invalid' => 'Enter a 10-digit mobile number.',
-        'invalid_value' => 'That photo could not be saved. Try again.',
+        'invalid_value' => 'One of the values is not one Arka accepts. Check it and try again.',
         'not_found' => 'This is no longer there. Refresh and try again.',
         'title_required' => 'Say what is done in the step.',
         'unknown_role' => 'That role is no longer there. Refresh and try again.',
         'not_staff' => 'That person is no longer in the team.',
-        'built_in_step' => 'Arka\'s own steps stay. You can change who does them, the days, or make them optional.',
+        'built_in_step' => 'Arka\'s own steps keep their kind and stay on every job. You can change who does them, the days, or make them optional.',
+        'locked_field' => 'Arka\'s rules need that proof as it is. It stays on the step and cannot be made easier.',
+        'name_mismatch' => 'The name typed does not match. Type it as it shows on their page.',
+        'has_history' => 'They have work on record, so they cannot be deleted. Archive them instead: their name stays on the history.',
+        'handover_required' => 'They still have open leads or tasks. Pick who takes them.',
+        'backup_self' => 'Someone cannot be their own backup. Pick another person.',
         _ => 'That did not go through. Try again.',
       };
     }
@@ -507,14 +652,34 @@ class PeopleRepository {
 
 final peopleRepositoryProvider = Provider<PeopleRepository>((ref) => PeopleRepository(Supabase.instance.client));
 
+/// What the signed-in person may do: their roles' rights and the rights given to them alone. Live: a role
+/// given or taken, or a switch on their page, reaches their screens at once.
 final myRightsProvider = FutureProvider<Set<String>>((ref) async {
+  String? mine;
+  watchLive(ref, {'staff_roles', 'staff_rights'}, where: (c) => mine == null || c['staff_id'] == mine);
   final me = await ref.watch(meProvider.future);
+  mine = me.id;
   return ref.watch(peopleRepositoryProvider).rightsOf(me.id);
 });
 
+/// Everyone, archived people too (People lists them apart; pickers use [teamOf]). Live.
 final peopleProvider = FutureProvider<List<Person>>((ref) async {
+  watchLive(ref, {'staff', 'staff_roles'});
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).all();
+});
+
+/// The rights given to one person alone (Watch the sales team's leads, and tasks), by staff id. Live.
+final personRightsProvider = FutureProvider<Map<String, Set<String>>>((ref) async {
+  watchLive(ref, {'staff_rights'});
+  await ref.watch(meProvider.future);
+  return ref.watch(peopleRepositoryProvider).personRights();
+});
+
+/// A person's open leads and tasks, for the hand-over when they are archived.
+final openWorkProvider = FutureProvider.autoDispose.family<({int leads, int tasks}), String>((ref, staffId) async {
+  watchLive(ref, {'leads', 'tasks'}, where: (c) => c['owner_id'] == staffId);
+  return ref.watch(peopleRepositoryProvider).openWork(staffId);
 });
 
 final rolesProvider = FutureProvider<List<Role>>((ref) async {
@@ -545,6 +710,7 @@ final staffPhotosProvider = FutureProvider<StaffPhotos>((ref) async {
 });
 
 final passwordRequestsProvider = FutureProvider<List<PasswordRequest>>((ref) async {
+  watchLive(ref, {'notifications'}, where: (c) => c['kind'] == 'password_reset');
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).passwordRequests();
 });
@@ -571,4 +737,5 @@ void refreshPeople(ProviderContainer container) {
   container.invalidate(staffPhotosProvider);
   container.invalidate(myRightsProvider);
   container.invalidate(recipeStepsProvider);
+  container.invalidate(personRightsProvider);
 }

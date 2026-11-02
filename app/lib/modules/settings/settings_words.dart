@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/ui/arka_ui.dart';
 import '../people/people_repository.dart';
+import 'proof_rules.dart';
+import 'settings_models.dart';
 
 /// The icon and tile colour of a role, so each one is easy to spot in a list.
 (IconData, ArkaTileColor) roleLook(String key) => switch (key) {
@@ -23,8 +25,8 @@ String namesList(List<String> names) {
   return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 }
 
-/// The people who hold a role, by name.
-List<Person> holdersOf(Role role, List<Person> people) => [for (final p in people) if (p.roleIds.contains(role.id)) p];
+/// The people in the team who hold a role (archived people are out of every list).
+List<Person> holdersOf(Role role, List<Person> people) => [for (final p in people) if (p.roleIds.contains(role.id) && !p.archived) p];
 
 /// Who holds it, in words, for a role's line in a list: "Aryan and Gaurav", "Nobody yet".
 String holdersLine(Role role, List<Person> people) {
@@ -55,15 +57,29 @@ String? appliesWords(String appliesTo) => switch (appliesTo) {
       _ => null,
     };
 
-/// What a step takes, in words: "2 days · loan jobs · if needed".
+/// What a step takes, in words: "2 days · loan jobs · optional · Proof: Receipt photo and 3 more".
 String stepFacts(RecipeStepInfo s) => [
       dueWords(s),
       if (appliesWords(s.appliesTo) != null) appliesWords(s.appliesTo)!,
-      if (s.optional) 'if needed',
+      if (s.optional) 'optional',
+      if (proofSummary(s.proof) != null) proofSummary(s.proof)!,
     ].join(' · ');
 
-/// A step's line on the role page: "Registration · 2 days · loan jobs · if needed".
+/// A step's line on the role page: "Registration · 2 days · loan jobs · optional".
 String stepLine(RecipeStepInfo s) => '${s.stageName} · ${stepFacts(s)}';
+
+/// A step's kind in words, with what it means.
+String kindWords(String kind) => switch (kind) {
+      'check' => 'Check',
+      'ask' => 'Ask',
+      _ => 'Do',
+    };
+
+String kindHelp(String kind) => switch (kind) {
+      'check' => 'Check: we wait for someone outside (Torrent, DVVNL, the bank) and look again after the days.',
+      'ask' => 'Ask: we wait for the customer.',
+      _ => 'Do: someone in the team does it.',
+    };
 
 /// Who does a step: the named person, or the role ("The job's sales executive" for sales_exec).
 String whoDoes(RecipeStepInfo s, List<Role> roles, List<Person> people) {
@@ -111,7 +127,7 @@ String? whyKept(Role role, List<Person> holders, List<RecipeStepInfo> steps) {
   return null;
 }
 
-/// The login of a person in a word, as a tag.
+/// The login of a person in a word, as a tag (Archived for someone out of the team).
 class LoginTag extends StatelessWidget {
   const LoginTag({super.key, required this.person});
 
@@ -119,8 +135,210 @@ class LoginTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (person.archived) return const ArkaTag('Archived', status: ArkaStatus.wait, small: true);
     if (!person.active) return const ArkaTag('Turned off', status: ArkaStatus.late, small: true);
     if (person.hasLogin) return const ArkaTag('Can log in', status: ArkaStatus.ok, small: true);
     return const ArkaTag('No login', status: ArkaStatus.wait, small: true);
   }
 }
+
+/// "2 Nov" for a day this year, "2 Nov 2025" for another year.
+String shortDate(DateTime d, {DateTime? now}) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final thisYear = (now ?? DateTime.now()).year == d.year;
+  return '${d.day} ${months[d.month - 1]}${thisYear ? '' : ' ${d.year}'}';
+}
+
+// ----- sales settings: the words of every number, and what each sheet offers
+
+/// "1, 3 and 7".
+String listWords(List<int> numbers) => namesList([for (final n in numbers) '$n']);
+
+/// "30 minutes", "1 hour", "2 hours", "1 h 30 min".
+String minutesWords(int minutes) {
+  if (minutes < 60) return minutes == 1 ? '1 minute' : '$minutes minutes';
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (m == 0) return h == 1 ? '1 hour' : '$h hours';
+  return '$h h $m min';
+}
+
+/// "9:00 pm" for "21:00".
+String clockWords(String hhmm) {
+  final parts = hhmm.split(':');
+  final h = int.tryParse(parts.first) ?? 0;
+  final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'am' : 'pm'}';
+}
+
+/// A number with its unit: "20 seconds", "1 day", "3 tries", "1 try".
+String unitWords(int n, String unit) {
+  if (unit == 'minutes') return minutesWords(n);
+  if (unit.isEmpty) return '$n';
+  const one = {'seconds': 'second', 'hours': 'hour', 'days': 'day', 'tries': 'try', 'rounds': 'round', 'photos': 'photo'};
+  return n == 1 ? '1 ${one[unit] ?? unit}' : '$n $unit';
+}
+
+/// How a part of a setting is chosen: one number, a set of numbers (days, hours) or a clock time.
+enum SettingPartKind { one, many, clock }
+
+/// One value a settings sheet changes: where it sits in `settings.crm`, its label and its choices.
+class SettingPart {
+  const SettingPart(this.path, this.label, this.kind, this.choices, {this.unit = ''});
+
+  final List<String> path;
+  final String label;
+  final SettingPartKind kind;
+
+  /// Numbers for one and many, "21:00" for a clock. The value saved now is always offered too.
+  final List<Object> choices;
+
+  /// seconds, minutes, hours, days, tries, rounds.
+  final String unit;
+}
+
+/// One line of the sales settings: what it is, what its sheet changes and the line under it.
+class SettingItem {
+  const SettingItem({required this.title, required this.help, required this.parts, required this.summary});
+
+  final String title;
+  final String help;
+  final List<SettingPart> parts;
+  final String Function(SalesSettings s) summary;
+}
+
+/// A group of the sales settings page.
+class SettingGroup {
+  const SettingGroup(this.title, this.items, {this.caption});
+
+  final String title;
+  final List<SettingItem> items;
+  final String? caption;
+}
+
+const _talk = ['calls', 'min_talk_seconds'];
+const _redial = ['calls', 'redial_minutes'];
+const _tries = ['limits', 'attempts_per_day'];
+const _gap = ['limits', 'min_gap_minutes'];
+const _quietFrom = ['limits', 'whatsapp_quiet_from'];
+const _quietTo = ['limits', 'whatsapp_quiet_to'];
+const _newRetry = ['cadences', 'speed_to_lead', 'retry_hours'];
+const _newDays = ['cadences', 'speed_to_lead', 'days'];
+const _newNurture = ['cadences', 'speed_to_lead', 'nurture_days'];
+const _newRounds = ['cadences', 'speed_to_lead', 'rounds'];
+const _qualDays = ['cadences', 'qualification', 'days'];
+const _visitBefore = ['cadences', 'visit_confirmation', 'minutes_before'];
+const _visitRetry = ['cadences', 'visit_confirmation', 'retry_minutes'];
+const _quoteDays = ['cadences', 'proposal', 'days'];
+const _nurtureBefore = ['cadences', 'nurture', 'whatsapp_days_before'];
+const _firstCall = ['sla', 'first_call_minutes'];
+const _overdue = ['sla', 'attempt_overdue_minutes'];
+const _outcome = ['sla', 'outcome_missing_minutes'];
+const _valid = ['quote_valid_days'];
+
+/// The sales settings page, in its groups (Settings, Sales settings). The default telecaller and the WhatsApp
+/// messages have sheets of their own.
+final List<SettingGroup> salesGroups = [
+  SettingGroup('Calls', [
+    SettingItem(
+      title: 'Talk line',
+      help: 'A call counts as connected from this much talk. A shorter call is a try, folded into one line a day.',
+      parts: const [SettingPart(_talk, 'Connected from', SettingPartKind.one, [10, 15, 20, 30, 45, 60], unit: 'seconds')],
+      summary: (s) => 'Connected from ${s.number(_talk)} seconds of talk',
+    ),
+    SettingItem(
+      title: 'Redial',
+      help: 'Calling the same number again within this time is one conversation, with one outcome.',
+      parts: const [SettingPart(_redial, 'One conversation within', SettingPartKind.one, [5, 10, 15, 20, 30], unit: 'minutes')],
+      summary: (s) => 'Called again within ${minutesWords(s.number(_redial))} is one conversation',
+    ),
+    SettingItem(
+      title: 'Tries a day',
+      help: 'The most tries to one lead in a day, and the least time between two of them.',
+      parts: const [
+        SettingPart(_tries, 'At most', SettingPartKind.one, [1, 2, 3, 4, 5, 6], unit: 'tries'),
+        SettingPart(_gap, 'At least this far apart', SettingPartKind.one, [15, 30, 45, 60, 90, 120], unit: 'minutes'),
+      ],
+      summary: (s) => 'At most ${unitWords(s.number(_tries), 'tries')}, ${minutesWords(s.number(_gap))} apart',
+    ),
+    SettingItem(
+      title: 'WhatsApp quiet hours',
+      help: 'No WhatsApp goes to a customer in these hours; it waits for the morning.',
+      parts: const [
+        SettingPart(_quietFrom, 'Quiet from', SettingPartKind.clock, ['20:00', '20:30', '21:00', '21:30', '22:00']),
+        SettingPart(_quietTo, 'Until', SettingPartKind.clock, ['07:00', '07:30', '08:00', '08:30', '09:00']),
+      ],
+      summary: (s) => 'None from ${clockWords(s.clock(_quietFrom))} to ${clockWords(s.clock(_quietTo))}',
+    ),
+  ]),
+  SettingGroup('Follow-ups', caption: 'Each follow-up is a task at the time proposed, in office hours, within the tries a day.', [
+    SettingItem(
+      title: 'New lead',
+      help: 'Speed to lead: tries until the customer is reached. After the last round the lead is Lost: not reachable.',
+      parts: const [
+        SettingPart(_newRetry, 'No answer: again after', SettingPartKind.many, [1, 2, 3, 4, 6], unit: 'hours'),
+        SettingPart(_newDays, 'Then on day', SettingPartKind.many, [1, 2, 3, 5, 7, 10, 14]),
+        SettingPart(_newNurture, 'Then Nurture for', SettingPartKind.one, [15, 30, 45, 60, 90], unit: 'days'),
+        SettingPart(_newRounds, 'Rounds before Lost: not reachable', SettingPartKind.one, [1, 2, 3], unit: 'rounds'),
+      ],
+      summary: (s) => 'Again after ${listWords(s.numbers(_newRetry))} hours, then day ${listWords(s.numbers(_newDays))}; '
+          'Nurture for ${s.number(_newNurture)} days, ${unitWords(s.number(_newRounds), 'rounds')}',
+    ),
+    SettingItem(
+      title: 'Contacted, no visit booked',
+      help: 'Qualification: on the day the customer gave; with none, on these days.',
+      parts: const [SettingPart(_qualDays, 'On day', SettingPartKind.many, [1, 2, 3, 5, 7, 10, 14])],
+      summary: (s) => 'Day ${listWords(s.numbers(_qualDays))}',
+    ),
+    SettingItem(
+      title: 'Visit confirmation',
+      help: 'The executive calls before the visit, and once more when there is no answer.',
+      parts: const [
+        SettingPart(_visitBefore, 'Before the visit', SettingPartKind.one, [30, 45, 60, 90, 120], unit: 'minutes'),
+        SettingPart(_visitRetry, 'No answer: again after', SettingPartKind.one, [5, 10, 15, 20, 30], unit: 'minutes'),
+      ],
+      summary: (s) => '${minutesWords(s.number(_visitBefore))} before, again after ${minutesWords(s.number(_visitRetry))}',
+    ),
+    SettingItem(
+      title: 'After the quote',
+      help: 'Proposal: the executive\'s follow-ups after a quote is sent. They end when the quote is no longer valid.',
+      parts: const [SettingPart(_quoteDays, 'On day', SettingPartKind.many, [1, 2, 3, 5, 7, 10, 15, 21, 30])],
+      summary: (s) => 'Day ${listWords(s.numbers(_quoteDays))} after it is sent',
+    ),
+    SettingItem(
+      title: 'Nurture',
+      help: 'A WhatsApp before the date the customer gave, then a call on the day.',
+      parts: const [SettingPart(_nurtureBefore, 'WhatsApp before the date', SettingPartKind.one, [1, 2, 3, 5, 7], unit: 'days')],
+      summary: (s) => 'A WhatsApp ${unitWords(s.number(_nurtureBefore), 'days')} before, a call on the day',
+    ),
+  ]),
+  SettingGroup('Response times', caption: 'Past these, the lead shows on Needs attention with its owner and how late it is.', [
+    SettingItem(
+      title: 'First call',
+      help: 'A new lead not called within this time shows on Needs attention.',
+      parts: const [SettingPart(_firstCall, 'Within', SettingPartKind.one, [5, 10, 15, 30, 45, 60], unit: 'minutes')],
+      summary: (s) => 'Within ${minutesWords(s.number(_firstCall))}',
+    ),
+    SettingItem(
+      title: 'A follow-up overdue',
+      help: 'A follow-up not done this long after its time shows on Needs attention.',
+      parts: const [SettingPart(_overdue, 'Late after', SettingPartKind.one, [30, 60, 90, 120, 180, 240], unit: 'minutes')],
+      summary: (s) => 'Late after ${minutesWords(s.number(_overdue))}',
+    ),
+    SettingItem(
+      title: 'Outcome missing',
+      help: 'A call with no outcome this long after it ended shows on Needs attention.',
+      parts: const [SettingPart(_outcome, 'After', SettingPartKind.one, [10, 15, 30, 45, 60], unit: 'minutes')],
+      summary: (s) => 'After ${minutesWords(s.number(_outcome))}',
+    ),
+  ]),
+  SettingGroup('Quotes', [
+    SettingItem(
+      title: 'Quote valid for',
+      help: 'A sent quote is valid this long. The follow-ups end then, with a task to quote again.',
+      parts: const [SettingPart(_valid, 'Valid for', SettingPartKind.one, [7, 10, 15, 21, 30, 45, 60], unit: 'days')],
+      summary: (s) => '${unitWords(s.number(_valid), 'days')} after it is sent',
+    ),
+  ]),
+];

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/data/live.dart';
 import 'attendance_models.dart';
+import 'attendance_place.dart';
 import 'attendance_rules.dart';
 
 /// Everything attendance asks of the database. The rules run there; the app only reads and asks.
@@ -78,19 +80,34 @@ class AttendanceRepository {
     return path;
   }
 
-  Future<AttendanceDay> checkIn({required double lat, required double lng, required String selfiePath}) async {
+  /// [place] is the area name the phone looked up away from the office (see [placeFor]); the database labels
+  /// the place itself: the office name at the office, "Away, Sikandra, 2.4 km from the office" away.
+  Future<AttendanceDay> checkIn({required double lat, required double lng, required String selfiePath, String? place}) async {
     final row = await _db.rpc('attendance_check_in', params: {
       'p_lat': lat,
       'p_lng': lng,
-      'p_place': null, // the database labels the place (office, or how far away)
+      'p_place': place,
       'p_selfie_path': selfiePath,
     });
     return AttendanceDay.fromMap(Map<String, dynamic>.from(row as Map));
   }
 
-  Future<AttendanceDay> checkOut({required double lat, required double lng}) async {
-    final row = await _db.rpc('attendance_check_out', params: {'p_lat': lat, 'p_lng': lng, 'p_place': null});
+  /// Without [place] the phone looks up the area itself when it is away from the office.
+  Future<AttendanceDay> checkOut({required double lat, required double lng, String? place}) async {
+    final row = await _db.rpc('attendance_check_out', params: {'p_lat': lat, 'p_lng': lng, 'p_place': place ?? await placeFor(lat, lng)});
     return AttendanceDay.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  /// The area name to send with a check-in or check-out at [lat], [lng]: looked up on the phone (Android) when
+  /// it is not at the office; null at the office, on Windows, or when the lookup finds nothing.
+  Future<String?> placeFor(double lat, double lng) async {
+    try {
+      final here = PlaceHere.of((await rules()).office, lat, lng);
+      if (here.atOffice) return null;
+      return await lookUpArea(lat, lng);
+    } catch (_) {
+      return null; // the place is a nicety; the check-in or check-out goes ahead without it
+    }
   }
 
   /// Everyone tracked, with today's row if they checked in (needs attendance.view_all).
@@ -146,30 +163,55 @@ final authUserIdProvider = Provider<String?>((ref) {
   return current;
 });
 
-final meProvider = FutureProvider<Staff>((ref) {
+/// The signed-in person. Reloads when their own staff row changes on another device (a new name, check-in
+/// turned on or off). A resync alone does not reload it: every screen's own provider reloads on a resync, and
+/// they all follow this one.
+final meProvider = FutureProvider<Staff>((ref) async {
   ref.watch(authUserIdProvider);
-  return ref.watch(attendanceRepositoryProvider).me();
+  String? mine;
+  final sub = ref.watch(liveHubProvider).changes.where((c) => c.table == 'staff' && mine != null && c['id'] == mine).listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  final me = await ref.watch(attendanceRepositoryProvider).me();
+  mine = me.id;
+  return me;
 });
+
+/// The office rules and the office pin, live: a change in Settings reaches every phone.
 final rulesProvider = FutureProvider<AttendanceRules>((ref) {
+  watchLive(ref, {'settings'}, where: (c) => c['key'] == 'attendance');
   ref.watch(authUserIdProvider);
   return ref.watch(attendanceRepositoryProvider).rules();
 });
+
+/// Today's own row, live.
 final todayProvider = FutureProvider<AttendanceDay?>((ref) async {
+  String? mine;
+  watchLive(ref, {'attendance_days'}, where: (c) => mine == null || c['staff_id'] == mine);
   final me = await ref.watch(meProvider.future);
+  mine = me.id;
   return ref.watch(attendanceRepositoryProvider).today(me.id);
 });
+
 final streakProvider = FutureProvider<int>((ref) async {
-  await ref.watch(meProvider.future);
+  String? mine;
+  watchLive(ref, {'attendance_days'}, where: (c) => mine == null || c['staff_id'] == mine);
+  final me = await ref.watch(meProvider.future);
+  mine = me.id;
   return ref.watch(attendanceRepositoryProvider).onTimeStreak();
 });
 
 /// This month's days present, late days and late hours, for the profile.
 final monthProvider = FutureProvider<MonthSummary>((ref) async {
+  String? mine;
+  watchLive(ref, {'attendance_days'}, where: (c) => mine == null || c['staff_id'] == mine);
   final me = await ref.watch(meProvider.future);
+  mine = me.id;
   return ref.watch(attendanceRepositoryProvider).month(me.id, DateTime.now());
 });
 
+/// Everyone tracked with today's row, live: a check-in, an approved request or a change of who checks in.
 final teamTodayProvider = FutureProvider<List<TeamDay>>((ref) async {
+  watchLive(ref, {'attendance_days', 'attendance_requests', 'staff'});
   await ref.watch(meProvider.future);
   return ref.watch(attendanceRepositoryProvider).teamToday();
 });

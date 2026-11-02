@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'attendance_place.dart';
+
 /// The office rules from Settings, mirrored from the database so the phone can explain them at once.
 /// The database stays the judge (supabase/migrations, private.att_*): these only show what will count.
 ///
@@ -12,6 +14,7 @@ class AttendanceRules {
     this.graceMinutes = 10,
     this.lateBlockMinutes = 120,
     this.weeklyOff = const [0],
+    this.office = const OfficePin(),
   });
 
   /// From the 'attendance' row in Settings, with the defaults for anything missing.
@@ -32,6 +35,7 @@ class AttendanceRules {
       graceMinutes: number(s['grace_minutes'], 10),
       lateBlockMinutes: number(s['late_counts_minutes'], 120),
       weeklyOff: off is List ? [for (final d in off) if (d is num) d.toInt()] : const [0],
+      office: OfficePin.fromSettings(s['office']),
     );
   }
 
@@ -42,6 +46,9 @@ class AttendanceRules {
 
   /// Weekly days off as the database numbers them: 0 Sunday to 6 Saturday.
   final List<int> weeklyOff;
+
+  /// The office pin, its radius and its name (Settings, Office pin; written by office_set).
+  final OfficePin office;
 
   /// False on a weekly day off, when nothing counts late or early. Holidays are known only to the
   /// database, so on a holiday the phone may still warn; the database does not count it.
