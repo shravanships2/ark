@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/ui/arka_ui.dart';
 import 'leads_queue_models.dart';
+import 'leads_queue_widgets.dart';
 import 'leads_queue_words.dart';
 
 /// Keeps the number field to the ten digits of a mobile number, spaced as people read it ("98370 10015"):
@@ -64,6 +65,8 @@ class NumberField extends StatelessWidget {
               isCollapsed: true,
               isDense: true,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               filled: false,
               contentPadding: EdgeInsets.zero,
               hintText: 'Ten digits',
@@ -191,15 +194,30 @@ class DuplicateCard extends StatelessWidget {
           )
         else ...[
           const SizedBox(height: 12),
-          if (buttons.length == 1)
-            button(buttons.first)
-          else
-            ArkaActions(columns: 2, children: [for (final c in buttons.take(2)) button(c)]),
+          if (buttons.length == 1) button(buttons.first) else _pair(buttons[0], buttons[1], button),
           if (buttons.length > 2) ...[const SizedBox(height: 10), button(buttons[2])],
         ],
       ]),
     );
   }
+}
+
+/// Two buttons side by side, as .acts with two columns, except that the second (the main one) may take
+/// more than half when its words need it ("Add this enquiry"), as a button's words never wrap.
+Widget _pair(DuplicateChoice first, DuplicateChoice second, Widget Function(DuplicateChoice c) button) {
+  return LayoutBuilder(builder: (context, box) {
+    final half = (box.maxWidth - 10) / 2;
+    final words = duplicateChoiceWords(second);
+    final painter = TextPainter(text: TextSpan(text: words, style: ArkaType.button), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    final need = painter.width + 40;
+    painter.dispose();
+    final width = need > half ? (need < box.maxWidth * 0.6 ? need : box.maxWidth * 0.6) : half;
+    return Row(children: [
+      Expanded(child: button(first)),
+      const SizedBox(width: 10),
+      SizedBox(width: width, child: button(second)),
+    ]);
+  });
 }
 
 /// The fixed bar at the foot of the page (.ft) with its button, on the light ground with a hairline on top.
@@ -292,6 +310,10 @@ class _EnquirySheetState extends State<_EnquirySheet> {
     final referral = _source == 'referral';
     final ok = _source != null && (!referral || _referrer.text.trim().isNotEmpty);
     final who = widget.match.workerName;
+    return PlainFields(child: _sheet(context, referral, ok, who));
+  }
+
+  Widget _sheet(BuildContext context, bool referral, bool ok, String? who) {
     return ArkaSheet(
       title: 'Add this enquiry',
       subtitle: who == null ? 'To ${widget.match.name}\'s lead' : 'To ${widget.match.name}\'s lead. $who gets a call back.',
@@ -372,6 +394,10 @@ class _ReopenSheetState extends State<_ReopenSheet> {
   @override
   Widget build(BuildContext context) {
     final reason = _reason;
+    return PlainFields(child: _sheet(context, reason));
+  }
+
+  Widget _sheet(BuildContext context, String? reason) {
     return ArkaSheet(
       title: 'Reopen ${widget.match.name}',
       subtitle: 'It opens again with ${widget.telecaller}, with a first call.',

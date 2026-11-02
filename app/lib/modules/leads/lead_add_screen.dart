@@ -8,6 +8,7 @@ import '../attendance/attendance_repository.dart';
 import 'lead_add_widgets.dart';
 import 'leads_queue_models.dart';
 import 'leads_queue_repository.dart';
+import 'leads_queue_widgets.dart';
 import 'leads_queue_words.dart';
 
 /// Add a lead (AddLead board; docs/build-14.md, 5.2), in about ten seconds: the number first. At the tenth
@@ -311,21 +312,27 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
     final save = ArkaButton(_busy ? 'Saving' : 'Save the new lead', block: true, onPressed: canSave ? () => _save(rights, me?.id, staff) : null);
 
     if (wide) {
-      return ArkaWinPage(children: [
-        ArkaCrumb(first: back, firstPath: '/leads', name: 'New lead'),
-        const ArkaTop(title: 'New lead', sub: 'The number first: a number we know shows its lead, so a household is never counted twice'),
-        Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ...pieces,
-              if (_done == null) Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 0), child: save),
-            ]),
+      return PlainFields(
+        child: ArkaWinPage(children: [
+          ArkaCrumb(first: back, firstPath: '/leads', name: 'New lead'),
+          const ArkaTop(title: 'New lead', sub: 'The number first: a number we know shows its lead, so a household is never counted twice'),
+          Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ...pieces,
+                if (_done == null) Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 0), child: save),
+              ]),
+            ),
           ),
-        ),
-      ]);
+        ]),
+      );
     }
+    return PlainFields(child: _phonePage(back, pieces, save));
+  }
+
+  Widget _phonePage(String back, List<Widget> pieces, Widget save) {
     return Scaffold(
       backgroundColor: ArkaColors.bg,
       appBar: ArkaNavBar(

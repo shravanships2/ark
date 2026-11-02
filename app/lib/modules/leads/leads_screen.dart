@@ -40,6 +40,10 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
   late LeadsView _view = widget.view;
   final _search = TextEditingController();
   String _query = '';
+
+  /// The search the server looks up closed leads for, a moment after the typing stops.
+  String _closedQuery = '';
+  Timer? _searchWait;
   String _stage = '';
   String _pay = '';
   String _source = '';
@@ -60,8 +64,24 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    _searchWait?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _typed(String v) {
+    final q = v.trim();
+    setState(() => _query = q);
+    _searchWait?.cancel();
+    _searchWait = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _closedQuery = q);
+    });
+  }
+
+  /// Lost, Disqualified and won leads matching the search, from the server.
+  List<QueueLead> _closedMatches() {
+    if (_query.isEmpty || _closedQuery.length < 2 || _closedQuery != _query) return const [];
+    return ref.watch(queueSearchProvider(_closedQuery)).valueOrNull ?? const <QueueLead>[];
   }
 
   Future<void> _refresh() async {
@@ -80,6 +100,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
   void _pick(LeadQueue q) => setState(() {
         _queue = q;
         _query = '';
+        _closedQuery = '';
         _search.clear();
         _picked.clear();
       });
@@ -106,7 +127,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       leads: leads,
       rightsLoading: rightsAsync.isLoading && !rightsAsync.hasValue,
     );
-    return ArkaFrame.isWide(context) ? _windows(state) : _phone(state);
+    return PlainFields(child: ArkaFrame.isWide(context) ? _windows(state) : _phone(state));
   }
 
   // ---------------------------------------------------------------- the phone
@@ -127,7 +148,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
               ? ArkaRoundButton(icon: ArkaIcons.add, label: 'Add a lead', onPressed: () => context.push('/leads/new'))
               : null,
         ),
-        ArkaSearchField(hint: 'Name, phone or area', controller: _search, onChanged: (v) => setState(() => _query = v.trim())),
+        ArkaSearchField(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
         const ArkaGap(12),
         ArkaChips(children: [
           for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),
@@ -139,7 +160,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
             if (path != null) context.push(path);
           }),
         ],
-        if (s.rights.takesNew)
+        if (s.rights.takesNew && _query.isEmpty && (s.queue == LeadQueue.dueNow || s.queue == LeadQueue.fresh || s.queue == LeadQueue.all))
           ArkaNote(
             icon: ArkaIcons.addPerson,
             kind: ArkaNoteKind.mint,
@@ -199,7 +220,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       for (final l in all)
         if ((isWorked(l) || isTeamLead(l, s.viewer)) && l.matches(_query)) l,
     ]..sort((a, b) => compareQueue(a, b, s.now));
-    final closed = ref.watch(queueSearchProvider(_query)).valueOrNull ?? const <QueueLead>[];
+    final closed = _closedMatches();
     return [
       QueueSection('Matches', matches, hint: matches.length == 1 ? '1 lead' : '${matches.length} leads'),
       if (closed.isNotEmpty) QueueSection('Closed leads', closed, hint: 'Lost, Disqualified and Won'),
@@ -262,6 +283,9 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
         if (p.active && p.isTelecaller) p.name,
     ];
     final telecaller = telecallers.isEmpty ? 'the telecaller' : namesInWords(telecallers);
+    if (s.queue == LeadQueue.team && _query.isEmpty) {
+      return 'The sales team\'s leads, read only. Open one to remind whoever has it${s.rights.canAssign ? ', or give it to someone else' : ''}.';
+    }
     if (s.rights.takesNew) {
       final others = [
         for (final p in s.staff)
@@ -283,9 +307,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final date = DateFormat('EEEE, d MMMM').format(officeWall(s.now));
     final isList = _view == LeadsView.list;
     final title = s.rights.queueView ? 'Leads' : 'My leads';
-    final sub = isList
-        ? '$open open · $date, ${officeClock(s.now)} · late first, then by the next action'
-        : '$open open, by stage · $date · a lead moves on by what happened';
+    final sub = isList ? '$open open · $date, ${officeClock(s.now)} · late first, then by time' : '$open open, by stage · $date, ${officeClock(s.now)}';
     final attention = ref.watch(needsAttentionProvider).valueOrNull;
     final due = queueLeads(all, LeadQueue.dueNow, now: s.now, viewer: s.viewer);
     final late = due.where((l) => l.isLateAt(s.now)).length;
@@ -293,7 +315,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final nextVisit = ([for (final l in visits) if (l.visitAt != null && l.visitAt!.isAfter(s.now)) l.visitAt!]..sort()).firstOrNull;
     final help = [for (final l in all) if (isWorked(l) && l.isOpen && (l.helpOpen || l.nextKind == 'help_request')) l];
     final shown = _windowRows(s, all);
-    final closed = _query.isEmpty ? const <QueueLead>[] : (ref.watch(queueSearchProvider(_query)).valueOrNull ?? const <QueueLead>[]);
+    final closed = _closedMatches();
     final rows = [...shown, ...closed];
     final picking = s.rights.canAssign && isList;
     final pickedLeads = [for (final l in rows) if (_picked.contains(l.id)) l];
@@ -308,7 +330,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
             selected: _view,
             onSelect: (v) => setState(() => _view = v),
           ),
-          ArkaWinSearch(hint: 'Name, phone or area', controller: _search, onChanged: (v) => setState(() => _query = v.trim())),
+          ArkaWinSearch(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
           if (s.rights.canAdd) ArkaButton('Add lead', icon: ArkaIcons.add, small: true, onPressed: () => context.push('/leads/new')),
         ]),
         ArkaKpiRow(columns: 5, children: [

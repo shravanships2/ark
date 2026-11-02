@@ -38,7 +38,7 @@ void main() {
       tester,
       'leads_queue_team_phone',
       const AppShell(location: '/leads', child: LeadsScreen(queue: LeadQueue.team)),
-      height: 1000,
+      height: 1120,
       overrides: queueOverrides(me: demoAnjali, rights: demoTelecallerWatchRights, now: demoQueueNow, leads: [...demoAnjaliLeads, ...demoTeamLeads]),
     );
   });

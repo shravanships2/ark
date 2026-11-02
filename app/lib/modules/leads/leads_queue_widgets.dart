@@ -9,6 +9,32 @@ import 'leads_queue_words.dart';
 /// has no door yet; this belongs there (reported to the base).
 const IconData officeVisitIcon = LucideIcons.doorOpen;
 
+/// Takes the theme's outline off focused text fields below it. The design system's fields (ArkaSearchField,
+/// ArkaFieldText, ArkaInput, ArkaTextArea) draw their own box and set only `border`, so the theme's
+/// `focusedBorder` would draw a green outline around the words while typing.
+class PlainFields extends StatelessWidget {
+  const PlainFields({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// The status colour of the words on the right of a row.
 ArkaStatus statusOfTone(DueTone tone) => switch (tone) {
       DueTone.late || DueTone.lost => ArkaStatus.late,
@@ -73,7 +99,7 @@ class QueuePay extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(ArkaIcons.rupee, size: 12, color: color),
       const SizedBox(width: 2),
-      Text(payWords(payWay), style: ArkaType.sub.copyWith(fontSize: size, color: color, fontWeight: FontWeight.w600), maxLines: 1, softWrap: false),
+      Flexible(child: Text(payWords(payWay), style: ArkaType.sub.copyWith(fontSize: size, color: color, fontWeight: FontWeight.w600))),
     ]);
   }
 }
@@ -128,12 +154,10 @@ class QueueRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                   Padding(padding: const EdgeInsets.only(top: 2), child: Text(actionLine(lead, owner: owner), style: ArkaType.sub)),
+                  // as the board's flex line: the dots and the words side by side, or on their own lines
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      SizedBox(height: 18, child: Center(widthFactor: 1, child: ArkaDots(lead.score))),
-                      second,
-                    ]),
+                    child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [ArkaDots(lead.score), second]),
                   ),
                 ]),
               ),
@@ -260,8 +284,8 @@ class QueueMenuChip extends StatelessWidget {
   }
 }
 
-/// The queues as a table (.tw .tbl): the lead with its score, how they pay, the stage, the next action,
-/// when, whose, the quote and the status; with [selected] a box per row for Give to.
+/// The queues as a table (.tw .tbl): the lead with its score (and its quote under the name), how they
+/// pay, the stage, the next action, when, whose and the status; with [selected] a box per row for Give to.
 class QueueTable extends StatelessWidget {
   const QueueTable({
     super.key,
@@ -292,14 +316,13 @@ class QueueTable extends StatelessWidget {
     return ArkaTable(
       columns: [
         if (picking) const ArkaTableColumn('', width: 50),
-        const ArkaTableColumn('Lead and score', flex: 1.75),
-        const ArkaTableColumn('Payment', flex: 1.05),
-        const ArkaTableColumn('Stage', flex: 0.95),
-        const ArkaTableColumn('Next action', flex: 2.0),
-        const ArkaTableColumn('Due', flex: 1.05),
-        const ArkaTableColumn('Owner', flex: 0.7),
-        const ArkaTableColumn('Quote', flex: 0.95, right: true),
-        const ArkaTableColumn('Status', flex: 1.45),
+        const ArkaTableColumn('Lead and score', flex: 1.8),
+        const ArkaTableColumn('Payment', width: 140),
+        const ArkaTableColumn('Stage', width: 124),
+        const ArkaTableColumn('Next action', flex: 2.1),
+        const ArkaTableColumn('Due', flex: 1.35),
+        const ArkaTableColumn('Owner', width: 92),
+        const ArkaTableColumn('Status', flex: 1.5),
       ],
       rows: [
         for (final l in leads)
@@ -327,18 +350,20 @@ class QueueTable extends StatelessWidget {
                     if (l.temperature == 'hot') const ArkaTag('Hot', status: ArkaStatus.gold, small: true),
                     ArkaDots(l.score),
                   ]),
-                  Text(tableLine(l), style: ArkaType.tableTiny),
+                  Text(tableLine(l, now), style: ArkaType.tableTiny),
                 ]),
               ),
               tap(l, QueuePay(l.payWay, size: 13.5)),
               tap(l, ArkaTableText(stageWords(l.stage))),
               tap(l, ArkaTableText(actionLine(l))),
-              tap(l, Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: l.isLateAt(now) ? ArkaColors.late : ArkaColors.ink, fontWeight: l.isLateAt(now) ? FontWeight.w600 : FontWeight.w400))),
+              tap(l, Builder(builder: (context) {
+                final late = l.isLateAt(now) && l.nextKind != 'help_request';
+                return Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: late ? ArkaColors.late : ArkaColors.ink, fontWeight: late ? FontWeight.w600 : FontWeight.w400));
+              })),
               tap(l, ArkaTableText(_owner(l))),
-              tap(l, quoteWords(l, now) == null ? const ArkaTableText('None yet', tiny: true) : ArkaTableText(quoteWords(l, now)!, tabular: true)),
               tap(l, Builder(builder: (context) {
                 final s = statusWordsOf(l, now);
-                return ArkaTag(s.words, status: s.tone == DueTone.plain ? ArkaStatus.ok : statusOfTone(s.tone), small: true);
+                return ArkaTag(s.words, status: s.tone == DueTone.plain ? ArkaStatus.ok : statusOfTone(s.tone), small: true, wrap: true);
               })),
             ],
           ),
@@ -450,6 +475,10 @@ class _GiveToDialogState extends State<_GiveToDialog> {
     final names = [for (final l in widget.leads.take(3)) l.name];
     final more = n > 3 ? ', and ${n - 3} more' : '';
     final who = [for (final p in widget.people) if (p.id == _to) p].firstOrNull;
+    return PlainFields(child: _dialog(context, n, names, more, who));
+  }
+
+  Widget _dialog(BuildContext context, int n, List<String> names, String more, QueueStaff? who) {
     return Dialog(
       backgroundColor: ArkaColors.bg,
       insetPadding: const EdgeInsets.all(24),

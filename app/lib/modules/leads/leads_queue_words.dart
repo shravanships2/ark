@@ -180,7 +180,7 @@ String? _tries(QueueLead l) {
 
 /// The next action of a row in words, with its reason: "New · first call · 4 tries", "Call back, she asked
 /// for the evening", "Assign the survey · wants Sat 11:00", "Help asked by Aryan: try the office number",
-/// "Survey at 12:30 pm · call before you leave", "Follow-up 1 of 4 after the quote". With [owner] the line
+/// "Survey at 12:30 pm · call first", "Follow-up 1 of 4 after the quote". With [owner] the line
 /// starts with whose lead it is ("with Aryan · ...").
 String actionLine(QueueLead l, {String? owner}) {
   final words = _actionWords(l);
@@ -213,7 +213,7 @@ String _actionWords(QueueLead l) {
       return _join([l.visitStatus == 'pencilled' ? 'Survey, tentative' : 'Survey', l.area ?? reason]);
     case 'call_before_visit':
       final at = l.visitAt;
-      return _join([at == null ? 'Survey' : 'Survey at ${officeClock(at)}', 'call before you leave']);
+      return _join([at == null ? 'Survey' : 'Survey at ${officeClock(at)}', 'call first']);
   }
   var base = title ?? queueKindWords[kind] ?? 'Next action';
   final step = l.nextCadenceStep;
@@ -282,6 +282,7 @@ String dueCellWords(QueueLead l, DateTime now) {
   final at = l.nextAt;
   if (l.isClosed) return statusWords(l.status);
   if (at == null) return l.isNurture && l.reviveOn != null ? 'Call back ${dateWords(l.reviveOn!, now)}' : 'Nothing planned';
+  if (l.nextKind == 'help_request') return sameOfficeDay(at, now) ? 'Asked ${compactClock(at)}' : 'Asked ${dayWord(at, now)}';
   if (at.isBefore(now)) return lateWords(_minutesLate(at, now));
   final day = dayWord(at, now);
   if (queueDeadlineKinds.contains(l.nextKind)) return 'By ${compactClock(at)} $day';
@@ -330,14 +331,16 @@ String? quoteWords(QueueLead l, DateTime now) {
   return valid == null ? no : '$no, until ${dateWords(valid, now)}';
 }
 
-/// A line under the name in the Windows table: "Sikandra · bill ₹1,900 a month · JustDial".
-String tableLine(QueueLead l) {
+/// A line under the name in the Windows table: "Sikandra · bill ₹1,900 a month · JustDial", with the
+/// quote once one is sent ("R-112, until 8 Nov").
+String tableLine(QueueLead l, DateTime now) {
   final bill = l.monthlyBill;
   final kw = l.suggestedKw;
   return _join([
     l.area,
     if (bill != null && bill > 0) 'bill ${rupeeWords(bill)} a month' else if (kw != null && kw > 0) '${_plain(kw)} kW',
     sourceShort(l.source),
+    quoteWords(l, now),
   ]);
 }
 

@@ -296,6 +296,8 @@ void main() {
     test('the Due cell and the status tag of the Windows table', () {
       expect(dueCellWords(lead('A', kind: 'assign_visit', next: ist(10, 30, 19, 0)), now), 'By 7 pm today');
       expect(dueCellWords(lead('B', kind: 'follow_up', next: ist(10, 31, 10, 30)), now), 'Tomorrow 10:30 am');
+      expect(dueCellWords(lead('H', kind: 'help_request', next: ist(10, 30, 9, 56)), now), 'Asked 9:56');
+      expect(dueCellWords(lead('L', kind: 'follow_up', next: ist(10, 30, 9, 0)), now), '1 h late');
       expect(statusWordsOf(lead('V', kind: 'follow_up', next: ist(10, 29, 9, 0)), now).words, 'Our delay: 1 day late');
       expect(statusWordsOf(lead('S', stage: 'survey_booked', kind: 'assign_visit', next: ist(10, 30, 19, 0)), now).words, 'No executive yet');
       expect(statusWordsOf(lead('N', kind: 'call_back', next: ist(10, 30, 18, 0)), now).words, 'On track');
@@ -315,7 +317,7 @@ void main() {
       expect(actionLine(lead('Manoj Kushwaha', kind: 'visit', area: 'Kamla Nagar', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30))), 'Survey · Kamla Nagar');
       expect(
         actionLine(lead('Rakesh Sharma', kind: 'call_before_visit', title: 'Call before you leave: Rakesh Sharma', visitAt: ist(10, 30, 12, 30), next: ist(10, 30, 12, 0))),
-        'Survey at 12:30 pm · call before you leave',
+        'Survey at 12:30 pm · call first',
       );
       expect(actionLine(lead('Sunita Gupta', kind: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 30, 10, 45))), 'Make the quote · 3 kW, SBI loan');
       expect(actionLine(lead('Neeraj Goyal', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Neeraj Goyal', next: ist(10, 30, 14, 0))), 'Follow-up 1 of 4 after the quote');
