@@ -10,6 +10,7 @@ import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
+import 'jobs_words.dart';
 
 /// The dispatch list (Module 3), as the Dispatch board draws it: the kit from the quote and the
 /// standard items, each ticked as it is packed, the serials from the scanner, a photo of the loaded
@@ -74,7 +75,7 @@ class _DispatchBody extends StatelessWidget {
     final install = c.detail.steps.where((s) => s.recipeKey == 'install').firstOrNull;
     final usual = c.usualDays(install);
     final out = install == null ? null : stepDueAt(install, c.detail.currentSteps, j.stageSince, usual);
-    final outWords = out == null ? 'Material out when the list is done' : 'Material out ${dayWords(Ist.of(out), now: now).toLowerCase()}';
+    final outWords = out == null ? 'Material out when the list is done' : 'Material out ${dayLower(Ist.of(out), now)}';
     final left = list.left;
     final leftNames = [for (final i in left) i.serials ? '${i.title.split(',').first.toLowerCase()} serials' : i.title.toLowerCase()];
     final fromQuote = [for (final i in list.items) if (i.fromQuote) i];
@@ -120,8 +121,8 @@ class _DispatchBody extends StatelessWidget {
         ),
       ]),
       const ArkaNote(icon: ArkaIcons.truck, text: 'Saved on the job as what went to the customer. When the inventory module comes, each dispatch takes these items out of stock.'),
-      if (doneAlready)
-        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: 'Dispatched ${momentDay(step?.doneAt, now: now).toLowerCase()}.', text: step?.note ?? 'The list is on the job.'),
+      if (step != null && step.isDone)
+        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: 'Dispatched${step.doneAt == null ? '' : ' ${dayLower(Ist.of(step.doneAt!), now)}'}.', text: step.note ?? 'The list is on the job.'),
       const ArkaGap(24),
     ];
 

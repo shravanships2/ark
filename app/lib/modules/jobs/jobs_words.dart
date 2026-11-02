@@ -309,8 +309,14 @@ String boardNote(JobListItem item, Map<String, StaffInfo> staff, DateTime now) {
   }
   final due = stepDueAt(s, item.stageSteps, job.stageSince, item.usualDays);
   final diff = Ist.daysBetween(Ist.dayOf(now), Ist.dayOf(due));
-  final when = diff < 0 ? 'Was due ${dayWords(Ist.of(due), now: now)}' : 'Due ${dayWords(Ist.of(due), now: now).toLowerCase()}';
+  final when = diff < 0 ? 'Was due ${dayLower(Ist.of(due), now)}' : 'Due ${dayLower(Ist.of(due), now)}';
   return [when, if (who.isNotEmpty) who].join(' · ');
+}
+
+/// "today", "tomorrow", "yesterday" in lower case, else "Mon 2 Nov": a day inside a sentence.
+String dayLower(DateTime date, DateTime now) {
+  final words = dayWords(date, now: now);
+  return const {'Today', 'Tomorrow', 'Yesterday'}.contains(words) ? words.toLowerCase() : words;
 }
 
 /// The "Money due" column, for those who see money: what is due now, with whom and when; or, in
@@ -486,7 +492,7 @@ String futureStageLine({
   switch (stage) {
     case 'registration':
       final a = owner('portal_register');
-      return '${a.isEmpty ? 'Registration' : a + ' registers'} on PM Surya Ghar; the agreement is approved last';
+      return '${a.isEmpty ? 'Registration' : '$a registers'} on PM Surya Ghar; the agreement is approved last';
     case 'discom_approval':
       return '$discom checks the site, normally within 15 days';
     case 'payment':

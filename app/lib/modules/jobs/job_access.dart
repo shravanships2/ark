@@ -13,7 +13,7 @@ import 'jobs_repository.dart';
 class JobContext {
   const JobContext({
     required this.detail,
-    required this.repo,
+    required JobsRepository Function() repo,
     required this.meId,
     required this.rights,
     required this.staff,
@@ -21,12 +21,13 @@ class JobContext {
     required this.recipe,
     required this.settings,
     required this.now,
-  });
+  }) : _repo = repo;
 
-  /// Built from the providers, for a screen that shows [detail].
+  /// Built from the providers, for a screen that shows [detail]. The repository is read when an
+  /// action runs, not while the page builds (a screenshot test has no database).
   factory JobContext.watch(WidgetRef ref, JobDetail detail, DateTime now) => JobContext(
         detail: detail,
-        repo: ref.watch(jobsRepositoryProvider),
+        repo: () => ref.read(jobsRepositoryProvider),
         meId: ref.watch(meProvider).valueOrNull?.id,
         rights: ref.watch(myRightsProvider).valueOrNull ?? const <String>{},
         staff: ref.watch(jobStaffProvider).valueOrNull ?? const <String, StaffInfo>{},
@@ -37,7 +38,7 @@ class JobContext {
       );
 
   final JobDetail detail;
-  final JobsRepository repo;
+  final JobsRepository Function() _repo;
   final String? meId;
   final Set<String> rights;
   final Map<String, StaffInfo> staff;
@@ -47,6 +48,10 @@ class JobContext {
   final DateTime now;
 
   JobRow get job => detail.job;
+
+  /// The database, for the sheets' actions.
+  JobsRepository get repo => _repo();
+
   bool can(String right) => rights.contains(right);
 
   /// A cancelled job refuses every action (job_not_active).

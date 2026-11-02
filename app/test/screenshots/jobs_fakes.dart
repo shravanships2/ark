@@ -393,7 +393,7 @@ JobDocument _doc(String jobId, String kind, String label, String status, {bool r
       folder: folder,
       required: required,
       status: status,
-      filePath: status == 'missing' ? null : 'jobs/${jobId.toUpperCase()}/${kind}.pdf',
+      filePath: status == 'missing' ? null : 'jobs/${jobId.toUpperCase()}/$kind.pdf',
       receivedBy: status == 'missing' ? null : by,
       receivedAt: status == 'missing' ? null : at,
       verifiedBy: status == 'verified' ? verifier : null,

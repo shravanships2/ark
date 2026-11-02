@@ -400,7 +400,7 @@ class _CollectFormState extends State<_CollectForm> {
       isNext = false;
     }
     return [
-      ArkaLabel("${possessive(first)} account after this"),
+      ArkaLabel('${possessive(first)} account after this'),
       ArkaGroup(inset: ArkaInset.none, children: rows),
     ];
   }

@@ -85,8 +85,8 @@ class InstallationScreen extends ConsumerWidget {
     final install = steps.where((s) => s.recipeKey == 'install').firstOrNull;
     final usual = c.usualDays(install);
     final when = install == null || install.isDone
-        ? (install?.doneAt == null ? '' : momentDay(install!.doneAt, now: c.now).toLowerCase())
-        : dayWords(Ist.of(stepDueAt(install, steps, j.stageSince, usual)), now: c.now).toLowerCase();
+        ? (install?.doneAt == null ? '' : dayLower(Ist.of(install!.doneAt!), c.now))
+        : dayLower(Ist.of(stepDueAt(install, steps, j.stageSince, usual)), c.now);
     final teamLine = [
       if (leadName != null) team.length > 1 ? "$leadName's team of ${team.length}" : "$leadName's team",
       if (when.isNotEmpty) when,
