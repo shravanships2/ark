@@ -1499,6 +1499,58 @@ begin
   return l;
 end $$;
 
+-- The owner decides a cancel request (as before). What the customer had paid is the customer's side of the
+-- ledger: the customer's and others' receipts (not bounced), less reversals and refunds, which are rows of
+-- negative amount.
+create or replace function private.job_decide_cancel(p_by uuid, p_at timestamptz, p_job uuid, p_cancel boolean,
+  p_refund_amount numeric default null, p_refund_how text default null, p_refund_paid_on date default null,
+  p_note text default null) returns public.job_cancellations
+language plpgsql security definer set search_path = public as $$
+declare
+  j      public.jobs%rowtype := private.job_for_work(p_by, p_job);
+  c      public.job_cancellations%rowtype;
+  v_paid numeric := (select coalesce(sum(amount), 0) from public.collections where job_id = p_job and payer <> 'bank'
+                       and state <> 'bounced');
+begin
+  select * into c from public.job_cancellations where job_id = p_job and status = 'asked' for update;
+  if not found then raise exception 'cancel_not_asked'; end if;
+  perform private.need(p_refund_amount is null or (p_refund_amount >= 0 and p_refund_amount <= v_paid), 'refund_over_paid');
+  if not p_cancel then
+    update public.job_cancellations set status = 'kept', decided_by = p_by, decided_at = p_at, decision_note = nullif(btrim(p_note), '')
+     where id = c.id returning * into c;
+    update public.jobs set state = 'active' where id = p_job;
+    perform private.log_event(p_by, p_at, 'cancel', 'The job goes on: decided by ' || private.staff_name(p_by), p_job => p_job,
+              p_note => p_note, p_ref_table => 'job_cancellations', p_ref_id => c.id);
+  else
+    update public.job_cancellations set status = 'cancelled', decided_by = p_by, decided_at = p_at, decision_note = nullif(btrim(p_note), ''),
+           paid_amount = v_paid, refund_amount = p_refund_amount, refund_how = nullif(btrim(p_refund_how), ''),
+           refund_paid_on = p_refund_paid_on, kept_amount = v_paid - coalesce(p_refund_amount, 0)
+     where id = c.id returning * into c;
+    update public.jobs set state = 'cancelled' where id = p_job;
+    perform private.tasks_cancel(p_by, p_at, 'Booking cancelled', p_job => p_job);
+    if j.portal_app_no is not null or exists (select 1 from public.job_steps where job_id = p_job
+                                               and recipe_key in ('agreement_sent', 'portal_register') and status = 'done') then
+      perform private.task_new(p_by, p_at, 'cancel_paperwork', 'Cancel or close the application: ' || j.job_no
+                || coalesce(' (' || j.portal_app_no || ')', ''), p_at + interval '1 day', private.first_with_role('doc_coordinator'),
+                p_job => p_job, p_reason => 'Booking cancelled');
+    end if;
+    if exists (select 1 from public.job_steps where job_id = p_job and recipe_key = 'dispatch' and status = 'done') then
+      perform private.task_new(p_by, p_at, 'stock_return', 'Return the stock against the dispatch list: ' || j.job_no,
+                p_at + interval '1 day', private.first_with_role('inventory'), p_job => p_job, p_reason => 'Booking cancelled');
+    end if;
+    if p_refund_amount > 0 and p_refund_paid_on is null then
+      perform private.task_new(p_by, p_at, 'refund', 'Refund ' || private.inr(p_refund_amount) || ': ' || j.job_no,
+                p_at + interval '1 day', p_by, p_job => p_job, p_reason => coalesce(nullif(btrim(p_refund_how), ''), 'Refund to pay'),
+                p_ref_table => 'job_cancellations', p_ref_id => c.id);
+    end if;
+    perform private.log_event(p_by, p_at, 'cancel', 'Booking cancelled by ' || private.staff_name(p_by) || ': ' || c.reason,
+              p_job => p_job, p_note => p_note, p_ref_table => 'job_cancellations', p_ref_id => c.id);
+  end if;
+  perform private.notify(p_by, c.asked_by, 'cancel_decided', case when p_cancel then 'Cancelled: ' else 'Goes on: ' end || j.job_no,
+            coalesce(p_note, ''), 'job_cancellations', c.id);
+  return c;
+end $$;
+
 -- ============================================================ 12. Won
 -- The payment plan agreed at booking (Module 4), worked out from the price, in the glossary's words.
 create or replace function private.payment_plan(p_job uuid, p_price numeric, p_token numeric, p_bank numeric) returns void

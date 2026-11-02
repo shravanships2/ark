@@ -6,6 +6,10 @@ notifications come from the foundation migration, and the roles editor from
 `20261102110000_roles_editor.sql`. The tests in `supabase/tests/run.mjs` show every
 function in use.
 
+Build 14 adds, for jobs and money, `20261103110000_steps_and_money.sql` (step proof, Undo and Reopen, the
+DISCOM correction steps, the receipts ledger, the referral step) and, for people and places,
+`20261103120000_people_and_places.sql` (archive or delete a person, the office pin, checked Settings).
+
 ## How to use it
 
 - **Read** tables and the two views with `supabase.from('<name>').select()`. Row security returns only the
@@ -56,21 +60,61 @@ function in use.
    tasks, or `assign_visit` for the person who booked when no executive is set yet (due at `assign_by`).
    Moving a visit moves them. A visit beyond the comfortable number in the slot is `pencilled` with
    `over_cap`; only that executive confirms it (`survey_confirm`).
-9. **Job steps.** Only the current stage's steps can be done (`step_not_now`). Some take a value or a
-   photo (table below). Three are done by the database: `token` at Won, `scan_documents` when every
-   required document is in, `verify_documents` when every required document is verified. Optional steps
-   do not hold a stage; `job_next_stage` marks the ones left as not needed. A stage with no steps on this
-   job is skipped (Subsidy on commercial and Give It Up jobs).
-10. **Money.** Won makes the payment plan; `job_list.price` (the plan's total) shows only to those who see
-    money. Each step's `amount_paid` is worked out from all collections in step order, so less than agreed
-    leaves the balance on the step and more moves on to the next one by itself. A step falls due when the
-    job reaches its `due_stage`. A bounced cheque stops counting, the step is due again and the collector
-    gets a `cheque_bounced` task.
+9. **Job steps.** A step can be done once the job reaches its stage (`step_not_now` before). Name
+   correction and Load enhancement can be done from Booking on (their `start_stage`), and a step that was
+   reopened or added in a stage already passed can be done there. Each step carries its proof
+   (`job_steps.proof`, copied from the recipe): the fields Done needs (table below, and "Proof fields").
+   The app sends them in `p_values` and the database refuses Done until every required one is in
+   (`proof_missing`, with the field key as `details` and its label as `hint`: "Needs the receipt photo").
+   Some steps are done by the database: `token` at Won, `scan_documents` when every required document is
+   in, `verify_documents` when every required document is verified, and the payment milestones by the
+   ledger (10). Optional steps do not hold a stage; `job_next_stage` marks the ones left as not needed. A
+   stage with no steps on this job is skipped (Subsidy on commercial and Give It Up jobs).
+   - **Undo.** Done sets `undo_until` (30 seconds) and writes down what it changed in `done_effects`. The
+     same person's `job_step_undo` in that time puts the job back exactly (the step, its task, the job's
+     own fields, the people it added, its timeline line); once anything else changed on the job it is
+     refused (`undo_blocked`), and after the 30 seconds `undo_expired`. The app shows its Undo bar for 10.
+   - **Reopen.** After that, `job_step_reopen` with a reason: the person who did it while the job is still
+     in that stage and no other step of the stage was done after it, otherwise someone with `jobs.reopen`
+     (Owner and Manager). The step is to do again, its task opens for its owner, and its values go into
+     the history line. The job's own fields keep the last values until it is done again.
+   - **History.** Every done, skip, reopen and add writes a `step` line on the job's timeline with `detail`
+     `step_id`, `recipe_key`, `action` (`done`, `skipped`, `reopened`, `added`), `values` and `reason`
+     (and `value`, as before). The step sheet reads its history from these lines (`ref_id` is the step).
+   - **Build 13 phones** call Done without `p_values`: their `p_value` and `p_proof_path` fill the step's
+     first text or number field and first photo field, and only the locked fields (today's needs) are
+     checked, with today's codes. The Build 14 app always sends `p_values` (at least `{}`).
+10. **Money** is a ledger of receipts. Won makes the payment schedule (`payment_steps`, the dues);
+    `job_list.price` (its total) shows only to those who see money. Every amount received is one receipt
+    in `collections`, with what it is for (`kind`) and who paid (`payer`).
+    - **Allocation**, per payer side (the bank's receipts pay the bank's dues; the customer's and others'
+      pay the customer's): refunds first take back the newest money; then each receipt, oldest first,
+      clears the due it names (`step_id`, which a person may give) and then the oldest open dues in
+      position order, due yet or not; what is left is credit. `amount_paid` is that allocation counting
+      cash, UPI and bank transfers once collected and cheques and drafts once cleared; `amount_verified`
+      counts only verified money and cleared cheques. Reversed receipts and reversing rows never count. A
+      bounced cheque stops counting, its due is open again and the collector gets a `cheque_bounced` task.
+      A due falls due when the job reaches its `due_stage`.
+    - **No edits, only reversals:** a wrong receipt is reversed (`receipt_reverse`) and entered again;
+      credit is paid back with `receipt_refund`; extra work the customer agrees to is a `variation` due.
+    - **The milestones clear themselves:** the ledger marks `cash_before_dispatch`, `loan_balance` and
+      `cash_last_15` done as soon as the customer's dues falling due at or before their stage are paid and
+      verified (even before the job reaches that stage), and back to to do if those dues open again before
+      the job has left that stage. Nobody ticks them (`done_by_ledger`). Dispatch waits until the
+      customer's dues up to Payment are paid and verified (`payment_due`).
+    - **The bank gap:** when `loan_save` records a sanction below the bank's planned dues, the two loan
+      disbursements are worked out again from the sanction (`bank_first_percent` first) and the gap moves to
+      the customer's margin money due, with a `payment` line. The subsidy is never a receipt.
+    - `job_money` sums it up per job (Views).
 11. **Won** (`lead_mark_won`) makes the customer (matched by phone, else from the lead), the job with
-    `job_no` and `tracking_code`, people on the job, every step from the recipe, the Booking stage's tasks,
-    the documents checklist (Missing), the payment plan with the token as collected, the loan track on loan
-    jobs, and a `fix` task for each eligibility check the survey found false. The lead's calls and quote
-    task stop; booked visits stay.
+    `job_no` and `tracking_code`, people on the job, every step from the recipe with its proof, the Booking
+    stage's tasks, the documents checklist (Missing), the payment schedule with the booking amount as a
+    `booking` receipt, the loan track on loan jobs, and the DISCOM corrections the lead already shows, each
+    with its task at once: Name correction when the bill is not in the applicant's name (`names_match`
+    false on the lead or the survey), Load enhancement when the sanctioned load is below the planned kW (the
+    booked quote's `system_kw`, else the requirement's, else `suggested_kw`) or the survey found the load
+    short. Any other eligibility check the survey found false makes a `fix` task; the name and the load no
+    longer do. The lead's calls and quote task stop; booked visits stay.
 12. **Cancelling.** Anyone on the job flags it (`job_ask_cancel`): `jobs.state` becomes `cancel_asked`
     and the owner is told. The owner decides (`job_decide_cancel`). A cancelled job is never deleted and
     refuses every action (`job_not_active`).
@@ -105,6 +149,12 @@ function in use.
 The recipe gives the inventory manager and the installation lead steps on every job, so today they see
 every job. The job timeline's `payment` lines need money rights.
 
+Job files sit in the private `job-files` bucket at `<job id>/steps/<step id>/<name>.jpg` (step proof) and
+`<job id>/money/<name>.jpg` (receipt, cheque and draft photos): whoever sees the job reads the job's files
+and uploads into its folder; the `money/` folder is read only by those who see the job's money. The
+`job_money` view shows only to those who see the job's money; `customer_referrals` (two counts per
+customer) to everyone in the team.
+
 ## Tables
 
 ### stage_names
@@ -133,11 +183,14 @@ the running jobs (open steps and their tasks).
 | title | text not null |  |
 | role_key | text not null | role that does it by default; `sales_exec` means the job's own sales executive |
 | staff_id | uuid | or one named person |
-| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey`; `off` for a step taken out (past jobs keep it, new jobs do not get it) |
+| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey`; `off` for a step taken out (past jobs keep it, new jobs do not get it; `discom_fixes` is off since Build 14) |
 | optional | boolean not null | the stage moves on without it |
-| due_days | integer not null | Do: days to do it; Check: the normal window |
+| due_days | integer not null | Do: days to do it; Check: the normal window; Ask: days until its task is due (0: at once) |
 | skip_for | text[] not null | `give_it_up`, `commercial` skip it |
 | custom | boolean not null | one of the team's own steps (added in Settings); Arka's own steps are false and cannot be taken out |
+| proof | jsonb not null | the proof fields Done needs ("Proof fields" below); `[]` for none |
+| condition | text | `name_mismatch`, `load_short`: added to a job at Won only when it holds, or by hand (`job_step_add`) |
+| start_stage | text | the stage from which it can be done, before its own (`booking` for the DISCOM corrections) |
 
 ### leads
 One row per enquiry. The Leads list reads `lead_list` (below).
@@ -562,13 +615,33 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | title | text not null |  |
 | optional | boolean not null |  |
 | owner_id | uuid |  |
-| status | text not null | `todo`, `done`, `skipped` |
+| status | text not null | `todo`, `done`, `skipped`; to do in a stage already passed when reopened or added late |
 | next_check_on | date | Check steps: when someone looks again |
-| value | text | what the step recorded (application, DCR or meter number, installed kW) |
-| proof_path | text |  |
+| value | text | the first text or number field's value (application, DCR or meter number, installed kW), for Build 13 |
+| proof_path | text | the first photo field's first path, for Build 13 |
 | note | text |  |
-| done_by | uuid |  |
+| done_by | uuid | who did it (for a step the database did, the person whose action did it) |
 | done_at | timestamptz |  |
+| proof | jsonb not null | the step's proof fields, copied from the recipe (open copies follow Settings) |
+| values | jsonb not null | what the proof holds, by field key ("Proof fields"); `{}` until done |
+| undo_until | timestamptz | Done can be undone by the same person until then (30 seconds) |
+| done_effects | jsonb | what the Done changed, for Undo: `mark`, `job` (the job's fields with their old values), `step` (its old fields), `tasks` (closed, with their old fields), `made_tasks`, `notifications`, `timeline` (ids), `job_people` (added), `steps` (done by the database because of it). Null when there is nothing to undo |
+
+#### Proof fields
+`proof` is a list of fields, each with every key:
+`{"key": "receipt_photo", "label": "Receipt photo", "type": "photo", "required": true, "min": 1, "unit": null, "options": null, "pattern": null, "locked": false}`.
+
+- `type`: `photo` `number` `text` `date` `choice` `yesno`. `min` is the photo count (photos only, 1 to 20);
+  `unit` labels a number (`₹`, `kW`); `options` lists a choice; `pattern` checks a text (a regular
+  expression); `locked` marks a field Arka's own rules read (it cannot be removed or loosened; only its
+  label changes). Keys are lower case words (`[a-z][a-z0-9_]*`).
+- `values` by type: photo a list of `{path, at, lat, lng}` (as `StoredPhoto.toJson()`; a plain path is read
+  as a photo); number a JSON number (a numeric string is taken); text a string (trimmed, up to 500); date
+  `"YYYY-MM-DD"`; choice one of `options`; yesno `true` or `false`. Empty is missing: null, blank text, an
+  empty list. `values.extra_photos` takes extra photos on any step. Other keys are dropped.
+- Errors (Build 14 app): `proof_missing` (detail: the key; hint: the label) for a required field that is
+  missing or has fewer photos than `min`; `invalid_value` (detail: the key) for a value of the wrong kind or
+  not matching its pattern, except the DCR number (`dcr_number_invalid`).
 
 ### documents
 The documents checklist. Visible only to those who see ID and bank documents (table above).
@@ -590,15 +663,16 @@ The documents checklist. Visible only to those who see ID and bank documents (ta
 | verified_at | timestamptz |  |
 
 ### payment_steps
-The payment plan: token, cash plan or loan split. Visible only with money rights.
+The payment schedule (the dues): the booking amount, the cash plan or the loan split, and variations.
+Visible only with money rights.
 
 | column | type | notes |
 | --- | --- | --- |
 | id | uuid not null |  |
 | job_id | uuid not null |  |
 | position | integer not null |  |
-| kind | text not null | `token` `booking` `before_dispatch` `after_installation` `balance` `bank_first` `bank_last` |
-| label | text not null |  |
+| kind | text not null | `token` (Booking amount) `booking` (At booking) `before_dispatch` `after_installation` `balance` (Margin money before dispatch) `bank_first` (Loan disbursement 1) `bank_last` (Loan disbursement 2) `variation` (extra work, label `Variation: <reason>`) |
+| label | text not null | the words to show |
 | payer | text not null | `customer`, `bank` |
 | amount_due | numeric(12,2) not null |  |
 | due_stage | text | the job stage at which it falls due |
@@ -608,29 +682,35 @@ The payment plan: token, cash plan or loan split. Visible only with money rights
 | promised_reason | text | set with a new date: a promise or a slip |
 | on_hold | boolean not null | not set by any function yet (money on hold for a complaint comes later) |
 | hold_reason | text |  |
-| amount_paid | numeric(12,2) not null | worked out from collections in step order (more moves on to the next step) |
-| amount_verified | numeric(12,2) not null | the part verified or cleared |
-| status | text not null | `not_due` `due` `collection_set` `promised` `collected` `cheque_clearing` `verified` `on_hold` |
+| amount_paid | numeric(12,2) not null | the allocation of receipts to this due (Things to know 10): cash, UPI and bank once collected, cheques and drafts once cleared |
+| amount_verified | numeric(12,2) not null | the same with verified money and cleared cheques only |
+| status | text not null | `not_due` `due` `collection_set` `promised` `collected` (paid, not all verified) `cheque_clearing` (paid once a cheque or draft clears) `verified` `on_hold` |
 
 ### collections
-Money that came in, and where each cheque is.
+The receipts ledger: every amount received, what it is for, and where each cheque or draft is. Nothing is
+edited: a reversal and a refund are rows of their own.
 
 | column | type | notes |
 | --- | --- | --- |
 | id | uuid not null |  |
-| receipt_no | integer not null | numbered by the app |
+| receipt_no | integer not null | numbered by the database, for the receipt PDF |
 | job_id | uuid not null |  |
-| step_id | uuid not null |  |
-| payer | text not null |  |
-| amount | numeric(12,2) not null |  |
-| mode | text not null | `cash`, `cheque`, `upi`, `bank_transfer` |
-| reference | text | UPI or bank reference, UTR for a bank payment |
+| kind | text not null | `booking` (the booking amount) `advance` `margin` (margin money) `loan_disbursement` `milestone` `variation` `refund` |
+| step_id | uuid | the due it was given for (it pays that due first); null: the oldest open dues |
+| payer | text not null | `customer`, `bank` (loan disbursements only, by bank transfer), `other` (someone paying for the customer; the customer's side) |
+| payer_name | text | who paid, when it was not the customer or to say who |
+| amount | numeric(12,2) not null | above 0 for a receipt; below 0 for a refund and for a reversing row (the opposite of the original) |
+| mode | text not null | `cash`, `cheque`, `demand_draft` (like a cheque), `upi`, `bank_transfer` |
+| reference | text | UPI or bank reference, UTR for a bank payment; for a refund, its reference |
 | receipt_path | text |  |
-| cheque_no | text |  |
+| cheque_no | text | a cheque's or a draft's number |
 | cheque_bank | text |  |
 | cheque_date | date |  |
 | cheque_photo_path | text |  |
-| state | text not null | cash, UPI, bank: `collected` then `verified`; cheque: `with_executive` `at_office` `deposited` `cleared` or `bounced` |
+| state | text not null | cash, UPI, bank: `collected` then `verified`; cheque or draft: `with_executive` `at_office` `deposited` `cleared` or `bounced`; reversing rows and refunds: `verified` |
+| reverses | uuid | on a reversing row: the receipt it reverses |
+| reversed_by | uuid | on a reversed receipt: its reversing row (neither counts any more) |
+| reverse_reason | text | why it was reversed |
 | held_by | uuid | cheques: who has it now |
 | state_at | timestamptz not null | since when |
 | deposit_bank | text |  |
@@ -722,18 +802,29 @@ The loan track on loan jobs (one row per job).
   `sales_executive_name`, `stage_label`, `steps_open` (required steps left in this stage),
   `next_step_title`, `portal_age_days` (days since registration, until Service; amber from 45, red from 60,
   `settings.operations`), `price` and `paid_by_customer` (null without money rights).
+- **`job_money`**: one row per job the person sees the money of: `job_id`, `planned` (the customer's dues),
+  `received` (what the customer's side paid that counts: collected cash, UPI and bank money, cleared
+  cheques and drafts; not reversed), `due_now` (the customer's dues that are due and unpaid), `credit` (what
+  is left above every due, both sides, after refunds), `refunded`, `bank_planned` (the bank's dues),
+  `bank_received`. All numeric.
+- **`customer_referrals`**: `customer_id`, `leads` (leads whose `referrer_customer_id` is the customer) and
+  `won` (of those, won), for every staff member (counts only).
 
 ## Job steps: keys and what they need
 
-| Stage | `recipe_key` (kind, default owner) | Needs |
+The proof fields are keyed as below (`*` locked: Arka's own rules read them; a Build 13 phone's `p_value`
+fills the first text or number field and `p_proof_path` the first photo field). Every field here is
+required. Settings may change the unlocked fields and add others.
+
+| Stage | `recipe_key` (kind, default owner) | Proof fields and rules |
 | --- | --- | --- |
-| booking | `site_survey` (do, sales exec, only when the token came before any survey), `token` (do, done at Won), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
-| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `p_value` = application number (starts the portal age clock) |
-| discom_approval | `discom_feasibility` (check, 15 days), `discom_fixes` (do, optional) | sets `discom_approved_on` |
-| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional) | `cash_before_dispatch`: the before-dispatch payment `verified`; `loan_sanctioned`: the loan past its sanction step |
-| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `install`: `p_value` = installed kW, within 10% of `system_kw` (`capacity_mismatch`); `install_approve`: done by the owner or manager role only |
-| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid`, `net_meter` (check, 15 days, inventory) | `dcr_number`: 16 digits; `portal_upload`: `locked` until `agreement_approved` is done; `net_meter`: `p_value` = meter number and `p_proof_path` |
-| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional) | `handover`: `p_proof_path` (the signed sheet) |
+| booking | `site_survey` (do, sales exec, only when the booking amount came before any survey), `token` (do, done at Won: the booking amount), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
+| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `application_no`* (text; sets `portal_app_no` and starts the portal age clock) |
+| discom_approval | `name_correction` (do, inventory, 21 days, from booking, only when the bill is not in the applicant's name), `load_enhancement` (do, inventory, 21 days, from booking, only when the sanctioned load is short), `discom_feasibility` (check, 15 days); `discom_fixes` is off (open copies on running jobs were skipped: "Replaced by Name correction and Load enhancement") | `name_correction`: `application_no` (text), `fee_receipt` (photo), `new_bill` (photo, the bill with the corrected name); `load_enhancement`: `application_no` (text), `fee_receipt` (photo), `new_load_kw` (number, kW), `new_bill` (photo); `discom_feasibility` sets `discom_approved_on` |
+| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional: the margin money) | `cash_before_dispatch` and `loan_balance`: done by the ledger when the customer's dues up to Payment are paid and verified (`done_by_ledger` for a person); `loan_sanctioned`: the loan past its sanction step |
+| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `dispatch`: waits for the customer's dues up to Payment, paid and verified (`payment_due`); `install`: `installed_kw`* (number, kW, within 10% of `system_kw`: `capacity_mismatch`), `after_photos` (photo, at least 5: panels, inverter, earthing, ACDB, DCDB), `inverter_serial` (text); `install_approve`: done by the owner or manager role only |
+| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid` (inventory), `net_meter` (check, 15 days, inventory) | `dcr_number`: `dcr_no`* (text, 16 digits: `dcr_number_invalid`); `portal_upload`: `locked` until `agreement_approved` is done; `estimate_paid`: `receipt_photo` (photo), `estimate_no` (text), `amount` (number, ₹), `paid_on` (date); `net_meter`: `meter_no`* (text), `meter_photo`* (photo) |
+| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional), `referral_ask` (ask, sales exec, optional, due in 7 days: "Ask for referrals") | `handover`: `signed_sheet`* (photo, the signed sheet); `cash_last_15`: done by the ledger when the customer's dues up to Solar ON are paid and verified |
 | subsidy | `jcr_submitted`, `central_subsidy` (check, 45 days), `state_subsidy` (check, 90 days) | not on commercial or Give It Up jobs |
 | service | `closure` (inventory, 45 days) | Service is the last stage (`last_stage`) |
 
@@ -755,7 +846,7 @@ Call with `supabase.rpc(name, params: {...})`. Each takes the signed-in person a
 | `help_close(p_request uuid, p_outcome text, p_note text = null, p_next_at timestamptz = null, p_to uuid = null, p_until date = null)` | help_requests | the helper, or `leads.assign` | `back_to_owner` (note and `p_next_at` required), `taken` (she keeps it), `reassigned` (`p_to`), `later` (`p_until`), `lost` (note is the reason), `not_reachable` (hers, Later in 30 days) |
 | `lead_mark_lost(p_lead uuid, p_reason text, p_note text = null, p_competitor text = null, p_competitor_price numeric = null, p_not_a_fit boolean = false)` | leads | works the lead | Lost, or Not a fit, with the reason. Cancels open tasks, visits and checks; sent quotes become `lost` |
 | `lead_mark_later(p_lead uuid, p_until date, p_reason text = null)` | leads | works the lead | Later until a date: calls stop, one `call_back` is due on the date at 11 am |
-| `lead_mark_won(p_lead uuid, p_price numeric, p_pay_way text, p_token numeric = null, p_token_mode text = null, p_receipt_path text = null, p_bank_amount numeric = null, p_quote uuid = null, p_segment text = 'residential', p_variant text = 'standard')` | jobs | a lead right, and works the lead | Won (see "Things to know" 11). Own funds need a token; a token needs `p_token_mode` (`upi`, `cash`) and the receipt photo; a loan needs `p_bank_amount`. `p_quote` becomes `booked` |
+| `lead_mark_won(p_lead uuid, p_price numeric, p_pay_way text, p_token numeric = null, p_token_mode text = null, p_receipt_path text = null, p_bank_amount numeric = null, p_quote uuid = null, p_segment text = 'residential', p_variant text = 'standard')` | jobs | a lead right, and works the lead | Won (see "Things to know" 11). Own funds need a booking amount (`p_token`); it needs `p_token_mode` (`upi`, `cash`) and the receipt photo, and becomes a `booking` receipt; a loan needs `p_bank_amount`. `p_quote` becomes `booked` |
 
 ### Visits, surveys and technical checks
 
@@ -792,16 +883,23 @@ ref_id, owner_id, outcome, done_at, sort_order`.
 
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
-| `job_step_done(p_step uuid, p_value text = null, p_note text = null, p_proof_path text = null)` | job_steps | the step's owner, a helper on its task, or `jobs.all` | Done, with what the step needs (table above) |
-| `job_step_skip(p_step uuid, p_reason text)` | job_steps | `jobs.all` | Not needed on this job, or done before the app |
+| `job_step_done(p_step uuid, p_value text = null, p_note text = null, p_proof_path text = null, p_values jsonb = null)` | job_steps | the step's owner, a helper on its task, or `jobs.all` | Done, with the step's proof in `p_values` (table above; `proof_missing`, `invalid_value`, `done_by_ledger`, `payment_due`). Without `p_values` (Build 13) `p_value` and `p_proof_path` fill the first text or number and photo fields and only the locked fields are checked. Sets `undo_until` (30 seconds) and `done_effects` |
+| `job_step_undo(p_step uuid)` | job_steps | the person who did it, before `undo_until` | Puts the job back exactly as before that Done (Things to know 9). `undo_expired` after the 30 seconds or with nothing to undo, `undo_blocked` once anything else changed on the job |
+| `job_step_reopen(p_step uuid, p_reason text)` | job_steps | the person who did it while the job is in that stage and no other step of the stage was done after it; otherwise `jobs.reopen` | Back to to do with the reason (`reason_required`); its values move into the history line and its task opens again for its owner. A step reopened in a stage already passed can be done there. Not the ledger's milestones (`done_by_ledger`); a step still to do: `invalid_value` |
+| `job_step_add(p_job uuid, p_key text, p_reason text)` | job_steps | `jobs.all`, the job's sales executive, or someone holding the step's role | Adds a conditional step by hand (`name_correction`, `load_enhancement`), with its task once the job has reached its start. `invalid_value` for a step without a condition, `already_on_job`, `reason_required` |
+| `job_step_skip(p_step uuid, p_reason text)` | job_steps | `jobs.all` | Not needed on this job, or done before the app; writes a `skipped` line |
 | `job_next_stage(p_job uuid, p_note text = null)` | jobs | `jobs.all`, or the owner of a step in this stage | Moves on when every required step is done (`steps_open`); makes the next stage's tasks; payments of that stage fall due |
 | `job_add_person(p_job uuid, p_staff uuid, p_role text)` | job_people | `jobs.all`; the installation lead may add an `installer` | People on the job |
 | `document_mark(p_job uuid, p_kind text, p_status text, p_file_path text = null, p_reason text = null)` | documents | received: whoever sees the documents; verified or rejected: `documents.view` (`loans.files` for the Bank folder) | `received` (file required), `verified`, `rejected` (reason; a task back to the sales executive). An unlisted kind is added |
 | `payment_schedule(p_step uuid, p_collect_at timestamptz, p_collector uuid = null, p_reason text = null)` | payment_steps | `money.all`, the collector or the job's sales executive; a new collector needs `money.all` | The date, time and collector; with a reason it is a promise or a slip. Makes the collection task |
-| `payment_collect(p_step uuid, p_amount numeric, p_mode text, p_details jsonb = '{}', p_next_at timestamptz = null)` | collections | `money.all`, the collector, the job's sales executive (`money.collect`); `jobs.loans` for bank steps | What actually came in. `p_details`: cash `receipt_path`; cheque `cheque_no`, `cheque_bank`, `cheque_date`, `cheque_photo_path`; UPI or bank `reference`; any `lat`, `lng`, `note`. Bank steps take `bank_transfer` only. `p_next_at` sets the date for a balance left |
-| `cheque_move(p_collection uuid, p_to text, p_details jsonb = '{}')` | collections | `at_office`, `deposited`: `money.all`, `jobs.all` or whoever holds it; `cleared`, `bounced`: `money.all` | Hand to hand, forward only. `deposited` needs `deposit_bank`, `deposit_on`, `deposit_slip_path` |
-| `collection_verify(p_collection uuid)` | collections | `money.all` | Cash, UPI or bank transfer checked against the bank |
-| `loan_save(p_job uuid, p_data jsonb = '{}', p_step_done boolean = false, p_note text = null)` | loans | `jobs.loans`, `jobs.all`, or the job's sales executive | Saves loan fields; with `p_step_done` moves the track on. Jan Samarth needs the portal registration and `e_token`; branch visit `officer_name`; sanction `sanction_amount`, `loan_account_no`, `bank_checked_on`; WCR `wcr_sent_on`, `bank_visit_asked_on`; bank payments both bank steps verified |
+| `receipt_record(p_job uuid, p_amount numeric, p_mode text, p_kind text, p_payer text = 'customer', p_details jsonb = '{}', p_step uuid = null)` | collections | as `payment_collect` (`money.all`, the due's collector, the job's sales executive with `money.collect`; `jobs.loans` for the bank's money) | Any amount received, with what it is for: `p_kind` `booking` `advance` `margin` `loan_disbursement` `milestone` `variation` (`refund` only through `receipt_refund`); `p_payer` `customer`, `bank` (with `loan_disbursement` only, by `bank_transfer`) or `other`. `p_details`: cash `receipt_path`; cheque or draft `cheque_no`, `cheque_bank`, `cheque_date`, `cheque_photo_path`; UPI or bank `reference`; any `payer_name`, `note`, `lat`, `lng`. `p_step` names the due it pays first (`invalid_value` for the other side's due); a cheque or draft starts with the person who took it |
+| `payment_collect(p_step uuid, p_amount numeric, p_mode text, p_details jsonb = '{}', p_next_at timestamptz = null)` | collections | as before | For Build 13 phones: a `receipt_record` for that due, of its kind (`token` gives `booking`, `balance` `margin`, the bank's `loan_disbursement`, `variation` `variation`, the rest `milestone`). `p_next_at` sets the date for a balance left |
+| `receipt_reverse(p_collection uuid, p_reason text)` | collections | `money.all` | No edits, only reversals: a reversing row of the opposite amount (`reverses`), the original marked (`reversed_by`, `reverse_reason`); neither counts. Returns the reversing row. `already_reversed`, `reason_required`; a reversing row or a bounced cheque: `invalid_value` |
+| `payment_variation_add(p_job uuid, p_amount numeric, p_reason text, p_due_stage text)` | payment_steps | `money.all` | Extra work the customer agreed to, as a customer due falling due at `p_due_stage` (`amount_required`, `reason_required`, `invalid_value`) |
+| `receipt_refund(p_job uuid, p_amount numeric, p_mode text, p_reference text, p_reason text)` | collections | `money.refund` | Pays back credit: a `refund` row of negative amount (`cash`, `upi`, `bank_transfer`, `cheque`; a reference except for cash). Never more than the credit (`refund_over_credit`) |
+| `cheque_move(p_collection uuid, p_to text, p_details jsonb = '{}')` | collections | `at_office`, `deposited`: `money.all`, `jobs.all` or whoever holds it; `cleared`, `bounced`: `money.all` | A cheque or demand draft, hand to hand, forward only (not once reversed: `cheque_not_there`). `deposited` needs `deposit_bank`, `deposit_on`, `deposit_slip_path` |
+| `collection_verify(p_collection uuid)` | collections | `money.all` | Cash, UPI or bank transfer checked against the bank (not a reversed receipt, a reversing row or a refund: `not_to_verify`) |
+| `loan_save(p_job uuid, p_data jsonb = '{}', p_step_done boolean = false, p_note text = null)` | loans | `jobs.loans`, `jobs.all`, or the job's sales executive | Saves loan fields; with `p_step_done` moves the track on. Jan Samarth needs the portal registration and `e_token`; branch visit `officer_name`; sanction `sanction_amount`, `loan_account_no`, `bank_checked_on`; WCR `wcr_sent_on`, `bank_visit_asked_on`; bank payments both bank steps verified. A `sanction_amount` below the bank's planned dues moves the gap to the margin money (Things to know 10) |
 | `job_ask_cancel(p_job uuid, p_reason text, p_note text = null)` | job_cancellations | anyone who sees the job | Customer wants to cancel |
 | `job_decide_cancel(p_job uuid, p_cancel boolean, p_refund_amount numeric = null, p_refund_how text = null, p_refund_paid_on date = null, p_note text = null)` | job_cancellations | `jobs.cancel` (the owner) | Goes on (`kept`) or cancelled; makes the paperwork, stock return and refund tasks as needed |
 | `job_refund_paid(p_job uuid, p_how text, p_paid_on date)` | job_cancellations | `money.refund` | Marks the refund paid |
@@ -826,9 +924,18 @@ which are renamed, never removed). Who holds what: `staff_roles`. Changes go thr
 | `staff_add(p_name text, p_phone text, p_roles uuid[], p_tracked boolean = true)` | staff | `people.manage` | A new person with their roles; the phone may come later (a login needs it) |
 | `staff_update(p_staff uuid, p_name text, p_tracked boolean, p_away_preapproved boolean)` | staff | `people.manage` | The name, whether they check in, and whether an away check-in counts as approved (the installation team on sites) |
 | `staff_set_photo(p_staff uuid, p_path text)` | staff | yourself, or `people.manage` | The profile photo: `<staff id>/<name>.jpg` in the private `profile-photos` bucket (null takes it off). Everyone in the team can read the bucket; a person uploads into their own folder, `people.manage` into anyone's |
-| `recipe_step_update(p_key text, p_title text, p_role text, p_staff uuid, p_due_days int, p_optional boolean, p_move_open boolean = true)` | job_step_recipe | `settings.edit` | A step's words, its role and (optionally) one named person in the role's place, its days (0 to 180) and whether it is optional. The open copies on jobs take the words; with `p_move_open` they and their tasks go to the new owner |
-| `recipe_step_add(p_stage text, p_title text, p_kind text, p_role text, p_staff uuid, p_due_days int, p_optional boolean = false, p_applies_to text = 'all', p_after text = null)` | job_step_recipe | `settings.edit` | One of the team's own steps (`custom`, key `custom_<words>`), after `p_after` or at the stage's end. Running jobs not past the stage get it; those in it get its task |
+| `recipe_step_update(p_key text, p_title text, p_role text, p_staff uuid, p_due_days int, p_optional boolean, p_move_open boolean = true, p_kind text = null, p_proof jsonb = null)` | job_step_recipe | `settings.edit` | A step's words, its role and (optionally) one named person in the role's place, its days (0 to 180), whether it is optional, its kind (the team's own steps only: `built_in_step`) and its proof (the list replaces the old one; `locked_field`, detail the key, when a locked field is removed or loosened; `invalid_value`, detail the key, for a field out of shape). The open copies on jobs take the words, kind and proof; with `p_move_open` they and their tasks go to the new owner |
+| `recipe_step_add(p_stage text, p_title text, p_kind text, p_role text, p_staff uuid, p_due_days int, p_optional boolean = false, p_applies_to text = 'all', p_after text = null, p_proof jsonb = '[]')` | job_step_recipe | `settings.edit` | One of the team's own steps (`custom`, key `custom_<words>`) with its proof (no field of it is locked), after `p_after` or at the stage's end. Running jobs not past the stage get it; those in it get its task |
 | `recipe_step_remove(p_key text)` | void | `settings.edit` | Takes one of the team's own steps out: its open copies leave the jobs and their tasks close. Removed completely when never done, else kept as `off` |
+| `staff_archive(p_staff uuid, p_name_typed text, p_to uuid = null)` | staff | `people.manage` | Someone who leaves: the name typed to confirm (`name_mismatch`), not yourself (`keep_your_own`), never the last owner (`owner_needed`). Their open work goes to `p_to` (`handover_required` when there is any and `p_to` is null): open and Nurture leads they own or call for (with an `assigned` line), open tasks, steps still to do, dues they collect, open tickets, visits, technical checks and help asked of them; a recipe step that named them goes back to its role; `p_to` gets one `task` push. Then inactive (`active` false, `archived_at`, `archived_by`): no login, out of every picker, the name kept on the history |
+| `staff_restore(p_staff uuid)` | staff | `people.manage` | Back to active with their roles; the work handed over stays where it went |
+| `staff_delete(p_staff uuid, p_name_typed text)` | void | `people.manage` | Only for someone added by mistake: no row anywhere names them, apart from their own roles and person rights (`has_history`: archive instead). The name typed to confirm (`name_mismatch`); not yourself. A login made for them stays in Supabase Authentication with nobody to sign in as |
+| `office_set(p_lat float8, p_lng float8, p_radius_m int, p_name text)` | jsonb | `settings.edit` | The office pin from where the phone is: writes `settings.attendance.office` (`lat`, `lng`, `radius_m`, `name`) and returns it. `radius_invalid` outside 50 to 1000 m, `name_required`, `invalid_value` for a place that is not on the map |
+| `settings_update(p_key text, p_patch jsonb)` | jsonb | `settings.edit` | Saves part of a setting (`crm`, `operations`, `attendance`, `company`) and returns the whole setting as saved (Settings, below) |
+
+`staff` gains `archived_at` and `archived_by` (who archived them). The rights list gains `jobs.reopen` (jobs,
+"Reopen any step": take back a step done by mistake, at any stage, with a reason), held by the Owner and
+Manager roles.
 
 ## Settings
 
@@ -842,13 +949,35 @@ which are renamed, never removed). Who holds what: `staff_roles`. Changes go thr
 `portal_age_amber_days` 45, `portal_age_red_days` 60, `ticket_days` (complaint 2, portal_complaint 8,
 inspection_defect 15, amc_visit 7, first_bill_check 45). Office hours and days off come from
 `settings.attendance`.
+`settings.company` (for receipts): `name` "ST Green Energy", `address`, `phone`, `email`, `gstin`, blank until
+someone types them.
+`settings.attendance.office` (`lat`, `lng`, `radius_m`, `name`) is set with `office_set`. A check-in or
+check-out inside the radius reads the office's name ("Office, Sanjay Place"; "Office, " is put in front of a
+name that does not start with it); away, the phone sends the area it found in `p_place` and the place reads
+"Away, Sikandra, 2.4 km from the office" ("Away, 2.4 km from the office" without one; an away request names
+the area). Until the pin is set: the area, else "Phone location".
+
+**Changing Settings** (`settings_update`): the top-level keys of `p_patch` replace the stored ones and the
+others stay, so a group (`calls`, `cadences`, `slots`, `whatsapp`...) is sent whole. Every key is checked:
+`unknown_setting` (detail: the key) for a setting or key Arka does not know; `invalid_value` (detail: the
+key path, such as `calls.min_talk_seconds` or `cadences.proposal.days`) for a value out of its kind or range:
+whole numbers and amounts in their ranges, times as `HH:MM`, day lists rising, `weekly_off` days 0 (Sunday)
+to 6, templates up to 1000 characters (not blank), `default_telecaller` an active person or null, the cash
+plan adding up to 100, `gstin` a GSTIN or blank, the office end after its start, `portal_age_red_days` not
+below the amber days, the alert not before the notice. An office in `attendance` keeps the `office_set`
+rules (`radius_invalid`, `name_required`). The `crm` keys of contract 4.2 (`default_telecaller`,
+`quote_valid_days`, `calls`, `cadences`, `limits`, `sla`, `whatsapp`) are checked whether or not they are
+stored yet.
 
 ## Demo data (test database only)
 
 `supabase/demo/demo_data.sql`, loaded by the "Load demo data (test database only)" workflow: 30 leads in
 every stage, 10 jobs in every stage after booking, tasks due yesterday, today and tomorrow, three technical
 checks, a help request on Anjali's My Day, a visit to assign, cheques in several places and two service
-tickets. Demo leads carry `form_answers.demo = true`; running it again replaces them.
+tickets. Demo leads carry `form_answers.demo = true`; running it again replaces them. Its last section,
+"Build 14: jobs and money", adds step proof (a load enhancement and an estimate paid, with their photos and
+numbers) and receipts of several kinds: the booking amounts, an advance and a reversed receipt, margin money,
+a loan disbursement, a variation due and a credit.
 
 ## Error codes
 
@@ -893,6 +1022,13 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `locked` | the installation upload waits for the customer's agreement approval |
 | `capacity_mismatch` | installed kW is outside the tolerance of the applied kW |
 | `proof_required` | the step needs its photo |
+| `proof_missing` | a required proof field is missing or has too few photos; `details` is the field key, `hint` its label |
+| `undo_expired` | the 30 seconds to undo have passed, or there is nothing to undo: reopen instead |
+| `undo_blocked` | something else changed on the job since that Done: reopen instead |
+| `already_on_job` | the job has that step already |
+| `locked_field` | Arka's rules read this proof field: it stays, and is not loosened; `details` is the key |
+| `done_by_ledger` | the ledger does this payment milestone when the dues are clear; nobody ticks it |
+| `payment_due` | dispatch waits until the dues before dispatch are paid and verified |
 | `payment_not_verified` | the before-dispatch payment is not verified yet |
 | `loan_not_sanctioned` | the loan has not passed its sanction step |
 | `steps_open` | required steps of this stage are still open |
@@ -915,6 +1051,8 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `cancel_already_asked` | a cancel already waits for the owner |
 | `cancel_not_asked` | nobody asked to cancel this job |
 | `refund_over_paid` | the refund is more than the customer paid |
+| `already_reversed` | the receipt was reversed already |
+| `refund_over_credit` | the refund is more than the credit on the job |
 | `no_refund_due` | no refund waits to be paid |
 | `description_required` | a ticket needs a description |
 | `ticket_not_open` | the ticket is closed |
@@ -929,10 +1067,15 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `owner_needed` | someone active must hold the owner role |
 | `keep_your_own` | you would lose People yourself |
 | `role_required` | a person holds at least one role |
+| `name_mismatch` | the name typed does not match the person's name |
+| `has_history` | something names this person: archive instead of deleting |
+| `handover_required` | the person has open work: say who takes it over |
 | `system_role` | the rules need this role; rename it instead |
 | `role_in_use` | someone holds this role |
 | `role_has_steps` | a step in the recipe uses this role |
 | `phone_taken` | the number belongs to someone else in the team |
 | `title_required` | a step needs its words |
 | `unknown_role` | no role with that key |
+| `radius_invalid` | the office radius is outside 50 to 1000 m |
+| `unknown_setting` | a setting or a key that Arka does not know; `details` is the key |
 | `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |
