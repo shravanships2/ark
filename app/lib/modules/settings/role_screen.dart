@@ -60,9 +60,9 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
     return name != role.name || _rights.length != role.rights.length || !_rights.containsAll(role.rights);
   }
 
-  void _tick(Role? role, String key, bool on) {
-    if (role != null && role.isOwner && ownerKeeps.contains(key)) return;
-    setState(() => on ? _rights.add(key) : _rights.remove(key));
+  void _tick(Role? role, RightInfo right, bool on) {
+    if (lockedOn(role, right)) return;
+    setState(() => on ? _rights.add(right.key) : _rights.remove(right.key));
   }
 
   void _startFrom(Role r) => setState(() {
@@ -79,9 +79,13 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
       messenger.showSnackBar(const SnackBar(content: Text('Give the role a name.')));
       return;
     }
+    // only the role rights the catalogue knows: a right given to one person, or one no longer in the list,
+    // would be refused (unknown_right)
+    final known = {for (final r in ref.read(rightsCatalogueProvider).valueOrNull ?? const <RightInfo>[]) if (!r.forPerson) r.key};
+    final rights = known.isEmpty ? _rights : _rights.where(known.contains).toSet();
     setState(() => _busy = true);
     try {
-      final saved = await ref.read(peopleRepositoryProvider).saveRole(roleId: role?.id, name: name, rights: _rights);
+      final saved = await ref.read(peopleRepositoryProvider).saveRole(roleId: role?.id, name: name, rights: rights);
       refreshPeople(container);
       if (_isNew) {
         messenger.showSnackBar(SnackBar(content: Text('${saved.name} added. Give it to people on their pages.')));
@@ -121,7 +125,8 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
     final recipe = ref.watch(recipeStepsProvider).valueOrNull ?? const <RecipeStepInfo>[];
     final canManage = (ref.watch(myRightsProvider).valueOrNull ?? const <String>{}).contains('people.manage');
     final roles = rolesAsync.valueOrNull;
-    final catalogue = catalogueAsync.valueOrNull;
+    // rights given to one person (scope person) are switched on their page in People, not ticked on a role
+    final catalogue = catalogueAsync.valueOrNull == null ? null : [for (final r in catalogueAsync.valueOrNull!) if (!r.forPerson) r];
     final wide = ArkaFrame.isWide(context);
     final error = rolesAsync.error ?? catalogueAsync.error;
 
@@ -150,17 +155,22 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
     final onSave = canManage && changed && !_busy ? () => _save(role) : null;
     final onRemove = canManage && role != null && kept == null && !_busy ? () => _remove(role) : null;
 
-    bool locked(String key) => role != null && role.isOwner && ownerKeeps.contains(key);
     Widget toggle(RightInfo r) {
       final on = _rights.contains(r.key);
-      final enabled = canManage && !locked(r.key);
-      return Opacity(
+      final locked = lockedOn(role, r);
+      final enabled = canManage && !locked;
+      final knob = Opacity(
         opacity: enabled ? 1 : 0.5,
-        child: ArkaSwitch(value: on, onChanged: enabled ? (v) => _tick(role, r.key, v) : null),
+        child: ArkaSwitch(value: on || locked, onChanged: enabled ? (v) => _tick(role, r, v) : null),
+      );
+      if (!locked) return knob;
+      return Semantics(
+        label: 'Locked on',
+        child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(ArkaIcons.lock, size: 16, color: ArkaColors.ink3), const SizedBox(width: 8), knob]),
       );
     }
 
-    String detailOf(RightInfo r) => locked(r.key) ? 'The owner role always keeps this' : r.detail;
+    String detailOf(RightInfo r) => lockedOn(role, r) ? 'The owner role always keeps this, so nobody is locked out' : r.detail;
 
     final nameField = ArkaForm(
       margin: wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),

@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,10 +17,14 @@ import '../people/people_photo.dart';
 import '../people/people_repository.dart';
 
 /// Profile (the More tab), as the Profile board draws it: the person with their photo, name, role
-/// and phone; the month's numbers; then Settings: the password, People for those who manage logins
-/// or follow the team, where the location goes, and Log out. The build number at the bottom.
+/// and phone; the month's numbers; then Settings: the password, People for those who manage people
+/// or watch the sales team, Roles and Settings, the calls on this phone (Android), where the location
+/// goes, and Log out. The build number at the bottom.
 class MoreScreen extends ConsumerWidget {
-  const MoreScreen({super.key});
+  const MoreScreen({super.key, this.android});
+
+  /// Whether this is the Android phone (the calls setup is there only); null asks the platform.
+  final bool? android;
 
   static String _build() => Env.build.isEmpty ? 'Arka' : 'Arka, build ${Env.build}';
 
@@ -35,7 +42,9 @@ class MoreScreen extends ConsumerWidget {
         ? null
         : [if (person.roles.isNotEmpty) person.roles.join(', '), if (person.phone != null) person.phone!].join(' · ');
     final monthName = DateFormat('MMMM').format(OfficeTime.wall(now));
-    final seesPeople = rights.contains('people.manage') || rights.contains('team.follow');
+    // People and roles, or watching the sales team (the person rights of Build 14)
+    final seesPeople = rights.contains('people.manage') || rights.contains('tasks.watch') || rights.contains('leads.watch');
+    final onAndroid = android ?? (!kIsWeb && Platform.isAndroid);
 
     final settings = <_Setting>[
       _Setting(ArkaIcons.password, ArkaTileColor.yellow, 'Change password', null, () => context.push('/more/password')),
@@ -43,8 +52,10 @@ class MoreScreen extends ConsumerWidget {
         _Setting(ArkaIcons.people, ArkaTileColor.blue, 'People', rights.contains('people.manage') ? 'Logins, new passwords, phone numbers' : 'Who is in the team',
             () => context.push('/more/people')),
       if (rights.contains('people.manage') || rights.contains('settings.edit'))
-        _Setting(ArkaIcons.settings, ArkaTileColor.gray, 'Roles and Settings', 'Roles and who does what',
+        _Setting(ArkaIcons.settings, ArkaTileColor.gray, 'Roles and Settings', 'Roles, steps, follow-ups and the office pin',
             () => ArkaFrame.isWide(context) ? context.go('/settings') : context.push('/more/settings')),
+      if (onAndroid)
+        _Setting(ArkaIcons.calls, ArkaTileColor.green, 'Calls on this phone', 'The call log, the office SIM and notifications', () => context.push('/calls/setup')),
       if (tracked) const _Setting(ArkaIcons.place, ArkaTileColor.green, 'Location', 'On during work hours, from check-in to check-out', null),
       _Setting(ArkaIcons.logOut, ArkaTileColor.gray, 'Log out', null, () => Supabase.instance.client.auth.signOut(), red: true),
     ];
