@@ -1068,6 +1068,23 @@ const moneyOf = (job) => asOne('Shravan', `select planned::int, received::int, d
   from public.job_money where job_id = $1`, [job.id]);
 const photos = (n, what = 'p') => Array.from({ length: n }, (_, i) => ({ path: `${what}-${i + 1}.jpg`, at: '2026-11-02T10:00:00Z', lat: 27.2, lng: 78.0 }));
 
+console.log('\nBuild 14: the demo\'s jobs and money');
+const demoMoney = await one(`select
+  (select array_agg(distinct c.kind order by c.kind) from public.collections c join public.jobs j on j.id = c.job_id join public.leads l on l.id = j.lead_id
+    where l.form_answers->>'demo' = 'true') as kinds,
+  (select count(*)::int from public.collections c join public.jobs j on j.id = c.job_id join public.leads l on l.id = j.lead_id
+    where l.form_answers->>'demo' = 'true' and c.reverses is not null) as reversals,
+  (select count(*)::int from public.payment_steps ps join public.jobs j on j.id = ps.job_id join public.leads l on l.id = j.lead_id
+    where l.form_answers->>'demo' = 'true' and ps.kind = 'variation') as variations,
+  (select count(*)::int from public.jobs j join public.leads l on l.id = j.lead_id
+    where l.form_answers->>'demo' = 'true' and private.job_credit(j.id) > 0) as credits,
+  (select string_agg(s.recipe_key, ',' order by s.recipe_key) from public.job_steps s join public.jobs j on j.id = s.job_id join public.leads l on l.id = j.lead_id
+    where l.form_answers->>'demo' = 'true' and s.recipe_key in ('estimate_paid', 'load_enhancement')
+      and (s.values ? 'fee_receipt' or s.values ? 'receipt_photo')) as proof`);
+ok('demo: receipts of every kind but refunds, one reversal, a variation, a credit, the estimate and the load enhancement with their proof',
+  demoMoney.kinds.join(',') === 'advance,booking,loan_disbursement,margin,milestone' && demoMoney.reversals === 1 && demoMoney.variations === 1
+  && demoMoney.credits === 1 && demoMoney.proof === 'estimate_paid,load_enhancement', JSON.stringify(demoMoney));
+
 console.log('\nBuild 14: the jobs.reopen right');
 const reopenRight = await one(`select * from public.rights where key = 'jobs.reopen'`);
 ok('Reopen any step is a jobs right with its words', reopenRight && reopenRight.area === 'jobs' && reopenRight.label === 'Reopen any step'

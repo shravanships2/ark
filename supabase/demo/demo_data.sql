@@ -346,3 +346,90 @@ select (select count(*) from public.leads where form_answers->>'demo' = 'true') 
        (select count(*) from public.tasks t join public.leads l on l.id = t.lead_id where l.form_answers->>'demo' = 'true' and t.status = 'open') as open_lead_tasks,
        (select count(*) from public.service_tickets k join public.jobs j on j.id = k.job_id join public.leads l on l.id = j.lead_id
          where l.form_answers->>'demo' = 'true') as service_tickets;
+
+-- Build 14: jobs and money
+-- Step proof and the receipts ledger on the demo jobs (contract 4.3), made with the same functions:
+--   * Brijesh Kumar Singh (Registration): the survey found the load short, so Won added the Load enhancement;
+--     Pankaj has done it at the Torrent office from booking on, with the application number, the fee receipt,
+--     the new sanctioned load and the new bill.
+--   * Seema Khandelwal (Net meter): the estimate paid with its receipt photo, number, amount and date; the
+--     bank's first loan disbursement came in and is verified.
+--   * Ramesh Chandra Saxena (Booking): an advance by UPI, and a cash receipt entered twice, reversed.
+--   * Rajendra Prasad Bhatt (Payment): the margin money by UPI, waiting for verification.
+--   * Kamlesh Yadav (Installation): a variation, a raised structure the customer agreed to, due now.
+--   * Vikram Malhotra (Service): the last payment sent twice, waiting as credit for a refund.
+-- Every Won made a booking receipt for its booking amount, and Seema Khandelwal's margin money is a margin
+-- receipt (section 2). Photos point at job-files paths; the files themselves are not in the demo.
+do $demo$
+declare
+  pankaj uuid := (select id from public.staff where name = 'Pankaj' and active);
+  aryan  uuid := (select id from public.staff where name = 'Aryan' and active);
+  gaurav uuid := (select id from public.staff where name = 'Gaurav' and active);
+  ceo    uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  d0     date := private.local_day(now());
+  j      public.jobs%rowtype;
+  s      public.job_steps%rowtype;
+  ps     public.payment_steps%rowtype;
+  c      public.collections%rowtype;
+begin
+  -- 1. Brijesh Kumar Singh: the load enhancement with its proof
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010023' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'load_enhancement' and status = 'todo';
+  if found then
+    perform private.job_step_done(pankaj, now() - interval '5 hours', s.id, null, 'New load approved at the Torrent office', null,
+      jsonb_build_object('application_no', 'TP/LE/2026/30723',
+        'fee_receipt', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/fee_receipt-1.jpg',
+                                                            'at', now() - interval '9 days', 'lat', 27.1967, 'lng', 78.0079)),
+        'new_load_kw', 5,
+        'new_bill', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/new_bill-1.jpg',
+                                                         'at', now() - interval '6 hours', 'lat', 27.2160, 'lng', 77.9500))));
+  end if;
+
+  -- 2. Seema Khandelwal: the estimate paid with its proof, and the bank's first disbursement
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010027' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'estimate_paid' and status = 'todo';
+  if found then
+    perform private.job_step_done(pankaj, now() - interval '3 hours', s.id, null, null, null,
+      jsonb_build_object('receipt_photo', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/receipt_photo-1.jpg',
+                                                                               'at', now() - interval '1 day', 'lat', 27.1967, 'lng', 78.0079)),
+        'estimate_no', 'EST/TP/26/1127', 'amount', 2950, 'paid_on', (d0 - 1)::text));
+  end if;
+  select * into ps from public.payment_steps where job_id = j.id and kind = 'bank_first';
+  if found and ps.amount_paid < ps.amount_due then
+    c := private.receipt_record(ceo, now() - interval '2 hours', j.id, ps.amount_due - ps.amount_paid, 'bank_transfer', 'loan_disbursement',
+           'bank', jsonb_build_object('reference', 'UTR SBIN226110027', 'payer_name', 'SBI Khandari'), ps.id);
+    perform private.collection_verify(ceo, now() - interval '1 hour', c.id);
+  end if;
+
+  -- 3. Ramesh Chandra Saxena: an advance, and a receipt entered twice, reversed with the reason
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010021' and l.form_answers->>'demo' = 'true';
+  perform private.receipt_record(aryan, now() - interval '3 hours', j.id, 20000, 'upi', 'advance', 'customer',
+            jsonb_build_object('reference', 'UPI 602177881201', 'payer_name', 'Ramesh Chandra Saxena'), null);
+  c := private.receipt_record(aryan, now() - interval '150 minutes', j.id, 20000, 'cash', 'advance', 'customer',
+         jsonb_build_object('receipt_path', j.id || '/money/receipt-' || to_char(now(), 'YYYYMMDD') || '.jpg', 'note', 'The advance'), null);
+  perform private.receipt_reverse(ceo, now() - interval '2 hours', c.id, 'Entered twice: the advance came by UPI, not in cash');
+
+  -- 4. Rajendra Prasad Bhatt: the margin money by UPI, not verified yet
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010025' and l.form_answers->>'demo' = 'true';
+  select * into ps from public.payment_steps where job_id = j.id and kind = 'balance';
+  if found and ps.amount_paid < ps.amount_due then
+    perform private.receipt_record(aryan, now() - interval '4 hours', j.id, ps.amount_due - ps.amount_paid, 'upi', 'margin', 'customer',
+              jsonb_build_object('reference', 'UPI 602588120044'), ps.id);
+  end if;
+
+  -- 5. Kamlesh Yadav: a raised structure over the water tank, agreed at installation
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010026' and l.form_answers->>'demo' = 'true';
+  perform private.payment_variation_add(ceo, now() - interval '1 day', j.id, 12000, 'Raised structure 8x10 over the water tank', 'installation');
+
+  -- 6. Vikram Malhotra: the last payment sent twice, a credit to refund
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010030' and l.form_answers->>'demo' = 'true';
+  perform private.receipt_record(gaurav, now() - interval '2 days', j.id, 2500, 'upi', 'advance', 'customer',
+            jsonb_build_object('reference', 'UPI 603011229001', 'note', 'Sent twice by mistake'), null);
+end
+$demo$;
