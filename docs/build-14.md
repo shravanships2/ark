@@ -142,6 +142,10 @@ readable by every active staff member, written only by:
 `private.can(right)` (and any helper that asks whether some other person holds a right) counts role
 rights and person rights.
 
+**Owner keeps rights (note 3).** `rights.owner_locked boolean not null default false`, true for
+`leads.all`, `jobs.all`, `money.all`, `people.manage`, `settings.edit`; `role_save` refuses dropping one
+from the owner role (`owner_keeps_rights`). `role_save` and the `rights` table belong to db-leads alone.
+
 **Lead access.** `private.lead_access(p_lead) returns text`:
 
 - `full`: `leads.all`; or the owner; or a helper (`lead_helpers`); or the person an open help request on
@@ -215,7 +219,8 @@ electricity bill; `referral_ask` asks for neighbours or relatives who may want s
 
 **Columns.**
 
-- `leads.bill_photo_path text` (bucket `lead-files`).
+- `leads.bill_photo_path text`. Bucket `lead-files` (private, made here): `<lead id>/<name>.jpg`, read by
+  whoever sees the lead (full or watch), uploaded by whoever works it.
 - `tasks`: `action text` (`call` `whatsapp` `site_visit` `office_meeting` `quote` `other`; filled for every
   lead task from its kind), `cadence text` (`speed_to_lead` `qualification` `visit_confirmation`
   `proposal` `nurture`), `cadence_step int`, `cadence_of int`, `tries int not null default 0` (unanswered
@@ -434,9 +439,6 @@ executive, optional, 7 days). View `customer_referrals (customer_id, leads, won)
 
 ### 4.4 People and places (db-jobs, migration `20261103120000_people_and_places.sql`)
 
-- **Owner keeps rights (note 3).** `rights.owner_locked boolean` true for `leads.all`, `jobs.all`,
-  `money.all`, `people.manage`, `settings.edit`; `role_save` refuses dropping one from the owner role
-  (`owner_keeps_rights`).
 - **Archive or delete a person (note 4).** `staff.archived_at`, `staff.archived_by`.
 
 | Function | Returns | Who | What |
@@ -457,7 +459,18 @@ executive, optional, 7 days). View `customer_referrals (customer_id, leads, won)
 - **Company** (for receipts): `settings.company` `{"name": "ST Green Energy", "address": "", "phone": "",
   "email": "", "gstin": ""}` when missing. Never invent values.
 
-### 4.5 New error codes
+### 4.5 Who changes which shared database object
+
+Both database parts run side by side, and a later migration's `create or replace` wins, so each shared
+object has one owner. db-leads alone: `rights`, `role_save`, `staff_rights`, `private.can`,
+`private.lead_access`, `can_see_lead`, `can_see_task`, `can_see_job`, `my_day`, `lead_list`, `task_done`,
+the task kinds, and the lists of timeline, notification and call result kinds. db-jobs alone:
+`lead_mark_won`, `job_step_*`, `job_next_stage`, `recipe_step_*`, `payment_*`, `receipt_*`, `cheque_move`,
+`collection_verify`, `loan_save`, `job_list`, `attendance_*`, `staff_archive`, `staff_restore`,
+`staff_delete`, `office_set`, `settings_update`. A part that needs a change in the other's object (a new
+notification kind, say) uses what exists and writes it in its final report.
+
+### 4.6 New error codes
 
 `reminded_recently`, `call_not_yours`, `call_logged`, `lead_not_closed`, `backup_self`, `proof_missing`,
 `undo_expired`, `undo_blocked`, `already_on_job`, `locked_field`, `done_by_ledger`, `payment_due`,

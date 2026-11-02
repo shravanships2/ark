@@ -25,6 +25,7 @@ dependencies:
   call_log: ^6.0.1              # Android only: reads the phone's call log for leads' numbers
   phone_state: ^2.1.1           # Android only: a call ending or ringing, while Arka runs
   flutter_local_notifications: ^18.0.1   # Android only (18.x has no Windows plugin)
+  timezone: any                 # scheduled notifications (a visit in 30 minutes); the version flutter_local_notifications needs
   geocoding: ^3.0.0             # Android only: the area name of an away check-in
   pdf: ^3.11.1                  # receipts as PDF
   share_plus: ^10.1.4           # share a receipt PDF on WhatsApp

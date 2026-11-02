@@ -23,7 +23,8 @@ manifest=android/app/src/main/AndroidManifest.xml
 sed -i 's/android:label="arka"/android:label="Arka"/' "$manifest"
 # the network, the camera for the check-in selfie, location while checked in, and (Build 14) the call
 # log and phone state for calls with leads, and notifications on Android 13 and later
-for p in INTERNET CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CALL_LOG READ_PHONE_STATE POST_NOTIFICATIONS; do
+for p in INTERNET CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CALL_LOG READ_PHONE_STATE POST_NOTIFICATIONS \
+         RECEIVE_BOOT_COMPLETED VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; do
   grep -q "android.permission.$p\"" "$manifest" ||
     sed -i "s#<application#<uses-permission android:name=\"android.permission.$p\"/>\n    <application#" "$manifest"
 done
@@ -42,6 +43,28 @@ if '</queries>' in text:   # Flutter's template already has a queries block (tex
     text = text.replace('</queries>', intents + '    </queries>', 1)
 else:
     text = text.replace('</manifest>', '    <queries>\n' + intents + '    </queries>\n</manifest>', 1)
+open(path, 'w').write(text)
+PY
+fi
+
+# Scheduled notifications (a visit in 30 minutes) need flutter_local_notifications' receivers, which also
+# bring the schedule back after the phone restarts.
+if ! grep -q 'ScheduledNotificationReceiver' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+receivers = '''        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+'''
+text = text.replace('</application>', receivers + '    </application>', 1)
 open(path, 'w').write(text)
 PY
 fi
