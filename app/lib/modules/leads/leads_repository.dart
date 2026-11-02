@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/data/live.dart';
 import '../attendance/attendance_repository.dart';
 import 'leads_models.dart';
 import 'leads_time.dart';
@@ -40,7 +41,9 @@ class LeadsRepository {
       _db.from('timeline').select().eq('lead_id', id).order('at', ascending: false).limit(300),
       _db.from('help_requests').select().eq('lead_id', id).order('created_at', ascending: false),
       _db.from('lead_helpers').select('staff_id').eq('lead_id', id),
-      _db.from('jobs').select('id, job_no, stage, state').eq('lead_id', id),
+      // The job line and the survey are extras: the page still opens when either cannot be read.
+      _rows(() async => await _db.rpc('lead_jobs', params: {'p_lead': id})),
+      _rows(() async => await _db.from('surveys').select().eq('lead_id', id).order('done_at', ascending: false)),
     ]);
     final timeline = [for (final m in r[5]) TimelineLine.fromMap(m)]..sort(TimelineLine.newestFirst);
     return LeadPage(
@@ -53,8 +56,37 @@ class LeadsRepository {
       timeline: timeline,
       help: [for (final m in r[6]) HelpRequest.fromMap(m)],
       helperIds: [for (final m in r[7]) if (m['staff_id'] is String) m['staff_id'] as String],
-      jobs: [for (final m in r[8]) JobLink.fromMap(m)],
+      jobs: [for (final m in r[8]) if (m['job_id'] is String || m['id'] is String) JobLink.fromLeadJobs(m)],
+      surveys: [for (final m in r[9]) if (m['id'] is String) SurveyFacts.fromMap(m)],
     );
+  }
+
+  /// Rows from a read that may fail without failing the page: none when it does.
+  static Future<List<Map<String, dynamic>>> _rows(Future<Object?> Function() read) async {
+    try {
+      final res = await read();
+      if (res is! List) return const [];
+      return [for (final x in res) if (x is Map) Map<String, dynamic>.from(x)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// One call from the call log (`/leads/<id>?call=<id>`); null when it is not there or not this person's.
+  Future<CallRecord?> callRecord(String id) async {
+    try {
+      final row = await _db.from('call_records').select().eq('id', id).maybeSingle();
+      return row == null ? null : CallRecord.fromMap(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '22P02') return null;
+      rethrow;
+    }
+  }
+
+  /// A signed link to a photo in the lead-files bucket (the bill, the booking receipt), valid for a day.
+  Future<String?> photoLink(String path) async {
+    final signed = await _db.storage.from('lead-files').createSignedUrl(path, 60 * 60 * 24);
+    return signed.isEmpty ? null : signed;
   }
 
   /// Everyone in the team with their role keys and rights, for names and pickers.
@@ -63,10 +95,14 @@ class LeadsRepository {
     return StaffDirectory([for (final r in rows) StaffMember.fromMap(r)]);
   }
 
+  /// The CRM settings with the saved WhatsApp messages, the company's name, the payment plan and the
+  /// office pin.
   Future<CrmSettings> settings() async {
-    final row = await _db.from('settings').select('value').eq('key', 'crm').maybeSingle();
-    final value = row?['value'];
-    return value is Map<String, dynamic> ? CrmSettings.fromMap(value) : const CrmSettings();
+    final rows = await _db.from('settings').select('key, value').inFilter('key', ['crm', 'company', 'operations', 'attendance']);
+    return CrmSettings.fromSettings({
+      for (final r in rows)
+        if (r['key'] is String && r['value'] is Map) r['key'] as String: Map<String, dynamic>.from(r['value'] as Map),
+    });
   }
 
   /// The visits on one day that take a slot, with the lead's name and area, for the booking sheet.
@@ -257,6 +293,62 @@ class LeadsRepository {
 
   Future<void> taskDone(String task, String outcome) => _call('task_done', {'p_task': task, 'p_outcome': outcome});
 
+  // ------------------------------------------------------------------ Build 14: one log, the next action
+
+  /// The one way to record what happened (docs/build-14.md, lead_log): a call (verified with [call]), a
+  /// WhatsApp call or chat, a site or office visit, or a note, with the next action in [next] (or a close).
+  /// [task] is the task it answers; it closes with the outcome.
+  Future<TimelineLine> log(
+    String lead, {
+    required String kind,
+    String? result,
+    String? note,
+    List<String> tags = const [],
+    Map<String, dynamic> details = const {},
+    Map<String, dynamic>? next,
+    String? task,
+    String? call,
+  }) async {
+    final row = await _call('lead_log', {
+      'p_lead': lead,
+      'p_kind': kind,
+      'p_result': result,
+      'p_note': note,
+      'p_tags': tags,
+      'p_details': details,
+      'p_next': next,
+      'p_task': task,
+      'p_call': call,
+    });
+    return TimelineLine.fromMap(row);
+  }
+
+  /// What the follow-up plan proposes after this outcome (or now, without a result).
+  Future<NextProposal> nextProposal(String lead, {String? result, String? task}) async {
+    final row = await _call('lead_next_proposal', {'p_lead': lead, 'p_result': result, 'p_task': task});
+    return NextProposal.fromMap(row);
+  }
+
+  /// Moves a follow-up to another time (with the reason), or to another person with leads.assign.
+  Future<LeadTask> moveTask(String task, DateTime at, String reason, {String? owner}) async {
+    final row = await _call('task_move', {
+      'p_task': task,
+      'p_at': at.toUtc().toIso8601String(),
+      'p_reason': reason,
+      'p_owner': owner,
+    });
+    return LeadTask.fromMap(row);
+  }
+
+  /// A reminder to whoever owns the next action (once an hour per person and lead).
+  Future<void> remind(String lead, {String? note}) => _call('lead_remind', {'p_lead': lead, 'p_note': note});
+
+  /// The bill photo (a path in lead-files); null takes it off.
+  Future<void> setBill(String lead, String? path) => _call('lead_set_bill', {'p_lead': lead, 'p_path': path}, keepNull: {'p_path'});
+
+  /// A Lost, Disqualified or Nurture lead opens again, with no owner, back with the telecaller.
+  Future<void> reopen(String lead, String reason) => _call('lead_reopen', {'p_lead': lead, 'p_reason': reason});
+
   // ------------------------------------------------------------------ words for errors
 
   /// The open lead that already has this number, from a duplicate_phone error.
@@ -269,15 +361,38 @@ class LeadsRepository {
   }
 
   static const _words = {
+    // Build 14 (docs/build-14.md, section 4.6), first: a longer code must match before a shorter one in it
+    'reminded_recently': 'A reminder already went on this lead in the last hour. It is on their My Day.',
+    'call_not_yours': 'That call is on someone else\'s phone. Log it from the phone it was made on.',
+    'call_logged': 'That call is already logged. Its outcome is on the activity.',
+    'lead_not_closed': 'This lead is open or won. Only a Lost, Disqualified or Nurture lead opens again.',
+    'backup_self': 'A person cannot be their own backup.',
+    'proof_missing': 'The step needs its proof first.',
+    'undo_expired': 'Too late to undo. Reopen the step with a reason instead.',
+    'undo_blocked': 'Something else changed on the job since, so it cannot be undone. Reopen the step with a reason.',
+    'already_on_job': 'That step is already on the job.',
+    'locked_field': 'Arka needs that field: it cannot be removed or made optional.',
+    'done_by_ledger': 'Arka marks this payment done by itself once the receipts cover it.',
+    'payment_due': 'The payments due before dispatch are not in yet.',
+    'already_reversed': 'That receipt is already reversed.',
+    'refund_over_credit': 'That refund is more than the credit the customer has.',
+    'name_mismatch': 'The name typed does not match. Type the name exactly as it shows.',
+    'has_history': 'This person has work on record. Archive them instead.',
+    'handover_required': 'Pick who takes over their open leads and tasks.',
+    'owner_keeps_rights': 'The owner role keeps this right.',
+    'radius_invalid': 'The office radius must be from 50 to 1000 metres.',
+    'unknown_setting': 'That setting is not one Arka knows.',
+    'use_its_action': 'This closes through its own action: book or move the visit with Visit, close a call with its outcome.',
+    'result_required': 'Pick how it went.',
     'not_staff': 'This login, or the person picked, is not an active member of the team.',
     'not_allowed': 'Your role does not allow this on this lead.',
     'not_found': 'That is no longer there. Refresh and try again.',
     'invalid_value': 'One of the choices is not on the list. Check the form and try again.',
     'phone_invalid': 'Enter a 10-digit mobile number.',
-    'duplicate_phone': 'This number already has an open or Later lead.',
-    'lead_closed': 'This lead is closed: Lost, Not a fit or Won.',
-    'next_step_required': 'Pick what happens next. Every call ends with a next step, or with Later, Lost or Won.',
-    'next_step_in_past': 'That next step time has passed. Pick a later time.',
+    'duplicate_phone': 'This number already has an open or Nurture lead.',
+    'lead_closed': 'This lead is closed: Lost, Disqualified or Won. Reopen it first.',
+    'next_step_required': 'Pick the next action. Every lead has one, or ends Won, Lost, Disqualified or in Nurture.',
+    'next_step_in_past': 'That time has passed. Pick a later time.',
     'note_required': 'Write a few words or pick a tag.',
     'reason_required': 'Give the reason.',
     'help_already_open': 'Someone is already helping on this lead. That request has to close first.',
@@ -286,7 +401,6 @@ class LeadsRepository {
     'date_required': 'Pick a date after today.',
     'visit_already_booked': 'This lead already has a visit. Move that one instead.',
     'visit_not_open': 'This visit is done, called off or already met.',
-    'result_required': 'The survey needs its result.',
     'not_installer': 'That person is not in the installation team.',
     'what_required': 'Say what to check, or write it in the note.',
     'check_not_open': 'That technical check is done or cancelled.',
@@ -298,11 +412,10 @@ class LeadsRepository {
     'due_required': 'Pick when it is due.',
     'task_not_open': 'That task is already done or cancelled.',
     'outcome_required': 'Write how it ended.',
-    'use_its_action': 'This task closes through its own action, not by hand.',
     'not_in_queue': 'That quote task is not waiting in the office queue.',
     'job_not_active': 'That job is cancelled.',
-    'receipt_required': 'A token needs how it was paid and the receipt.',
-    'token_required': 'Own funds need a token.',
+    'receipt_required': 'A booking amount needs how it was paid and the receipt photo.',
+    'token_required': 'Own funds need a booking amount.',
     'price_required': 'Enter the price, more than 0.',
     'bank_amount_required': 'A loan job needs the bank amount, up to the price.',
   };
@@ -332,25 +445,47 @@ class LeadsRepository {
 
 final leadsRepositoryProvider = Provider<LeadsRepository>((ref) => LeadsRepository(Supabase.instance.client));
 
-/// Everyone in the team, reloaded when someone else logs in.
+/// Everyone in the team, reloaded when someone else logs in or the team changes.
 final leadStaffProvider = FutureProvider<StaffDirectory>((ref) async {
+  watchLive(ref, {'staff', 'staff_roles'});
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).staff();
 });
 
 final crmSettingsProvider = FutureProvider<CrmSettings>((ref) async {
+  watchLive(ref, {'settings'});
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).settings();
 });
 
 /// The leads with one status: open, later, lost, not_a_fit or won.
 final leadListProvider = FutureProvider.autoDispose.family<List<LeadRow>, String>((ref, status) async {
+  watchLive(ref, {'leads', 'tasks', 'survey_bookings', 'quotes'});
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).list(status);
 });
 
-/// One lead with everything on it; null when it is not there or not the person's to see.
+/// The tables the lead page shows (docs/build-14.md, 5.1).
+const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records'};
+
+/// One lead with everything on it; null when it is not there or not the person's to see. Live: a change
+/// to this lead on any phone or PC reloads it.
 final leadPageProvider = FutureProvider.autoDispose.family<LeadPage?, String>((ref, id) async {
+  watchLive(ref, leadPageTables, where: (c) => c['lead_id'] == id || (c.table == 'leads' && c['id'] == id));
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).page(id);
+});
+
+/// A call from the call log, for the outcome sheet of `/leads/<id>?call=<id>`.
+final callRecordProvider = FutureProvider.autoDispose.family<CallRecord?, String>((ref, id) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsRepositoryProvider).callRecord(id);
+});
+
+/// Which proposal to ask for: the lead, the call's result (or none), and the task it answers.
+typedef ProposalKey = ({String lead, String? result, String? task});
+
+/// What the follow-up plan proposes next (lead_next_proposal).
+final leadProposalProvider = FutureProvider.autoDispose.family<NextProposal, ProposalKey>((ref, key) async {
+  return ref.watch(leadsRepositoryProvider).nextProposal(key.lead, result: key.result, task: key.task);
 });

@@ -2,28 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/clock.dart';
+import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
+import '../calls/call_tracker.dart';
 import 'assign_page.dart';
 import 'book_visit_page.dart';
-import 'call_outcome_sheet.dart';
 import 'close_lead.dart';
 import 'help_ask_page.dart';
-import 'lead_widgets.dart';
+import 'lead_icons.dart';
+import 'lead_log_sheet.dart';
+import 'lead_next_sheet.dart';
+import 'lead_outcome_sheet.dart';
+import 'lead_rules.dart';
+import 'lead_sheets.dart';
+import 'lead_whatsapp.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
-import 'note_sheet.dart';
 import 'quote_task_sheet.dart';
 import 'requirement_page.dart';
 import 'site_check_page.dart';
 
-/// After any action on a lead, the lead page and the lists read again.
+/// After any action on a lead, the lead page and the lists read again (the live feed does it too, a
+/// moment later, on every other phone and PC).
 void refreshAfterAction(ProviderContainer container, String leadId) {
   container.invalidate(leadPageProvider(leadId));
   container.invalidate(leadListProvider);
 }
 
-/// A sheet from the bottom, as tall as it needs, on the grey ground of the forms.
+/// A sheet from the bottom, as tall as it needs, on the grey ground of the forms (the sheets that draw no
+/// grab handle of their own: the quote task, Nurture, Lost).
 Future<T?> openSheet<T>(BuildContext context, Widget sheet) => showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
@@ -35,23 +45,202 @@ Future<T?> openSheet<T>(BuildContext context, Widget sheet) => showModalBottomSh
 
 Future<T?> openPage<T>(BuildContext context, Widget page) => Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
 
-/// The outcome sheet after a call; it may ask to fill in the requirement next.
-Future<void> openCallOutcome(BuildContext context, LeadPage page, {LeadTask? task}) async {
-  final next = await openSheet<String>(context, CallOutcomeSheet(page: page, task: task));
-  if (next == 'requirement' && context.mounted) {
-    await openRequirement(context, page, how: 'call');
+// ====================================================================== calls, the outcome and the Log
+
+/// Calls the customer from the phone (CallTracker.dial: back in Arka the outcome sheet opens with the call
+/// from the call log). On a PC, or a phone that cannot call, the number shows with Copy.
+Future<void> callLead(BuildContext context, LeadPage page, {LeadTask? task, String? phone}) async {
+  final number = phone ?? page.lead.mainPhone;
+  if (number == null) {
+    leadToast(context, 'This lead has no number yet. Add it in Details.');
+    return;
+  }
+  final tracker = ProviderScope.containerOf(context, listen: false).read(callTrackerProvider);
+  final callTask = task ?? (page.nextTask?.isCall == true ? page.nextTask : null);
+  final ok = await tracker.dial(phone: number, leadId: page.lead.id, taskId: callTask?.id);
+  if (!ok && context.mounted) await showNumberToDial(context, phone: number, name: page.lead.name);
+}
+
+/// The outcome sheet for a call. After a call (from the call log) it cannot be swiped away: it closes
+/// only with its outcome. Then the Do now WhatsApp messages go.
+Future<void> openOutcome(BuildContext context, LeadPage page, OutcomeCall call, {LeadTask? task}) async {
+  final saved = await showLeadSheet<OutcomeSaved>(
+    context,
+    dismissible: !call.afterCall,
+    builder: (_) => LeadOutcomeSheet(page: page, call: call, task: task),
+  );
+  if (saved == null || !context.mounted) return;
+  leadToast(context, saved.words);
+  if (saved.doNow.isNotEmpty) await sendOnWhatsApp(context, page, saved.doNow);
+}
+
+/// A call logged by hand (not verified): the outcome sheet without the call log.
+Future<void> openCallOutcome(BuildContext context, LeadPage page, {LeadTask? task}) =>
+    openOutcome(context, page, const OutcomeCall.byHand(), task: task);
+
+/// The Log sheet: the type first. A call or a WhatsApp call goes on to the outcome sheet.
+Future<void> openLog(BuildContext context, LeadPage page, {String? kind, List<String> sent = const []}) async {
+  final end = await showLeadSheet<LogEnd>(context, builder: (_) => LeadLogSheet(page: page, kind: kind, sent: sent));
+  if (end == null || !context.mounted) return;
+  switch (end) {
+    case LogCall(:final kind):
+      await openOutcome(context, page, OutcomeCall.byHand(kind: kind));
+    case LogSaved(:final words):
+      leadToast(context, words);
   }
 }
 
-Future<void> openNote(BuildContext context, LeadPage page) => openSheet<bool>(context, NoteSheet(page: page));
+/// A note is a Log of type Note (one Log button: the type first).
+Future<void> openNote(BuildContext context, LeadPage page) => openLog(context, page, kind: 'note');
+
+/// WhatsApp: a saved message filled in, or the chat alone; a `whatsapp` line says what was sent.
+Future<void> whatsappLead(BuildContext context, LeadPage page) async {
+  final picked = await pickWhatsApp(context, page);
+  if (picked == null || !context.mounted) return;
+  final messages = [if (picked.message != null) picked.message!];
+  final logged = await sendOnWhatsApp(context, page, messages);
+  if (!logged && context.mounted) {
+    leadToast(context, 'Sent. This lead has no next action: log the chat with one.');
+    await openLog(context, page, kind: 'whatsapp', sent: [for (final m in messages) m.sent]);
+  }
+}
+
+// ====================================================================== the next action
+
+/// Change on the next action card: the Next action sheet, then task_move (the same follow-up at another
+/// time), lead_log with a new next action (another type, Nurture), or the visit booked first.
+Future<void> changeNextAction(BuildContext context, LeadPage page) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final repo = container.read(leadsRepositoryProvider);
+  final now = container.read(clockProvider)();
+  final current = page.nextTask;
+  if (current != null && current.isVisitTask) {
+    final booking = firstOr(page.visits, (v) => v.id == current.refId);
+    await openBookVisit(context, page, booking: booking);
+    return;
+  }
+  NextProposal? proposal;
+  if (current == null) {
+    try {
+      proposal = await container.read(leadProposalProvider((lead: page.lead.id, result: null, task: null)).future);
+    } catch (_) {
+      proposal = null;
+    }
+  }
+  if (!context.mounted) return;
+  final label = current == null ? proposal?.label : cadenceLabel(current.cadence, current.cadenceStep, current.cadenceOf);
+  final initial = current != null ? NextChoice.fromTask(current) : (proposal == null ? null : NextChoice.fromProposal(proposal));
+  final nowLine = initial == null
+      ? 'Nothing planned yet'
+      : '${current != null ? 'Now' : 'Proposed'}: ${nextLine(type: initial.type, at: initial.at, until: initial.until, label: label?.toLowerCase(), now: now)}';
+  final choice = await openNextActionSheet(context, page: page, initial: initial, current: current, proposal: current == null ? proposal : null, nowLine: nowLine);
+  if (choice == null || !context.mounted) return;
+  final plan = changePlan(current, choice, now: now, proposal: proposal);
+  try {
+    switch (plan) {
+      case MovePlan(:final task, :final at, :final reason, :final owner):
+        await repo.moveTask(task, at, reason, owner: owner);
+      case LogPlan(:final next, :final note, :final task):
+        await repo.log(page.lead.id, kind: 'note', note: note, next: next, task: task);
+      case VisitPlan(:final note, :final task):
+        final booked = await openPage<bool>(context, BookVisitPage(page: page));
+        if (booked != true) return;
+        if (task != null) await repo.log(page.lead.id, kind: 'note', note: note, task: task);
+      case WonPlan():
+        if (context.mounted) await openWon(context, page);
+        return;
+    }
+    refreshAfterAction(container, page.lead.id);
+    if (context.mounted) leadToast(context, 'Next action saved.');
+  } catch (e) {
+    if (context.mounted) leadToast(context, LeadsRepository.explain(e));
+  }
+}
+
+/// The main worry answered: a note tagged so, which ticks the win checklist.
+Future<void> markWorryAnswered(BuildContext context, LeadPage page) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final worry = (page.lead.worry ?? '').trim();
+  try {
+    await container.read(leadsRepositoryProvider).log(page.lead.id, kind: 'note', note: worry.isEmpty ? 'Main worry answered' : 'Answered: $worry', tags: const ['worry_answered']);
+    refreshAfterAction(container, page.lead.id);
+    if (context.mounted) leadToast(context, 'Marked answered.');
+  } catch (e) {
+    if (context.mounted) leadToast(context, LeadsRepository.explain(e));
+  }
+}
+
+// ====================================================================== watching, reopening
+
+/// Remind: a reminder to whoever owns the next action (watch mode), with an optional note.
+Future<void> remindLead(BuildContext context, LeadPage page, {required String owner}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final note = TextEditingController();
+  final send = await showLeadSheet<bool>(
+    context,
+    builder: (sheet) => LeadSheetBody(children: [
+      LeadSheetTitle(title: 'Remind $owner', line: 'A reminder on $owner\'s My Day about ${page.lead.name}. Once an hour at most.'),
+      const ArkaGap(14),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ArkaTextArea(hint: 'A few words, if you like', controller: note, lines: 2)),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Send the reminder', block: true, onPressed: () => Navigator.pop(sheet, true))),
+    ]),
+  );
+  if (send != true) return;
+  try {
+    await container.read(leadsRepositoryProvider).remind(page.lead.id, note: note.text.trim().isEmpty ? null : note.text.trim());
+    refreshAfterAction(container, page.lead.id);
+    if (context.mounted) leadToast(context, 'Reminder sent to $owner.');
+  } catch (e) {
+    if (context.mounted) leadToast(context, LeadsRepository.explain(e));
+  }
+}
+
+/// Opens a Lost, Disqualified or Nurture lead again, back with the telecaller, with the reason.
+Future<void> reopenLead(BuildContext context, LeadPage page) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final reason = await askReason(context, title: 'Open ${page.lead.name} again?', hint: 'Why: she called again, wants it now', action: 'Open it again');
+  if (reason == null) return;
+  try {
+    await container.read(leadsRepositoryProvider).reopen(page.lead.id, reason);
+    refreshAfterAction(container, page.lead.id);
+    if (context.mounted) leadToast(context, 'Opened again. It goes to the telecaller first, with a first call.');
+  } catch (e) {
+    if (context.mounted) leadToast(context, LeadsRepository.explain(e));
+  }
+}
+
+// ====================================================================== the other actions
 
 Future<void> openAssign(BuildContext context, LeadPage page) => openPage<bool>(context, AssignPage(page: page));
 
 Future<void> openHelpAsk(BuildContext context, LeadPage page) => openPage<bool>(context, HelpAskPage(page: page));
 
-/// Book a visit, or move the open one.
-Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking}) =>
-    openPage<bool>(context, BookVisitPage(page: page, booking: booking));
+/// Book a visit, or move the open one. A new booking offers the documents list on WhatsApp, so the
+/// customer has Aadhaar, PAN, the bill and the passbook ready by the visit (Documents early).
+Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking}) async {
+  final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking));
+  if (booked != true || booking != null || !context.mounted) return;
+  final settings = ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
+  final message = leadMessages['documents_list']!;
+  if (!settings.whatsapp.containsKey(message.key) || page.lead.mainPhone == null) return;
+  final send = await showLeadSheet<bool>(
+    context,
+    builder: (sheet) => LeadSheetBody(children: [
+      LeadSheetTitle(title: 'Send the documents list on WhatsApp?', line: 'So ${page.lead.firstName} has them ready by the visit, and booking day is quick.'),
+      const ArkaGap(14),
+      const ArkaGroup(children: [
+        ArkaCell(
+          leading: ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
+          title: 'The documents list',
+          subtitle: 'Aadhaar, PAN, the latest bill, the bank passbook or a cancelled cheque, and roof access',
+        ),
+      ]),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Send on WhatsApp', icon: ArkaIcons.whatsapp, block: true, onPressed: () => Navigator.pop(sheet, true))),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: ArkaButton('Not now', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(sheet, false))),
+    ]),
+  );
+  if (send == true && context.mounted) await sendOnWhatsApp(context, page, [message]);
+}
 
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));
 
@@ -63,31 +252,72 @@ Future<void> openRequirement(BuildContext context, LeadPage page, {RequirementLi
 
 Future<void> openQuoteTask(BuildContext context, LeadPage page) => openSheet<bool>(context, QuoteTaskSheet(page: page));
 
+/// Nurture until a date (lead_mark_later).
 Future<void> openLater(BuildContext context, LeadPage page) => openSheet<bool>(context, LaterSheet(page: page));
 
+/// Lost, or Disqualified, with the reason (lead_mark_lost).
 Future<void> openLost(BuildContext context, LeadPage page) => openSheet<bool>(context, LostSheet(page: page));
 
-/// Won: the job is made; then the job can be opened.
+/// Won: the booking amount received, the job is made; then the job can be opened.
 Future<void> openWon(BuildContext context, LeadPage page) async {
   final job = await openPage<JobLink>(context, WonPage(page: page));
   if (job == null || !context.mounted) return;
-  final open = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Won. The job is made.'),
-      content: Text('Job ${job.jobNo} is in Booking, with its tasks, the documents checklist and the payment plan.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Stay on the lead')),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Open the job'),
-        ),
-      ],
-    ),
+  final open = await showLeadSheet<bool>(
+    context,
+    builder: (sheet) => LeadSheetBody(children: [
+      LeadSheetTitle(title: 'Won. The job is made.', line: 'Job ${job.jobNo} is in Booking, with its tasks, the documents checklist and the payment plan.'),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Open the job', block: true, onPressed: () => Navigator.pop(sheet, true))),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: ArkaButton('Stay on the lead', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(sheet, false))),
+    ]),
   );
   if (open == true && context.mounted) context.go('/jobs/${job.id}');
 }
+
+/// The page's More menu: the actions that are not on the page itself.
+Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRights rights, required bool works}) async {
+  final lead = page.lead;
+  final phone = lead.mainPhone;
+  final items = <(IconData, ArkaTileColor, String, String, Future<void> Function())>[
+    if (works && (lead.isOpen || lead.isNurture)) ...[
+      (ArkaIcons.rupee, ArkaTileColor.yellow, 'Booking amount received', 'Make the job: the price, how they pay, the receipt photo', () => openWon(context, page)),
+      (ArkaIcons.clock, ArkaTileColor.softGray, lead.isNurture ? 'Change the Nurture date' : 'Nurture until a date', 'No calls until then; one call on the date', () => openLater(context, page)),
+      (ArkaIcons.close, ArkaTileColor.softRed, 'Lost or Disqualified', 'With the reason', () => openLost(context, page)),
+      if (page.openHelp == null && lead.isOpen) (LeadIcons.help, ArkaTileColor.softBlue, 'Ask for help', 'The lead stays yours', () => openHelpAsk(context, page)),
+      (ArkaIcons.build, ArkaTileColor.softOrange, 'Ask for a technical check', "When the roof needs an installer's eye", () => openSiteCheck(context, page)),
+      (ArkaIcons.list, ArkaTileColor.soft, 'Add a requirement line', 'What the customer wants, one quote per line', () => openRequirement(context, page)),
+      (ArkaIcons.quotes, ArkaTileColor.indigo, 'Make a quote task', 'For you, a person or the office queue', () => openQuoteTask(context, page)),
+    ],
+    if (rights.canAssign && lead.status != 'won')
+      (ArkaIcons.addPerson, ArkaTileColor.orange, lead.ownerId == null ? 'Give to an executive' : 'Give to someone else', 'With the first task', () => openAssign(context, page)),
+    if (rights.canReopen && (lead.status == 'lost' || lead.status == 'not_a_fit' || lead.isNurture))
+      (LeadIcons.history, ArkaTileColor.softGreen, 'Open it again', 'Back with the telecaller, with a first call', () => reopenLead(context, page)),
+    if (phone != null)
+      (LeadIcons.copy, ArkaTileColor.softGray, 'Copy the number', spacedPhone(phone), () async {
+        await showNumberToDial(context, phone: phone, name: lead.name);
+      }),
+  ];
+  final picked = await showLeadSheet<int>(
+    context,
+    builder: (sheet) => LeadSheetBody(children: [
+      LeadSheetTitle(title: lead.name),
+      const ArkaGap(14),
+      ArkaGroup(children: [
+        for (var i = 0; i < items.length; i++)
+          ArkaCell(
+            leading: ArkaTile(icon: items[i].$1, color: items[i].$2),
+            title: items[i].$3,
+            subtitle: items[i].$4,
+            trailing: const ArkaChevron(),
+            onTap: () => Navigator.pop(sheet, i),
+          ),
+      ]),
+      if (items.isEmpty) const ArkaCaption('Nothing more to do here.'),
+    ]),
+  );
+  if (picked != null && context.mounted) await items[picked].$5();
+}
+
+// ====================================================================== small actions kept from Build 13
 
 /// A task closed by hand with how it ended (a quote task that is not needed, an "other" task).
 Future<void> closeTaskByHand(BuildContext context, WidgetRef ref, LeadPage page, LeadTask task) async {
@@ -111,7 +341,7 @@ Future<void> closeTaskByHand(BuildContext context, WidgetRef ref, LeadPage page,
   }
 }
 
-/// A pencilled visit confirmed with its executive.
+/// A Tentative visit confirmed with its executive.
 Future<void> confirmVisit(BuildContext context, WidgetRef ref, LeadPage page, VisitBooking visit) async {
   final repo = ref.read(leadsRepositoryProvider);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -130,12 +360,13 @@ Future<void> moveSiteCheck(BuildContext context, WidgetRef ref, LeadPage page, S
   final repo = ref.read(leadsRepositoryProvider);
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  final at = await pickDayAndTime(context, initial: OfficeTime.wall(check.checkAt));
+  final now = ref.read(clockProvider)();
+  final at = await pickMoment(context, now: now, initial: check.checkAt);
   if (at == null || !context.mounted) return;
   final reason = await showDialog<String>(
     context: context,
     builder: (context) => _OutcomeDialog(
-      title: 'Move to ${OfficeTime.dayAndTime(OfficeTime.moment(at))}',
+      title: 'Move to ${OfficeTime.dayAndTime(at, now: now)}',
       hint: reasonNeeded ? 'Why it moves' : 'Why it moves (optional)',
       required: reasonNeeded,
       action: 'Move it',
@@ -143,7 +374,7 @@ Future<void> moveSiteCheck(BuildContext context, WidgetRef ref, LeadPage page, S
   );
   if (reason == null) return;
   try {
-    await repo.moveSiteCheck(check.id, OfficeTime.moment(at), reason: reason.isEmpty ? null : reason);
+    await repo.moveSiteCheck(check.id, at, reason: reason.isEmpty ? null : reason);
     refreshAfterAction(container, page.lead.id);
     messenger.showSnackBar(const SnackBar(content: Text('Technical check moved. The other person is told.')));
   } catch (e) {

@@ -550,7 +550,7 @@ class _RequirementPageState extends ConsumerState<RequirementPage> {
               const SizedBox(height: 10),
               FormBox(controller: _loanBank, label: 'Bank', hint: 'SBI, Kamla Nagar'),
             ],
-            _label('Token'),
+            _label('Booking amount, paid by'),
             OneOf<String>(options: LeadWords.tokenModes, value: _tokenMode, canClear: true, onChanged: (v) => setState(() => _tokenMode = v)),
             _label('Roof design'),
             OneOf<bool>(options: const {true: 'Wanted', false: 'Not needed'}, value: _roofDesign, canClear: true, onChanged: (v) => setState(() => _roofDesign = v)),

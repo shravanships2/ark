@@ -1,0 +1,449 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/clock.dart';
+import '../../core/ui/arka_ui.dart';
+import '../attendance/attendance_repository.dart';
+import '../calls/call_tracker.dart';
+import 'book_visit_page.dart';
+import 'close_lead.dart';
+import 'lead_icons.dart';
+import 'lead_next_sheet.dart';
+import 'lead_rules.dart';
+import 'lead_sheets.dart';
+import 'lead_whatsapp.dart';
+import 'leads_models.dart';
+import 'leads_repository.dart';
+import 'leads_time.dart';
+import 'leads_words.dart';
+
+/// A call to give its outcome: one Arka read from the phone's call log (verified, with its call record),
+/// or one logged by hand (not verified), or a WhatsApp call (never verified).
+class OutcomeCall {
+  const OutcomeCall({this.callId, this.taskId, this.startedAt, this.seconds, this.answered, this.kind = 'call', this.afterCall = false});
+
+  /// Back in Arka after dialling from the lead page or My Day.
+  factory OutcomeCall.fromEnded(CallEnded c) =>
+      OutcomeCall(callId: c.callId, taskId: c.taskId, startedAt: c.startedAt, seconds: c.seconds, answered: c.answered, afterCall: true);
+
+  /// A call from the call log, opened by `/leads/<id>?call=<id>` (a notification, Calls to log).
+  factory OutcomeCall.fromRecord(CallRecord r) =>
+      OutcomeCall(callId: r.id, taskId: r.taskId, startedAt: r.startedAt, seconds: r.seconds, answered: r.answered, afterCall: true);
+
+  /// Logged by hand from the Log sheet: `call` or `whatsapp_call`.
+  const OutcomeCall.byHand({this.kind = 'call'})
+      : callId = null,
+        taskId = null,
+        startedAt = null,
+        seconds = null,
+        answered = null,
+        afterCall = false;
+
+  final String? callId;
+  final String? taskId;
+  final DateTime? startedAt;
+  final int? seconds;
+  final bool? answered;
+
+  /// `call` or `whatsapp_call`.
+  final String kind;
+
+  /// Opened by a call that just ended: the sheet cannot be closed without its outcome.
+  final bool afterCall;
+
+  bool get verified => callId != null;
+}
+
+/// What the sheet saved, for the page to finish: the message and the WhatsApp messages to send now.
+class OutcomeSaved {
+  const OutcomeSaved({required this.words, this.doNow = const []});
+  final String words;
+  final List<LeadMessage> doNow;
+}
+
+/// How did the call go? One tap for the disposition; when Connected the picks, the person's own words and
+/// the qualifying answers still missing; the next action the follow-up plan proposes (Save takes it, Change
+/// picks another); and Do now, a saved WhatsApp message to send. Save calls lead_log once (p_call when
+/// the call log has it, p_task for the task it answers). It cannot close without a disposition and a next
+/// action, or a close: Won, Lost, Disqualified or Nurture.
+class LeadOutcomeSheet extends ConsumerStatefulWidget {
+  const LeadOutcomeSheet({super.key, required this.page, required this.call, this.task});
+
+  final LeadPage page;
+  final OutcomeCall call;
+
+  /// The task the call was for, when it came from one.
+  final LeadTask? task;
+
+  @override
+  ConsumerState<LeadOutcomeSheet> createState() => _LeadOutcomeSheetState();
+}
+
+class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
+  String? _result;
+  final Set<String> _tags = {};
+  final _note = TextEditingController();
+  final Map<String, Object?> _answers = {};
+  final Map<String, TextEditingController> _typed = {};
+  NextChoice? _choice;
+  DateTime? _callBackAt;
+  final Set<String> _doNow = {};
+  bool _busy = false;
+  String? _error;
+
+  // Steps that went through, so a second Save does not repeat them.
+  bool _visitBooked = false;
+  bool _wonDone = false;
+
+  LeadRow get _lead => widget.page.lead;
+
+  /// The task this call answers: the one it was dialled for, else the earliest open call task of mine.
+  String? get _taskId {
+    final given = widget.call.taskId ?? widget.task?.id;
+    if (given != null) return given;
+    final me = ref.read(meProvider).valueOrNull?.id;
+    final calls = [for (final t in widget.page.tasks) if (t.isCall && (t.ownerId == me || t.coverId == me)) t]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    return calls.isEmpty ? null : calls.first.id;
+  }
+
+  bool get _needsNext => _lead.isOpen || _lead.isNurture;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.call;
+    final s = c.seconds;
+    if (c.verified && c.answered == true && s != null) {
+      final min = ref.read(crmSettingsProvider).valueOrNull?.minTalkSeconds ?? 20;
+      _result = s >= min ? 'talked' : 'no_answer';
+    } else if (c.verified && c.answered == false) {
+      _result = 'no_answer';
+    }
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    for (final c in _typed.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  TextEditingController _controller(String key) => _typed.putIfAbsent(key, TextEditingController.new);
+
+  NextProposal? _proposal() {
+    final r = _result;
+    if (r == null || !_needsNext) return null;
+    return ref.watch(leadProposalProvider((lead: _lead.id, result: r, task: _taskId))).valueOrNull;
+  }
+
+  NextChoice? _effective(NextProposal? p) {
+    if (_choice != null) return _choice;
+    if (_result == 'call_back') {
+      final at = _callBackAt;
+      return at == null ? null : NextChoice(type: 'call', at: at, ownerId: p?.ownerId, reason: 'Customer asked to be called then');
+    }
+    return p == null ? null : NextChoice.fromProposal(p);
+  }
+
+  void _setResult(String r) {
+    setState(() {
+      _result = r;
+      _choice = null;
+      _error = null;
+    });
+  }
+
+  Map<String, dynamic> _answerValues() {
+    final out = <String, dynamic>{};
+    for (final e in _answers.entries) {
+      if (e.value != null) out[e.key] = e.value;
+    }
+    for (final e in _typed.entries) {
+      final t = e.value.text.trim();
+      if (t.isEmpty) continue;
+      out[e.key] = switch (e.key) {
+        'monthly_bill' || 'sanctioned_kw' => num.tryParse(t.replaceAll(',', '').replaceAll('₹', '')),
+        _ => t,
+      };
+    }
+    out.removeWhere((k, v) => v == null);
+    return out;
+  }
+
+  Future<void> _change(NextProposal? p) async {
+    final now = ref.read(clockProvider)();
+    final current = _effective(p);
+    final picked = await openNextActionSheet(
+      context,
+      page: widget.page,
+      initial: current,
+      proposal: _result == 'call_back' ? null : p,
+      nowLine: current == null
+          ? 'Pick what happens next'
+          : 'Proposed: ${nextLine(type: current.type, at: current.at, until: current.until, label: p?.label?.toLowerCase(), now: now)}',
+      allowClose: true,
+    );
+    if (picked != null && mounted) setState(() => _choice = picked);
+  }
+
+  Future<void> _pickCallBack() async {
+    final now = ref.read(clockProvider)();
+    final at = await pickMoment(context, now: now, initial: _callBackAt);
+    if (at != null && mounted) setState(() => _callBackAt = at);
+  }
+
+  Future<void> _save(NextProposal? proposal) async {
+    if (_busy) return;
+    final now = ref.read(clockProvider)();
+    final choice = _effective(proposal);
+    String? problem;
+    if (_result == null) {
+      problem = 'Pick how the call went.';
+    } else if (_needsNext) {
+      if (choice == null) {
+        problem = _result == 'call_back' ? 'Pick when to call back.' : 'Pick the next action.';
+      } else {
+        problem = nextProblem(choice, now: now, proposal: _result == 'call_back' ? null : proposal);
+      }
+    }
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    final repo = ref.read(leadsRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      // A visit or Won goes through its own page first; the log then carries no next action.
+      if (_needsNext && choice?.type == 'site_visit' && !_visitBooked) {
+        final booked = await navigator.push<bool>(MaterialPageRoute(builder: (_) => BookVisitPage(page: widget.page)));
+        if (booked != true) return;
+        _visitBooked = true;
+      }
+      if (_needsNext && choice?.type == 'won' && !_wonDone) {
+        final job = await navigator.push<JobLink>(MaterialPageRoute(builder: (_) => WonPage(page: widget.page)));
+        if (job == null) return;
+        _wonDone = true;
+      }
+      final next = _needsNext && choice != null ? nextPayload(choice, proposal) : null;
+      final note = _note.text.trim();
+      final answers = _result == 'talked' ? _answerValues() : const <String, dynamic>{};
+      await repo.log(
+        _lead.id,
+        kind: widget.call.kind,
+        result: _result,
+        note: note.isEmpty ? null : note,
+        tags: _result == 'talked' ? _tags.toList() : const [],
+        details: answers.isEmpty ? const {} : {'answers': answers},
+        next: next,
+        task: _taskId,
+        call: widget.call.callId,
+      );
+      container.invalidate(leadPageProvider(_lead.id));
+      container.invalidate(leadListProvider);
+      final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
+      final doNow = [for (final m in doNowMessages(widget.page, settings)) if (_doNow.contains(m.key)) m];
+      final when = choice == null || choice.at == null ? '' : ' Next: ${LeadWords.of(LeadWords.actionVerbs, choice.type).toLowerCase()}, ${OfficeTime.dayAndTime(choice.at!, now: now)}.';
+      navigator.pop(OutcomeSaved(words: 'Call saved.$when', doNow: doNow));
+    } catch (e) {
+      if (mounted) setState(() => _error = LeadsRepository.explain(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(clockProvider)();
+    final lead = _lead;
+    final staff = ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []);
+    final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
+    final call = widget.call;
+    final proposal = _proposal();
+    final loading = _result != null && _needsNext && _result != 'call_back' && proposal == null && _choice == null;
+    final choice = _effective(proposal);
+    final talked = _result == 'talked';
+    final missing = talked ? missingAnswers(lead) : const <String>[];
+    final doNow = talked ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
+
+    final started = call.startedAt;
+    final ended = started == null ? null : started.add(Duration(seconds: call.seconds ?? 0));
+    final line = [
+      lead.name,
+      if (ended != null) 'ended ${OfficeTime.clock(OfficeTime.wall(ended))}',
+      if ((call.seconds ?? 0) > 0) talkTime(call.seconds!),
+      if (!call.verified && call.kind == 'call') 'logged by hand',
+    ].join(' · ');
+
+    final sheet = LeadSheetBody(children: [
+      LeadSheetTitle(
+        title: call.kind == 'whatsapp_call' ? 'How did the WhatsApp call go?' : 'How did the call go?',
+        line: line,
+        trailing: call.kind == 'whatsapp_call'
+            ? null
+            : ArkaVerified(verified: call.verified, text: call.verified ? 'In the call log' : 'Not verified'),
+      ),
+      const ArkaGap(14),
+      ArkaChips(children: [
+        for (final r in LeadWords.pickableResults) pickChip(LeadWords.callResults[r]!, on: _result == r, onTap: () => _setResult(r)),
+      ]),
+      if (talked) ...[
+        ArkaLabel('What ${lead.firstName} said'),
+        ArkaChips(children: [
+          for (final t in [...LeadWords.connectedPicks, if (lead.stagePosition < 5) 'asked_quote_or_visit'])
+            pickChip(LeadWords.of(LeadWords.tags, t), on: _tags.contains(t), onTap: () => setState(() => _tags.contains(t) ? _tags.remove(t) : _tags.add(t))),
+        ]),
+      ],
+      if (_result != null && !LeadWords.unanswered.contains(_result)) ...[
+        if (!talked) ArkaLabel('In your words'),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, talked ? 10 : 0, 16, 0),
+          child: ArkaTextArea(hint: talked ? 'What was said, if the picks do not cover it' : 'Anything to add', controller: _note, lines: 3),
+        ),
+        if (talked) const ArkaCaption("Picks are quicker than typing; the words are optional and become the call's note."),
+      ],
+      if (missing.isNotEmpty) ...[
+        const ArkaLabel('Still to ask'),
+        ArkaForm(children: [for (final k in missing) _answerField(k, now)]),
+        const ArkaCaption('Answered here, they fill the details. Anything left is asked on the next call.'),
+      ],
+      if (_result != null && _needsNext) ...[
+        const ArkaLabel('Next action'),
+        if (_result == 'call_back' && _choice == null) ...[
+          ArkaChips(children: [
+            for (final q in _callBackTimes(now, settings))
+              pickChip(q.label, on: _callBackAt != null && q.at.difference(_callBackAt!).inMinutes.abs() < 1, onTap: () => setState(() => _callBackAt = q.at)),
+            pickChip('Pick a time', on: false, onTap: _pickCallBack),
+          ]),
+          DueField(text: _callBackAt == null ? 'When ${lead.firstName} asked to be called' : OfficeTime.dayAndTime(_callBackAt!, now: now), onTap: _pickCallBack),
+          Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
+        ] else
+          ArkaGroup(children: [
+            ArkaCell(
+              leading: LeadTile.action(choice?.type ?? 'call').build(),
+              title: loading ? 'Working out the next action' : (choice == null ? 'Pick the next action' : _choiceTitle(choice, now)),
+              titleStyle: ArkaType.titleBold,
+              subtitle: loading || choice == null ? null : _choiceLine(choice, proposal, staff),
+              trailing: ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal)),
+            ),
+          ]),
+        ArkaCaption([
+          if (_choice == null && (proposal?.why ?? '').isNotEmpty && !talked) '${proposal!.why}.',
+          _choice == null
+              ? 'Proposed by the follow-up plan. Change picks another type and time: WhatsApp, site visit, office meeting or quote; or Nurture or Lost, with a reason.'
+              : 'Your choice. Change again, or go back to what the plan proposed.',
+        ].join(' ')),
+      ],
+      if (doNow.isNotEmpty) ...[
+        const ArkaLabel('Do now'),
+        ArkaGroup(children: [
+          for (final m in doNow)
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
+              title: m.label,
+              subtitle: 'On WhatsApp, from the saved messages',
+              trailing: ArkaSwitch(value: _doNow.contains(m.key), onChanged: (on) => setState(() => on ? _doNow.add(m.key) : _doNow.remove(m.key))),
+            ),
+        ]),
+      ],
+      if (_error != null) ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: _error!),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: ArkaButton(_busy ? 'Saving' : _saveLabel(choice), block: true, onPressed: _busy ? null : () => _save(proposal)),
+      ),
+    ]);
+
+    if (!call.afterCall) return sheet;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _error = 'Pick how the call went and the next action, then Save. The call waits for its outcome.');
+      },
+      child: sheet,
+    );
+  }
+
+  String _saveLabel(NextChoice? c) {
+    if (c?.type == 'site_visit' && !_visitBooked) return 'Save, book the visit next';
+    if (c?.type == 'won' && !_wonDone) return 'Save, make the job next';
+    return 'Save';
+  }
+
+  /// "Call on Fri 6 Nov, 11:00 am".
+  String _choiceTitle(NextChoice c, DateTime now) => switch (c.type) {
+        'site_visit' => 'Book the site visit',
+        'nurture' => c.until == null ? 'Nurture' : 'Nurture until ${OfficeTime.date(c.until!, now: now)}',
+        'lost' => 'Lost: ${c.reason ?? ''}',
+        'disqualified' => 'Disqualified: ${c.reason ?? ''}',
+        'won' => 'Won: make the job',
+        _ => '${LeadWords.of(LeadWords.actionVerbs, c.type)} on ${c.at == null ? 'a time to pick' : OfficeTime.dayAndTime(c.at!, now: now)}',
+      };
+
+  /// "Follow-up 2 of 4 after the quote · Aryan".
+  String _choiceLine(NextChoice c, NextProposal? p, StaffDirectory staff) {
+    final owner = c.ownerId == null ? (p?.ownerName) : staff.nameOf(c.ownerId, nobody: p?.ownerName ?? '');
+    final label = _choice == null ? (p?.label ?? (p == null ? null : cadenceLabel(p.cadence, p.step, p.of))) : c.reason;
+    return [
+      if (label != null && label.isNotEmpty) capital(label),
+      if (c.timed && owner != null && owner.isNotEmpty) owner,
+    ].join(' · ');
+  }
+
+  List<({String label, DateTime at})> _callBackTimes(DateTime now, CrmSettings settings) {
+    final today = OfficeTime.todayOf(now);
+    final wall = OfficeTime.wall(now);
+    return [
+      (label: 'In 1 hour', at: now.add(const Duration(hours: 1))),
+      if (wall.hour < 17) (label: 'Today, 5 pm', at: OfficeTime.at(today, 17, 0)),
+      quickTimes(now: now, time: settings.followUp).first,
+    ];
+  }
+
+  Widget _answerField(String key, DateTime now) {
+    final label = LeadWords.answerLabels[key] ?? LeadWords.plain(key);
+    Widget chips(Map<Object, String> options) => Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in options.entries)
+              pickChip(e.value, on: _answers[key] == e.key, onTap: () => setState(() => _answers[key] = _answers[key] == e.key ? null : e.key)),
+          ]),
+        );
+    switch (key) {
+      case 'own_house':
+        return ArkaField(label: label, child: chips(const {true: 'Own house', false: 'Rented'}));
+      case 'discom':
+        return ArkaField(label: label, child: chips({for (final d in LeadWords.discoms) d: d}));
+      case 'pay_way':
+        return ArkaField(label: label, child: chips(const {'own_funds': 'Own funds', 'bank_loan': 'Bank loan', 'not_decided': 'Not decided'}));
+      case 'roof_type':
+        return ArkaField(label: label, child: chips(LeadWords.roofs));
+      case 'decides_by':
+        final today = OfficeTime.todayOf(now);
+        final saturday = DateTime(today.year, today.month, today.day + ((DateTime.saturday - today.weekday) % 7));
+        final picked = _answers[key];
+        return ArkaField(
+          label: label,
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final d in [(w: 'This week', day: saturday), (w: 'In 2 weeks', day: DateTime(today.year, today.month, today.day + 14))])
+              pickChip(d.w, on: picked == OfficeTime.dayKey(d.day), onTap: () => setState(() => _answers[key] = OfficeTime.dayKey(d.day))),
+            pickChip(picked is String && picked.length == 10 ? OfficeTime.date(DateTime.parse(picked), now: now) : 'Pick a date', on: false, onTap: () async {
+              final d = await pickDate(context, now: now);
+              if (d != null && mounted) setState(() => _answers[key] = OfficeTime.dayKey(d));
+            }),
+          ]),
+        );
+      case 'monthly_bill':
+        return ArkaField(label: '$label, in ₹', child: ArkaFieldText(controller: _controller(key), hint: 'About 3,000', keyboardType: TextInputType.number));
+      case 'sanctioned_kw':
+        return ArkaField(label: '$label, in kW', child: ArkaFieldText(controller: _controller(key), hint: 'From the bill', keyboardType: const TextInputType.numberWithOptions(decimal: true)));
+      default:
+        return ArkaField(label: label, child: ArkaFieldText(controller: _controller(key), hint: key == 'worry' ? 'What worries them most' : 'In their words'));
+    }
+  }
+}

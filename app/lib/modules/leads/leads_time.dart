@@ -95,6 +95,54 @@ class OfficeTime {
     }
     return d;
   }
+
+  /// A working day [days] working days after [day] (Sunday off).
+  static DateTime workingDaysAfter(DateTime day, int days) {
+    var d = dayOf(day);
+    for (var i = 0; i < days; i++) {
+      d = nextWorkingDay(d);
+    }
+    return d;
+  }
+
+  // ------------------------------------------------------------------ with the app's clock (clockProvider)
+
+  /// The office day of the moment [now] (a plain day), for screens that read the clock provider.
+  static DateTime todayOf(DateTime now) => dayOf(wall(now));
+
+  /// The moment of an office day at a time.
+  static DateTime at(DateTime day, int hour, int minute) => moment(DateTime(day.year, day.month, day.day, hour, minute));
+
+  /// "11 am", "11:30 am": a time for a chip.
+  static String clockShort(DateTime wall) =>
+      wall.minute == 0 ? DateFormat('h a').format(wall).toLowerCase() : clock(wall);
+
+  /// "Fri 6 Nov": the day of a moment.
+  static String shortDay(DateTime moment) => DateFormat('EEE d MMM').format(wall(moment));
+
+  /// A plain day in a sentence: "today", "tomorrow", "Friday" within the week, else "6 Nov".
+  static String dayWord(DateTime day, {required DateTime now}) {
+    final days = daysBetween(todayOf(now), day);
+    if (days == 0) return 'today';
+    if (days == 1) return 'tomorrow';
+    if (days == -1) return 'yesterday';
+    if (days > 1 && days < 7) return DateFormat('EEEE').format(day);
+    return date(day, now: now);
+  }
+
+  /// "Today 11:40 am", "Yesterday 5:10 pm", "Sat 31 Oct, 5:10 pm": when something happened.
+  static String happened(DateTime moment, {required DateTime now}) {
+    final days = daysBetween(wall(moment), wall(now));
+    if (days == 0) return 'Today ${clock(wall(moment))}';
+    if (days == 1) return 'Yesterday ${clock(wall(moment))}';
+    return dayAndTime(moment, now: now);
+  }
+}
+
+/// Talk time in words: "6 min", "40 sec".
+String talkTime(int seconds) {
+  if (seconds < 60) return '$seconds sec';
+  return '${(seconds / 60).round()} min';
 }
 
 /// Rupees with Indian grouping: 185000 is "₹1,85,000".
