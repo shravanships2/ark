@@ -36,6 +36,7 @@ class ArkaSidebar extends StatelessWidget {
     required this.location,
     required this.onGo,
     this.name,
+    this.photoUrl,
     this.role,
     this.onMe,
     this.appName = 'Arka',
@@ -48,6 +49,9 @@ class ArkaSidebar extends StatelessWidget {
 
   /// The signed-in person, for the block at the bottom.
   final String? name;
+
+  /// The signed-in person's profile photo, when they have one.
+  final String? photoUrl;
   final String? role;
   final VoidCallback? onMe;
   final String appName;
@@ -114,7 +118,7 @@ class ArkaSidebar extends StatelessWidget {
               onTap: onMe,
               borderRadius: BorderRadius.circular(9),
               child: Row(children: [
-                ArkaAvatar.me(name!, size: ArkaAvatarSize.sm),
+                ArkaAvatar.me(name!, size: ArkaAvatarSize.sm, photoUrl: photoUrl),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

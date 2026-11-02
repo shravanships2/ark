@@ -1,122 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
-import '../attendance/attendance_repository.dart';
-import 'people_actions.dart';
+import '../../core/ui/arka_ui.dart';
+import '../settings/settings_words.dart';
+import 'people_photo.dart';
 import 'people_repository.dart';
 
-/// People: everyone in the team, their roles and their login. Shravan (CEO) makes logins, sets new
-/// passwords and turns logins off here. The roles editor comes next in this sprint.
+/// People: everyone in the team with their photo, roles and login. Those with People and roles open a
+/// person to change their roles, photo, phone and login, and add new people; the others see the team.
 class PeopleScreen extends ConsumerWidget {
-  const PeopleScreen({super.key});
+  const PeopleScreen({super.key, this.base = '/more/people'});
+
+  /// Where this list sits; a person opens at [base]/<id>, a new one at [base]/new.
+  final String base;
+
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    refreshPeople(ProviderScope.containerOf(context, listen: false));
+    try {
+      await ref.read(peopleProvider.future);
+    } catch (_) {
+      // the list shows the error itself
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
     final canManage = rights.contains('people.manage');
-    final me = ref.watch(meProvider).valueOrNull;
-    return Scaffold(
-      appBar: AppBar(title: const Text('People')),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(peopleProvider);
-          try {
-            await ref.read(peopleProvider.future);
-          } catch (_) {
-            // the list shows the error itself
-          }
-        },
-        child: ref.watch(peopleProvider).when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => ListView(children: [Note(icon: Icons.wifi_off_rounded, text: PeopleRepository.explain(e), gold: true)]),
-              data: (people) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-                if (!canManage)
-                  const Note(icon: Icons.info_outline, text: 'Only Shravan (CEO) can change logins. You can see who is in the team.'),
-                const SectionLabel('The team'),
-                Group(children: [
-                  for (final p in people)
-                    Cell(
-                      icon: p.active ? Icons.person_outline : Icons.person_off_outlined,
-                      tile: p.active ? ArkaColors.mint : ArkaColors.waitBg,
-                      iconColor: p.active ? ArkaColors.tintDark : ArkaColors.wait,
-                      title: p.name,
-                      subtitle: [
-                        if (p.roles.isNotEmpty) p.roles.join(', '),
-                        p.phone ?? 'No phone number',
-                      ].join(', '),
-                      trailing: _Status(person: p),
-                      onTap: canManage ? () => _actions(context, ref, p, isMe: p.id == me?.id) : null,
-                    ),
+    final async = ref.watch(peopleProvider);
+    final people = async.valueOrNull;
+    void open(Person p) => context.push('$base/${p.id}');
+    void add() => context.push('$base/new');
+    final sub = people == null ? null : '${people.where((p) => p.active).length} in the team · ${people.where((p) => p.active && p.hasLogin).length} can log in';
+    const onlyNote = 'Only someone with People and roles changes people and logins. You can see who is in the team.';
+
+    if (ArkaFrame.isWide(context)) {
+      return ArkaWinPage(onRefresh: () => _refresh(context, ref), children: [
+        ArkaTop(title: 'People', sub: sub, actions: [
+          if (canManage) ArkaButton('Add a person', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: add),
+        ]),
+        if (!canManage) const ArkaNote(icon: ArkaIcons.lock, text: onlyNote, margin: EdgeInsets.zero),
+        if (async.hasError && people == null)
+          ArkaNote(icon: ArkaIcons.offline, kind: ArkaNoteKind.gold, text: PeopleRepository.explain(async.error!), margin: EdgeInsets.zero)
+        else if (people == null)
+          const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator(color: ArkaColors.tint)))
+        else
+          ArkaTable(
+            columns: const [
+              ArkaTableColumn('Name', flex: 1.4),
+              ArkaTableColumn('Roles', flex: 1.6),
+              ArkaTableColumn('Phone', width: 130),
+              ArkaTableColumn('Checks in', width: 100),
+              ArkaTableColumn('Login', width: 120),
+            ],
+            rows: [
+              for (final p in people)
+                ArkaTableRow([
+                  Row(children: [
+                    PersonAvatar(staffId: p.id, name: p.name, size: ArkaAvatarSize.sm),
+                    const SizedBox(width: 10),
+                    Expanded(child: ArkaTableName(p.name, onTap: canManage ? () => open(p) : null)),
+                  ]),
+                  ArkaTableText(p.roles.isEmpty ? 'No role yet' : p.roles.join(', ')),
+                  ArkaTableText(p.phone ?? 'No number', tabular: true),
+                  ArkaTableText(p.tracked ? 'Every day' : 'No'),
+                  Align(alignment: Alignment.centerLeft, child: LoginTag(person: p)),
                 ]),
-              ]),
-            ),
-      ),
-    );
-  }
+            ],
+          ),
+      ]);
+    }
 
-  void _actions(BuildContext context, WidgetRef ref, Person p, {required bool isMe}) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) {
-        void run(Future<void> Function() action) {
-          Navigator.pop(sheet);
-          action();
-        }
-
-        return SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text(p.phone ?? 'No phone number')),
-            ListTile(
-              leading: const Icon(Icons.phone_outlined),
-              title: Text(p.phone == null ? 'Add a phone number' : 'Change the phone number'),
-              onTap: () => run(() => changePhoneFor(context, ref, p)),
-            ),
-            if (!p.hasLogin && p.phone != null)
-              ListTile(
-                leading: const Icon(Icons.key_outlined),
-                title: const Text('Make a login'),
-                onTap: () => run(() => newPasswordFor(context, ref, staffId: p.id, name: p.name, makeLogin: true)),
+    return ArkaPage(
+      navBar: ArkaNavBar(title: 'People', back: 'Profile', actions: [
+        if (canManage) ArkaIconButton(icon: ArkaIcons.addPerson, label: 'Add a person', onPressed: add),
+      ]),
+      onRefresh: () => _refresh(context, ref),
+      children: [
+        if (!canManage) const ArkaNote(icon: ArkaIcons.lock, text: onlyNote),
+        if (async.hasError && people == null)
+          ArkaNote(icon: ArkaIcons.offline, kind: ArkaNoteKind.gold, text: PeopleRepository.explain(async.error!))
+        else if (people == null)
+          const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator(color: ArkaColors.tint)))
+        else ...[
+          ArkaLabel(sub ?? 'The team', first: true),
+          ArkaGroup(inset: ArkaInset.avatar, children: [
+            for (final p in people)
+              ArkaCell(
+                leading: PersonAvatar(staffId: p.id, name: p.name),
+                title: p.name,
+                subtitle: [p.roles.isEmpty ? 'No role yet' : p.roles.join(', '), p.phone ?? 'No phone number'].join(' · '),
+                trailing: LoginTag(person: p),
+                onTap: canManage ? () => open(p) : null,
               ),
-            if (p.hasLogin)
-              ListTile(
-                leading: const Icon(Icons.lock_reset),
-                title: const Text('Set a new password'),
-                subtitle: const Text('For a forgotten password'),
-                onTap: () => run(() => newPasswordFor(context, ref, staffId: p.id, name: p.name)),
-              ),
-            if (p.hasLogin && !isMe)
-              ListTile(
-                leading: Icon(p.active ? Icons.block : Icons.check_circle_outline, color: p.active ? ArkaColors.late : ArkaColors.ok),
-                title: Text(p.active ? 'Turn off the login' : 'Turn the login back on'),
-                onTap: () => run(() => switchLoginFor(context, ref, p)),
-              ),
-            const SizedBox(height: 8),
           ]),
-        );
-      },
-    );
-  }
-}
-
-class _Status extends StatelessWidget {
-  const _Status({required this.person});
-
-  final Person person;
-
-  @override
-  Widget build(BuildContext context) {
-    final (String text, Color fg, Color bg) = !person.active
-        ? ('Turned off', ArkaColors.late, ArkaColors.lateBg)
-        : person.hasLogin
-            ? ('Can log in', ArkaColors.ok, ArkaColors.okBg)
-            : ('No login', ArkaColors.wait, ArkaColors.waitBg);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          if (canManage) const ArkaCaption('Open a person to change their roles, photo, phone number or login.'),
+        ],
+      ],
     );
   }
 }

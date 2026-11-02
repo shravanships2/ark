@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../people/people_photo.dart';
 import 'job_access.dart';
 import 'job_sections.dart';
 import 'job_sheets.dart';
@@ -98,7 +99,7 @@ class _StageBody {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                ArkaAvatar(ownerName, size: ArkaAvatarSize.sm),
+                PersonAvatar(name: ownerName, size: ArkaAvatarSize.sm),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text.rich(

@@ -10,6 +10,7 @@ import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../my_day/my_day_time.dart';
+import '../people/people_photo.dart';
 import '../people/people_repository.dart';
 
 /// Profile (the More tab), as the Profile board draws it: the person with their photo, name, role
@@ -41,6 +42,9 @@ class MoreScreen extends ConsumerWidget {
       if (seesPeople)
         _Setting(ArkaIcons.people, ArkaTileColor.blue, 'People', rights.contains('people.manage') ? 'Logins, new passwords, phone numbers' : 'Who is in the team',
             () => context.push('/more/people')),
+      if (rights.contains('people.manage') || rights.contains('settings.edit'))
+        _Setting(ArkaIcons.settings, ArkaTileColor.gray, 'Roles and Settings', 'Roles and who does what',
+            () => ArkaFrame.isWide(context) ? context.go('/settings') : context.push('/more/settings')),
       if (tracked) const _Setting(ArkaIcons.place, ArkaTileColor.green, 'Location', 'On during work hours, from check-in to check-out', null),
       _Setting(ArkaIcons.logOut, ArkaTileColor.gray, 'Log out', null, () => Supabase.instance.client.auth.signOut(), red: true),
     ];
@@ -51,7 +55,7 @@ class MoreScreen extends ConsumerWidget {
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(
             header: Row(children: [
-              ArkaAvatar.me(name.isEmpty ? '?' : name, size: ArkaAvatarSize.lg),
+              ProfilePhoto(name: name, person: person, me: true, canChange: person != null, diameter: 64),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -95,7 +99,7 @@ class MoreScreen extends ConsumerWidget {
         ArkaCard(
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
           child: Column(children: [
-            _PhotoAvatar(name: name),
+            ProfilePhoto(name: name, person: person, me: true, canChange: person != null),
             Padding(padding: const EdgeInsets.only(top: 14), child: Text(name, style: ArkaType.profileName)),
             if (roleLine != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(roleLine, style: ArkaType.sub, textAlign: TextAlign.center)),
           ]),
@@ -163,76 +167,5 @@ class _MonthNumbers extends StatelessWidget {
       ArkaWidget(number: late, label: lateWords),
       ArkaWidget(number: '$streak', label: 'On time in a row'),
     ]);
-  }
-}
-
-/// The big avatar with the gold camera button at its corner, which opens the photo sheet.
-class _PhotoAvatar extends StatelessWidget {
-  const _PhotoAvatar({required this.name});
-
-  final String name;
-
-  void _openSheet(BuildContext context) {
-    showArkaSheet<void>(
-      context,
-      builder: (sheet) => ArkaSheet(
-        title: 'Profile photo',
-        subtitle: 'Your team and your customers will see it.',
-        children: [
-          const ArkaGap(14),
-          ArkaGroup(children: [
-            ArkaCell(
-              leading: const ArkaTile(icon: ArkaIcons.camera, color: ArkaTileColor.green),
-              title: 'Take a photo',
-              onTap: () => _notYet(sheet),
-            ),
-            ArkaCell(
-              leading: const ArkaTile(icon: ArkaIcons.gallery, color: ArkaTileColor.blue),
-              title: 'Choose from the gallery',
-              onTap: () => _notYet(sheet),
-            ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(sheet)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _notYet(BuildContext sheet) {
-    final messenger = ScaffoldMessenger.of(sheet);
-    Navigator.pop(sheet);
-    messenger.showSnackBar(const SnackBar(content: Text('Profile photos come with the photo upload, in a later build.')));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 96,
-      height: 96,
-      child: Stack(clipBehavior: Clip.none, children: [
-        ArkaAvatar.me(name.isEmpty ? '?' : name, diameter: 96, fontSize: 32),
-        Positioned(
-          right: -2,
-          bottom: -2,
-          child: Semantics(
-            button: true,
-            label: 'Change photo',
-            child: Material(
-              color: ArkaColors.gold,
-              shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 3)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => _openSheet(context),
-                child: const SizedBox(width: 36, height: 36, child: Icon(ArkaIcons.camera, size: 16, color: ArkaColors.ink)),
-              ),
-            ),
-          ),
-        ),
-      ]),
-    );
   }
 }

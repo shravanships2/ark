@@ -17,6 +17,7 @@ import '../my_day/my_day_repository.dart';
 import '../my_day/my_day_sections.dart';
 import '../my_day/my_day_time.dart';
 import '../people/people_actions.dart';
+import '../people/people_photo.dart';
 import '../people/people_repository.dart';
 
 /// Home, as the Main board draws it: the date and a hello, today's check-in, the on-time streak,
@@ -82,7 +83,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           trailing: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => context.go('/more'),
-            child: Semantics(button: true, label: 'My profile', child: ArkaAvatar.me(name.isEmpty ? '?' : name)),
+            child: Semantics(button: true, label: 'My profile', child: PersonAvatar(staffId: me?.id, name: name, me: true)),
           ),
         ),
         if (tracked) const _CheckInCell(),
@@ -556,7 +557,7 @@ class _TeamToday extends ConsumerWidget {
             Builder(builder: (context) {
               final line = _teamLine(t);
               return ArkaCell(
-                leading: ArkaAvatar(t.name),
+                leading: PersonAvatar(name: t.name),
                 title: t.name,
                 subtitle: line.words,
                 trailing: ArkaTag(line.tag, status: line.status),
@@ -698,7 +699,7 @@ class _WindowsHome extends ConsumerWidget {
                       Builder(builder: (context) {
                         final line = _teamLine(t);
                         return ArkaRow(
-                          leading: ArkaAvatar(t.name, size: ArkaAvatarSize.sm),
+                          leading: PersonAvatar(name: t.name, size: ArkaAvatarSize.sm),
                           title: t.name,
                           subtitle: line.words,
                           trailing: ArkaTag(line.tag, status: line.status, small: true),

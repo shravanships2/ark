@@ -221,7 +221,8 @@ const today = await as('Saurav', () => one(`select * from public.attendance_chec
 ok('the public check-in works for the signed-in person', today && today.staff_id === who.Saurav.staff);
 ok('a location point while checked in is accepted', null === await as('Saurav', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Saurav.staff])));
 ok('no location points for anyone else', /row-level security/.test(await as('Gaurav', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Saurav.staff]))));
-ok('no location points when not checked in', /row-level security/.test(await as('Gaurav', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Gaurav.staff]))));
+// someone who never checks in, so the real date of the run cannot meet one of the fixed dates above
+ok('no location points when not checked in', /row-level security/.test(await as('Shravan (Manager)', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who['Shravan (Manager)'].staff]))));
 ok('people read only their own notifications', (await as('Pankaj', () => all(`select distinct to_staff from public.notifications`))).every(r => r.to_staff === who.Pankaj.staff));
 ok('only the owner edits Settings', /row-level security/.test(await as('Anjali', () => fails(`insert into public.settings (key, value) values ('x', '{}')`))) && (await as('Shravan', () => fails(`insert into public.settings (key, value) values ('x', '{}')`))) === null);
 ok('customers: an executive can add one', null === await as('Aryan', () => fails(`insert into public.customers (name, phones, discom) values ('Rakesh Sharma', array['98xxxxxx01'], 'Torrent Power')`)));
@@ -819,6 +820,94 @@ await db.exec(`drop table public.zz_later; drop function public.zz_later_fn(); d
 const anonTables = await all(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'select')`);
 ok('signed-out visitors can read no table', anonTables.length === 0, JSON.stringify(anonTables));
+
+console.log('\nroles editor and people');
+const roleOf = async (key) => (await one(`select id from public.roles where key = $1`, [key])).id;
+const rightsOf = async (key) => (await one(`select rights from public.roles where key = $1`, [key])).rights;
+const asFails = (name, sql, params = []) => as(name, () => fails(sql, params));
+const catalogue = (await all(`select key from public.rights`)).map(r => r.key);
+ok('every right a role holds is in the catalogue',
+  (await one(`select count(*)::int as n from public.roles where not (rights <@ $1::text[])`, [catalogue])).n === 0);
+ok('the rights nothing checks yet are off the starting roles',
+  (await one(`select count(*)::int as n from public.roles where rights && array['jobs.assigned', 'stock.manage', 'expenses.add']`)).n === 0);
+const migrationText = readdirSync(join(root, 'migrations')).sort().map(f => readFileSync(join(root, 'migrations', f), 'utf8')).join('\n');
+const rightsChecked = new Set([
+  ...[...migrationText.matchAll(/(?:has_right|can|first_with_right)\((?:[a-z_]+,\s*)?'([a-z_]+\.[a-z_]+)'\)/g)].map(m => m[1]),
+  ...[...migrationText.matchAll(/'([a-z_]+\.[a-z_]+)' = any \(r\.rights\)/g)].map(m => m[1]),
+]);
+ok('every right the rules check can be ticked in the editor', [...rightsChecked].every(k => catalogue.includes(k)),
+  JSON.stringify([...rightsChecked].filter(k => !catalogue.includes(k))));
+ok('the roles the rules name are built in', (await all(`select key from public.roles where is_system order by key`)).map(r => r.key).join(',')
+  === 'installation_lead,manager,owner,sales_exec');
+ok('only People can change roles', /not_allowed/.test(await asFails('Aryan', `select public.role_save(null, 'Bank desk', array['jobs.loans'])`)));
+const bankDesk = await asOne('Shravan', `select * from public.role_save(null, 'Bank desk', array['loans.files', 'jobs.loans', 'jobs.loans'])`);
+ok('a new role gets a key from its name, the next place and its rights once each, in order',
+  bankDesk.key === 'bank_desk' && bankDesk.position === 10 && bankDesk.rights.join(',') === 'jobs.loans,loans.files' && !bankDesk.is_system,
+  JSON.stringify(bankDesk));
+ok('a role name is taken whatever the case', /name_taken/.test(await asFails('Shravan', `select public.role_save(null, 'bank DESK', '{}')`)));
+ok('a role needs a name', /name_required/.test(await asFails('Shravan', `select public.role_save(null, '   ', '{}')`)));
+ok('a role holds only rights from the list', /unknown_right/.test(await asFails('Shravan', `select public.role_save(null, 'Store', array['stock.manage'])`)));
+const tele = await roleOf('telecaller');
+const renamed = await asOne('Shravan', `select * from public.role_save($1, 'Telecaller and follow-ups', $2)`, [tele, await rightsOf('telecaller')]);
+ok('renaming keeps the key, so the rules still find the role', renamed.key === 'telecaller' && renamed.name === 'Telecaller and follow-ups');
+await asOne('Shravan', `select * from public.role_save($1, 'Telecaller', $2)`, [tele, await rightsOf('telecaller')]);
+const ownerRights = await rightsOf('owner');
+ok('the owner role keeps People and Settings', /owner_keeps_people/.test(await asFails('Shravan',
+  `select public.role_save($1, 'Owner', $2)`, [await roleOf('owner'), ownerRights.filter(r => r !== 'settings.edit')])) &&
+  (await rightsOf('owner')).includes('settings.edit'));
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2, $3]::uuid[])`, [who.Gaurav.staff, await roleOf('sales_exec'), bankDesk.id]);
+ok('one person can hold two roles, with the rights of both',
+  (await as('Gaurav', () => one(`select public.has_right('loans.files') as a, public.has_right('money.collect') as b`))).a === true &&
+  (await as('Gaurav', () => one(`select public.has_right('money.collect') as b`))).b === true);
+ok('a role someone holds cannot be removed', /role_in_use/.test(await asFails('Shravan', `select public.role_remove($1)`, [bankDesk.id])));
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Gaurav.staff, await roleOf('sales_exec')]);
+ok('roles not listed are taken off', !(await as('Gaurav', () => one(`select public.has_right('loans.files') as a`))).a);
+await asOne('Shravan', `select public.role_remove($1)`, [bankDesk.id]);
+ok('a role nobody holds is removed', (await one(`select count(*)::int as n from public.roles where key = 'bank_desk'`)).n === 0);
+ok('a built-in role cannot be removed', /system_role/.test(await asFails('Shravan', `select public.role_remove($1)`, [await roleOf('manager')])));
+const spare = await asOne('Shravan', `select * from public.role_save(null, 'Checker', '{}')`);
+await db.query(`update public.job_step_recipe set role_key = 'checker' where key = 'install_check'`);
+ok('a role that does a step cannot be removed', /role_has_steps/.test(await asFails('Shravan', `select public.role_remove($1)`, [spare.id])));
+await db.query(`update public.job_step_recipe set role_key = 'inventory' where key = 'install_check'`);
+await asOne('Shravan', `select public.role_remove($1)`, [spare.id]);
+ok('someone always holds the owner role', /owner_needed/.test(await asFails('Shravan',
+  `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])) &&
+  await roleKeys('Shravan (CEO)') === 'owner');
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2, $3]::uuid[])`, [who['Shravan (Manager)'].staff, await roleOf('manager'), await roleOf('owner')]);
+ok('nobody takes People away from themselves', /keep_your_own/.test(await asFails('Shravan',
+  `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])));
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2]::uuid[])`, [who['Shravan (Manager)'].staff, await roleOf('manager')]);
+ok('a person keeps at least one role', /role_required/.test(await asFails('Shravan', `select public.staff_set_roles($1, '{}')`, [who.Saurav.staff])));
+ok('roles are given only through the functions', /row-level security|permission denied/.test(await asFails('Shravan',
+  `insert into public.staff_roles (staff_id, role_id) values ($1, $2)`, [who.Saurav.staff, await roleOf('installer')])) &&
+  /row-level security|permission denied|0 rows/.test((await asFails('Shravan', `update public.roles set rights = '{}' where key = 'telecaller' returning 1`)) ?? '0 rows'));
+ok('the starting team keeps its roles after all that', await roleKeys('Shravan (CEO)') === 'owner' && await roleKeys('Shravan (Manager)') === 'manager'
+  && await roleKeys('Gaurav') === 'sales_exec' && (await rightsOf('telecaller')).includes('leads.sales_team'));
+const ravi = await asOne('Shravan', `select * from public.staff_add('  Ravi Kumar ', '+91 98765 43210', array[$1]::uuid[])`, [await roleOf('installer')]);
+ok('a new person: the name, the phone as 10 digits, checks in, their role', ravi.name === 'Ravi Kumar' && ravi.phone === '9876543210'
+  && ravi.tracked === true && ravi.auth_user_id === null && await roleKeys('Ravi Kumar') === 'installer', JSON.stringify(ravi));
+ok('a phone number belongs to one person', /phone_taken/.test(await asFails('Shravan', `select public.staff_add('Ravi again', '9876543210', array[$1]::uuid[])`, [await roleOf('installer')])));
+ok('a phone number must be a mobile number', /phone_invalid/.test(await asFails('Shravan', `select public.staff_add('Someone', '12345', array[$1]::uuid[])`, [await roleOf('installer')])));
+ok('a new person needs a role', /role_required/.test(await asFails('Shravan', `select public.staff_add('No role', null, '{}')`)) &&
+  (await one(`select count(*)::int as n from public.staff where name = 'No role'`)).n === 0);
+const ravi2 = await asOne('Shravan', `select * from public.staff_update($1, 'Ravi Kumar Singh', false, true)`, [ravi.id]);
+ok('People change the name, the check-in and the standing approval for sites', ravi2.name === 'Ravi Kumar Singh' && !ravi2.tracked && ravi2.away_preapproved);
+ok('others cannot change a person', /not_allowed/.test(await asFails('Aryan', `select public.staff_update($1, 'Aryan', false, true)`, [who.Aryan.staff])));
+const aryanPhoto = `${who.Aryan.staff}/p20261102.jpg`;
+ok('you set your own photo', (await asOne('Aryan', `select * from public.staff_set_photo($1, $2)`, [who.Aryan.staff, aryanPhoto])).photo_path === aryanPhoto);
+ok('not someone else\'s', /not_allowed/.test(await asFails('Aryan', `select public.staff_set_photo($1, $2)`, [who.Gaurav.staff, `${who.Gaurav.staff}/a.jpg`])));
+ok('People set anyone\'s', (await asOne('Shravan', `select * from public.staff_set_photo($1, $2)`, [who.Gaurav.staff, `${who.Gaurav.staff}/g1.jpg`])).photo_path !== null);
+ok('a photo sits in the person\'s own folder', /invalid_value/.test(await asFails('Shravan', `select public.staff_set_photo($1, $2)`, [who.Gaurav.staff, `${who.Aryan.staff}/g1.jpg`])) &&
+  /invalid_value/.test(await asFails('Shravan', `select public.staff_set_photo($1, $2)`, [who.Gaurav.staff, `${who.Gaurav.staff}/../x.jpg`])));
+ok('null takes the photo off', (await asOne('Shravan', `select * from public.staff_set_photo($1, null)`, [who.Gaurav.staff])).photo_path === null);
+const putPhoto = (name, folder) => asFails(name, `insert into storage.objects (bucket_id, name, owner) values ('profile-photos', $1, $2)`,
+  [`${folder}/x${Date.now()}.jpg`, who[name].uid]);
+ok('the photo upload goes into your own folder only', (await putPhoto('Aryan', who.Aryan.staff)) === null && /row-level security/.test(await putPhoto('Aryan', who.Gaurav.staff)));
+ok('People upload for anyone', (await putPhoto('Shravan', who.Saurav.staff)) === null);
+ok('everyone in the team sees the photos', (await as('Pankaj', () => one(`select count(*)::int as n from storage.objects where bucket_id = 'profile-photos'`))).n === 2);
+ok('every change is in the activity log', (await one(`select count(distinct action)::int as n from public.activity_log
+  where action in ('role.added', 'role.changed', 'role.removed', 'staff.roles', 'staff.added', 'staff.changed', 'staff.photo')`)).n === 7);
+ok('the rights list is read only', /permission denied/.test(await asFails('Shravan', `insert into public.rights (key, area, position, label) values ('x.y', 'team', 9, 'X')`)));
 
 console.log('\ndemo data (supabase/demo/demo_data.sql, for the test database)');
 const demoSql = readFileSync(join(root, 'demo', 'demo_data.sql'), 'utf8');

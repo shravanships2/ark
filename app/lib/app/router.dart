@@ -13,7 +13,9 @@ import '../modules/home/home_screen.dart';
 import '../modules/jobs/jobs_routes.dart';
 import '../modules/leads/leads_routes.dart';
 import '../modules/my_day/my_day_routes.dart';
+import '../modules/people/people_routes.dart';
 import '../modules/people/people_screen.dart';
+import '../modules/settings/settings_routes.dart';
 import '../modules/shared/more_screen.dart';
 import '../modules/shared/not_connected_screen.dart';
 import 'env.dart';
@@ -52,11 +54,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...myDayRoutes,
           ...leadsRoutes,
           ...jobsRoutes,
+          ...settingsRoutes,
           GoRoute(
             path: '/more',
             builder: (context, state) => const MoreScreen(),
             routes: [
-              GoRoute(path: 'people', builder: (context, state) => const PeopleScreen()),
+              GoRoute(
+                path: 'people',
+                builder: (context, state) => const PeopleScreen(),
+                routes: personRoutes(base: '/more/people', backWord: 'People'),
+              ),
+              moreSettingsRoute,
               GoRoute(path: 'password', builder: (context, state) => const SetPasswordScreen(forced: false)),
             ],
           ),

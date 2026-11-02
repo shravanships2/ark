@@ -1,0 +1,38 @@
+import 'package:go_router/go_router.dart';
+
+import '../people/people_routes.dart';
+import '../people/people_screen.dart';
+import 'role_screen.dart';
+import 'settings_screen.dart';
+
+/// Roles and Settings on Windows, the sidebar's last page: /settings, its role pages
+/// (/settings/roles/new, /settings/roles/<id>) and the people it opens (/settings/people/<id>).
+final List<RouteBase> settingsRoutes = [
+  GoRoute(
+    path: '/settings',
+    builder: (context, state) => const SettingsScreen(),
+    routes: [
+      GoRoute(path: 'roles/new', builder: (context, state) => const RoleScreen()),
+      GoRoute(path: 'roles/:id', builder: (context, state) => RoleScreen(roleId: state.pathParameters['id'])),
+      GoRoute(
+        path: 'people',
+        builder: (context, state) => const PeopleScreen(base: '/settings/people'),
+        routes: personRoutes(base: '/settings/people', backWord: 'Roles and Settings', backPath: '/settings'),
+      ),
+    ],
+  ),
+];
+
+/// The same page under Profile on the phone (/more/settings), so the More tab stays lit; its people
+/// open in People (/more/people/<id>).
+final GoRoute moreSettingsRoute = GoRoute(
+  path: 'settings',
+  builder: (context, state) => const SettingsScreen(base: '/more/settings', peopleBase: '/more/people'),
+  routes: [
+    GoRoute(path: 'roles/new', builder: (context, state) => const RoleScreen(base: '/more/settings', peopleBase: '/more/people')),
+    GoRoute(
+      path: 'roles/:id',
+      builder: (context, state) => RoleScreen(roleId: state.pathParameters['id'], base: '/more/settings', peopleBase: '/more/people'),
+    ),
+  ],
+);

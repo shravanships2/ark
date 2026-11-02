@@ -79,6 +79,7 @@ class AppShell extends ConsumerWidget {
               location: location,
               onGo: (path) => context.go(path),
               name: me?.name,
+              photoUrl: ref.watch(staffPhotosProvider).valueOrNull?.of(staffId: me?.id),
               role: person == null || person.roles.isEmpty ? null : person.roles.first,
               onMe: () => context.go('/more'),
             ),

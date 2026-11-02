@@ -101,9 +101,4 @@ const Map<String, ({String title, String line, IconData icon})> beingBuiltPages 
     line: 'Every call with a lead: who called, when, how long, answered or missed, and whether the result was verified against a real call; filter by person and day.',
     icon: ArkaIcons.calls,
   ),
-  '/settings': (
-    title: 'Roles and Settings',
-    line: 'Roles and their rights, responsibilities per step, due rules and escalation days, office hours and holidays, and every number the app uses.',
-    icon: ArkaIcons.settings,
-  ),
 };

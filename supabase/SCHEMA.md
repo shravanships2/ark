@@ -2,7 +2,8 @@
 
 The contract for the Leads, Jobs and My Day screens. It covers migration
 `supabase/migrations/20261102090000_crm_and_jobs.sql`; staff, roles, customers, attendance and
-notifications come from the foundation migration. The tests in `supabase/tests/run.mjs` show every
+notifications come from the foundation migration, and the roles editor from
+`20261102110000_roles_editor.sql`. The tests in `supabase/tests/run.mjs` show every
 function in use.
 
 ## How to use it
@@ -97,7 +98,7 @@ function in use.
 | Telecaller (`leads.sales_team`, `team.follow`) | her own, unassigned and the sales team's; every lead task | jobs where she is the telecaller | none | none |
 | Sales executive (`leads.assigned`, `money.collect`) | the leads he works | his jobs (sales executive, a step, a task) | his jobs | his jobs (to capture) |
 | Document coordinator (`jobs.all`, `documents.view`) | none | all | all, view | all; she verifies |
-| Inventory manager (`jobs.assigned`) | none | jobs with his steps, tasks or tickets | none | none |
+| Inventory manager (no rights ticked) | none | jobs with his steps, tasks or tickets | none | none |
 | Installation lead and installer (`site_checks.do`) | the lead of a technical check given to him, read only: no history, no quotes | jobs with his steps, tasks or tickets, or that he is added to | none | none |
 | Bank coordinator (`jobs.loans`, `loans.files`) | none | loan jobs | loan jobs | Bank folder |
 
@@ -807,6 +808,22 @@ ref_id, owner_id, outcome, done_at, sort_order`.
 `can_see_lead(p_lead, p_full)`, `can_see_job`, `can_see_money`, `can_see_documents(p_job, p_folder)` and
 `can_see_task` answer true or false for the signed-in person; row security uses them.
 
+### People and roles
+
+Roles are edited in Roles and Settings; `public.rights` is the list of ticks, with `area` (`leads`, `jobs`,
+`money`, `team`), `position`, `label` and `detail` for the editor. Roles read from `roles` (`position` is
+their order; `is_system` marks owner, manager, sales_exec and installation_lead, which the rules name and
+which are renamed, never removed). Who holds what: `staff_roles`. Changes go through these functions only.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `role_save(p_role uuid, p_name text, p_rights text[])` | roles | `people.manage` | Adds a role (`p_role` null; the key comes from the name) or changes a role's name and rights. Rights only from `rights`, kept in its order. The owner role keeps `people.manage` and `settings.edit` |
+| `role_remove(p_role uuid)` | void | `people.manage` | Removes a role nobody holds and no step in `job_step_recipe` uses; not a built-in one |
+| `staff_set_roles(p_staff uuid, p_roles uuid[])` | void | `people.manage` | The person's roles, all at once (at least one). Someone active keeps the owner role and you keep `people.manage` |
+| `staff_add(p_name text, p_phone text, p_roles uuid[], p_tracked boolean = true)` | staff | `people.manage` | A new person with their roles; the phone may come later (a login needs it) |
+| `staff_update(p_staff uuid, p_name text, p_tracked boolean, p_away_preapproved boolean)` | staff | `people.manage` | The name, whether they check in, and whether an away check-in counts as approved (the installation team on sites) |
+| `staff_set_photo(p_staff uuid, p_path text)` | staff | yourself, or `people.manage` | The profile photo: `<staff id>/<name>.jpg` in the private `profile-photos` bucket (null takes it off). Everyone in the team can read the bucket; a person uploads into their own folder, `people.manage` into anyone's |
+
 ## Settings
 
 `settings.crm`: `first_call_minutes` 5, `first_task_minutes` 60, `follow_up_time` 11:00, `quote_due_time`
@@ -899,3 +916,14 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `token_required` | an own-funds job needs a token |
 | `price_required` | the price must be more than 0 |
 | `bank_amount_required` | a loan job needs the bank amount, up to the price |
+| `name_required` | a role or a person needs a name |
+| `name_taken` | another role has this name |
+| `unknown_right` | a right that is not in the rights list |
+| `owner_keeps_people` | the owner role keeps People and Settings |
+| `owner_needed` | someone active must hold the owner role |
+| `keep_your_own` | you would lose People yourself |
+| `role_required` | a person holds at least one role |
+| `system_role` | the rules need this role; rename it instead |
+| `role_in_use` | someone holds this role |
+| `role_has_steps` | a step in the recipe uses this role |
+| `phone_taken` | the number belongs to someone else in the team |

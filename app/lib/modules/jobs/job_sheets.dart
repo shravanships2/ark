@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ui/arka_ui.dart';
+import '../people/people_photo.dart';
 import 'job_access.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
@@ -364,7 +365,7 @@ class _AddPersonSheetState extends State<AddPersonSheet> with SavingState<AddPer
         ArkaGroup(inset: ArkaInset.avatar, children: [
           for (final p in people)
             ArkaCell(
-              leading: ArkaAvatar(p.name, size: ArkaAvatarSize.sm),
+              leading: PersonAvatar(name: p.name, size: ArkaAvatarSize.sm),
               title: p.name,
               subtitle: p.roleNames.isEmpty ? null : p.roleNames.join(', '),
               trailing: ArkaCheck(state: _staff == p.id ? ArkaCheckState.done : ArkaCheckState.open),

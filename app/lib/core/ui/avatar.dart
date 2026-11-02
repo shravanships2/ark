@@ -55,36 +55,52 @@ String initialsOf(String name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-/// .av: a round avatar with the person's initials. Give [color] or let the name pick one; the
+/// .av: a round avatar with the person's initials, or their profile photo when [photoUrl] is given
+/// (the initials show while it loads and if it fails). Give [color] or let the name pick one; the
 /// signed-in person is [ArkaAvatarColor.dark]. [diameter] overrides the size (96 on the profile).
 class ArkaAvatar extends StatelessWidget {
-  const ArkaAvatar(this.name, {super.key, this.size = ArkaAvatarSize.md, this.color, this.diameter, this.fontSize});
+  const ArkaAvatar(this.name, {super.key, this.size = ArkaAvatarSize.md, this.color, this.diameter, this.fontSize, this.photoUrl});
 
-  const ArkaAvatar.me(this.name, {super.key, this.size = ArkaAvatarSize.md, this.diameter, this.fontSize}) : color = ArkaAvatarColor.dark;
+  const ArkaAvatar.me(this.name, {super.key, this.size = ArkaAvatarSize.md, this.diameter, this.fontSize, this.photoUrl})
+      : color = ArkaAvatarColor.dark;
 
   final String name;
   final ArkaAvatarSize size;
   final ArkaAvatarColor? color;
   final double? diameter;
   final double? fontSize;
+  final String? photoUrl;
 
   @override
   Widget build(BuildContext context) {
     final c = color ?? ArkaAvatarColor.forName(name);
     final px = diameter ?? size.px;
     final font = fontSize ?? (diameter == null ? size.font : diameter! / 3);
+    final letters = Container(
+      width: px,
+      height: px,
+      decoration: BoxDecoration(color: c.background, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Text(
+        initialsOf(name),
+        style: ArkaType.avatar.copyWith(fontSize: font, height: 1, color: c.foreground),
+      ),
+    );
+    final url = photoUrl;
     return Semantics(
       label: name,
-      child: Container(
-        width: px,
-        height: px,
-        decoration: BoxDecoration(color: c.background, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: Text(
-          initialsOf(name),
-          style: ArkaType.avatar.copyWith(fontSize: font, height: 1, color: c.foreground),
-        ),
-      ),
+      child: url == null
+          ? letters
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: px,
+                height: px,
+                fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, wasSync) => frame == null && !wasSync ? letters : child,
+                errorBuilder: (context, error, stack) => letters,
+              ),
+            ),
     );
   }
 }

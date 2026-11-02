@@ -40,16 +40,97 @@ const Set<String> demoOwnerRights = {
 };
 
 const List<Person> demoPeople = [
-  Person(id: 'shravan', name: 'Shravan', phone: '9837012345', roles: ['Owner', 'Manager'], tracked: false, active: true, hasLogin: true),
-  Person(id: 'anjali', name: 'Anjali', phone: '9837023456', roles: ['Telecaller'], tracked: true, active: true, hasLogin: true),
-  Person(id: 'aryan', name: 'Aryan', phone: '9837034567', roles: ['Sales executive'], tracked: true, active: true, hasLogin: true),
-  Person(id: 'gaurav', name: 'Gaurav', phone: '9837045678', roles: ['Sales executive'], tracked: true, active: true, hasLogin: true),
-  Person(id: 'akansha', name: 'Akansha', phone: '9837056789', roles: ['Document coordinator'], tracked: true, active: true, hasLogin: true),
-  Person(id: 'pankaj', name: 'Pankaj', phone: '9837067890', roles: ['Inventory manager'], tracked: true, active: true, hasLogin: false),
-  Person(id: 'saurav', name: 'Saurav', phone: '9837078901', roles: ['Installation lead'], tracked: true, active: true, hasLogin: true),
+  Person(id: 'shravan', name: 'Shravan', phone: '9837012345', roles: ['Owner', 'Manager'], roleIds: ['r-owner', 'r-manager'], roleKeys: ['owner', 'manager'], tracked: false, active: true, hasLogin: true),
+  Person(id: 'anjali', name: 'Anjali', phone: '9837023456', roles: ['Telecaller'], roleIds: ['r-telecaller'], roleKeys: ['telecaller'], tracked: true, active: true, hasLogin: true),
+  Person(id: 'aryan', name: 'Aryan', phone: '9837034567', roles: ['Sales executive'], roleIds: ['r-sales'], roleKeys: ['sales_exec'], tracked: true, active: true, hasLogin: true),
+  Person(id: 'gaurav', name: 'Gaurav', phone: '9837045678', roles: ['Sales executive'], roleIds: ['r-sales'], roleKeys: ['sales_exec'], tracked: true, active: true, hasLogin: true),
+  Person(id: 'akansha', name: 'Akansha', phone: '9837056789', roles: ['Document coordinator'], roleIds: ['r-doc'], roleKeys: ['doc_coordinator'], tracked: true, active: true, hasLogin: true),
+  Person(id: 'pankaj', name: 'Pankaj', phone: '9837067890', roles: ['Inventory manager'], roleIds: ['r-inventory'], roleKeys: ['inventory'], tracked: true, active: true, hasLogin: false),
+  Person(id: 'saurav', name: 'Saurav', phone: '9837078901', roles: ['Installation lead'], roleIds: ['r-install'], roleKeys: ['installation_lead'], tracked: true, active: true, hasLogin: true, awayPreapproved: true),
 ];
 
 Person demoPerson(String id) => demoPeople.firstWhere((p) => p.id == id);
+
+// ----- roles (the starting roles as the database holds them after the roles editor migration)
+
+const List<Role> demoRoles = [
+  Role(id: 'r-owner', key: 'owner', name: 'Owner', isSystem: true, position: 1, rights: [
+    'people.manage', 'settings.edit', 'attendance.view_all', 'attendance.approve', 'customers.edit', 'leads.all',
+    'leads.assign', 'team.follow', 'jobs.all', 'jobs.cancel', 'money.all', 'money.refund', 'discount.unlimited',
+  ]),
+  Role(id: 'r-manager', key: 'manager', name: 'Manager', isSystem: true, position: 2,
+      rights: ['attendance.view_all', 'customers.edit', 'leads.all', 'leads.assign', 'team.follow', 'jobs.all', 'money.view']),
+  Role(id: 'r-telecaller', key: 'telecaller', name: 'Telecaller', isSystem: false, position: 3,
+      rights: ['attendance.view_all', 'customers.edit', 'leads.assign', 'leads.sales_team', 'team.follow', 'quotes.make']),
+  Role(id: 'r-sales', key: 'sales_exec', name: 'Sales executive', isSystem: true, position: 4,
+      rights: ['customers.edit', 'leads.assigned', 'quotes.make', 'money.collect']),
+  Role(id: 'r-doc', key: 'doc_coordinator', name: 'Document coordinator', isSystem: false, position: 5,
+      rights: ['customers.edit', 'jobs.all', 'documents.view']),
+  Role(id: 'r-inventory', key: 'inventory', name: 'Inventory manager', isSystem: false, position: 6, rights: []),
+  Role(id: 'r-install', key: 'installation_lead', name: 'Installation lead', isSystem: true, position: 7, rights: ['site_checks.do']),
+  Role(id: 'r-installer', key: 'installer', name: 'Installer', isSystem: false, position: 8, rights: ['site_checks.do']),
+  Role(id: 'r-bank', key: 'bank_coordinator', name: 'Bank coordinator', isSystem: false, position: 9, rights: ['jobs.loans', 'loans.files']),
+];
+
+Role demoRole(String id) => demoRoles.firstWhere((r) => r.id == id);
+
+/// The ticks of the roles editor, as public.rights holds them.
+const List<RightInfo> demoRights = [
+  RightInfo(key: 'leads.all', area: 'leads', position: 1, label: 'Every lead', detail: 'See and work every lead'),
+  RightInfo(key: 'leads.sales_team', area: 'leads', position: 2, label: 'The sales team\'s leads', detail: 'The unassigned leads and those of everyone who works leads'),
+  RightInfo(key: 'leads.assigned', area: 'leads', position: 3, label: 'Their own leads', detail: 'Work the leads given to them'),
+  RightInfo(key: 'leads.assign', area: 'leads', position: 4, label: 'Give leads', detail: 'Give a lead to an executive'),
+  RightInfo(key: 'quotes.make', area: 'leads', position: 5, label: 'Quotes', detail: 'Make quote tasks and quotes'),
+  RightInfo(key: 'discount.unlimited', area: 'leads', position: 6, label: 'Any discount', detail: 'No discount limit on a quote'),
+  RightInfo(key: 'customers.edit', area: 'leads', position: 7, label: 'Customers', detail: 'Add and edit customers'),
+  RightInfo(key: 'jobs.all', area: 'jobs', position: 1, label: 'Every job', detail: 'See and work every job'),
+  RightInfo(key: 'jobs.loans', area: 'jobs', position: 2, label: 'Loan jobs', detail: 'Every bank loan job, with its loan track'),
+  RightInfo(key: 'loans.files', area: 'jobs', position: 3, label: 'Loan files', detail: 'The bank folder on loan jobs'),
+  RightInfo(key: 'documents.view', area: 'jobs', position: 4, label: 'ID and bank documents', detail: 'See and check the customer\'s Aadhaar, PAN, bill and passbook'),
+  RightInfo(key: 'site_checks.do', area: 'jobs', position: 5, label: 'Technical site checks', detail: 'Can be booked for a technical check and records its result'),
+  RightInfo(key: 'jobs.cancel', area: 'jobs', position: 6, label: 'Cancel a booked job', detail: 'Decide a cancel request and the refund'),
+  RightInfo(key: 'money.all', area: 'money', position: 1, label: 'All money', detail: 'Every payment; verify money and record the bank\'s money'),
+  RightInfo(key: 'money.view', area: 'money', position: 2, label: 'See money', detail: 'See the money on every job'),
+  RightInfo(key: 'money.collect', area: 'money', position: 3, label: 'Collect payments', detail: 'Collect on their own jobs'),
+  RightInfo(key: 'money.refund', area: 'money', position: 4, label: 'Refunds', detail: 'Mark a refund paid'),
+  RightInfo(key: 'people.manage', area: 'team', position: 1, label: 'People and roles', detail: 'Add people, make logins, give and change roles'),
+  RightInfo(key: 'settings.edit', area: 'team', position: 2, label: 'Settings', detail: 'Change Settings'),
+  RightInfo(key: 'team.follow', area: 'team', position: 3, label: 'Follow the sales team', detail: 'Each executive\'s day and end of day report'),
+  RightInfo(key: 'attendance.view_all', area: 'team', position: 4, label: 'Everyone\'s attendance', detail: 'See everyone\'s check-ins and requests'),
+  RightInfo(key: 'attendance.approve', area: 'team', position: 5, label: 'Approve attendance', detail: 'Approve requests, excuse a day, adjust hours'),
+];
+
+RecipeStepInfo _step(String key, String stage, String stageName, int stagePos, int pos, String title, String role,
+        {int days = 1, bool optional = false, String applies = 'all'}) =>
+    RecipeStepInfo(
+      key: key,
+      stage: stage,
+      stageName: stageName,
+      stagePosition: stagePos,
+      position: pos,
+      title: title,
+      roleKey: role,
+      staffId: null,
+      optional: optional,
+      dueDays: days,
+      appliesTo: applies,
+    );
+
+/// The job recipe's steps for the document coordinator and the inventory manager, as on 2 Nov.
+final List<RecipeStepInfo> demoRecipe = [
+  _step('verify_documents', 'booking', 'Booking', 1, 4, 'Documents verified by the document coordinator', 'doc_coordinator', days: 2),
+  _step('portal_register', 'registration', 'Registration', 2, 1, 'Register on PM Surya Ghar', 'doc_coordinator'),
+  _step('agreement_made', 'registration', 'Registration', 2, 2, 'Agreement made', 'doc_coordinator'),
+  _step('agreement_stamped', 'registration', 'Registration', 2, 3, 'Agreement stamped at Torrent or DVVNL', 'inventory', days: 2),
+  _step('agreement_sent', 'registration', 'Registration', 2, 4, 'Stamped agreement uploaded on the portal', 'doc_coordinator'),
+  _step('feasibility_report', 'registration', 'Registration', 2, 5, 'Feasibility report with the survey photos (bank quotation on loan jobs)', 'doc_coordinator'),
+  _step('agreement_approved', 'registration', 'Registration', 2, 6, 'Approve the agreement from the consumer login, with the customer\'s one-time code', 'doc_coordinator'),
+  _step('discom_feasibility', 'discom_approval', 'DISCOM approval', 3, 1, 'Feasibility approval from Torrent or DVVNL', 'doc_coordinator', days: 15),
+  _step('discom_fixes', 'discom_approval', 'DISCOM approval', 3, 2, 'Fix tasks if needed, such as a name change or load enhancement', 'doc_coordinator', optional: true),
+  _step('dispatch', 'installation', 'Installation', 5, 1, 'Dispatch list ticked, with a loading photo', 'inventory'),
+  _step('install_check', 'installation', 'Installation', 5, 4, 'Checked by the inventory manager', 'inventory'),
+  _step('dvvnl_file', 'net_meter', 'Net meter', 6, 3, 'DVVNL: the file by hand (Torrent gets it automatically)', 'inventory', days: 2, applies: 'dvvnl'),
+];
 
 // ----- attendance
 
@@ -189,6 +270,10 @@ List<Override> demoOverrides({
     monthProvider.overrideWith((ref) async => month),
     myDayProvider.overrideWith((ref) async => myDay ?? (isOwner ? demoOwnerMyDay : demoMyDay)),
     peopleProvider.overrideWith((ref) async => demoPeople),
+    rolesProvider.overrideWith((ref) async => demoRoles),
+    rightsCatalogueProvider.overrideWith((ref) async => demoRights),
+    recipeStepsProvider.overrideWith((ref) async => demoRecipe),
+    staffPhotosProvider.overrideWith((ref) async => StaffPhotos.none),
     myPersonProvider.overrideWith((ref) async => demoPeople.where((p) => p.id == me.id).firstOrNull),
     teamTodayProvider.overrideWith((ref) async => team ?? demoTeam),
     passwordRequestsProvider.overrideWith((ref) async => requests ?? (isOwner ? demoPasswordRequests : const <PasswordRequest>[])),

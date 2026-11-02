@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/tokens.dart';
 import 'type.dart';
@@ -30,6 +31,31 @@ class ArkaWinPage extends StatelessWidget {
         child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, color: ArkaColors.tint, child: list),
       ),
     );
+  }
+}
+
+/// The way back on a Windows page that opens from another: the first page in the tint, then the
+/// page itself ("Roles and Settings / Telecaller").
+class ArkaCrumb extends StatelessWidget {
+  const ArkaCrumb({super.key, required this.first, required this.firstPath, required this.name});
+
+  final String first;
+  final String firstPath;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => GoRouter.of(context).go(firstPath),
+          child: Text(first, style: ArkaType.small.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600)),
+        ),
+      ),
+      Flexible(child: Text(' / $name', style: ArkaType.small, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    ]);
   }
 }
 

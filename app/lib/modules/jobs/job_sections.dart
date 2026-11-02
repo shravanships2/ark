@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ui/arka_ui.dart';
+import '../people/people_photo.dart';
 import 'job_access.dart';
 import 'job_sheets.dart';
 import 'jobs_format.dart';
@@ -607,7 +608,7 @@ class PeopleSection extends StatelessWidget {
       const ArkaLabel('People on this job'),
       ArkaGroup(inset: ArkaInset.avatar, children: [
         if (people.isEmpty) const ArkaCell(leading: ArkaTile(icon: ArkaIcons.person, color: ArkaTileColor.soft), title: 'Nobody yet', dense: true),
-        for (final p in people) ArkaCell(leading: ArkaAvatar(p.name), title: p.name, subtitle: p.words, dense: true),
+        for (final p in people) ArkaCell(leading: PersonAvatar(name: p.name), title: p.name, subtitle: p.words, dense: true),
         if (c.canAddPerson)
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.addPerson, color: ArkaTileColor.soft),
@@ -637,7 +638,7 @@ class WinPeopleCard extends StatelessWidget {
           if (people.isEmpty) const ArkaRow(title: 'Nobody yet', minHeight: 44),
           for (final p in people)
             ArkaRow(
-              leading: ArkaAvatar(p.name, size: ArkaAvatarSize.sm),
+              leading: PersonAvatar(name: p.name, size: ArkaAvatarSize.sm),
               title: '${p.name} · ${p.words}',
               minHeight: 44,
               padding: const EdgeInsets.symmetric(vertical: 8),
