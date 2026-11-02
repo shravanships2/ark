@@ -312,7 +312,7 @@ List<InlineSpan> leadMarks({int? dots, String? payWay}) {
   if (dots != null) {
     spans.add(WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Semantics(label: 'Interest $dots of 5', child: Dots(dots, size: 6)),
+      child: Semantics(label: 'Lead score $dots of 5', child: Dots(dots, size: 6)),
     ));
   }
   final words = payWay == null ? null : payWayWords[payWay];

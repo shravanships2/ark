@@ -284,9 +284,9 @@ class _HelpBodyState extends ConsumerState<_HelpBody> {
         : [
             (_Pick.back, 'Reached, back to $owner', 'You set the next call; $owner gets it with your note'),
             (_Pick.office, 'Reached, wants the office or someone else', 'You keep the lead or give it to another executive'),
-            (_Pick.laterOrLost, 'Reached, decides later or not interested', 'Later until a date, or Lost with the reason'),
+            (_Pick.laterOrLost, 'Reached, decides later or not interested', 'Nurture until a date, or Lost with the reason'),
             (_Pick.notYet, 'Not reached yet', 'Try again: at most 2 tries a day, at different times, for up to 3 days'),
-            (_Pick.notReachable, 'Not reached after 3 days', 'Not reachable: Later with a call-back in 30 days, yours to nurture'),
+            (_Pick.notReachable, 'Not reached after 3 days', 'Not reachable: Nurture with a call-back in 30 days'),
           ];
     final pick = _pick;
     final next = _next;
@@ -300,7 +300,7 @@ class _HelpBodyState extends ConsumerState<_HelpBody> {
       if (pick == _Pick.back) ...[
         const DayLabel('What the customer said'),
         NoteBox(controller: _note, hint: 'In his words: still interested, takes the call at 5 pm', lines: 3),
-        DayLabel("$owner's next step"),
+        DayLabel("$owner's next action"),
         WhenField(
           text: next == null ? 'Pick the day and time of the call' : '${OfficeTime.whenCapital(next, now)}, a call',
           onTap: _pickNext,
@@ -402,7 +402,7 @@ class _HelpBodyState extends ConsumerState<_HelpBody> {
       _Pick.back => next == null ? 'Save, back to $owner' : 'Save, back to $owner, call ${OfficeTime.when(next, now)}',
       _Pick.office => _keep ? 'Save, I keep the lead' : 'Save, give the lead',
       _Pick.laterOrLost => _later
-          ? (until == null ? 'Save, Later' : 'Save, Later until ${OfficeTime.date(OfficeTime.at(until, 12, 0))}')
+          ? (until == null ? 'Save, Nurture' : 'Save, Nurture until ${OfficeTime.date(OfficeTime.at(until, 12, 0))}')
           : 'Save, Lost',
       _Pick.notReachable => 'Save, Not reachable',
       _Pick.done => 'Save, done',

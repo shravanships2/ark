@@ -6,11 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
+import '../../core/data/live.dart';
 import '../../core/location.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_rules.dart';
+import '../calls/call_tracker.dart';
+import '../calls/calls_models.dart';
+import '../calls/calls_repository.dart';
 import '../leads/leads_repository.dart';
 import '../my_day/my_day_models.dart';
 import '../my_day/my_day_repository.dart';
@@ -19,10 +23,13 @@ import '../my_day/my_day_time.dart';
 import '../people/people_actions.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
+import 'home_attention.dart';
 
 /// Home, as the Main board draws it: the date and a hello, today's check-in, the on-time streak,
-/// what comes next from My Day, the day's numbers, the My Day line, and for those with the rights
-/// Needs you and Team today. On Windows the same in the wide frame.
+/// what comes next from My Day, the day's numbers, the My Day line with the calls to log, and for those
+/// with the rights Needs attention (every lead), Needs you and Team today. On Windows the same in the wide
+/// frame. Live: My Day, the calls to log and Needs attention follow the live feed, and so do the pieces
+/// Home borrows (homeLiveProvider); the minute tick only moves the times.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -48,9 +55,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
+  /// Pull to refresh: every live screen reloads (a resync), and today's check-in is waited for.
   Future<void> _refresh() async {
-    ref.invalidate(meProvider); // today, the streak, the requests and the team follow it
-    ref.invalidate(rulesProvider);
+    ref.read(liveHubProvider).resync();
+    await Future<void>.delayed(const Duration(milliseconds: 450));
     try {
       await ref.read(todayProvider.future);
     } catch (_) {
@@ -60,9 +68,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(homeLiveProvider);
     final now = ref.watch(clockProvider)();
     final me = ref.watch(meProvider).valueOrNull;
-    final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
+    final rights = ref.watch(dayRightsProvider).valueOrNull ?? const <String>{};
     final name = me?.name ?? '';
     final first = name.trim().split(RegExp(r'\s+')).first;
     final tracked = me?.tracked ?? true;
@@ -70,9 +79,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final counts = day == null ? null : countDay(day.tasks, now);
     final canManage = rights.contains('people.manage');
     final seesTeam = rights.contains('attendance.view_all');
+    final seesAttention = rights.contains('leads.all');
 
     if (ArkaFrame.isWide(context)) {
-      return _WindowsHome(now: now, name: first, tracked: tracked, day: day, counts: counts, canManage: canManage, seesTeam: seesTeam, onRefresh: _refresh);
+      return _WindowsHome(
+        now: now,
+        name: first,
+        tracked: tracked,
+        day: day,
+        counts: counts,
+        canManage: canManage,
+        seesTeam: seesTeam,
+        seesAttention: seesAttention,
+        onRefresh: _refresh,
+      );
     }
     return ArkaPage(
       onRefresh: _refresh,
@@ -100,6 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
         const ArkaGap(),
         _MyDayCell(now: now),
+        if (seesAttention) const _NeedsAttention(),
         if (canManage) const _NeedsYou(),
         if (seesTeam) const _TeamToday(),
         const ArkaGap(24),
@@ -107,7 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ArkaQuickAction(icon: ArkaIcons.addPerson, label: 'Add lead', onTap: () => context.push('/leads/new')),
           ArkaQuickAction(icon: ArkaIcons.camera, label: 'Check in', onTap: () => context.push('/check-in')),
           ArkaQuickAction(icon: ArkaIcons.myDay, label: 'My Day', onTap: () => context.go('/my-day')),
-          if (canManage || rights.contains('team.follow'))
+          if (canManage || rights.contains('tasks.watch'))
             ArkaQuickAction(icon: ArkaIcons.people, label: 'People', onTap: () => context.push('/more/people'))
           else
             ArkaQuickAction(icon: ArkaIcons.jobs, label: 'Jobs', onTap: () => context.go('/jobs')),
@@ -264,14 +285,14 @@ class _StreakNote extends ConsumerWidget {
 
 /// The next thing on My Day as the board's Next visit card: the time, who, where, the call before
 /// it if one is due, and the buttons.
-class _NextUp extends StatelessWidget {
+class _NextUp extends ConsumerWidget {
   const _NextUp({required this.day, required this.now});
 
   final MyDayData day;
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final next = nextUp(day.tasks, now, count: 1, skipLate: true);
     if (next.isEmpty) return const SizedBox.shrink();
     var t = next.first;
@@ -303,6 +324,13 @@ class _NextUp extends StatelessWidget {
       }
     }
     final whoFirst = who.trim().split(RegExp(r'\s+')).first;
+    // on the phone the call goes through Arka, so its outcome sheet opens after it (CallTracker)
+    final tracker = ref.watch(callTrackerProvider);
+    final phone = tracker.canDial && t.leadId != null ? ref.watch(leadPhoneByLeadProvider)[t.leadId] : null;
+    Future<void> call() async {
+      final ok = phone != null && await tracker.dial(phone: phone, leadId: t.leadId!, taskId: callBefore?.id ?? t.id);
+      if (!ok && route != null && context.mounted) await context.push(route);
+    }
     return Column(children: [
       const ArkaGap(),
       ArkaCard(
@@ -355,7 +383,7 @@ class _NextUp extends StatelessWidget {
               ArkaButton(
                 isCall || isVisit ? 'Call $whoFirst' : 'Open',
                 icon: isCall || isVisit ? ArkaIcons.call : ArkaIcons.chevron,
-                onPressed: route == null ? null : () => context.push(route),
+                onPressed: route == null && phone == null ? null : ((isCall || isVisit) ? call : () => context.push(route!)),
               ),
               ArkaButton('My Day', icon: ArkaIcons.myDay, kind: ArkaButtonKind.tint, onPressed: () => context.go('/my-day')),
             ]),
@@ -463,8 +491,10 @@ class _MyDayCell extends ConsumerWidget {
             final tomorrow = counts.of(DaySection.tomorrow);
             final breakdown = _breakdown(filterCounts(d.tasks, now));
             final title = counts.toDo == 0 ? 'Nothing left for today' : '${counts.toDo} to do${breakdown.isEmpty ? '' : ': $breakdown'}';
+            final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
             final parts = [
               if (oldestLate != null) counts.late == 1 ? '1 late: ${oldestLate.title}' : '${counts.late} late, the oldest ${oldestLate.title}',
+              if (calls.isNotEmpty) callsToLogWords(calls.length),
               if (help > 0) help == 1 ? '1 help request' : '$help help requests',
               if (counts.done > 0) '${counts.done} done',
               if (counts.toDo == 0 && tomorrow > 0) '$tomorrow tomorrow',
@@ -475,7 +505,7 @@ class _MyDayCell extends ConsumerWidget {
                 leading: const ArkaTile(icon: ArkaIcons.myDay, color: ArkaTileColor.orange),
                 title: title,
                 subtitle: parts.isEmpty ? null : parts.join(' · '),
-                subtitleStyle: counts.late > 0 ? ArkaType.sub.copyWith(color: ArkaColors.late) : null,
+                subtitleStyle: counts.late > 0 || calls.isNotEmpty ? ArkaType.sub.copyWith(color: ArkaColors.late) : null,
                 dense: true,
                 chevron: true,
                 onTap: open,
@@ -483,6 +513,54 @@ class _MyDayCell extends ConsumerWidget {
             ]);
           },
         );
+  }
+}
+
+/// Needs attention, for those who see every lead: what broke its time limit, by kind, each opening the
+/// Needs attention page.
+class _NeedsAttention extends ConsumerWidget {
+  const _NeedsAttention();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(homeAttentionProvider).valueOrNull;
+    if (rows == null) return const SizedBox.shrink();
+    final groups = attentionGroups(rows);
+    void open() => context.push('/leads/attention');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ArkaLabel(
+        'Needs attention',
+        color: groups.isEmpty ? null : ArkaColors.late,
+        action: groups.isEmpty ? null : 'See all',
+        onAction: open,
+      ),
+      ArkaGroup(children: [
+        if (groups.isEmpty)
+          const ArkaCell(
+            leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft),
+            title: 'Nothing is late',
+            subtitle: 'First calls, follow-ups and call outcomes are all on time',
+            dense: true,
+          ),
+        for (final (kind, n, list) in groups.take(4))
+          ArkaCell(
+            leading: ArkaTile(icon: kind == 'outcome_missing' || kind == 'unlogged_calls' ? ArkaIcons.call : ArkaIcons.attention, color: ArkaTileColor.softRed),
+            title: attentionTitle(kind, n),
+            subtitle: attentionLine(list),
+            dense: true,
+            chevron: true,
+            onTap: open,
+          ),
+        if (groups.length > 4)
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.attention, color: ArkaTileColor.softGray),
+            title: '${groups.length - 4} more kinds',
+            dense: true,
+            chevron: true,
+            onTap: open,
+          ),
+      ]),
+    ]);
   }
 }
 
@@ -570,7 +648,7 @@ class _TeamToday extends ConsumerWidget {
 }
 
 /// Home in the Windows frame: the hello and the date, the day's numbers as KPI cards, then Your day
-/// on the left and Needs you and Team today on the right.
+/// (with the calls to log) on the left and Needs attention, Needs you and Team today on the right.
 class _WindowsHome extends ConsumerWidget {
   const _WindowsHome({
     required this.now,
@@ -580,6 +658,7 @@ class _WindowsHome extends ConsumerWidget {
     required this.counts,
     required this.canManage,
     required this.seesTeam,
+    required this.seesAttention,
     required this.onRefresh,
   });
 
@@ -590,6 +669,7 @@ class _WindowsHome extends ConsumerWidget {
   final DayCounts? counts;
   final bool canManage;
   final bool seesTeam;
+  final bool seesAttention;
   final Future<void> Function() onRefresh;
 
   @override
@@ -604,19 +684,38 @@ class _WindowsHome extends ConsumerWidget {
     final teamIn = team?.where((t) => t.day?.checkedIn ?? false).length;
     final teamLate = team?.where((t) => t.day != null && t.day!.lateCountedMinutes > 0 && !t.day!.excused).length;
     final checkedIn = inAt != null;
+    final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
+    final attention = seesAttention ? ref.watch(homeAttentionProvider).valueOrNull : null;
+    final attentionGroupsNow = attention == null ? const <(String, int, List<AttentionRow>)>[] : attentionGroups(attention);
+    final attentionCount = attention == null ? null : attentionTotal(attention);
+    final kpis = <Widget>[
+      ArkaKpi(label: 'To do today', number: '${counts?.toDo ?? 0}', small: day == null ? null : _breakdown(filterCounts(day!.tasks, now)), onTap: () => context.go('/my-day')),
+      ArkaKpi(
+        label: 'Late',
+        number: '${counts?.late ?? 0}',
+        small: oldestLateTitle(day, now),
+        look: (counts?.late ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
+        onTap: () => context.go('/my-day'),
+      ),
+      ArkaKpi(label: 'Done today', number: '${counts?.done ?? 0}', look: ArkaKpiLook.green, onTap: () => context.go('/my-day')),
+      if (seesAttention)
+        ArkaKpi(
+          label: 'Needs attention',
+          number: attentionCount == null ? '' : '$attentionCount',
+          small: attentionCount == null ? null : (attentionCount == 0 ? 'nothing late' : 'late on the time limits'),
+          look: (attentionCount ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
+          onTap: () => context.push('/leads/attention'),
+        ),
+      if (seesTeam) ArkaKpi(label: 'Team checked in', number: team == null ? '' : '$teamIn of ${team.length}', small: teamLate == null || teamLate == 0 ? 'nobody late' : '$teamLate late'),
+      if (canManage) ArkaKpi(label: 'Needs you', number: '${requests.length}', small: 'forgot the password', look: requests.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold),
+    ];
     final sub = [
       OfficeTime.longDate(now),
       if (tracked && inAt != null) 'checked in ${_clock(inAt)}, $place',
       if (tracked && inAt == null) 'not checked in yet',
     ].join(' · ');
-    DayTask? oldestLate;
     final next = <DayTask>[];
-    if (day != null) {
-      for (final g in groupDay(day!.tasks, now)) {
-        if (g.section == DaySection.late && g.tasks.isNotEmpty) oldestLate = g.tasks.first;
-      }
-      next.addAll(nextUp(day!.tasks, now, count: 4));
-    }
+    if (day != null) next.addAll(nextUp(day!.tasks, now, count: 4));
     return ArkaWinPage(
       onRefresh: onRefresh,
       children: [
@@ -624,19 +723,7 @@ class _WindowsHome extends ConsumerWidget {
           ArkaButton('Add a lead', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/leads/new')),
           if (tracked && !checkedIn) ArkaButton('Check in', icon: ArkaIcons.camera, small: true, onPressed: () => context.push('/check-in')),
         ]),
-        ArkaKpiRow(columns: 5, children: [
-          ArkaKpi(label: 'To do today', number: '${counts?.toDo ?? 0}', small: day == null ? null : _breakdown(filterCounts(day!.tasks, now)), onTap: () => context.go('/my-day')),
-          ArkaKpi(
-            label: 'Late',
-            number: '${counts?.late ?? 0}',
-            small: oldestLate?.title,
-            look: (counts?.late ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
-            onTap: () => context.go('/my-day'),
-          ),
-          ArkaKpi(label: 'Done today', number: '${counts?.done ?? 0}', look: ArkaKpiLook.green, onTap: () => context.go('/my-day')),
-          if (seesTeam) ArkaKpi(label: 'Team checked in', number: team == null ? '' : '$teamIn of ${team.length}', small: teamLate == null || teamLate == 0 ? 'nobody late' : '$teamLate late'),
-          if (canManage) ArkaKpi(label: 'Needs you', number: '${requests.length}', small: 'forgot the password', look: requests.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold),
-        ]),
+        ArkaKpiRow(columns: kpis.length < 5 ? 5 : kpis.length, children: kpis),
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(
             title: 'Your day',
@@ -665,12 +752,45 @@ class _WindowsHome extends ConsumerWidget {
                         : null,
                     onTap: () => context.go('/my-day'),
                   ),
+                if (calls.isNotEmpty)
+                  ArkaRow(
+                    leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.orange),
+                    title: callsToLogWords(calls.length),
+                    subtitle: callsToLogLine(calls),
+                    trailing: const ArkaChevron(),
+                    onTap: () => context.push('/calls/to-log'),
+                  ),
                 if (next.isEmpty && day != null)
                   const ArkaRow(leading: ArkaTile(icon: ArkaIcons.myDay, color: ArkaTileColor.orange), title: 'Nothing left for today', subtitle: 'New tasks show on My Day as soon as they are yours'),
               ]),
             ],
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (seesAttention && attention != null) ...[
+              ArkaWinCard(
+                title: 'Needs attention',
+                trailing: attentionCount == null || attentionCount == 0 ? null : Text('$attentionCount', style: ArkaType.small.copyWith(color: ArkaColors.late)),
+                children: [
+                  ArkaRows(children: [
+                    if (attentionGroupsNow.isEmpty)
+                      const ArkaRow(
+                        leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft),
+                        title: 'Nothing is late',
+                        subtitle: 'First calls, follow-ups and call outcomes are all on time',
+                      ),
+                    for (final (kind, n, list) in attentionGroupsNow.take(5))
+                      ArkaRow(
+                        leading: ArkaTile(icon: kind == 'outcome_missing' || kind == 'unlogged_calls' ? ArkaIcons.call : ArkaIcons.attention, color: ArkaTileColor.softRed),
+                        title: attentionTitle(kind, n),
+                        subtitle: attentionLine(list),
+                        trailing: const ArkaChevron(),
+                        onTap: () => context.push('/leads/attention'),
+                      ),
+                  ]),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
             if (canManage && requests.isNotEmpty) ...[
               ArkaWinCard(
                 title: 'Needs you',
@@ -714,6 +834,15 @@ class _WindowsHome extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The title of the oldest late task, for the Late number.
+String? oldestLateTitle(MyDayData? day, DateTime now) {
+  if (day == null) return null;
+  for (final g in groupDay(day.tasks, now)) {
+    if (g.section == DaySection.late && g.tasks.isNotEmpty) return g.tasks.first.title;
+  }
+  return null;
 }
 
 /// The area a task is about: the lead's, or the job's customer's.
