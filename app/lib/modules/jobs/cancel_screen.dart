@@ -11,6 +11,7 @@ import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
+import 'jobs_words.dart';
 
 /// The owner's cancel page, as the CancelJob board draws it: who flagged it and why, the reason to
 /// keep or change, the money and the refund decision, what happens when the job is cancelled, and
@@ -182,7 +183,7 @@ class _CancelBodyState extends State<_CancelBody> {
       strong: flaggedBy == null ? 'Nobody has flagged this job.' : '$flaggedBy flagged Customer wants to cancel',
       text: asked == null
           ? 'Cancelling it here is your decision as the owner; the reason stays on the job.'
-          : '${momentWords(asked.askedAt, now: now)}. Only the owner can cancel a booked job and decide the refund; staff can only flag it.',
+          : '${dayLower(Ist.of(asked.askedAt), now)} at ${clockWords(asked.askedAt)}. Only the owner can cancel a booked job and decide the refund; staff can only flag it.',
       margin: widget.wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
     );
 

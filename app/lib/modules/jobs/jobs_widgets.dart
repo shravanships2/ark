@@ -114,6 +114,7 @@ class StepCell extends StatelessWidget {
     this.background = ArkaColors.card,
     this.minHeight = 60,
     this.top = true,
+    this.onValueTap,
   });
 
   final ArkaCheckState check;
@@ -133,6 +134,9 @@ class StepCell extends StatelessWidget {
 
   /// Align the check to the top (the cell has more than a title and a line).
   final bool top;
+
+  /// A tap on the value alone (a quantity to change).
+  final VoidCallback? onValueTap;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +160,14 @@ class StepCell extends StatelessWidget {
                   if (below != null) Padding(padding: const EdgeInsets.only(top: 8), child: below),
                 ]),
               ),
-              if (value != null) ...[const SizedBox(width: 14), Text(value!, style: ArkaType.valueStrong.copyWith(fontFeatures: ArkaType.tabular))],
+              if (value != null) ...[
+                const SizedBox(width: 14),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onValueTap,
+                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(value!, style: ArkaType.valueStrong.copyWith(fontFeatures: ArkaType.tabular))),
+                ),
+              ],
               if (trailing != null) ...[const SizedBox(width: 14), trailing!],
               if (chevron) ...[const SizedBox(width: 14), const ArkaChevron()],
             ]),
@@ -766,11 +777,13 @@ Future<DateTime?> pickOfficeMoment(BuildContext context, {DateTime? initial, Dat
   return Ist.moment(day, time.hour, time.minute);
 }
 
-/// The money tag of a payment step: Paid 2 Oct, Not paid yet, Promised, Due.
-ArkaTag paymentTag(PaymentStep p, {required DateTime now, required bool small}) {
+/// The money tag of a payment step: Paid 2 Oct, Not paid yet, Promised, Due. [paidOn] is the day the
+/// money came in, from its collection.
+ArkaTag paymentTag(PaymentStep p, {required DateTime now, required bool small, DateTime? paidOn}) {
   switch (p.status) {
     case 'verified':
-      return ArkaTag(p.fromBank ? 'Received' : 'Verified', status: ArkaStatus.ok, small: small);
+      final when = paidOn == null ? '' : ' ${momentShort(paidOn, now: now)}';
+      return ArkaTag(p.fromBank ? 'Received$when' : 'Paid$when', status: ArkaStatus.ok, small: small);
     case 'collected':
     case 'cheque_clearing':
       return ArkaTag(p.status == 'collected' ? 'To verify' : 'Cheque clearing', status: ArkaStatus.out, small: small);

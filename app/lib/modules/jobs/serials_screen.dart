@@ -118,7 +118,8 @@ class _SerialsBody extends StatelessWidget {
       child: ArkaActions(columns: 2, children: [
         ArkaButton('Type a serial', kind: ArkaButtonKind.gray, onPressed: doneAlready ? null : () => _type(context, what)),
         if (onPanels)
-          ArkaButton('Next: inverter', onPressed: wanted != null && !state.panelsDone && panels.isNotEmpty && !doneAlready ? () => onChange(state.copyWith(panelsWanted: panels.length)) : null)
+          // with the kit's count the inverter comes once every panel is in; without it, when the team says so
+          ArkaButton('Next: inverter', onPressed: wanted == null && panels.isNotEmpty && !doneAlready ? () => onChange(state.copyWith(panelsWanted: panels.length)) : null)
         else
           ArkaButton('Finish', icon: ArkaIcons.check, onPressed: !doneAlready && mine && state.inverterDone && state.labelsPhoto != null ? () => _finish(context, step) : null),
       ]),
@@ -126,7 +127,7 @@ class _SerialsBody extends StatelessWidget {
 
     if (wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...children, footer]);
     return FooterPage(
-      navBar: ArkaNavBar(back: 'Dispatch', title: 'Scan panel serials', onBack: onBack, actions: [ArkaIconButton(icon: ArkaIcons.sounds, label: 'Torch', onPressed: null)]),
+      navBar: ArkaNavBar(back: 'Dispatch', title: 'Scan panel serials', onBack: onBack),
       footer: footer,
       children: [const ArkaGap(8), ...children],
     );

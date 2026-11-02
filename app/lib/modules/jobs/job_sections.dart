@@ -248,6 +248,18 @@ Widget? bankRiskNote(JobContext c, {EdgeInsets? margin}) {
   );
 }
 
+/// The day a payment step's money came in: its latest collection that did not bounce.
+DateTime? paidOn(JobContext c, PaymentStep p) {
+  DateTime? at;
+  for (final col in c.detail.collections) {
+    if (col.stepId == p.id && col.state != 'bounced' && (at == null || col.collectedAt.isAfter(at))) at = col.collectedAt;
+  }
+  return at;
+}
+
+/// Money still on its way: cheques in hand, at the office or deposited, cash to verify, bounced.
+List<Collection> collectionsInMotion(JobContext c) => [for (final col in c.detail.collections) if (!col.settled) col];
+
 /// What to do when a payment line is tapped: collect it, or set its date.
 VoidCallback? paymentTap(BuildContext context, JobContext c, PaymentStep p) {
   if (c.canCollect(p)) return () => context.push('/jobs/${c.job.id}/collect/${p.id}');
@@ -276,16 +288,16 @@ class MoneySection extends StatelessWidget {
           MoneyCell(
             label: paymentLabel(c, p),
             amount: inr(p.amountDue),
-            tag: c.canCollect(p)
+            tag: c.canCollect(p) && !p.fromBank
                 ? ArkaButton('Collect', kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/jobs/${j.id}/collect/${p.id}'))
-                : paymentTag(p, now: c.now, small: true),
+                : paymentTag(p, now: c.now, small: true, paidOn: paidOn(c, p)),
             onTap: paymentTap(context, c, p),
           ),
       ]),
       if (note != null) note,
-      if (d.collections.isNotEmpty) ...[
-        const ArkaLabel('Receipts and cheques'),
-        ArkaGroup(children: [for (final col in d.collections) _CollectionCell(c: c, collection: col)]),
+      if (collectionsInMotion(c).isNotEmpty) ...[
+        const ArkaLabel('Cheques and cash on their way'),
+        ArkaGroup(children: [for (final col in collectionsInMotion(c)) _CollectionCell(c: c, collection: col)]),
       ],
     ]);
   }
@@ -350,16 +362,16 @@ class WinMoneyCard extends StatelessWidget {
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(inr(p.amountDue), style: ArkaType.rowName.copyWith(fontFeatures: ArkaType.tabular)),
                 const SizedBox(width: 12),
-                if (c.canCollect(p))
+                if (c.canCollect(p) && !p.fromBank)
                   ArkaButton('Collect', kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/jobs/${j.id}/collect/${p.id}'))
                 else
-                  paymentTag(p, now: c.now, small: true),
+                  paymentTag(p, now: c.now, small: true, paidOn: paidOn(c, p)),
               ]),
               minHeight: 48,
               padding: const EdgeInsets.symmetric(vertical: 10),
               onTap: paymentTap(context, c, p),
             ),
-          for (final col in d.collections)
+          for (final col in collectionsInMotion(c))
             Builder(builder: (context) {
               String? collector;
               for (final p in d.payments) {
@@ -399,6 +411,16 @@ const loanStepShort = {
   'sanction': 'Sanction',
   'wcr_bank_visit': 'WCR and visit',
   'bank_payments': 'Bank payments',
+};
+
+/// The same names on two lines under the phone's stepper, as the Job board breaks them.
+const loanStepLines = {
+  'pre_check': 'Pre-check',
+  'jan_samarth': 'Jan\nSamarth',
+  'branch_visit': 'Branch\nvisit',
+  'sanction': 'Sanction',
+  'wcr_bank_visit': 'WCR and\nvisit',
+  'bank_payments': 'Bank\npayments',
 };
 
 /// The loan track's six steps in order (without "done").
@@ -485,9 +507,22 @@ class LoanSection extends StatelessWidget {
                 ArkaStep(
                   icon: Icon(loanStepIcons[s.key] ?? ArkaIcons.bank, size: 16),
                   state: s.position < pos ? ArkaStepState.done : (s.position == pos ? ArkaStepState.now : ArkaStepState.next),
-                  label: loanStepShort[s.key] ?? s.label,
                 ),
             ],
+          ),
+          // the names under the six steps, 11 px as the board sets them, on two lines where they need it
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final s in lane)
+                Expanded(
+                  child: Text(
+                    loanStepLines[s.key] ?? s.label,
+                    textAlign: TextAlign.center,
+                    style: s.position == pos ? ArkaType.rungLabelOn : ArkaType.rungLabel,
+                  ),
+                ),
+            ]),
           ),
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(loanLine(c, loan), style: ArkaType.sub)),
           if (c.canEditLoan)
@@ -836,7 +871,7 @@ class WinServiceCard extends StatelessWidget {
 
 /// The words of a cancel request: who flagged it, when, why.
 String cancelAskedWords(JobContext c, Cancellation x) =>
-    '${momentWords(x.askedAt, now: c.now)}: ${x.reason}.${x.note == null ? '' : ' "${x.note}"'} Only the owner can cancel a booked job and decide the refund; staff can only flag it.';
+    '${dayLower(Ist.of(x.askedAt), c.now)} at ${clockWords(x.askedAt)}: ${x.reason}.${x.note == null ? '' : ' "${x.note}"'} Only the owner can cancel a booked job and decide the refund; staff can only flag it.';
 
 /// When a booked customer cancels: anyone on the job flags it; the owner decides on the cancel page.
 class CancelSection extends StatelessWidget {

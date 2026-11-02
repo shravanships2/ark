@@ -46,7 +46,8 @@ class DispatchScreen extends ConsumerWidget {
         final c = JobContext.watch(ref, d, now);
         final kit = ref.watch(jobKitProvider(d.job.leadId)).valueOrNull;
         final list = ref.watch(dispatchListProvider(d.job.id)) ?? DispatchList.start(d.job, kit);
-        final body = _DispatchBody(c: c, list: list, wide: wide, onBack: back, onChange: (l) => ref.read(dispatchListProvider(d.job.id).notifier).state = l);
+        final serials = ref.watch(serialsProvider(d.job.id)) ?? SerialsState(entries: const [], panelsWanted: kit?.panelCount);
+        final body = _DispatchBody(c: c, list: list, serials: serials, wide: wide, onBack: back, onChange: (l) => ref.read(dispatchListProvider(d.job.id).notifier).state = l);
         return wide ? shell([body]) : body;
       },
     );
@@ -54,33 +55,40 @@ class DispatchScreen extends ConsumerWidget {
 }
 
 class _DispatchBody extends StatelessWidget {
-  const _DispatchBody({required this.c, required this.list, required this.wide, required this.onBack, required this.onChange});
+  const _DispatchBody({required this.c, required this.list, required this.serials, required this.wide, required this.onBack, required this.onChange});
 
   final JobContext c;
   final DispatchList list;
+  final SerialsState serials;
   final bool wide;
   final VoidCallback onBack;
   final ValueChanged<DispatchList> onChange;
+
+  /// An item is packed when it is ticked; the panels and the inverter when their serials are in.
+  bool _packed(DispatchItem i) {
+    if (i.key == 'panels') return serials.panelsDone;
+    if (i.key == 'inverter') return serials.inverterDone;
+    return i.packed;
+  }
 
   @override
   Widget build(BuildContext context) {
     final j = c.job;
     final now = c.now;
     final step = c.detail.steps.where((s) => s.recipeKey == 'dispatch').firstOrNull;
-    final serials = c.detail.steps.where((s) => s.recipeKey == 'serials').firstOrNull;
     final mine = step != null && c.canDoStep(step);
     final doneAlready = step != null && step.isDone;
     final packer = c.name(step?.ownerId);
     final team = c.detail.people.where((p) => p.role == 'installation_lead').firstOrNull;
-    final install = c.detail.steps.where((s) => s.recipeKey == 'install').firstOrNull;
-    final usual = c.usualDays(install);
-    final out = install == null ? null : stepDueAt(install, c.detail.currentSteps, j.stageSince, usual);
-    final outWords = out == null ? 'Material out when the list is done' : 'Material out ${dayLower(Ist.of(out), now)}';
-    final left = list.left;
+    final outAt = step == null || !step.isDone ? null : step.doneAt;
+    final outWords = outAt == null ? 'Material out today' : 'Material out ${dayLower(Ist.of(outAt), now)}';
+    final left = [for (final i in list.items) if (!_packed(i)) i];
     final leftNames = [for (final i in left) i.serials ? '${i.title.split(',').first.toLowerCase()} serials' : i.title.toLowerCase()];
     final fromQuote = [for (final i in list.items) if (i.fromQuote) i];
     final standard = [for (final i in list.items) if (!i.fromQuote) i];
+    final packedCount = list.total - left.length;
     final leftCount = left.length + (list.vehiclePhoto == null ? 1 : 0);
+    final complete = left.isEmpty && list.vehiclePhoto != null;
 
     final children = <Widget>[
       JobHeader(name: j.customerName, photo: false, bottom: 14, lines: [
@@ -90,16 +98,16 @@ class _DispatchBody extends StatelessWidget {
       ArkaCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(child: Text('${list.packedCount} of ${list.total} items packed', style: ArkaType.titleBold)),
+            Expanded(child: Text('$packedCount of ${list.total} items packed', style: ArkaType.titleBold)),
             Text(left.isEmpty ? 'All packed' : '${left.length} left', style: left.isEmpty ? ArkaType.subGreen : ArkaType.subOrange),
           ]),
-          Padding(padding: const EdgeInsets.only(top: 10), child: ArkaProgress(value: list.total == 0 ? 0 : list.packedCount / list.total)),
+          Padding(padding: const EdgeInsets.only(top: 10), child: ArkaProgress(value: list.total == 0 ? 0 : packedCount / list.total)),
           if (left.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Left: ${leftNames.join(', ')}', style: ArkaType.sub)),
         ]),
       ),
       const ArkaLabel('From the quote'),
-      ArkaGroup(children: [for (final i in fromQuote) _itemCell(context, i, serials: serials)]),
-      ArkaLabel('Standard items', trailing: Text('Shravan edits the list in Settings', style: ArkaType.label)),
+      ArkaGroup(children: [for (final i in fromQuote) _itemCell(context, i)]),
+      ArkaLabel('Standard items', action: 'Edit the list', onAction: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shravan edits the standard list in Settings. Add an item to this job below.')))),
       ArkaGroup(children: [
         for (final i in standard) _itemCell(context, i),
         ArkaCell(
@@ -122,7 +130,7 @@ class _DispatchBody extends StatelessWidget {
       ]),
       const ArkaNote(icon: ArkaIcons.truck, text: 'Saved on the job as what went to the customer. When the inventory module comes, each dispatch takes these items out of stock.'),
       if (step != null && step.isDone)
-        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: 'Dispatched${step.doneAt == null ? '' : ' ${dayLower(Ist.of(step.doneAt!), now)}'}.', text: step.note ?? 'The list is on the job.'),
+        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: 'Dispatched${outAt == null ? '' : ' ${dayLower(Ist.of(outAt), now)}'}.', text: step.note ?? 'The list is on the job.'),
       const ArkaGap(24),
     ];
 
@@ -134,7 +142,7 @@ class _DispatchBody extends StatelessWidget {
         'Dispatch ${list.total} items',
         icon: ArkaIcons.truck,
         block: true,
-        onPressed: !doneAlready && mine && list.complete ? () => _dispatch(context, step) : null,
+        onPressed: !doneAlready && mine && complete ? () => _dispatch(context, step) : null,
       ),
     );
 
@@ -142,14 +150,20 @@ class _DispatchBody extends StatelessWidget {
     return FooterPage(navBar: ArkaNavBar(back: 'Job', title: 'Dispatch list', onBack: onBack), footer: footer, children: [const ArkaGap(8), ...children]);
   }
 
-  Widget _itemCell(BuildContext context, DispatchItem i, {JobStep? serials}) {
+  Widget _itemCell(BuildContext context, DispatchItem i) {
     final j = c.job;
-    final scanned = serials != null && serials.isDone;
     final String? line;
     final ArkaCheckState check;
-    if (i.serials) {
-      check = scanned && i.packed ? ArkaCheckState.done : (i.packed ? ArkaCheckState.part : ArkaCheckState.open);
-      line = scanned ? 'Serials scanned' : (i.key == 'panels' ? 'Serials to scan' : 'Serial to scan');
+    var partial = false;
+    if (i.key == 'panels') {
+      final have = serials.panels.length;
+      final wanted = serials.panelsWanted;
+      partial = have > 0 && !serials.panelsDone;
+      check = serials.panelsDone ? ArkaCheckState.done : (partial ? ArkaCheckState.part : ArkaCheckState.open);
+      line = serials.panelsDone ? 'Serials scanned' : (have == 0 ? 'Serials to scan' : 'Serials $have of ${wanted ?? '?'} scanned');
+    } else if (i.key == 'inverter') {
+      check = serials.inverterDone ? ArkaCheckState.done : ArkaCheckState.open;
+      line = serials.inverterDone ? 'Serial scanned' : 'Serial to scan';
     } else {
       check = i.packed ? ArkaCheckState.done : ArkaCheckState.open;
       line = i.line;
@@ -158,11 +172,17 @@ class _DispatchBody extends StatelessWidget {
       check: check,
       title: i.title,
       line: line,
-      lineStyle: i.serials && !scanned && i.packed ? ArkaType.subOrange : null,
+      lineStyle: partial ? ArkaType.subOrange : null,
       value: i.quantity,
       chevron: i.serials,
       onTap: i.serials ? () => context.push('/jobs/${j.id}/serials') : () => onChange(list.toggle(i.key)),
+      onValueTap: i.serials ? null : () => _quantity(context, i),
     );
+  }
+
+  Future<void> _quantity(BuildContext context, DispatchItem i) async {
+    final typed = await showArkaSheet<String>(context, builder: (_) => _QuantitySheet(item: i));
+    if (typed != null) onChange(list.quantity(i.key, typed));
   }
 
   Future<void> _addItem(BuildContext context) async {
@@ -188,6 +208,45 @@ class _DispatchBody extends StatelessWidget {
         action: () => c.repo.stepDoneAndMoveOn(c.detail, step, proofPath: list.vehiclePhoto, note: list.summary),
       ),
       done: 'Dispatched: ${list.total} items.',
+    );
+  }
+}
+
+/// Changes an item's quantity on this job.
+class _QuantitySheet extends StatefulWidget {
+  const _QuantitySheet({required this.item});
+
+  final DispatchItem item;
+
+  @override
+  State<_QuantitySheet> createState() => _QuantitySheetState();
+}
+
+class _QuantitySheetState extends State<_QuantitySheet> {
+  late final TextEditingController _quantity = TextEditingController(text: widget.item.quantity);
+
+  @override
+  void dispose() {
+    _quantity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ArkaSheet(
+      title: widget.item.title,
+      subtitle: 'The quantity for this job',
+      children: [
+        const ArkaGap(14),
+        ArkaForm(children: [textField('Quantity', _quantity, autofocus: true, hint: '2, 10 m, 1 set')]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: ArkaActions(children: [
+            ArkaButton('Save', block: true, onPressed: () => Navigator.of(context).pop(_quantity.text.trim().isEmpty ? null : _quantity.text.trim())),
+            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
+          ]),
+        ),
+      ],
     );
   }
 }

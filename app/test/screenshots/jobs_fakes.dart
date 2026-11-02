@@ -680,14 +680,13 @@ DispatchList demoRohitDispatch() {
   return list;
 }
 
-/// Rohit's serials as the scanner board draws them: 7 of 9 panels, one typed, one blocked.
+/// Rohit's serials as the scanner board draws them: 7 of 9 panels, one typed, one blocked (a repeat).
 SerialsState demoRohitSerials() {
   var s = const SerialsState(entries: [], panelsWanted: 9);
   for (final (i, serial) in ['W580TP2610004461', 'W580TP2610004462', 'W580TP2610004463', 'W580TP2610004465'].indexed) {
     s = s.add(serial, what: 'panel', at: ago(0, 10, 55 + i), by: 'Saurav');
   }
-  s = s.add('W580TP2609001187', what: 'panel', at: ago(0, 11, 0), by: 'Saurav');
-  s = s.add('W580TP2609001187', what: 'panel', at: ago(0, 11, 0), by: 'Saurav');
+  s = s.add('W580TP2610004463', what: 'panel', at: ago(0, 11, 0), by: 'Saurav');
   s = s.add('W580TP2610004466', what: 'panel', at: ago(0, 11, 1), by: 'Saurav', typed: true);
   s = s.add('W580TP2610004470', what: 'panel', at: ago(0, 11, 2), by: 'Saurav');
   s = s.add('W580TP2610004471', what: 'panel', at: ago(0, 11, 2), by: 'Saurav');

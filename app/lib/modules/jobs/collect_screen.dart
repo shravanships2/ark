@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -75,7 +76,7 @@ class _CollectForm extends StatefulWidget {
 }
 
 class _CollectFormState extends State<_CollectForm> {
-  late final TextEditingController _amount = TextEditingController(text: plainNumber(widget.step.balance));
+  late final TextEditingController _amount = TextEditingController(text: _grouped(plainNumber(widget.step.balance)));
   late String _mode = widget.step.fromBank ? 'bank_transfer' : 'cash';
   String? _receipt;
   final _chequeNo = TextEditingController();
@@ -252,6 +253,7 @@ class _CollectFormState extends State<_CollectForm> {
             child: TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [const _IndianGrouping()],
               onChanged: (_) => setState(() {}),
               style: JobType.amount,
               cursorColor: ArkaColors.tint,
@@ -410,6 +412,25 @@ class _CollectFormState extends State<_CollectForm> {
       if (p.id == stepId) return p.label;
     }
     return 'Paid';
+  }
+}
+
+/// "50000" as "50,000", with Indian grouping, while the amount is typed.
+String _grouped(String digits) {
+  var clean = digits.replaceAll(RegExp(r'[^0-9]'), '');
+  if (clean.isEmpty) return '';
+  if (clean.length > 12) clean = clean.substring(0, 12);
+  return inr(int.parse(clean)).substring(1);
+}
+
+/// Keeps the typed amount grouped the Indian way (1,20,000) as it is typed; whole rupees only.
+class _IndianGrouping extends TextInputFormatter {
+  const _IndianGrouping();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final text = _grouped(newValue.text);
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
   }
 }
 

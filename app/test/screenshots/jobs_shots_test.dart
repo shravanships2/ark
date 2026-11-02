@@ -2,6 +2,7 @@
 library;
 
 import 'package:arka/app/shell.dart';
+import 'package:arka/core/theme/theme.dart';
 import 'package:arka/modules/jobs/cancel_screen.dart';
 import 'package:arka/modules/jobs/collect_screen.dart';
 import 'package:arka/modules/jobs/dispatch_screen.dart';
@@ -10,11 +11,38 @@ import 'package:arka/modules/jobs/job_screen.dart';
 import 'package:arka/modules/jobs/jobs_list_screen.dart';
 import 'package:arka/modules/jobs/serials_screen.dart';
 import 'package:arka/modules/jobs/stage_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
 import 'jobs_fakes.dart';
 import 'shots.dart';
+
+/// Like shoot, with [act] run on the page before the picture: typing an amount, picking a choice.
+Future<void> shootAfter(WidgetTester tester, String name, Widget screen, {required double height, required List<Override> overrides, required Future<void> Function(WidgetTester) act}) async {
+  await loadFonts();
+  final logical = Size(phone.width, height);
+  tester.view.physicalSize = logical * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        theme: buildArkaTheme(),
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(data: MediaQueryData(size: logical, devicePixelRatio: 2, padding: phoneInsets), child: screen),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await act(tester);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+}
 
 void main() {
   testWidgets('jobs, windows (Shravan): design/boards/Jobs.png', (tester) async {
@@ -54,7 +82,7 @@ void main() {
       tester,
       'job_phone',
       const AppShell(location: '/jobs/kavita', child: JobScreen(id: 'kavita')),
-      height: 2400,
+      height: 3300,
       overrides: [...demoOverrides(), ...demoJobsOverrides()],
     );
   });
@@ -75,7 +103,7 @@ void main() {
       tester,
       'stage_phone',
       const AppShell(location: '/jobs/anil/stage/registration', child: StageScreen(id: 'anil', stage: 'registration')),
-      height: 1240,
+      height: 1500,
       overrides: [...demoOverrides(me: demoAkansha, rights: demoDocRights), ...demoJobsOverrides()],
     );
   });
@@ -85,18 +113,33 @@ void main() {
       tester,
       'installation_phone',
       const AppShell(location: '/jobs/suresh/installation', child: InstallationScreen(id: 'suresh')),
-      height: 1060,
+      height: 1180,
       overrides: [...demoOverrides(me: demoSaurav, rights: demoInstallerRights), ...demoJobsOverrides()],
     );
   });
 
-  testWidgets('collect, phone (Aryan): design/boards/Collect.png', (tester) async {
-    await shoot(
+  testWidgets('collect, phone (Aryan): design/boards/Collect.png, with 50,000 by cheque typed in', (tester) async {
+    await shootAfter(
       tester,
       'collect_phone',
       const AppShell(location: '/jobs/anil/collect/anil_p2', child: CollectScreen(jobId: 'anil', stepId: 'anil_p2')),
       height: 2210,
       overrides: [...demoOverrides(), ...demoJobsOverrides()],
+      act: (tester) async {
+        await tester.enterText(find.byType(TextField).first, '50000');
+        await tester.pump();
+        await tester.tap(find.text('Cheque'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).at(1), '004512');
+        await tester.enterText(find.byType(TextField).at(2), 'SBI, Dayal Bagh');
+        await tester.pump();
+        await tester.tap(find.text('Add'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Use this name'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      },
     );
   });
 
@@ -116,7 +159,7 @@ void main() {
       tester,
       'dispatch_phone',
       const AppShell(location: '/jobs/rohit/dispatch', child: DispatchScreen(id: 'rohit')),
-      height: 1660,
+      height: 1760,
       overrides: [...demoOverrides(me: demoPankaj, rights: demoInventoryRights), ...demoJobsOverrides()],
     );
   });
@@ -126,7 +169,7 @@ void main() {
       tester,
       'serials_phone',
       const AppShell(location: '/jobs/rohit/serials', child: SerialsScreen(id: 'rohit')),
-      height: 940,
+      height: 1060,
       overrides: [...demoOverrides(me: demoSaurav, rights: demoInstallerRights), ...demoJobsOverrides()],
     );
   });

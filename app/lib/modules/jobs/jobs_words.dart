@@ -436,11 +436,11 @@ String doneStageLine({
     return '';
   }
 
-  DateTime? last;
+  DateTime? first;
   for (final s in steps) {
-    if (s.doneAt != null && (last == null || s.doneAt!.isAfter(last))) last = s.doneAt;
+    if (s.doneAt != null && (first == null || s.doneAt!.isBefore(first))) first = s.doneAt;
   }
-  final when = momentShort(visit?.leftAt ?? last, now: now);
+  final when = momentShort(visit?.enteredAt ?? first, now: now);
   final String what;
   switch (stage) {
     case 'booking':

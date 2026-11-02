@@ -147,16 +147,13 @@ class JobContext {
 
   bool get _moneyRight => can('money.collect') || can('money.all') || can('jobs.loans');
 
-  /// payment_collect: money.all, the collector, the job's sales executive (money.collect), or jobs.loans
-  /// for the bank's payments.
-  bool canCollect(PaymentStep p) =>
-      active &&
-      p.waiting &&
-      _moneyRight &&
-      (can('money.all') ||
-          (meId != null && p.collectorId == meId) ||
-          (can('money.collect') && isSalesExec) ||
-          (p.fromBank && can('jobs.loans')));
+  /// payment_collect: money.all, the collector, or the job's sales executive (money.collect); the
+  /// bank's payments are recorded by money.all or jobs.loans.
+  bool canCollect(PaymentStep p) {
+    if (!active || !p.waiting || !_moneyRight) return false;
+    if (p.fromBank) return can('money.all') || can('jobs.loans');
+    return can('money.all') || (meId != null && p.collectorId == meId) || (can('money.collect') && isSalesExec);
+  }
 
   /// payment_schedule: money.all, the collector or the job's sales executive.
   bool canSchedule(PaymentStep p) =>

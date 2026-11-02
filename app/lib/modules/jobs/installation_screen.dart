@@ -84,9 +84,18 @@ class InstallationScreen extends ConsumerWidget {
     final leadName = lead == null ? (team.isEmpty ? null : team.first.name) : c.name(lead.staffId);
     final install = steps.where((s) => s.recipeKey == 'install').firstOrNull;
     final usual = c.usualDays(install);
-    final when = install == null || install.isDone
-        ? (install?.doneAt == null ? '' : dayLower(Ist.of(install!.doneAt!), c.now))
-        : dayLower(Ist.of(stepDueAt(install, steps, j.stageSince, usual)), c.now);
+    // the team installs today when the material went out today; else the install step's day
+    final outToday = steps.any((s) => (s.recipeKey == 'dispatch' || s.recipeKey == 'serials') && s.doneAt != null && Ist.daysBetween(Ist.dayOf(s.doneAt!), Ist.dayOf(c.now)) == 0);
+    final String when;
+    if (install == null) {
+      when = '';
+    } else if (install.isDone) {
+      when = install.doneAt == null ? '' : dayLower(Ist.of(install.doneAt!), c.now);
+    } else if (outToday) {
+      when = 'today';
+    } else {
+      when = dayLower(Ist.of(stepDueAt(install, steps, j.stageSince, usual)), c.now);
+    }
     final teamLine = [
       if (leadName != null) team.length > 1 ? "$leadName's team of ${team.length}" : "$leadName's team",
       if (when.isNotEmpty) when,
@@ -143,10 +152,12 @@ class InstallationScreen extends ConsumerWidget {
     final String title;
     switch (s.recipeKey) {
       case 'dispatch':
-        title = s.isDone ? 'Dispatch list ticked' : 'Dispatch list';
+        final items = RegExp(r'^(\d+) items').firstMatch(s.note ?? '')?.group(1);
+        title = s.isDone ? 'Dispatch list${items == null ? ' ticked' : ': $items items'}' : 'Dispatch list';
         line = s.isDone ? _doneLine(c, s, extra: s.proofPath == null ? null : 'loading photo') : '${c.name(s.ownerId)} · with a loading photo';
       case 'serials':
-        title = s.isDone ? 'Serials scanned' : 'Serials: the panels and the inverter';
+        final panels = RegExp(r'^(\d+) panels').firstMatch(s.note ?? '')?.group(1);
+        title = s.isDone ? 'Serials: ${panels == null ? 'scanned' : '$panels panels and the inverter'}' : 'Serials: the panels and the inverter';
         line = s.isDone ? _doneLine(c, s, extra: 'they match the kit') : '${c.name(s.ownerId)} · at dispatch, or on the roof at the latest';
       case 'install':
         title = s.isDone ? 'Installed${s.value == null ? '' : ', ${s.value} kW'}' : 'Install, with the after photos';
