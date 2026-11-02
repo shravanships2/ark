@@ -21,11 +21,42 @@ done
 
 manifest=android/app/src/main/AndroidManifest.xml
 sed -i 's/android:label="arka"/android:label="Arka"/' "$manifest"
-# the network, the camera for the check-in selfie, and location while checked in
-for p in INTERNET CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
+# the network, the camera for the check-in selfie, location while checked in, and (Build 14) the call
+# log and phone state for calls with leads, and notifications on Android 13 and later
+for p in INTERNET CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CALL_LOG READ_PHONE_STATE POST_NOTIFICATIONS; do
   grep -q "android.permission.$p\"" "$manifest" ||
     sed -i "s#<application#<uses-permission android:name=\"android.permission.$p\"/>\n    <application#" "$manifest"
 done
+# Android 11 and later only let an app open other apps it names: the dialer (tel:), WhatsApp and Maps links.
+if ! grep -q 'android.intent.action.DIAL' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+intents = '''        <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="whatsapp"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
+'''
+if '</queries>' in text:   # Flutter's template already has a queries block (text processing)
+    text = text.replace('</queries>', intents + '    </queries>', 1)
+else:
+    text = text.replace('</manifest>', '    <queries>\n' + intents + '    </queries>\n</manifest>', 1)
+open(path, 'w').write(text)
+PY
+fi
+
+# flutter_local_notifications needs Java 8+ library desugaring in the app module.
+gradle=android/app/build.gradle.kts
+if [ -f "$gradle" ] && ! grep -q 'isCoreLibraryDesugaringEnabled' "$gradle"; then
+  sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$gradle"
+  printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$gradle"
+fi
+gradle_groovy=android/app/build.gradle
+if [ -f "$gradle_groovy" ] && ! grep -q 'coreLibraryDesugaringEnabled' "$gradle_groovy"; then
+  sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' "$gradle_groovy"
+  printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n' >> "$gradle_groovy"
+fi
 
 # Release builds are signed with the ST Green key when the build machine provides it (ARKA_KEYSTORE and
 # ARKA_KEY_PASSWORD, from the repository secrets). Without it they keep Flutter's temporary debug key.

@@ -20,9 +20,13 @@ import 'leads_words.dart';
 /// and the actions (log a call, add a note, book or move a visit, ask for help, a technical check, the
 /// requirement, give to an executive, Won, Later, Lost). Each action is one of the database's functions.
 class LeadScreen extends ConsumerWidget {
-  const LeadScreen({super.key, required this.leadId});
+  const LeadScreen({super.key, required this.leadId, this.callId});
 
   final String leadId;
+
+  /// `call_records.id` from `/leads/<id>?call=<id>`: the call whose outcome sheet opens with the page
+  /// (a notification, My Day's calls to log). Build 14 wires it into the page.
+  final String? callId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

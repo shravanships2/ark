@@ -17,7 +17,8 @@ Which board is which screen:
 | Main | Home (phone) |
 | CheckIn, AttRequest, Profile, EOD, YourWeek, Score, LevelUp, Rules | Attendance and the person's own pages |
 | MyDay, MyDayExec, TaskSheet, HelpRequest, TechCheck | My Day |
-| Leads, Lead, CallOutcome, NoteSheet, AssignSheet, HelpAsk, BookSheet, SurveyVisit, VisitDoor, SiteSurvey, AfterSurvey, Requirement, QuoteTask, TechCheckAsk, JobWin | Leads (phone) |
+| Leads, Lead, CallOutcome, NoteSheet (before the Build 14 rework), AssignSheet, HelpAsk, BookSheet, SurveyVisit, VisitDoor, SiteSurvey, AfterSurvey, Requirement, QuoteTask, TechCheckAsk, JobWin | Leads (phone) |
+| LeadPage, LeadDetails, CallDone, LogSheet, NextAction, CallNotice, LeadQueue, LeadQueueExec, AddLead, LeadWin | The Leads rework (Build 14, approved 2 Nov 2026): the lead page, its sheets, the queues and Add a lead; LeadWin is the lead page on Windows. These replace Leads, Lead, CallOutcome and NoteSheet |
 | Pipeline, SurveyBoard, QuoteQueue, Team, Attendance, Money | Windows pages for the office |
 | Jobs, Board, Job, Stage, Installation, Collect, CancelJob, Dispatch, SerialScanner | Jobs |
 | Tracking, Message | The customer's web page and messages (not in the app) |

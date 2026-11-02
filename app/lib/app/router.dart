@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/ui/being_built.dart';
 import '../modules/attendance/check_in_screen.dart';
+import '../modules/calls/calls_routes.dart';
 import '../modules/auth/login_screen.dart';
 import '../modules/auth/set_password_screen.dart';
 import '../modules/home/home_screen.dart';
@@ -55,6 +56,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...leadsRoutes,
           ...jobsRoutes,
           ...settingsRoutes,
+          ...callsRoutes,
           GoRoute(
             path: '/more',
             builder: (context, state) => const MoreScreen(),
