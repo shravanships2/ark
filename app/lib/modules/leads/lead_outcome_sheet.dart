@@ -330,7 +330,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
               title: loading ? 'Working out the next action' : (choice == null ? 'Pick the next action' : _choiceTitle(choice, now)),
               titleStyle: ArkaType.titleBold,
               subtitle: loading || choice == null ? null : _choiceLine(choice, proposal, staff),
-              trailing: ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal)),
+              trailing: LeadLink('Change', onTap: () => _change(proposal)),
             ),
           ]),
         ArkaCaption([

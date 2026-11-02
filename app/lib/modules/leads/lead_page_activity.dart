@@ -267,7 +267,9 @@ class ActivityRow extends StatelessWidget {
     final subStyle = leadSub;
     return Container(
       color: w.hand ? ArkaColors.mint2 : null,
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: w.faint ? 9 : 11),
+      // a folded line has no who column: its words may use 4 more at the right ("counted on the
+      // follow-up" stays on one line, as on the board)
+      padding: EdgeInsets.fromLTRB(16, w.faint ? 9 : 11, w.faint ? 12 : 16, w.faint ? 9 : 11),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         tile.build(),
         const SizedBox(width: 12),
@@ -289,6 +291,7 @@ class ActivityRow extends StatelessWidget {
               ),
             if ((w.quote ?? '').trim().isNotEmpty)
               Container(
+                width: double.infinity,
                 margin: const EdgeInsets.only(top: 6),
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                 decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(10)),

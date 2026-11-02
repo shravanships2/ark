@@ -254,6 +254,31 @@ class CardChip extends StatelessWidget {
   }
 }
 
+/// Plain green words to tap, at the size the board gives them (.bt.pl with a font size): Change in a
+/// cell.
+class LeadLink extends StatelessWidget {
+  const LeadLink(this.label, {super.key, required this.onTap, this.size = 15});
+
+  final String label;
+  final VoidCallback onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Text(label, style: ArkaType.button.copyWith(fontSize: size, letterSpacing: -0.01 * size, color: ArkaColors.tint)),
+        ),
+      ),
+    );
+  }
+}
+
 /// A short message at the foot of the screen.
 void leadToast(BuildContext context, String words) {
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(words)));
