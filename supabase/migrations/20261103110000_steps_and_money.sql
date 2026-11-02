@@ -262,8 +262,7 @@ begin
     v_bad := null;
     if v is not null then
       if t = 'photo' then
-        v := private.photo_list(v);
-        if v is null then v_bad := 'invalid'; end if;
+        if private.photo_list(v) is null then v_bad := 'invalid'; else v := private.photo_list(v); end if;
       elsif t = 'number' then
         if jsonb_typeof(v) not in ('number', 'string') then
           v_bad := 'invalid';
@@ -304,13 +303,13 @@ begin
       end if;
     end if;
     if p_check = 'full' then
-      if v is null and coalesce((f->>'required')::boolean, false) then
-        raise exception 'proof_missing' using detail = k, hint = f->>'label';
-      elsif v_bad = 'pattern' then
+      if v_bad = 'pattern' then
         raise exception '%', case when p_key = 'dcr_number' then 'dcr_number_invalid' else 'invalid_value' end
           using detail = k, hint = f->>'label';
       elsif v_bad is not null then
         raise exception 'invalid_value' using detail = k, hint = f->>'label';
+      elsif v is null and coalesce((f->>'required')::boolean, false) then
+        raise exception 'proof_missing' using detail = k, hint = f->>'label';
       elsif t = 'photo' and v is not null and coalesce((f->>'required')::boolean, false)
             and jsonb_array_length(v) < coalesce((f->>'min')::int, 1) then
         raise exception 'proof_missing' using detail = k, hint = f->>'label';
@@ -754,13 +753,13 @@ begin
   j := private.job_for_work(p_by, s.job_id);
   v_start := (select start_stage from public.job_step_recipe where key = s.recipe_key);
   perform private.need(s.status = 'todo', 'step_not_open');
+  perform private.need(not (v_full and private.ledger_step(s.recipe_key)), 'done_by_ledger');   -- nobody ticks a payment step
   perform private.need(private.step_reached(j.stage, s.stage, v_start), 'step_not_now');
   perform private.need(s.owner_id = p_by or private.can(p_by, 'jobs.all')
                        or exists (select 1 from public.tasks t join public.task_helpers h on h.task_id = t.id
                                    where t.ref_id = s.id and h.staff_id = p_by), 'not_allowed');
-  if private.ledger_step(s.recipe_key) then
-    perform private.need(not v_full, 'done_by_ledger');
-    perform private.need(private.dues_clear(j.id, s.stage), 'payment_not_verified');   -- a Build 13 phone, as before
+  if private.ledger_step(s.recipe_key) then   -- a Build 13 phone, as before
+    perform private.need(private.dues_clear(j.id, s.stage), 'payment_not_verified');
   end if;
   v_vals := private.proof_values(s.recipe_key, s.proof, p_values, p_value, p_proof_path, p_at, case when v_full then 'full' else 'locked' end);
   v_val := coalesce(v_vals->>private.proof_main(s.proof, 'value'), nullif(btrim(p_value), ''));
