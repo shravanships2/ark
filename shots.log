@@ -1,0 +1,21 @@
+
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), phone (Aryan): design/boards/Profile.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), windows (Shravan): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/components_shots_test.dart: components sheet
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, phone (Aryan, sales executive): design/boards/Main.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, windows (Shravan, owner): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, windows (Shravan): design/boards/Jobs.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs board, windows (Shravan): design/boards/Board.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, phone (Aryan): the list by stage, in the style of design/boards/Leads.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, phone (Aryan): design/boards/Job.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, windows (Shravan): design/boards/JobWin.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: stage, phone (Akansha): design/boards/Stage.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: installation, phone (Saurav): design/boards/Installation.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: collect, phone (Aryan): design/boards/Collect.png, with 50,000 by cheque typed in
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: cancel, windows (Shravan): design/boards/CancelJob.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: dispatch, phone (Pankaj): design/boards/Dispatch.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: serials, phone (Saurav): design/boards/SerialScanner.png
+
+🎉 18 tests passed.
