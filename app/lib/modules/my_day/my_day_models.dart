@@ -28,6 +28,15 @@ class DayTask {
     this.outcome,
     this.doneAt,
     this.sortOrder = 0,
+    this.action,
+    this.attempt,
+    this.cadence,
+    this.cadenceStep,
+    this.cadenceOf,
+    this.tries = 0,
+    this.coverFor,
+    this.canOpen = true,
+    this.source,
   });
 
   factory DayTask.fromMap(Map<String, dynamic> m) => DayTask(
@@ -56,6 +65,16 @@ class DayTask {
         outcome: words(m['outcome']),
         doneAt: timeOrNull(m['done_at']),
         sortOrder: (m['sort_order'] as num?)?.toInt() ?? 0,
+        // Build 14 (docs/build-14.md, 4.2: my_day); a Build 13 database leaves them out
+        action: m['action'] as String?,
+        attempt: (m['attempt'] as num?)?.toInt(),
+        cadence: m['cadence'] as String?,
+        cadenceStep: (m['cadence_step'] as num?)?.toInt(),
+        cadenceOf: (m['cadence_of'] as num?)?.toInt(),
+        tries: (m['tries'] as num?)?.toInt() ?? 0,
+        coverFor: m['cover_for'] as String?,
+        canOpen: m['can_open'] as bool? ?? true,
+        source: m['source'] as String?,
       );
 
   final String id;
@@ -93,12 +112,50 @@ class DayTask {
   final DateTime? doneAt;
   final int sortOrder;
 
+  /// What the person does: `call`, `whatsapp`, `site_visit`, `office_meeting`, `quote` or `other` (lead
+  /// tasks); null on job tasks and on a Build 13 database, where the kind says it.
+  final String? action;
+
+  /// The cadence step this task is (the database's attempt), its cadence and how many steps it has.
+  final int? attempt;
+  final String? cadence;
+  final int? cadenceStep;
+  final int? cadenceOf;
+
+  /// Unanswered tries counted from the call log.
+  final int tries;
+
+  /// The person whose task you cover today (leave cover); null for your own.
+  final String? coverFor;
+
+  /// False for a job task whose job you cannot open (a watcher sees it as one line).
+  final bool canOpen;
+
+  /// `lead` or `job`.
+  final String? source;
+
   bool get isOpen => status == 'open';
   bool get isDone => status == 'done';
 
   /// The customer this is about: the lead's name, or the job's customer.
   String? get name => leadName ?? customerName;
+
+  /// A task of a job (after Won), not of a lead.
+  bool get isJob => source == 'job' || (source == null && jobId != null);
+
+  /// What the person does, from the action, or from the kind where there is none.
+  String get doing => action ?? actionOfKind(kind);
 }
+
+/// The action of a task kind, for rows from a database without the action column and for job tasks.
+String actionOfKind(String kind) => switch (kind) {
+      'first_call' || 'understand_call' || 'follow_up' || 'call_back' || 'call_before_visit' => 'call',
+      'whatsapp' => 'whatsapp',
+      'visit' || 'assign_visit' || 'site_check' => 'site_visit',
+      'meeting' => 'office_meeting',
+      'quote' => 'quote',
+      _ => 'other',
+    };
 
 /// A help request (Ask Anjali to help).
 class HelpAsk {
@@ -441,6 +498,9 @@ const Map<String, String> kindWords = {
   'stock_return': 'Stock return',
   'refund': 'Refund',
   'service': 'Service',
+  'whatsapp': 'WhatsApp',
+  'meeting': 'Office meeting',
+  'find_number': 'Find the number',
   'other': 'Task',
 };
 
@@ -500,7 +560,7 @@ const Map<String, String> helpOutcomeWords = {
 };
 
 const Map<String, String> callResultWords = {
-  'talked': 'Talked',
+  'talked': 'Connected',
   'no_answer': 'No answer',
   'busy': 'Busy',
   'switched_off': 'Switched off',
