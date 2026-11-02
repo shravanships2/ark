@@ -185,7 +185,7 @@ executive (leads, lead_list, timeline, tasks) until `lead_assign` gives it to hi
 
 **Live feed.** Add these tables to the `supabase_realtime` publication when it exists (guard with
 `pg_publication`, skip tables already in it): every table in `liveTables` (section 3.1) except
-`call_records`, which the next migration adds.
+`call_records` and `enquiries`, which the next migration adds.
 
 ### 4.2 Calls, follow-ups and queues (db-leads, migration `20261103100000_calls_and_follow_ups.sql`)
 

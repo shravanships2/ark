@@ -51,7 +51,8 @@ class LiveChange {
 }
 
 /// The tables in the live feed. The database adds each of them to the `supabase_realtime` publication
-/// (migration 20261103090000_lead_access.sql; `call_records` in 20261103100000_calls_and_follow_ups.sql).
+/// (migration 20261103090000_lead_access.sql; `call_records` and `enquiries` in
+/// 20261103100000_calls_and_follow_ups.sql).
 const liveTables = <String>[
   'leads',
   'tasks',
@@ -74,6 +75,12 @@ const liveTables = <String>[
   'staff_roles',
   'staff_rights',
   'settings',
+  'enquiries',
+  'roles',
+  'job_step_recipe',
+  'job_people',
+  'job_cancellations',
+  'service_tickets',
 ];
 
 /// One feed for the app. Opens on sign-in, closes on sign-out, and sends a resync when the app comes back
