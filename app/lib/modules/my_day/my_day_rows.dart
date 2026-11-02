@@ -315,7 +315,7 @@ class DayOneLineRow extends StatelessWidget {
                   ),
                 TextSpan(text: words),
               ]),
-              style: ArkaType.titleSmall.copyWith(color: ArkaColors.ink2, fontWeight: FontWeight.w400),
+              style: ArkaType.sub,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -381,7 +381,12 @@ class HelpRow extends StatelessWidget {
                     ]),
                   ),
                   const SizedBox(width: 6),
-                  ArkaTag(fresh ? 'New · ${OfficeTime.clock(asked)}' : OfficeTime.when(asked, now), status: fresh ? ArkaStatus.out : ArkaStatus.wait, small: true),
+                  // "New · 9:56" as the board writes it: within the hour the am or pm goes without saying
+                  ArkaTag(
+                    fresh ? 'New · ${OfficeTime.clock(asked).replaceFirst(RegExp(r' (am|pm)$'), '')}' : OfficeTime.when(asked, now),
+                    status: fresh ? ArkaStatus.out : ArkaStatus.wait,
+                    small: true,
+                  ),
                 ]),
                 Padding(padding: const EdgeInsets.only(top: 2), child: Text.rich(TextSpan(children: line), style: ArkaType.sub)),
                 if (r != null && r.asks.isNotEmpty)

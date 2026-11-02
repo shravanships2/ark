@@ -194,20 +194,24 @@ class ArkaNotifications {
         if (!want.containsKey(id)) await _plugin.cancel(id);
       }
       for (final w in wanted) {
-        if (have[w.id] == w.payload) continue;
-        await _plugin.zonedSchedule(
-          w.id,
-          w.title,
-          w.body,
-          tz.TZDateTime.from(w.at, office),
-          NotificationDetails(android: _ringing(body: w.body)),
-          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: w.payload,
-        );
+        if (have[w.id] == w.payload || !w.at.isAfter(DateTime.now())) continue;
+        try {
+          await _plugin.zonedSchedule(
+            w.id,
+            w.title,
+            w.body,
+            tz.TZDateTime.from(w.at, office),
+            NotificationDetails(android: _ringing(body: w.body)),
+            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: w.payload,
+          );
+        } catch (_) {
+          // this one visit is still on My Day; the others are scheduled
+        }
       }
     } catch (_) {
-      // the visit is still on My Day
+      // the visits are still on My Day
     }
   }
 }
