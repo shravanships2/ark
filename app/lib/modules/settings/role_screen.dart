@@ -7,6 +7,7 @@ import '../people/people_actions.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
 import 'settings_words.dart';
+import 'step_sheet.dart';
 
 /// One role: its name, what it can see and do (the ticks, in four areas), who holds it and the steps
 /// it does on jobs. [roleId] null makes a new role, starting from the ticks of another if wanted.
@@ -182,6 +183,10 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
         : null;
 
     void openPerson(Person p) => context.push('${widget.peopleBase}/${p.id}');
+    final canEdit = (ref.watch(myRightsProvider).valueOrNull ?? const <String>{}).contains('settings.edit');
+    final stages = ref.watch(jobStagesProvider).valueOrNull ?? const <JobStage>[];
+    void openStep(RecipeStepInfo s) => openStepSheet(context,
+        step: s, stage: stages.firstWhere((x) => x.key == s.stage, orElse: () => JobStage(key: s.stage, label: s.stageName, position: s.stagePosition)));
 
     if (wide) {
       return ArkaWinPage(children: [
@@ -232,10 +237,18 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
               ArkaWinCard(title: 'Steps this role does on jobs', children: [
                 ArkaRows(children: [
                   if (steps.isEmpty) const ArkaRow(title: 'No steps on jobs', minHeight: 44),
-                  for (final s in steps) ArkaRow(title: s.title, subtitle: stepLine(s), minHeight: 48, padding: const EdgeInsets.symmetric(vertical: 8)),
+                  for (final s in steps)
+                    ArkaRow(
+                      title: s.title,
+                      subtitle: stepLine(s),
+                      trailing: canEdit ? const ArkaChevron() : null,
+                      onTap: canEdit ? () => openStep(s) : null,
+                      minHeight: 48,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    ),
                 ]),
                 const SizedBox(height: 8),
-                Text('Who does each step changes in the step recipe, next in this sprint.', style: ArkaType.tiny),
+                Text('Open a step to give it to another role or one person, or change its days.', style: ArkaType.tiny),
               ]),
               if (kept != null) ...[
                 const SizedBox(height: 12),
@@ -284,9 +297,9 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
           const ArkaLabel('Steps this role does on jobs'),
           ArkaGroup(inset: ArkaInset.none, children: [
             if (steps.isEmpty) const ArkaCell(title: 'No steps on jobs'),
-            for (final s in steps) ArkaCell(title: s.title, subtitle: stepLine(s)),
+            for (final s in steps) ArkaCell(title: s.title, subtitle: stepLine(s), chevron: canEdit, onTap: canEdit ? () => openStep(s) : null),
           ]),
-          const ArkaCaption('Who does each step changes in the step recipe, next in this sprint.'),
+          const ArkaCaption('Open a step to give it to another role or one person, or change its days.'),
           if (canManage) ...[
             const ArkaGap(24),
             Padding(

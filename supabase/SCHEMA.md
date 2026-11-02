@@ -118,8 +118,10 @@ The words and order of every stage. Read only: the keys and the order are part o
 | position | integer not null | the order |
 
 ### job_step_recipe
-The steps inside each job stage (Module 2), copied onto each job at Won. Settings (`settings.edit`) can
-change who does a step and its days.
+The steps inside each job stage (Module 2), copied onto each job at Won. Settings (`settings.edit`)
+changes them through the recipe functions only (People and roles, below): who does a step, its days,
+whether it is optional and its words; the team's own steps are added and taken out there. A change reaches
+the running jobs (open steps and their tasks).
 
 | column | type | notes |
 | --- | --- | --- |
@@ -131,10 +133,11 @@ change who does a step and its days.
 | title | text not null |  |
 | role_key | text not null | role that does it by default; `sales_exec` means the job's own sales executive |
 | staff_id | uuid | or one named person |
-| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey` |
+| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey`; `off` for a step taken out (past jobs keep it, new jobs do not get it) |
 | optional | boolean not null | the stage moves on without it |
 | due_days | integer not null | Do: days to do it; Check: the normal window |
 | skip_for | text[] not null | `give_it_up`, `commercial` skip it |
+| custom | boolean not null | one of the team's own steps (added in Settings); Arka's own steps are false and cannot be taken out |
 
 ### leads
 One row per enquiry. The Leads list reads `lead_list` (below).
@@ -823,6 +826,9 @@ which are renamed, never removed). Who holds what: `staff_roles`. Changes go thr
 | `staff_add(p_name text, p_phone text, p_roles uuid[], p_tracked boolean = true)` | staff | `people.manage` | A new person with their roles; the phone may come later (a login needs it) |
 | `staff_update(p_staff uuid, p_name text, p_tracked boolean, p_away_preapproved boolean)` | staff | `people.manage` | The name, whether they check in, and whether an away check-in counts as approved (the installation team on sites) |
 | `staff_set_photo(p_staff uuid, p_path text)` | staff | yourself, or `people.manage` | The profile photo: `<staff id>/<name>.jpg` in the private `profile-photos` bucket (null takes it off). Everyone in the team can read the bucket; a person uploads into their own folder, `people.manage` into anyone's |
+| `recipe_step_update(p_key text, p_title text, p_role text, p_staff uuid, p_due_days int, p_optional boolean, p_move_open boolean = true)` | job_step_recipe | `settings.edit` | A step's words, its role and (optionally) one named person in the role's place, its days (0 to 180) and whether it is optional. The open copies on jobs take the words; with `p_move_open` they and their tasks go to the new owner |
+| `recipe_step_add(p_stage text, p_title text, p_kind text, p_role text, p_staff uuid, p_due_days int, p_optional boolean = false, p_applies_to text = 'all', p_after text = null)` | job_step_recipe | `settings.edit` | One of the team's own steps (`custom`, key `custom_<words>`), after `p_after` or at the stage's end. Running jobs not past the stage get it; those in it get its task |
+| `recipe_step_remove(p_key text)` | void | `settings.edit` | Takes one of the team's own steps out: its open copies leave the jobs and their tasks close. Removed completely when never done, else kept as `off` |
 
 ## Settings
 
@@ -927,3 +933,6 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `role_in_use` | someone holds this role |
 | `role_has_steps` | a step in the recipe uses this role |
 | `phone_taken` | the number belongs to someone else in the team |
+| `title_required` | a step needs its words |
+| `unknown_role` | no role with that key |
+| `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |

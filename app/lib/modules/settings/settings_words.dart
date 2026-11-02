@@ -55,13 +55,47 @@ String? appliesWords(String appliesTo) => switch (appliesTo) {
       _ => null,
     };
 
-/// A step's line on the role page: "Registration · 2 days · loan jobs · if needed".
-String stepLine(RecipeStepInfo s) => [
-      s.stageName,
+/// What a step takes, in words: "2 days · loan jobs · if needed".
+String stepFacts(RecipeStepInfo s) => [
       dueWords(s),
       if (appliesWords(s.appliesTo) != null) appliesWords(s.appliesTo)!,
       if (s.optional) 'if needed',
     ].join(' · ');
+
+/// A step's line on the role page: "Registration · 2 days · loan jobs · if needed".
+String stepLine(RecipeStepInfo s) => '${s.stageName} · ${stepFacts(s)}';
+
+/// Who does a step: the named person, or the role ("The job's sales executive" for sales_exec).
+String whoDoes(RecipeStepInfo s, List<Role> roles, List<Person> people) {
+  if (s.staffId != null) {
+    for (final p in people) {
+      if (p.id == s.staffId) return p.name;
+    }
+  }
+  return roleWords(s.roleKey, roles);
+}
+
+/// A role by key, in the words of the step recipe.
+String roleWords(String key, List<Role> roles) {
+  if (key == 'sales_exec') return 'The job\'s sales executive';
+  for (final r in roles) {
+    if (r.key == key) return r.name;
+  }
+  return key.replaceAll('_', ' ');
+}
+
+/// DO, CHECK or ASK for a step's kind.
+ArkaTaskKind kindOf(String kind) => switch (kind) {
+      'check' => ArkaTaskKind.check,
+      'ask' => ArkaTaskKind.ask,
+      _ => ArkaTaskKind.doIt,
+    };
+
+/// The days a step can be given, with its own days among them.
+List<int> dayChoices(int current) {
+  final days = {0, 1, 2, 3, 5, 7, 15, 30, 45, 60, 90, current}.toList()..sort();
+  return days;
+}
 
 /// The steps a role does on jobs (the ones given to a named person instead are not the role's).
 List<RecipeStepInfo> stepsOf(Role role, List<RecipeStepInfo> recipe) =>

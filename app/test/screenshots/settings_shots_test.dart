@@ -2,10 +2,14 @@
 library;
 
 import 'package:arka/app/shell.dart';
+import 'package:arka/core/ui/arka_ui.dart';
 import 'package:arka/modules/people/people_screen.dart';
 import 'package:arka/modules/people/person_screen.dart';
 import 'package:arka/modules/settings/role_screen.dart';
 import 'package:arka/modules/settings/settings_screen.dart';
+import 'package:arka/modules/settings/step_sheet.dart';
+import 'package:arka/modules/settings/steps_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -116,6 +120,53 @@ void main() {
       'person_new_phone',
       const AppShell(location: '/more/people/new', child: PersonScreen()),
       height: 1900,
+      overrides: demoOverrides(me: demoShravan),
+    );
+  });
+
+  testWidgets('steps of each stage, phone', (tester) async {
+    await shoot(
+      tester,
+      'steps_phone',
+      const AppShell(location: '/more/settings/steps', child: StepsScreen(base: '/more/settings')),
+      height: 4300,
+      overrides: demoOverrides(me: demoShravan),
+    );
+  });
+
+  testWidgets('steps of each stage, windows', (tester) async {
+    await shoot(
+      tester,
+      'steps_windows',
+      const AppShell(location: '/settings/steps', child: StepsScreen()),
+      size: windows,
+      height: 1900,
+      overrides: demoOverrides(me: demoShravan),
+    );
+  });
+
+  testWidgets('a step, phone: the agreement stamp, one of Arka\'s steps', (tester) async {
+    await shoot(
+      tester,
+      'step_sheet_phone',
+      Scaffold(
+        backgroundColor: ArkaColors.bg,
+        body: StepSheet(step: demoRecipe.firstWhere((s) => s.key == 'agreement_stamped'), stage: demoStages[1]),
+      ),
+      height: 1500,
+      overrides: demoOverrides(me: demoShravan),
+    );
+  });
+
+  testWidgets('a new step, phone: in Registration', (tester) async {
+    await shoot(
+      tester,
+      'step_new_phone',
+      Scaffold(
+        backgroundColor: ArkaColors.bg,
+        body: StepSheet(stage: demoStages[1], stageSteps: [for (final s in demoRecipe) if (s.stage == 'registration') s]),
+      ),
+      height: 2200,
       overrides: demoOverrides(me: demoShravan),
     );
   });

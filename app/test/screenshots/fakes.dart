@@ -100,36 +100,74 @@ const List<RightInfo> demoRights = [
   RightInfo(key: 'attendance.approve', area: 'team', position: 5, label: 'Approve attendance', detail: 'Approve requests, excuse a day, adjust hours'),
 ];
 
-RecipeStepInfo _step(String key, String stage, String stageName, int stagePos, int pos, String title, String role,
-        {int days = 1, bool optional = false, String applies = 'all'}) =>
-    RecipeStepInfo(
-      key: key,
-      stage: stage,
-      stageName: stageName,
-      stagePosition: stagePos,
-      position: pos,
-      title: title,
-      roleKey: role,
-      staffId: null,
-      optional: optional,
-      dueDays: days,
-      appliesTo: applies,
-    );
+/// The job stages, Booking to Service.
+const List<JobStage> demoStages = [
+  JobStage(key: 'booking', label: 'Booking', position: 1),
+  JobStage(key: 'registration', label: 'Registration', position: 2),
+  JobStage(key: 'discom_approval', label: 'DISCOM approval', position: 3),
+  JobStage(key: 'payment', label: 'Payment', position: 4),
+  JobStage(key: 'installation', label: 'Installation', position: 5),
+  JobStage(key: 'net_meter', label: 'Net meter', position: 6),
+  JobStage(key: 'solar_on', label: 'Solar ON', position: 7),
+  JobStage(key: 'subsidy', label: 'Subsidy', position: 8),
+  JobStage(key: 'service', label: 'Service', position: 9),
+];
 
-/// The job recipe's steps for the document coordinator and the inventory manager, as on 2 Nov.
+RecipeStepInfo _step(String key, String stage, int pos, String title, String role,
+    {String kind = 'do', int days = 1, bool optional = false, String applies = 'all', String? staff}) {
+  final s = demoStages.firstWhere((x) => x.key == stage);
+  return RecipeStepInfo(
+    key: key,
+    stage: stage,
+    stageName: s.label,
+    stagePosition: s.position,
+    position: pos,
+    title: title,
+    roleKey: role,
+    staffId: staff,
+    optional: optional,
+    dueDays: days,
+    appliesTo: applies,
+    kind: kind,
+  );
+}
+
+/// The job recipe as the database holds it on 2 Nov (after the 1 Nov registration order).
 final List<RecipeStepInfo> demoRecipe = [
-  _step('verify_documents', 'booking', 'Booking', 1, 4, 'Documents verified by the document coordinator', 'doc_coordinator', days: 2),
-  _step('portal_register', 'registration', 'Registration', 2, 1, 'Register on PM Surya Ghar', 'doc_coordinator'),
-  _step('agreement_made', 'registration', 'Registration', 2, 2, 'Agreement made', 'doc_coordinator'),
-  _step('agreement_stamped', 'registration', 'Registration', 2, 3, 'Agreement stamped at Torrent or DVVNL', 'inventory', days: 2),
-  _step('agreement_sent', 'registration', 'Registration', 2, 4, 'Stamped agreement uploaded on the portal', 'doc_coordinator'),
-  _step('feasibility_report', 'registration', 'Registration', 2, 5, 'Feasibility report with the survey photos (bank quotation on loan jobs)', 'doc_coordinator'),
-  _step('agreement_approved', 'registration', 'Registration', 2, 6, 'Approve the agreement from the consumer login, with the customer\'s one-time code', 'doc_coordinator'),
-  _step('discom_feasibility', 'discom_approval', 'DISCOM approval', 3, 1, 'Feasibility approval from Torrent or DVVNL', 'doc_coordinator', days: 15),
-  _step('discom_fixes', 'discom_approval', 'DISCOM approval', 3, 2, 'Fix tasks if needed, such as a name change or load enhancement', 'doc_coordinator', optional: true),
-  _step('dispatch', 'installation', 'Installation', 5, 1, 'Dispatch list ticked, with a loading photo', 'inventory'),
-  _step('install_check', 'installation', 'Installation', 5, 4, 'Checked by the inventory manager', 'inventory'),
-  _step('dvvnl_file', 'net_meter', 'Net meter', 6, 3, 'DVVNL: the file by hand (Torrent gets it automatically)', 'inventory', days: 2, applies: 'dvvnl'),
+  _step('site_survey', 'booking', 0, 'Site survey (the token came on an estimate)', 'sales_exec', days: 2, applies: 'no_survey'),
+  _step('token', 'booking', 1, 'Token with receipt photo', 'sales_exec', days: 0),
+  _step('scan_documents', 'booking', 2, 'Scan Aadhaar, PAN, bill and passbook', 'sales_exec'),
+  _step('updates_number', 'booking', 3, 'The customer saves our updates number', 'sales_exec', kind: 'ask', days: 0),
+  _step('verify_documents', 'booking', 4, 'Documents verified by the document coordinator', 'doc_coordinator', days: 2),
+  _step('portal_register', 'registration', 1, 'Register on PM Surya Ghar', 'doc_coordinator'),
+  _step('agreement_made', 'registration', 2, 'Agreement made', 'doc_coordinator'),
+  _step('agreement_stamped', 'registration', 3, 'Agreement stamped at Torrent or DVVNL', 'inventory', days: 2),
+  _step('agreement_sent', 'registration', 4, 'Stamped agreement uploaded on the portal', 'doc_coordinator'),
+  _step('feasibility_report', 'registration', 5, 'Feasibility report with the survey photos (bank quotation on loan jobs)', 'doc_coordinator'),
+  _step('agreement_approved', 'registration', 6, 'Approve the agreement from the consumer login, with the customer\'s one-time code', 'doc_coordinator'),
+  _step('discom_feasibility', 'discom_approval', 1, 'Feasibility approval from Torrent or DVVNL', 'doc_coordinator', kind: 'check', days: 15),
+  _step('discom_fixes', 'discom_approval', 2, 'Fix tasks if needed, such as a name change or load enhancement', 'doc_coordinator', optional: true),
+  _step('cash_before_dispatch', 'payment', 1, '50% before dispatch', 'sales_exec', kind: 'ask', days: 0, applies: 'own_funds'),
+  _step('loan_sanctioned', 'payment', 2, 'The loan sanctioned and checked by the bank', 'sales_exec', kind: 'check', days: 7, applies: 'bank_loan'),
+  _step('loan_balance', 'payment', 3, 'The customer\'s balance, if any', 'sales_exec', kind: 'ask', days: 0, optional: true, applies: 'bank_loan'),
+  _step('dispatch', 'installation', 1, 'Dispatch list ticked, with a loading photo', 'inventory'),
+  _step('serials', 'installation', 2, 'Scan panel and inverter serials', 'installation_lead'),
+  _step('install', 'installation', 3, 'Install, after photos and stickers', 'installation_lead', days: 2),
+  _step('install_check', 'installation', 4, 'Checked by the inventory manager', 'inventory'),
+  _step('install_approve', 'installation', 5, 'Approved by the manager or owner', 'manager'),
+  _step('wcr_signed', 'installation', 6, 'WCR signed', 'installation_lead', days: 0, applies: 'bank_loan'),
+  _step('dcr_number', 'net_meter', 1, 'DCR certificate number', 'doc_coordinator'),
+  _step('portal_upload', 'net_meter', 2, 'Upload the installation on the portal', 'doc_coordinator'),
+  _step('dvvnl_file', 'net_meter', 3, 'DVVNL: the file by hand (Torrent gets it automatically)', 'inventory', days: 2, applies: 'dvvnl'),
+  _step('estimate_paid', 'net_meter', 4, 'Estimate paid', 'inventory', days: 2),
+  _step('net_meter', 'net_meter', 5, 'Inspection and net meter', 'inventory', kind: 'check', days: 15),
+  _step('switch_on', 'solar_on', 1, 'Switch on after the DISCOM survey', 'inventory'),
+  _step('handover', 'solar_on', 2, 'Handover, the customer signs', 'installation_lead'),
+  _step('cash_last_15', 'solar_on', 3, 'The last 15% if still due', 'sales_exec', kind: 'ask', days: 0, optional: true, applies: 'own_funds'),
+  _step('jcr_submitted', 'subsidy', 1, 'JCR submitted', 'doc_coordinator', days: 2),
+  _step('central_subsidy', 'subsidy', 2, 'Central subsidy credited', 'doc_coordinator', kind: 'check', days: 45),
+  _step('state_subsidy', 'subsidy', 3, 'UP subsidy credited', 'doc_coordinator', kind: 'check', days: 90),
+  _step('closure', 'service', 1, 'Closure: money and the first bill checked', 'inventory', days: 45),
 ];
 
 // ----- attendance
@@ -273,6 +311,7 @@ List<Override> demoOverrides({
     rolesProvider.overrideWith((ref) async => demoRoles),
     rightsCatalogueProvider.overrideWith((ref) async => demoRights),
     recipeStepsProvider.overrideWith((ref) async => demoRecipe),
+    jobStagesProvider.overrideWith((ref) async => demoStages),
     staffPhotosProvider.overrideWith((ref) async => StaffPhotos.none),
     myPersonProvider.overrideWith((ref) async => demoPeople.where((p) => p.id == me.id).firstOrNull),
     teamTodayProvider.overrideWith((ref) async => team ?? demoTeam),

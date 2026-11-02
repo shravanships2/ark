@@ -39,6 +39,7 @@ class SettingsScreen extends ConsumerWidget {
     void newRole() => context.push('$base/roles/new');
     void openPerson(Person p) => context.push('$peopleBase/${p.id}');
     void newPerson() => context.push('$peopleBase/new');
+    void openSteps() => context.push('$base/steps');
 
     final waiting = roles == null || people == null;
     final sub = waiting ? null : '${roles.length} roles · ${people.where((p) => p.active).length} people';
@@ -89,6 +90,18 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ]),
         if (!waiting && error == null)
+          ArkaWinCard(title: 'Jobs', children: [
+            ArkaRows(children: [
+              ArkaRow(
+                leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.green),
+                title: 'Steps of each stage',
+                subtitle: 'Who does each step on a job, in how many days, and the team\'s own steps',
+                trailing: const ArkaChevron(),
+                onTap: openSteps,
+              ),
+            ]),
+          ]),
+        if (!waiting && error == null)
           ArkaWinCard(title: 'Coming to this page', children: [
             ArkaRows(children: [for (final c in _coming) ArkaRow(leading: ArkaTile(icon: c.$1, color: ArkaTileColor.softGray), title: c.$2, subtitle: c.$3)]),
           ]),
@@ -129,6 +142,16 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: canManage ? () => openPerson(p) : null,
               ),
           ]),
+          const ArkaLabel('Jobs'),
+          ArkaGroup(children: [
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.green),
+              title: 'Steps of each stage',
+              subtitle: 'Who does each step on a job, and in how many days',
+              chevron: true,
+              onTap: openSteps,
+            ),
+          ]),
           const ArkaLabel('Coming to this page'),
           ArkaGroup(children: [
             for (final c in _coming)
@@ -142,7 +165,6 @@ class SettingsScreen extends ConsumerWidget {
 
 /// What this page gets next, in the order of the build plan.
 const List<(IconData, String, String)> _coming = [
-  (ArkaIcons.list, 'Steps of each stage', 'Who does each step on a job, and in how many days. Next in this sprint.'),
   (ArkaIcons.clock, 'Office hours, holidays and the office pin', 'With the rest of Settings in sprint 3e.'),
   (ArkaIcons.calendarCheck, 'Survey slots, follow-ups, prices and messages', 'Sprint 3e.'),
 ];

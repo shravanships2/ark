@@ -758,8 +758,9 @@ ok('nobody writes leads directly', /permission denied/.test(await err('Aryan', `
 ok('nobody changes tasks or steps directly', /permission denied/.test(await err('Aryan', `update public.tasks set status = 'done' where owner_id = $1`, [who.Aryan.staff]))
   && /permission denied/.test(await err('Saurav', `update public.job_steps set status = 'done' where job_id = $1`, [J1.id])));
 ok('signed-out visitors read no lead or job', /permission denied/.test(await (async () => { await db.exec('set role anon'); const e = await fails('select * from public.leads'); await db.exec('reset role'); return e; })()));
-ok('Settings edits the step recipe; others cannot', '' === await err('Shravan', `update public.job_step_recipe set due_days = 16 where key = 'discom_feasibility'`)
-  && (await asAll('Aryan', `with u as (update public.job_step_recipe set due_days = 99 returning 1) select count(*)::int as n from u`))[0].n === 0);
+// (since the step recipe migration, Settings changes the recipe through its functions only; see the end)
+ok('nobody edits the step recipe directly', /permission denied/.test(await err('Shravan', `update public.job_step_recipe set due_days = 16 where key = 'discom_feasibility'`))
+  && /permission denied/.test(await err('Aryan', `update public.job_step_recipe set due_days = 99`)));
 ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_create($1, now(), 'X', '9811129998', 'Agra')`, [who.Aryan.staff])));
 
 console.log('\nmore paths: corrections, help outcomes, calling off, skipping, keeping a booking');
@@ -934,6 +935,87 @@ ok('demo: Anjali has a help request on top and a visit to assign', (await all(`s
 const demoErr2 = await db.exec(demoSql).then(() => null, e => e.message);
 const dc2 = await demoCounts();
 ok('demo data loads again over itself, with the same counts', demoErr2 === null && JSON.stringify(dc2) === JSON.stringify(dc1), demoErr2 || JSON.stringify(dc2));
+
+console.log('\nthe step recipe (on the demo jobs)');
+const recipeRow = (key) => one(`select * from public.job_step_recipe where key = $1`, [key]);
+const openRecipeCopies = (key) => all(`select st.id, st.owner_id, st.title, j.stage,
+    (select t.owner_id from public.tasks t where t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open') as task_owner,
+    (select t.title from public.tasks t where t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open') as task_title
+  from public.job_steps st join public.jobs j on j.id = st.job_id
+  where st.recipe_key = $1 and st.status = 'todo' and j.state <> 'cancelled'`, [key]);
+ok('only Settings changes the steps', /not_allowed/.test(await asFails('Akansha', `select public.recipe_step_update('agreement_stamped', 'x', 'inventory', null, 2, false)`)));
+const stamped0 = await openRecipeCopies('agreement_stamped');
+ok('the demo has open stamp steps, Pankaj\'s, with his task on the job in Registration',
+  stamped0.length >= 2 && stamped0.every(s => s.owner_id === who.Pankaj.staff) && stamped0.some(s => s.task_owner === who.Pankaj.staff), JSON.stringify(stamped0));
+const stampTitle = (await recipeRow('agreement_stamped')).title;
+await asOne('Shravan', `select * from public.recipe_step_update('agreement_stamped', $1, 'inventory', $2, 3, false)`, [stampTitle, who.Saurav.staff]);
+const stamped1 = await openRecipeCopies('agreement_stamped');
+ok('a step given to one named person: the open copies and their tasks go to him',
+  stamped1.every(s => s.owner_id === who.Saurav.staff) && stamped1.some(s => s.task_owner === who.Saurav.staff) &&
+  stamped1.filter(s => s.task_owner).every(s => s.task_owner === who.Saurav.staff), JSON.stringify(stamped1));
+const stampRow = await recipeRow('agreement_stamped');
+ok('the recipe keeps the role under the named person, with the new days', stampRow.role_key === 'inventory' && stampRow.staff_id === who.Saurav.staff && stampRow.due_days === 3);
+await asOne('Shravan', `select * from public.recipe_step_update('agreement_stamped', $1, 'inventory', null, 2, false)`, [stampTitle]);
+ok('back to the role: the open copies go to the first person with it', (await openRecipeCopies('agreement_stamped')).every(s => s.owner_id === who.Pankaj.staff));
+await asOne('Shravan', `select * from public.recipe_step_update('agreement_stamped', 'Agreement stamped at the DISCOM office', 'inventory', null, 2, false)`);
+const renamedCopies = await openRecipeCopies('agreement_stamped');
+ok('new words reach the open copies and their tasks', renamedCopies.every(s => s.title === 'Agreement stamped at the DISCOM office') &&
+  renamedCopies.filter(s => s.task_title).length > 0 &&
+  renamedCopies.filter(s => s.task_title).every(s => s.task_title.startsWith('Agreement stamped at the DISCOM office: ')), JSON.stringify(renamedCopies));
+await asOne('Shravan', `select * from public.recipe_step_update('agreement_stamped', $1, 'inventory', null, 2, false)`, [stampTitle]);
+ok('a step needs words, a known role, an active person and sensible days',
+  /title_required/.test(await asFails('Shravan', `select public.recipe_step_update('agreement_stamped', ' ', 'inventory', null, 2, false)`)) &&
+  /unknown_role/.test(await asFails('Shravan', `select public.recipe_step_update('agreement_stamped', 'x', 'stamp_man', null, 2, false)`)) &&
+  /not_staff/.test(await asFails('Shravan', `select public.recipe_step_update('agreement_stamped', 'x', 'inventory', $1, 2, false)`, [randomUUID()])) &&
+  /invalid_value/.test(await asFails('Shravan', `select public.recipe_step_update('agreement_stamped', 'x', 'inventory', null, 500, false)`)));
+const callStep = await asOne('Shravan', `select * from public.recipe_step_add('registration', 'Call the customer about the agreement', 'do', 'telecaller', null, 1, false, 'all', 'agreement_made')`);
+const regKeys = async () => (await all(`select key from public.job_step_recipe where stage = 'registration' and applies_to <> 'off' order by position`)).map(r => r.key).join(',');
+ok('a new step gets its own key and goes after the step picked; the rest move down',
+  callStep.key === 'custom_call_the_customer_about_the_agreement' && callStep.custom &&
+  await regKeys() === ['portal_register', 'agreement_made', callStep.key, 'agreement_stamped', 'agreement_sent', 'feasibility_report', 'agreement_approved'].join(','),
+  await regKeys());
+const callCopies = await all(`select st.id, st.status, st.owner_id, j.stage,
+    (select count(*)::int from public.tasks t where t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open') as tasks
+  from public.job_steps st join public.jobs j on j.id = st.job_id where st.recipe_key = $1`, [callStep.key]);
+const jobsUpToRegistration = (await one(`select count(*)::int as n from public.jobs where state <> 'cancelled' and private.job_stage_pos(stage) <= 2`)).n;
+ok('running jobs that have not passed the stage get it; those in it get the task, the others wait for the stage',
+  callCopies.length === jobsUpToRegistration && callCopies.every(c => c.owner_id === who.Anjali.staff && c.status === 'todo') &&
+  callCopies.some(c => c.stage === 'registration') && callCopies.filter(c => c.stage === 'registration').every(c => c.tasks === 1) &&
+  callCopies.filter(c => c.stage === 'booking').every(c => c.tasks === 0), JSON.stringify(callCopies));
+ok('the copies on jobs keep the recipe\'s order', (await one(`select count(*)::int as n from public.job_steps st
+  join public.job_step_recipe r on r.key = st.recipe_key where st.stage = 'registration' and st.position <> r.position`)).n === 0);
+const callStep2 = await asOne('Shravan', `select * from public.recipe_step_add('registration', 'Call the customer about the agreement', 'do', 'telecaller', null, 1)`);
+ok('the same words again get a second key, at the end of the stage', callStep2.key === callStep.key + '_2' && callStep2.position === 8, JSON.stringify(callStep2));
+const loanStep = await asOne('Shravan', `select * from public.recipe_step_add('payment', 'Bank file checked by the branch manager', 'check', 'sales_exec', null, 7, false, 'bank_loan')`);
+const loanCopies = await all(`select j.pay_way, st.owner_id,
+    (select p.staff_id from public.job_people p where p.job_id = j.id and p.role = 'sales_executive' limit 1) as exec
+  from public.job_steps st join public.jobs j on j.id = st.job_id where st.recipe_key = $1`, [loanStep.key]);
+ok('a step for loan jobs only reaches loan jobs, each with its own sales executive',
+  loanCopies.length > 0 && loanCopies.every(c => c.pay_way === 'bank_loan' && c.owner_id === c.exec), JSON.stringify(loanCopies));
+ok('Arka\'s own steps stay', /built_in_step/.test(await asFails('Shravan', `select public.recipe_step_remove('agreement_stamped')`)));
+await asOne('Shravan', `select public.recipe_step_remove($1)`, [callStep2.key]);
+const openCallTasks = async () => (await one(`select count(*)::int as n from public.tasks where title like 'Call the customer about the agreement:%' and status = 'open'`)).n;
+ok('a step never done comes out completely, with its open tasks closed',
+  (await one(`select count(*)::int as n from public.job_step_recipe where key = $1`, [callStep2.key])).n === 0 &&
+  (await one(`select count(*)::int as n from public.job_steps where recipe_key = $1`, [callStep2.key])).n === 0 &&
+  await openCallTasks() === callCopies.filter(c => c.stage === 'registration').length);
+const doneCopy = callCopies.find(c => c.stage === 'registration');
+await db.query(`update public.job_steps set status = 'done', done_at = now() where id = $1`, [doneCopy.id]);
+await db.query(`update public.tasks set status = 'done' where ref_table = 'job_steps' and ref_id = $1`, [doneCopy.id]);
+await asOne('Shravan', `select public.recipe_step_remove($1)`, [callStep.key]);
+ok('a step done on a job stays on that job; new jobs no longer get it',
+  (await recipeRow(callStep.key)).applies_to === 'off' &&
+  (await one(`select count(*)::int as n from public.job_steps where recipe_key = $1`, [callStep.key])).n === 1 && await openCallTasks() === 0);
+ok('a step taken out cannot be changed', /not_found/.test(await asFails('Shravan', `select public.recipe_step_update($1, 'x', 'telecaller', null, 1, false)`, [callStep.key])));
+const spareDesk = await asOne('Shravan', `select * from public.role_save(null, 'Spare desk', '{}')`);
+const spareStep = await asOne('Shravan', `select * from public.recipe_step_add('service', 'Spare desk call', 'do', 'spare_desk', null, 1)`);
+ok('a role that does a step stays', /role_has_steps/.test(await asFails('Shravan', `select public.role_remove($1)`, [spareDesk.id])));
+await db.query(`update public.job_steps set status = 'done' where id = (select id from public.job_steps where recipe_key = $1 limit 1)`, [spareStep.key]);
+await asOne('Shravan', `select public.recipe_step_remove($1)`, [spareStep.key]);
+await asOne('Shravan', `select public.role_remove($1)`, [spareDesk.id]);
+ok('a role used only by steps taken out can be removed', (await one(`select count(*)::int as n from public.roles where key = 'spare_desk'`)).n === 0);
+ok('the recipe changes only through the functions', /permission denied|row-level security/.test(
+  (await asFails('Shravan', `update public.job_step_recipe set due_days = 9 where key = 'portal_register' returning 1`)) ?? 'no error'));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

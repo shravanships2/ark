@@ -148,6 +148,8 @@ class RecipeStepInfo {
     required this.optional,
     required this.dueDays,
     required this.appliesTo,
+    this.kind = 'do',
+    this.custom = false,
   });
 
   final String key;
@@ -165,6 +167,21 @@ class RecipeStepInfo {
 
   /// all, own_funds, bank_loan, dvvnl or no_survey.
   final String appliesTo;
+
+  /// do (someone acts), check (waiting on an office or the bank) or ask (waiting on the customer).
+  final String kind;
+
+  /// One of the team's own steps, added in Settings; Arka's own steps cannot be taken out.
+  final bool custom;
+}
+
+/// A job stage in its order, for the step recipe.
+class JobStage {
+  const JobStage({required this.key, required this.label, required this.position});
+
+  final String key;
+  final String label;
+  final int position;
 }
 
 /// The team's profile photos as short-lived links, by staff id and by name (names that are not shared).
@@ -244,7 +261,8 @@ class PeopleRepository {
     final names = {for (final s in stages) s['key'] as String: (s['label'] as String, (s['position'] as num).toInt())};
     final rows = await _db
         .from('job_step_recipe')
-        .select('key, stage, position, title, role_key, staff_id, optional, due_days, applies_to');
+        .select('key, stage, position, kind, title, role_key, staff_id, optional, due_days, applies_to, custom')
+        .neq('applies_to', 'off');
     final steps = [
       for (final r in rows)
         RecipeStepInfo(
@@ -259,10 +277,62 @@ class PeopleRepository {
           optional: r['optional'] as bool? ?? false,
           dueDays: (r['due_days'] as num?)?.toInt() ?? 1,
           appliesTo: r['applies_to'] as String? ?? 'all',
+          kind: r['kind'] as String? ?? 'do',
+          custom: r['custom'] as bool? ?? false,
         ),
     ];
     steps.sort((a, b) => a.stagePosition != b.stagePosition ? a.stagePosition.compareTo(b.stagePosition) : a.position.compareTo(b.position));
     return steps;
+  }
+
+  /// The job stages, Booking to Service.
+  Future<List<JobStage>> stages() async {
+    final rows = await _db.from('stage_names').select('key, label, position').eq('pipeline', 'job').order('position');
+    return [for (final r in rows) JobStage(key: r['key'] as String, label: r['label'] as String, position: (r['position'] as num).toInt())];
+  }
+
+  /// Changes a step: its words, whose it is (a role, and a named person in its place or none), its days and
+  /// whether it is optional. [moveOpen] moves the open steps on running jobs, and their tasks, to the new owner.
+  Future<void> updateStep(RecipeStepInfo step,
+      {required String title, required String roleKey, String? staffId, required int dueDays, required bool optional, bool moveOpen = true}) async {
+    await _db.rpc('recipe_step_update', params: {
+      'p_key': step.key,
+      'p_title': title.trim(),
+      'p_role': roleKey,
+      'p_staff': staffId,
+      'p_due_days': dueDays,
+      'p_optional': optional,
+      'p_move_open': moveOpen,
+    });
+  }
+
+  /// Adds one of the team's own steps to [stage], after the step [afterKey] or at the end.
+  Future<void> addStep({
+    required String stage,
+    required String title,
+    required String kind,
+    required String roleKey,
+    String? staffId,
+    required int dueDays,
+    required bool optional,
+    required String appliesTo,
+    String? afterKey,
+  }) async {
+    await _db.rpc('recipe_step_add', params: {
+      'p_stage': stage,
+      'p_title': title.trim(),
+      'p_kind': kind,
+      'p_role': roleKey,
+      'p_staff': staffId,
+      'p_due_days': dueDays,
+      'p_optional': optional,
+      'p_applies_to': appliesTo,
+      'p_after': afterKey,
+    });
+  }
+
+  Future<void> removeStep(RecipeStepInfo step) async {
+    await _db.rpc('recipe_step_remove', params: {'p_key': step.key});
   }
 
   /// Adds a role (no [roleId]) or changes its name and rights.
@@ -424,6 +494,10 @@ class PeopleRepository {
         'phone_invalid' => 'Enter a 10-digit mobile number.',
         'invalid_value' => 'That photo could not be saved. Try again.',
         'not_found' => 'This is no longer there. Refresh and try again.',
+        'title_required' => 'Say what is done in the step.',
+        'unknown_role' => 'That role is no longer there. Refresh and try again.',
+        'not_staff' => 'That person is no longer in the team.',
+        'built_in_step' => 'Arka\'s own steps stay. You can change who does them, the days, or make them optional.',
         _ => 'That did not go through. Try again.',
       };
     }
@@ -456,6 +530,11 @@ final rightsCatalogueProvider = FutureProvider<List<RightInfo>>((ref) async {
 final recipeStepsProvider = FutureProvider<List<RecipeStepInfo>>((ref) async {
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).recipe();
+});
+
+final jobStagesProvider = FutureProvider<List<JobStage>>((ref) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(peopleRepositoryProvider).stages();
 });
 
 /// The team's photos. Nobody with a photo means no call at all.
@@ -491,4 +570,5 @@ void refreshPeople(ProviderContainer container) {
   container.invalidate(rolesProvider);
   container.invalidate(staffPhotosProvider);
   container.invalidate(myRightsProvider);
+  container.invalidate(recipeStepsProvider);
 }
