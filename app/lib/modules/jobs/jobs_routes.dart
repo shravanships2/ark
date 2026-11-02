@@ -6,6 +6,8 @@ import 'dispatch_screen.dart';
 import 'installation_screen.dart';
 import 'job_screen.dart';
 import 'jobs_list_screen.dart';
+import 'money_screen.dart';
+import 'receipt_screen.dart';
 import 'serials_screen.dart';
 import 'stage_screen.dart';
 
@@ -14,7 +16,8 @@ import 'stage_screen.dart';
 /// '/jobs/:id/stage/:stage' one stage, '/jobs/:id/installation' installation day,
 /// '/jobs/:id/collect/:step' collecting one payment step (a collection task on My Day opens it with
 /// the task's ref_id), '/jobs/:id/cancel' the owner's cancel page, '/jobs/:id/dispatch' the dispatch
-/// list and '/jobs/:id/serials' the serial scanner.
+/// list, '/jobs/:id/serials' the serial scanner, '/jobs/:id/money' the receipts ledger and
+/// '/jobs/:id/receipt' Record a receipt (`?step=<payment step id>&kind=<receipt type>` to start on one).
 final List<RouteBase> jobsRoutes = [
   GoRoute(
     path: '/jobs',
@@ -36,6 +39,15 @@ final List<RouteBase> jobsRoutes = [
           GoRoute(path: 'cancel', builder: (context, state) => CancelScreen(id: state.pathParameters['id']!)),
           GoRoute(path: 'dispatch', builder: (context, state) => DispatchScreen(id: state.pathParameters['id']!)),
           GoRoute(path: 'serials', builder: (context, state) => SerialsScreen(id: state.pathParameters['id']!)),
+          GoRoute(path: 'money', builder: (context, state) => MoneyScreen(id: state.pathParameters['id']!)),
+          GoRoute(
+            path: 'receipt',
+            builder: (context, state) => ReceiptScreen(
+              jobId: state.pathParameters['id']!,
+              stepId: state.uri.queryParameters['step'],
+              kind: state.uri.queryParameters['kind'],
+            ),
+          ),
         ],
       ),
     ],

@@ -7,6 +7,7 @@ import 'package:arka/modules/jobs/cancel_screen.dart';
 import 'package:arka/modules/jobs/collect_screen.dart';
 import 'package:arka/modules/jobs/dispatch_screen.dart';
 import 'package:arka/modules/jobs/installation_screen.dart';
+import 'package:arka/modules/jobs/job_proof.dart';
 import 'package:arka/modules/jobs/job_screen.dart';
 import 'package:arka/modules/jobs/jobs_list_screen.dart';
 import 'package:arka/modules/jobs/serials_screen.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
 import 'jobs_fakes.dart';
+import 'jobs_money_fakes.dart' show FakePhotoStore;
 import 'shots.dart';
 
 /// Like shoot, with [act] run on the page before the picture: typing an amount, picking a choice.
@@ -123,8 +125,8 @@ void main() {
       tester,
       'collect_phone',
       const AppShell(location: '/jobs/anil/collect/anil_p2', child: CollectScreen(jobId: 'anil', stepId: 'anil_p2')),
-      height: 2210,
-      overrides: [...demoOverrides(), ...demoJobsOverrides()],
+      height: 2290,
+      overrides: [...demoOverrides(), ...demoJobsOverrides(), jobPhotoStoreProvider.overrideWithValue(const FakePhotoStore())],
       act: (tester) async {
         await tester.enterText(find.byType(TextField).first, '50000');
         await tester.pump();
@@ -133,10 +135,8 @@ void main() {
         await tester.enterText(find.byType(TextField).at(1), '004512');
         await tester.enterText(find.byType(TextField).at(2), 'SBI, Dayal Bagh');
         await tester.pump();
+        // the photo of the cheque: on a PC the files open; the stand-in gives a photo and keeps it
         await tester.tap(find.text('Add'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.text('Use this name'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         FocusManager.instance.primaryFocus?.unfocus();
