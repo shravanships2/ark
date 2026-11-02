@@ -261,6 +261,8 @@ class _CollectFormState extends State<_CollectForm> {
                 isCollapsed: true,
                 isDense: true,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 filled: false,
                 contentPadding: EdgeInsets.zero,
                 prefixText: '₹',
@@ -315,7 +317,7 @@ class _CollectFormState extends State<_CollectForm> {
           InputCell(label: 'Bank', controller: _chequeBank, hint: 'SBI, Dayal Bagh', onChanged: (_) => setState(() {})),
           PickCell(
             label: 'Date on it',
-            value: _chequeDate == null ? 'Pick' : dayWords(_chequeDate, relative: false, now: now),
+            value: _chequeDate == null ? 'Pick' : fullDate(_chequeDate),
             placeholder: _chequeDate == null,
             onTap: () async {
               final picked = await pickOfficeDate(context, initial: _chequeDate, first: Ist.dayOf(now).subtract(const Duration(days: 90)), now: now);
@@ -359,7 +361,7 @@ class _CollectFormState extends State<_CollectForm> {
       leading: ArkaTile(icon: ArkaIcons.gallery, color: path == null ? ArkaTileColor.gray : ArkaTileColor.green),
       title: what,
       titleStyle: ArkaType.titleSmall,
-      subtitle: path == null ? 'Needed before you can save' : 'Added ${clockWords(widget.c.now)} · $path',
+      subtitle: path == null ? 'Needed before you can save' : 'Added ${clockWords(widget.c.now)} · ${path.split('/').last}',
       trailing: ArkaButton(path == null ? 'Add' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: onPick),
     );
   }

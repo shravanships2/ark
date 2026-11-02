@@ -97,7 +97,10 @@ and those sections hide.
 **Collect a payment.** `payment_collect` with what came in: cash with its receipt photo, a cheque with its
 number, bank, date and photo, UPI or a bank transfer with the reference (bank steps take a bank transfer
 only), the place on Android, and `p_next_at` for a balance left. `payment_schedule` for Change. The
-account after this payment is shown the way the database counts it (`paidInOrder`).
+account after this payment is shown the way the database counts it (`paidInOrder`). The Collect button
+sits on the customer's steps only; the bank's money is recorded by money.all or jobs.loans, from the
+step's sheet. A paid step shows the day it was paid; cheques and cash not yet cleared or verified sit
+under "Cheques and cash on their way" on the Money card.
 
 **Dispatch list and serials.** The database has no dispatch or serial tables yet, so the list being
 packed and the serials entered live in the app (`dispatchListProvider`, `serialsProvider`, kept while

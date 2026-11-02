@@ -297,7 +297,7 @@ final Map<String, List<JobStep>> _stageSteps = {
   'shalini': demoSteps(shalini, onlyCurrent: true, check: {'loan_sanctioned': OfficeTime.dayOf(later(1))}),
   'om': demoSteps(omPrakash, onlyCurrent: true, done: {'jcr_submitted': Done('akansha', ago(30)), 'central_subsidy': Done('akansha', ago(2))}, check: {'state_subsidy': OfficeTime.dayOf(later(60))}),
   'rohit': demoSteps(rohit, onlyCurrent: true),
-  'suresh': demoSteps(suresh, onlyCurrent: true, done: {'dispatch': Done('pankaj', ago(0, 9, 10), proof: 'jobs/STG_2026_049/STG_2026_049_dispatch.jpg'), 'serials': Done('saurav', ago(0, 9, 25), note: '4 panels: W580TP2610004461, W580TP2610004462, W580TP2610004463, W580TP2610004464; inverter: GW5K2610007712')}),
+  'suresh': demoSteps(suresh, onlyCurrent: true, done: {'dispatch': Done('pankaj', ago(0, 9, 10), proof: 'jobs/STG_2026_049/STG_2026_049_dispatch.jpg', note: '13 items: Solar panels, 545 W DCR × 4; Inverter, 2 kW on-grid × 1; Mounting structure, GI 1 set; DC cable 4 sq mm, red and black 40 m; AC cable 15 m; ACDB 1; DCDB 1; Earthing kit 3; Lightning arrester 1; MC4 connector pairs 4; Lugs, ties and tape 1 lot; Conduit pipe 20 m; Logo stickers 1 set'), 'serials': Done('saurav', ago(0, 9, 25), note: '4 panels: W580TP2610004461, W580TP2610004462, W580TP2610004463, W580TP2610004464; inverter: GW5K2610007712')}),
   'dinesh': demoSteps(dinesh, onlyCurrent: true, done: {'switch_on': Done('pankaj', ago(0, 9, 0))}),
 };
 
@@ -562,7 +562,7 @@ final JobDetail demoSuresh = JobDetail(
     suresh,
     left: {'booking': ago(13, 15, 0), 'registration': ago(10, 15, 0), 'discom_approval': ago(4, 12, 0), 'payment': ago(0, 9, 0)},
     done: {
-      'dispatch': Done('pankaj', ago(0, 9, 10), proof: 'jobs/STG_2026_049/STG_2026_049_dispatch.jpg'),
+      'dispatch': Done('pankaj', ago(0, 9, 10), proof: 'jobs/STG_2026_049/STG_2026_049_dispatch.jpg', note: '13 items: Solar panels, 545 W DCR × 4; Inverter, 2 kW on-grid × 1; Mounting structure, GI 1 set; DC cable 4 sq mm, red and black 40 m; AC cable 15 m; ACDB 1; DCDB 1; Earthing kit 3; Lightning arrester 1; MC4 connector pairs 4; Lugs, ties and tape 1 lot; Conduit pipe 20 m; Logo stickers 1 set'),
       'serials': Done('saurav', ago(0, 9, 25), note: '4 panels: W580TP2610004461, W580TP2610004462, W580TP2610004463, W580TP2610004464; inverter: GW5K2610007712'),
     },
   ),
@@ -681,7 +681,8 @@ DispatchList demoRohitDispatch() {
 }
 
 /// Rohit's serials as the scanner board draws them: 7 of 9 panels, one typed, one blocked (a repeat).
-SerialsState demoRohitSerials() {
+/// The dispatch board has the inverter scanned already ([inverter]).
+SerialsState demoRohitSerials({bool inverter = false}) {
   var s = const SerialsState(entries: [], panelsWanted: 9);
   for (final (i, serial) in ['W580TP2610004461', 'W580TP2610004462', 'W580TP2610004463', 'W580TP2610004465'].indexed) {
     s = s.add(serial, what: 'panel', at: ago(0, 10, 55 + i), by: 'Saurav');
@@ -690,14 +691,16 @@ SerialsState demoRohitSerials() {
   s = s.add('W580TP2610004466', what: 'panel', at: ago(0, 11, 1), by: 'Saurav', typed: true);
   s = s.add('W580TP2610004470', what: 'panel', at: ago(0, 11, 2), by: 'Saurav');
   s = s.add('W580TP2610004471', what: 'panel', at: ago(0, 11, 2), by: 'Saurav');
+  if (inverter) s = s.add('GW5K2610007718', what: 'inverter', at: ago(0, 11, 3), by: 'Saurav');
   return s;
 }
 
 // ----- the overrides
 
 /// Everything the Jobs screens read, replaced by the demo values: the list ([items], the owner's by
-/// default), the job pages above, the stage words, the recipe, the team and Settings.
-List<Override> demoJobsOverrides({List<JobListItem>? items}) => [
+/// default), the job pages above, the stage words, the recipe, the team and Settings. The dispatch
+/// picture has Rohit's inverter scanned ([inverterScanned]); the scanner's picture does not yet.
+List<Override> demoJobsOverrides({List<JobListItem>? items, bool inverterScanned = false}) => [
       jobListProvider.overrideWith((ref) async => items ?? demoJobItems()),
       jobStageNamesProvider.overrideWith((ref) async => StageNames.fallback),
       jobRecipeProvider.overrideWith((ref) async => demoRecipe),
@@ -710,5 +713,5 @@ List<Override> demoJobsOverrides({List<JobListItem>? items}) => [
       jobDetailProvider('rohit').overrideWith((ref) async => demoRohit),
       jobKitProvider('lead_rohit').overrideWith((ref) async => demoRohitKit),
       dispatchListProvider('rohit').overrideWith((ref) => demoRohitDispatch()),
-      serialsProvider('rohit').overrideWith((ref) => demoRohitSerials()),
+      serialsProvider('rohit').overrideWith((ref) => demoRohitSerials(inverter: inverterScanned)),
     ];

@@ -380,6 +380,8 @@ class InputCell extends StatelessWidget {
               isCollapsed: true,
               isDense: true,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               filled: false,
               contentPadding: EdgeInsets.zero,
               hintText: hint,
@@ -432,8 +434,8 @@ class DateField extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           child: Row(children: [
             Container(
               width: 30,
@@ -442,7 +444,7 @@ class DateField extends StatelessWidget {
               child: Icon(icon, size: 16, color: ArkaColors.tintDark),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(text, style: ArkaType.titleBold.copyWith(fontFeatures: ArkaType.tabular), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(text, style: ArkaType.titleBold.copyWith(fontFeatures: ArkaType.tabular), maxLines: 2, overflow: TextOverflow.ellipsis)),
             if (onTap != null) ...[const SizedBox(width: 12), Text(action, style: ArkaType.labelAction)],
           ]),
         ),

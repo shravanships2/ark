@@ -74,6 +74,9 @@ String shortDate(DateTime? date, {DateTime? now}) {
   return DateFormat(day.year == today.year ? 'd MMM' : 'd MMM y').format(day);
 }
 
+/// A date with its year and no weekday, as a cheque carries it: 30 Oct 2026.
+String fullDate(DateTime? date) => date == null ? '' : DateFormat('d MMM y').format(Ist.dateOf(date));
+
 /// The office date of a moment without the weekday: 22 Oct.
 String momentShort(DateTime? moment, {DateTime? now}) => moment == null ? '' : shortDate(Ist.of(moment), now: now);
 

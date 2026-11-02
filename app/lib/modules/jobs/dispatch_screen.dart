@@ -64,6 +64,16 @@ class _DispatchBody extends StatelessWidget {
   final VoidCallback onBack;
   final ValueChanged<DispatchList> onChange;
 
+  /// What is still left, in the "Left:" line: "panel serials, the inverter serial, conduit pipe". A
+  /// name that starts with a word loses its capital; ACDB, DCDB and MC4 keep theirs.
+  String _leftName(DispatchItem i) {
+    if (i.key == 'panels') return 'panel serials';
+    if (i.key == 'inverter') return 'the inverter serial';
+    final name = i.title.split(',').first;
+    final word = name.length > 1 && name[1] == name[1].toLowerCase() && name[1] != name[1].toUpperCase();
+    return word ? '${name[0].toLowerCase()}${name.substring(1)}' : name;
+  }
+
   /// An item is packed when it is ticked; the panels and the inverter when their serials are in.
   bool _packed(DispatchItem i) {
     if (i.key == 'panels') return serials.panelsDone;
@@ -83,7 +93,7 @@ class _DispatchBody extends StatelessWidget {
     final outAt = step == null || !step.isDone ? null : step.doneAt;
     final outWords = outAt == null ? 'Material out today' : 'Material out ${dayLower(Ist.of(outAt), now)}';
     final left = [for (final i in list.items) if (!_packed(i)) i];
-    final leftNames = [for (final i in left) i.serials ? '${i.title.split(',').first.toLowerCase()} serials' : i.title.toLowerCase()];
+    final leftNames = [for (final i in left) _leftName(i)];
     final fromQuote = [for (final i in list.items) if (i.fromQuote) i];
     final standard = [for (final i in list.items) if (!i.fromQuote) i];
     final packedCount = list.total - left.length;

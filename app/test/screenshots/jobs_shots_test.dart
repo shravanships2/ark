@@ -139,6 +139,7 @@ void main() {
         await tester.tap(find.text('Use this name'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
+        FocusManager.instance.primaryFocus?.unfocus();
       },
     );
   });
@@ -160,7 +161,7 @@ void main() {
       'dispatch_phone',
       const AppShell(location: '/jobs/rohit/dispatch', child: DispatchScreen(id: 'rohit')),
       height: 1760,
-      overrides: [...demoOverrides(me: demoPankaj, rights: demoInventoryRights), ...demoJobsOverrides()],
+      overrides: [...demoOverrides(me: demoPankaj, rights: demoInventoryRights), ...demoJobsOverrides(inverterScanned: true)],
     );
   });
 
