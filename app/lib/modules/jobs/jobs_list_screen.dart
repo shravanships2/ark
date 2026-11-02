@@ -1,33 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
+import '../../core/clock.dart';
+import '../../core/ui/arka_ui.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
+import 'jobs_words.dart';
 
-/// Jobs: every job after booking that the person sees, by stage or by what needs action first, with what
-/// each one waits for and on whom. Money shows only to those whose rights allow it.
+/// Jobs: every job after booking the person sees. On Windows the table of the Jobs board (what needs
+/// action first) or the Board view, a column per stage; on the phone the list by stage. Money shows
+/// only to those whose rights allow it (job_list.price).
 class JobsListScreen extends ConsumerStatefulWidget {
-  const JobsListScreen({super.key});
+  const JobsListScreen({super.key, this.view = JobsView.list});
+
+  /// The Windows view to start on.
+  final JobsView view;
 
   @override
   ConsumerState<JobsListScreen> createState() => _JobsListScreenState();
 }
 
+enum JobsView { list, board }
+
 class _JobsListScreenState extends ConsumerState<JobsListScreen> {
   final _search = TextEditingController();
+  late JobsView _view = widget.view;
   String _query = '';
   String _stage = '';
-  String _health = '';
+  JobHealth? _health;
   String _payWay = '';
   String _discom = '';
-
-  /// '' follows the screen: by stage on a phone, needs action first on a wide window.
-  String _order = '';
+  String _owner = '';
 
   @override
   void dispose() {
@@ -44,29 +51,6 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final list = ref.watch(jobListProvider);
-    final names = ref.watch(jobStageNamesProvider).valueOrNull ?? StageNames.fallback;
-    final staff = ref.watch(jobStaffProvider).valueOrNull ?? const <String, StaffInfo>{};
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Jobs'),
-        actions: [IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _refresh)],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: list.when(
-          loading: () => const LoadingList('Loading the jobs'),
-          error: (e, _) => ListView(children: [
-            Note(icon: Icons.wifi_off_rounded, text: 'The jobs did not load. ${JobsRepository.explain(e)}', gold: true),
-          ]),
-          data: (items) => LayoutBuilder(builder: (context, box) => _page(context, items, names, staff, box.maxWidth)),
-        ),
-      ),
-    );
-  }
-
   bool _matches(JobRow j) {
     final q = _query;
     if (q.isEmpty) return true;
@@ -77,371 +61,487 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
         (digits.length >= 4 && j.customerPhones.any((p) => p.contains(digits)));
   }
 
-  Widget _page(BuildContext context, List<JobListItem> items, StageNames names, Map<String, StaffInfo> staff, double width) {
-    final wide = width >= 860;
-    final order = _order.isEmpty ? (wide ? 'action' : 'stage') : _order;
-    final running = [for (final i in items) if (!i.job.isCancelled) i];
-    final cancelled = items.length - running.length;
-    final pool = _health == JobHealth.cancelled.name ? [for (final i in items) if (i.job.isCancelled) i] : running;
-    final shown = [
-      for (final i in pool)
-        if (_matches(i.job) &&
-            (_stage.isEmpty || i.job.stage == _stage) &&
-            (_health.isEmpty || i.status.health.name == _health) &&
-            (_payWay.isEmpty || i.job.payWay == _payWay) &&
-            (_discom.isEmpty || i.job.discom == _discom))
-          i,
-    ];
-    int byAction(JobListItem a, JobListItem b) {
-      final h = a.status.health.index.compareTo(b.status.health.index);
-      return h != 0 ? h : b.daysHere.compareTo(a.daysHere);
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(clockProvider)();
+    final list = ref.watch(jobListProvider);
+    final names = ref.watch(jobStageNamesProvider).valueOrNull ?? StageNames.fallback;
+    final staff = ref.watch(jobStaffProvider).valueOrNull ?? const <String, StaffInfo>{};
+    final wide = ArkaFrame.isWide(context);
+    return list.when(
+      loading: () => wide ? _WinFrame(title: 'Jobs', sub: 'Looking at the jobs', onRefresh: _refresh, child: const _WinWords('Looking at the jobs')) : _phoneShell(const [LoadingCell('Looking at the jobs')]),
+      error: (e, _) => wide
+          ? _WinFrame(title: 'Jobs', sub: 'The jobs could not load', onRefresh: _refresh, child: _WinWords(JobsRepository.explain(e), onRetry: _refresh))
+          : _phoneShell([ErrorCell(title: 'The jobs could not load', error: e, onRetry: _refresh)]),
+      data: (items) {
+        final shown = _Shown(items: items, now: now, query: _matches, stage: _stage, health: _health, payWay: _payWay, discom: _discom, owner: _owner);
+        return wide ? _windows(shown, names, staff, now) : _phone(shown, names, staff, now);
+      },
+    );
+  }
+
+  Widget _phoneShell(List<Widget> children) => ArkaPage(onRefresh: _refresh, children: [const ArkaLargeTitle(eyebrow: 'Jobs', title: 'Jobs'), ...children]);
+
+  // ---------------------------------------------------------------- the phone
+
+  Widget _phone(_Shown shown, StageNames names, Map<String, StaffInfo> staff, DateTime now) {
+    final running = shown.running;
+    final counts = shown.healthCounts;
+    int of(JobHealth h) => counts[h] ?? 0;
+    final loans = running.where((i) => i.job.isLoan).length;
+    final torrent = running.where((i) => discomShort(i.job.discom) == 'Torrent').length;
+    final dvvnl = running.where((i) => discomShort(i.job.discom) == 'DVVNL').length;
+    final groups = <Widget>[];
+    for (final st in names.jobStages) {
+      final here = [for (final i in shown.list) if (i.job.stage == st.key) i];
+      if (here.isEmpty) continue;
+      groups.add(ArkaLabel('${st.position} ${st.label}', trailing: Text('${here.length}', style: ArkaType.label)));
+      groups.add(ArkaGroup(children: [for (final i in here) _PhoneCell(item: i, names: names, now: now)]));
     }
-
-    int byStage(JobListItem a, JobListItem b) {
-      final s = names.position('job', a.job.stage).compareTo(names.position('job', b.job.stage));
-      return s != 0 ? s : byAction(a, b);
+    final cancelled = [for (final i in shown.list) if (i.job.isCancelled) i];
+    if (cancelled.isNotEmpty) {
+      groups.add(ArkaLabel('Cancelled', trailing: Text('${cancelled.length}', style: ArkaType.label)));
+      groups.add(ArkaGroup(children: [for (final i in cancelled) _PhoneCell(item: i, names: names, now: now)]));
     }
-
-    shown.sort(order == 'stage' ? byStage : byAction);
-    final showMoney = shown.any((i) => i.job.seesMoney);
-
-    final healthCounts = <JobHealth, int>{};
-    for (final i in running) {
-      healthCounts[i.status.health] = (healthCounts[i.status.health] ?? 0) + 1;
-    }
-    final stageCounts = <String, int>{};
-    for (final i in running) {
-      stageCounts[i.job.stage] = (stageCounts[i.job.stage] ?? 0) + 1;
-    }
-
-    final side = sideFor(width, 1280);
-    final filters = Wrap(spacing: 8, runSpacing: 8, children: [
-      _MenuChip(
-        label: 'Stage',
-        value: _stage,
-        options: [
-          ('', 'All stages'),
-          for (final s in names.jobStages) (s.key, '${s.position} ${s.label}${stageCounts[s.key] == null ? '' : ', ${stageCounts[s.key]}'}'),
-        ],
-        onPick: (v) => setState(() => _stage = v),
-      ),
-      _MenuChip(
-        label: 'Status',
-        value: _health,
-        options: [
-          ('', 'All running'),
-          for (final h in JobHealth.values)
-            if (h != JobHealth.cancelled || cancelled > 0)
-              (h.name, '${healthWords[h]}, ${h == JobHealth.cancelled ? cancelled : healthCounts[h] ?? 0}'),
-        ],
-        onPick: (v) => setState(() => _health = v),
-      ),
-      _MenuChip(
-        label: 'Pay way',
-        value: _payWay,
-        options: const [('', 'Own funds and loan'), ('own_funds', 'Own funds'), ('bank_loan', 'Bank loan')],
-        onPick: (v) => setState(() => _payWay = v),
-      ),
-      _MenuChip(
-        label: 'DISCOM',
-        value: _discom,
-        options: const [('', 'Both'), ('Torrent Power', 'Torrent Power'), ('DVVNL', 'DVVNL')],
-        onPick: (v) => setState(() => _discom = v),
-      ),
-      _MenuChip(
-        label: 'Order',
-        value: order,
-        options: const [('stage', 'By stage'), ('action', 'Needs action first')],
-        onPick: (v) => setState(() => _order = v),
-      ),
-    ]);
-
-    final lateCount = healthCounts[JobHealth.late] ?? 0;
-    final summary = [
-      '${running.length} running',
-      if (lateCount > 0) '$lateCount late on our side',
-      if ((healthCounts[JobHealth.customer] ?? 0) > 0) '${healthCounts[JobHealth.customer]} waiting on the customer',
-      dayWords(Ist.today(), relative: false),
-    ].join(' · ');
-
-    final content = <Widget>[];
-    if (items.isEmpty) {
-      content.add(const Note(icon: Icons.wb_sunny_outlined, text: 'No jobs yet. A job starts when a lead is marked Won.'));
-    } else if (shown.isEmpty) {
-      content.add(const Note(icon: Icons.search, text: 'No job matches. Clear the search or a filter.'));
-    } else if (wide) {
-      content.add(const SizedBox(height: 12));
-      content.add(_JobTable(items: shown, names: names, staff: staff, showMoney: showMoney));
-    } else if (order == 'stage') {
-      for (final s in names.jobStages) {
-        final here = [for (final i in shown) if (i.job.stage == s.key) i];
-        if (here.isEmpty) continue;
-        content.add(SectionLabel('${s.position} ${s.label} · ${here.length}'));
-        content.add(Group(children: [for (final i in here) _JobTile(item: i, names: names, staff: staff)]));
-      }
-    } else {
-      for (final h in JobHealth.values) {
-        final here = [for (final i in shown) if (i.status.health == h) i];
-        if (here.isEmpty) continue;
-        content.add(SectionLabel('${healthWords[h]} · ${here.length}'));
-        content.add(Group(children: [for (final i in here) _JobTile(item: i, names: names, staff: staff)]));
-      }
-    }
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(side, 0, side, 28),
+    return ArkaPage(
+      onRefresh: _refresh,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(summary, style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            controller: _search,
-            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: 'Name, area, phone or job number',
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _search.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
-            ),
-          ),
-        ),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), child: filters),
-        ...content,
-        const Caption('"Waiting for" names the step and who has it. "Usually 15" is the normal time for that step, '
-            'set in Settings. Own funds means the customer pays without a bank loan.'),
+        ArkaLargeTitle(eyebrow: '${running.length} running · by stage', title: 'Jobs'),
+        ArkaSearchField(hint: 'Name, phone or job number', controller: _search, onChanged: (v) => setState(() => _query = v.trim().toLowerCase())),
+        const ArkaGap(14),
+        ArkaWidgetGrid(children: [
+          ArkaWidget(number: '${running.length}', label: 'Running', onTap: () => setState(() => _health = null)),
+          ArkaWidget(number: '${of(JobHealth.late)}', label: 'We are late', look: of(JobHealth.late) > 0 ? ArkaWidgetLook.red : ArkaWidgetLook.plain, onTap: () => setState(() => _health = JobHealth.late)),
+          ArkaWidget(number: '${of(JobHealth.outside)}', label: 'Outside, over time', onTap: () => setState(() => _health = JobHealth.outside)),
+        ]),
+        const ArkaGap(10),
+        ArkaWidgetGrid(children: [
+          ArkaWidget(number: '${of(JobHealth.customer)}', label: 'Waiting on the customer', look: of(JobHealth.customer) > 0 ? ArkaWidgetLook.gold : ArkaWidgetLook.plain, onTap: () => setState(() => _health = JobHealth.customer)),
+          ArkaWidget(number: '${of(JobHealth.waiting)}', label: 'Waiting, in time', onTap: () => setState(() => _health = JobHealth.waiting)),
+          ArkaWidget(number: '${of(JobHealth.onTrack) + of(JobHealth.ready) + of(JobHealth.service)}', label: 'On track', onTap: () => setState(() => _health = JobHealth.onTrack)),
+        ]),
+        const ArkaGap(14),
+        ArkaChips(children: [
+          ArkaChip('All ${running.length}', state: _health == null && _payWay.isEmpty && _discom.isEmpty ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() {
+            _health = null;
+            _payWay = '';
+            _discom = '';
+          })),
+          for (final h in [JobHealth.late, JobHealth.outside, JobHealth.customer])
+            if (of(h) > 0)
+              ArkaChip('${h == JobHealth.late ? 'We are late' : h == JobHealth.outside ? 'Outside' : 'Customer'} ${of(h)}', state: _health == h ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _health = _health == h ? null : h)),
+          if (loans > 0) ArkaChip('Loan $loans', state: _payWay == 'bank_loan' ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _payWay = _payWay == 'bank_loan' ? '' : 'bank_loan')),
+          if (torrent > 0) ArkaChip('Torrent $torrent', state: _discom == 'Torrent' ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _discom = _discom == 'Torrent' ? '' : 'Torrent')),
+          if (dvvnl > 0) ArkaChip('DVVNL $dvvnl', state: _discom == 'DVVNL' ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _discom = _discom == 'DVVNL' ? '' : 'DVVNL')),
+        ]),
+        if (shown.items.isEmpty) ...[
+          const ArkaGap(14),
+          const ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.jobs, color: ArkaTileColor.soft), title: 'No jobs yet', subtitle: 'A job starts when a lead is marked Won')]),
+        ] else if (shown.list.isEmpty) ...[
+          const ArkaGap(14),
+          const ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.search, color: ArkaTileColor.soft), title: 'No job matches', subtitle: 'Clear the search or a filter')]),
+        ] else
+          ...groups,
+        const ArkaCaption('Each job says what it waits for and who has it. "Day 6 of 15" is the usual time for that office, set in Settings.'),
       ],
     );
   }
+
+  // ---------------------------------------------------------------- Windows
+
+  Widget _windows(_Shown shown, StageNames names, Map<String, StaffInfo> staff, DateTime now) {
+    final running = shown.running;
+    final counts = shown.healthCounts;
+    int of(JobHealth h) => counts[h] ?? 0;
+    final date = DateFormat('EEEE, d MMMM').format(Ist.of(now));
+    final seesMoney = shown.items.any((i) => i.job.seesMoney);
+    final isList = _view == JobsView.list;
+    final sub = isList
+        ? '${running.length} running · $date · sorted by what needs action first'
+        : '${running.length} running, by stage · $date · each card says what we are waiting for, since when, and who has it';
+    var bankDue = 0.0;
+    var bankJobs = 0;
+    for (final i in running) {
+      final d = i.moneyDue;
+      if (d != null && d.fromBank) {
+        bankDue += d.balance;
+        bankJobs++;
+      }
+    }
+    final owners = <String, String>{};
+    for (final i in running) {
+      final w = i.waiting;
+      if (w?.ownerId != null) owners[w!.ownerId!] = staff[w.ownerId]?.name ?? 'someone';
+    }
+    final ownerNames = owners.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+
+    return ArkaWinPage(
+      onRefresh: _refresh,
+      children: [
+        ArkaTop(title: 'Jobs', sub: sub, actions: [
+          ArkaSegmented<JobsView>(
+            compact: true,
+            items: const [ArkaSegment(JobsView.list, 'List', icon: ArkaIcons.list), ArkaSegment(JobsView.board, 'Board', icon: ArkaIcons.board)],
+            selected: _view,
+            onSelect: (v) => setState(() => _view = v),
+          ),
+          ArkaWinSearch(hint: 'Name, phone, job number or serial', controller: _search, onChanged: (v) => setState(() => _query = v.trim().toLowerCase())),
+          if (isList) ArkaButton('Export to Excel', icon: ArkaIcons.exportExcel, kind: ArkaButtonKind.tint, small: true, onPressed: () => _export(shown, names, staff, now)),
+          RefreshButton(onPressed: _refresh),
+        ]),
+        if (isList)
+          ArkaKpiRow(columns: 5, children: [
+            ArkaKpi(label: 'Running jobs', number: '${running.length}', onTap: () => setState(() => _health = null)),
+            ArkaKpi(label: 'We are late', number: '${of(JobHealth.late)}', small: 'on our side', look: of(JobHealth.late) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain, onTap: () => setState(() => _health = JobHealth.late)),
+            ArkaKpi(label: 'Outside, over its usual time', number: '${of(JobHealth.outside)}', small: 'DISCOM, bank or portal', onTap: () => setState(() => _health = JobHealth.outside)),
+            ArkaKpi(label: 'Waiting on the customer', number: '${of(JobHealth.customer)}', look: of(JobHealth.customer) > 0 ? ArkaKpiLook.gold : ArkaKpiLook.plain, onTap: () => setState(() => _health = JobHealth.customer)),
+            if (seesMoney)
+              ArkaKpi(label: 'Expected from banks', number: inr(bankDue), small: bankJobs == 1 ? 'on 1 job' : 'on $bankJobs jobs')
+            else
+              ArkaKpi(label: 'On track', number: '${of(JobHealth.onTrack) + of(JobHealth.ready)}', look: ArkaKpiLook.green, onTap: () => setState(() => _health = JobHealth.onTrack)),
+          ]),
+        if (isList)
+          ArkaChips(padding: EdgeInsets.zero, children: [
+            _MenuChip(
+              label: 'Stage',
+              value: _stage,
+              allWords: 'all',
+              options: [for (final s in names.jobStages) (s.key, '${s.position} ${s.label}')],
+              onPick: (v) => setState(() => _stage = v),
+            ),
+            _MenuChip(label: 'DISCOM', value: _discom, allWords: 'all', options: const [('Torrent', 'Torrent'), ('DVVNL', 'DVVNL')], onPick: (v) => setState(() => _discom = v)),
+            _MenuChip(label: '', value: _payWay, allWords: 'Own funds and loan', options: const [('own_funds', 'Own funds'), ('bank_loan', 'Bank loan')], onPick: (v) => setState(() => _payWay = v)),
+            _MenuChip(label: 'Owner', value: _owner, allWords: 'all', options: [for (final o in ownerNames) (o.key, o.value)], onPick: (v) => setState(() => _owner = v)),
+            if (_health != null) ArkaChip(healthWords[_health] ?? '', state: ArkaChipState.on, trailing: ArkaIcons.close, onTap: () => setState(() => _health = null)),
+          ])
+        else
+          ArkaChips(padding: EdgeInsets.zero, children: [
+            for (final h in [JobHealth.late, JobHealth.outside, JobHealth.customer, JobHealth.waiting, JobHealth.onTrack])
+              _DotChip('${healthWords[h]} ${h == JobHealth.onTrack ? of(h) + of(JobHealth.ready) + of(JobHealth.service) : of(h)}', color: statusOf(h).foreground, selected: _health == h, onTap: () => setState(() => _health = _health == h ? null : h)),
+          ]),
+        if (shown.items.isEmpty)
+          const _WinWords('No jobs yet. A job starts when a lead is marked Won.')
+        else if (shown.list.isEmpty)
+          const _WinWords('No job matches. Clear the search or a filter.')
+        else if (isList)
+          _JobTable(items: shown.list, names: names, staff: staff, now: now, showMoney: seesMoney)
+        else
+          _Board(items: shown.list, names: names, staff: staff, now: now),
+        Text(
+          isList
+              ? '"Waiting for" names the thing and the date it started; "usually 15" is the normal time for that office, set in Settings. Own funds means the customer pays without a bank loan.'
+              : '"Usually 15 days" is the normal time for that office, set in Settings; "day 9" means 9 days in and within it, "4 days over" means past it. Stage 9, Service, has its own list of AMC visits and complaints.',
+          style: ArkaType.tiny,
+        ),
+      ],
+    );
+  }
+
+  /// The list as a table for Excel: tab-separated rows on the clipboard, to paste into a sheet.
+  Future<void> _export(_Shown shown, StageNames names, Map<String, StaffInfo> staff, DateTime now) async {
+    final rows = <List<String>>[
+      ['Customer', 'Job', 'kW', 'DISCOM', 'Pay way', 'Area', 'Stage', 'Waiting for', 'Owner', 'Days here', 'Status', 'Money due'],
+      for (final i in shown.list)
+        [
+          i.job.customerName,
+          i.job.jobNoText,
+          plainNumber(i.job.systemKw),
+          i.job.discom ?? '',
+          i.job.isCommercial ? 'commercial' : wordFor(payWayWords, i.job.payWay),
+          i.job.customerArea ?? '',
+          names.numbered(i.job.stage),
+          waitingFor(i, now),
+          ownerName(i.waiting, staff),
+          '${i.daysHere(now)}',
+          [if (i.job.cancelAsked) 'Cancel asked', i.status.words].join('; '),
+          moneyDue(i, staff, now).words,
+        ],
+    ];
+    final text = rows.map((r) => r.map((c) => c.replaceAll('\t', ' ').replaceAll('\n', ' ')).join('\t')).join('\n');
+    await copyWords(context, text, '${shown.list.length} rows copied as a table. Paste them into Excel.');
+  }
 }
 
-/// What the job waits for, and on whom.
-String? waitingWords(JobListItem item, Map<String, StaffInfo> staff, {bool withWho = true}) {
-  final s = item.waiting;
-  if (s == null) {
-    if (item.job.isCancelled) return null;
-    return item.job.stage == 'service' ? null : 'Every step done: move it to the next stage';
+/// The items after the search and the filters, sorted by what needs action first.
+class _Shown {
+  _Shown({
+    required this.items,
+    required this.now,
+    required bool Function(JobRow) query,
+    required String stage,
+    required JobHealth? health,
+    required String payWay,
+    required String discom,
+    required String owner,
+  }) {
+    running = [for (final i in items) if (!i.job.isCancelled) i];
+    for (final i in running) {
+      healthCounts[i.status.health] = (healthCounts[i.status.health] ?? 0) + 1;
+    }
+    final pool = health == JobHealth.cancelled ? [for (final i in items) if (i.job.isCancelled) i] : running;
+    bool healthOk(JobListItem i) {
+      if (health == null) return true;
+      if (health == JobHealth.onTrack) return i.status.health == JobHealth.onTrack || i.status.health == JobHealth.ready || i.status.health == JobHealth.service;
+      return i.status.health == health;
+    }
+
+    list = [
+      for (final i in pool)
+        if (query(i.job) &&
+            (stage.isEmpty || i.job.stage == stage) &&
+            healthOk(i) &&
+            (payWay.isEmpty || i.job.payWay == payWay) &&
+            (discom.isEmpty || discomShort(i.job.discom) == discom) &&
+            (owner.isEmpty || i.waiting?.ownerId == owner))
+          i,
+    ];
+    list.sort((a, b) {
+      final h = a.status.health.index.compareTo(b.status.health.index);
+      if (h != 0) return h;
+      final att = (isAttention(b, now) ? 1 : 0).compareTo(isAttention(a, now) ? 1 : 0);
+      if (att != 0) return att;
+      return b.daysHere(now).compareTo(a.daysHere(now));
+    });
   }
-  final who = s.ownerId == null ? 'nobody yet' : staff[s.ownerId]?.name ?? 'someone';
-  final tail = withWho ? ' · $who' : '';
-  switch (s.kind) {
-    case 'ask':
-      return 'Customer: ${s.title}$tail';
-    case 'check':
-      return '${s.title}$tail';
-  }
-  return 'Us: ${s.title}$tail';
+
+  final List<JobListItem> items;
+  final DateTime now;
+  late final List<JobListItem> running;
+  late final List<JobListItem> list;
+  final healthCounts = <JobHealth, int>{};
 }
 
-/// The money line, for those who see money: price, paid, and what is due now with whom and when.
-String? moneyWords(JobListItem item, Map<String, StaffInfo> staff) {
-  final j = item.job;
-  if (!j.seesMoney) return null;
-  final parts = <String>[inr(j.price)];
-  if ((j.paidByCustomer ?? 0) > 0) parts.add('paid ${inr(j.paidByCustomer)}');
-  final due = item.moneyDue;
-  if (due != null) {
-    final who = due.collectorId == null ? null : staff[due.collectorId]?.name;
-    final when = due.collectAt == null ? (due.fromBank ? null : 'no date yet') : momentWords(due.collectAt);
-    parts.add([
-      due.fromBank ? '${inr(due.balance)} from the bank' : '${inr(due.balance)} due',
-      if (who != null) who,
-      if (when != null) when,
-    ].join(', '));
-  }
-  return parts.join(' · ');
-}
-
-class _JobTile extends StatelessWidget {
-  const _JobTile({required this.item, required this.names, required this.staff});
+/// One job on the phone list: the stage's icon on a soft tile in the status colour, the name, the
+/// line and what it waits for, and the status in a small tag.
+class _PhoneCell extends StatelessWidget {
+  const _PhoneCell({required this.item, required this.names, required this.now});
 
   final JobListItem item;
   final StageNames names;
-  final Map<String, StaffInfo> staff;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final j = item.job;
-    final waiting = waitingWords(item, staff);
-    final money = moneyWords(item, staff);
-    final pos = names.position('job', j.stage);
-    return InkWell(
-      onTap: () => context.go('/jobs/${j.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: ArkaColors.mint, borderRadius: BorderRadius.circular(9)),
-            child: Text('$pos', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ArkaColors.tintDark)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(j.customerName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ArkaColors.ink)),
-              const SizedBox(height: 2),
-              Text([j.shortLine, if (j.customerArea != null) j.customerArea!].join(' · '),
-                  style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-              if (waiting != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(waiting, style: const TextStyle(fontSize: 13, color: ArkaColors.ink)),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  StatusPill(item.status),
-                  if (j.cancelAsked) tonePill('Cancel asked', 'late'),
-                  StagePath(total: names.stageCount, now: pos, stopped: j.isCancelled),
-                  Text('${names.stage(j.stage)}, ${item.stepsDone} of ${item.stageSteps.length} steps',
-                      style: const TextStyle(fontSize: 12, color: ArkaColors.ink3)),
-                ]),
-              ),
-              if (money != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(money, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ArkaColors.ink2)),
-                ),
-            ]),
-          ),
-        ]),
-      ),
+    final h = item.status.health;
+    final tile = switch (h) {
+      JobHealth.late => ArkaTileColor.softRed,
+      JobHealth.outside => ArkaTileColor.softBlue,
+      JobHealth.customer => ArkaTileColor.softGold,
+      JobHealth.waiting || JobHealth.cancelled => ArkaTileColor.softGray,
+      _ => ArkaTileColor.softGreen,
+    };
+    final short = switch (h) {
+      JobHealth.late => item.status.words.replaceFirst('We are ', ''),
+      JobHealth.outside => item.status.words.replaceFirst(RegExp(r' the usual.*$'), ''),
+      JobHealth.customer => item.status.words.startsWith('Needs') ? 'Needs the code' : (item.status.words.startsWith('Promised') ? 'Promised' : 'Customer'),
+      JobHealth.waiting => item.status.words.replaceFirst(', usually ', ' of '),
+      _ => item.status.words,
+    };
+    final waiting = waitingFor(item, now);
+    return ArkaCell(
+      leading: ArkaTile(color: tile, child: stageIcon(names.position('job', j.stage), size: 17)),
+      title: j.customerName,
+      subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(j.shortLine, style: ArkaType.sub),
+        Text(waiting, style: ArkaType.sub.copyWith(color: h == JobHealth.late ? ArkaColors.late : ArkaColors.ink)),
+      ]),
+      trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        ArkaTag(short, status: statusOf(h), small: true),
+        if (j.cancelAsked) const Padding(padding: EdgeInsets.only(top: 4), child: ArkaTag('Cancel asked', status: ArkaStatus.late, small: true)),
+      ]),
+      onTap: () => context.push('/jobs/${j.id}'),
     );
   }
 }
 
-/// The denser table for a wide Windows window.
+/// The table of the Jobs board: Customer, Stage, Waiting for, Owner, Days here, Status, Money due.
 class _JobTable extends StatelessWidget {
-  const _JobTable({required this.items, required this.names, required this.staff, required this.showMoney});
+  const _JobTable({required this.items, required this.names, required this.staff, required this.now, required this.showMoney});
 
   final List<JobListItem> items;
   final StageNames names;
   final Map<String, StaffInfo> staff;
+  final DateTime now;
   final bool showMoney;
-
-  static const _head = TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ArkaColors.ink2, letterSpacing: 0.3);
-  static const _cell = TextStyle(fontSize: 13, color: ArkaColors.ink);
-  static const _small = TextStyle(fontSize: 12, color: ArkaColors.ink2);
-
-  List<Widget> _columns(List<Widget> cells) => [
-        Expanded(flex: 24, child: cells[0]),
-        Expanded(flex: 16, child: cells[1]),
-        Expanded(flex: 26, child: cells[2]),
-        Expanded(flex: 11, child: cells[3]),
-        SizedBox(width: 52, child: cells[4]),
-        const SizedBox(width: 12),
-        Expanded(flex: 18, child: cells[5]),
-        if (showMoney) ...[const SizedBox(width: 12), Expanded(flex: 20, child: cells[6])],
-      ];
 
   @override
   Widget build(BuildContext context) {
-    final header = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-      child: Row(children: _columns(const [
-        Text('CUSTOMER', style: _head),
-        Text('STAGE', style: _head),
-        Text('WAITING FOR', style: _head),
-        Text('WITH', style: _head),
-        Text('DAYS HERE', style: _head, textAlign: TextAlign.right),
-        Text('STATUS', style: _head),
-        Text('MONEY', style: _head),
-      ])),
-    );
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.card)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        header,
-        for (final i in items) ...[
-          const Divider(height: 1, color: ArkaColors.sep2),
-          _row(context, i),
-        ],
-      ]),
+    return ArkaTable(
+      columns: [
+        const ArkaTableColumn('Customer', flex: 1.5),
+        const ArkaTableColumn('Stage', flex: 1.25),
+        const ArkaTableColumn('Waiting for', flex: 2.05),
+        const ArkaTableColumn('Owner', flex: 0.78),
+        const ArkaTableColumn('Days here', width: 92, right: true),
+        const ArkaTableColumn('Status', flex: 2.1),
+        if (showMoney) const ArkaTableColumn('Money due', flex: 1.65, right: true),
+      ],
+      rows: [
+        for (final i in items)
+          ArkaTableRow(
+            attention: isAttention(i, now),
+            [
+              _tap(context, i, ArkaTableName(i.job.customerName, line: i.job.shortLine)),
+              _tap(context, i, ArkaTableText(names.numbered(i.job.stage))),
+              _tap(context, i, ArkaTableText(waitingFor(i, now))),
+              _tap(context, i, ArkaTableText(ownerName(i.waiting, staff))),
+              _tap(context, i, ArkaTableText('${i.daysHere(now)}', tabular: true)),
+              _tap(
+                context,
+                i,
+                Wrap(spacing: 4, runSpacing: 4, children: [
+                  if (i.job.cancelAsked) const ArkaTag('Cancel asked', status: ArkaStatus.late, small: true),
+                  ArkaTag(i.status.words, status: statusOf(i.status.health), small: true),
+                ]),
+              ),
+              if (showMoney)
+                _tap(context, i, Builder(builder: (context) {
+                  final m = moneyDue(i, staff, now);
+                  return m.strong ? ArkaTableText(m.words, bold: true, tabular: true) : ArkaTableText(m.words, tiny: true);
+                })),
+            ],
+          ),
+      ],
     );
   }
 
-  Widget _row(BuildContext context, JobListItem i) {
-    final j = i.job;
-    final pos = names.position('job', j.stage);
-    final s = i.waiting;
-    final who = s?.ownerId == null ? '' : staff[s!.ownerId]?.name ?? '';
-    return InkWell(
-      onTap: () => context.go('/jobs/${j.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: _columns([
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(j.customerName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ArkaColors.ink)),
-            Text([j.shortLine, if (j.customerArea != null) j.customerArea!].join(' · '), style: _small),
-          ]),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$pos ${names.stage(j.stage)}', style: _cell),
-            const SizedBox(height: 4),
-            StagePath(total: names.stageCount, now: pos, stopped: j.isCancelled),
-          ]),
-          Text(waitingWords(i, staff, withWho: false) ?? '', style: _cell),
-          Text(who, style: _cell),
-          Text('${i.daysHere}', style: _cell, textAlign: TextAlign.right),
-          Wrap(spacing: 4, runSpacing: 4, children: [
-            StatusPill(i.status),
-            if (j.cancelAsked) tonePill('Cancel asked', 'late'),
-          ]),
-          Text(moneyWords(i, staff) ?? '', style: _small),
-        ])),
-      ),
-    );
+  Widget _tap(BuildContext context, JobListItem i, Widget child) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => context.push('/jobs/${i.job.id}'), child: child);
+}
+
+/// The Board view: a column per stage (Service has its own list) with a card per job.
+class _Board extends StatelessWidget {
+  const _Board({required this.items, required this.names, required this.staff, required this.now});
+
+  final List<JobListItem> items;
+  final StageNames names;
+  final Map<String, StaffInfo> staff;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final stages = [for (final s in names.jobStages) if (s.key != 'service') s];
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var n = 0; n < stages.length; n++) ...[
+        if (n > 0) const SizedBox(width: 10),
+        Expanded(
+          child: Builder(builder: (context) {
+            final s = stages[n];
+            final here = [for (final i in items) if (i.job.stage == s.key && !i.job.isCancelled) i];
+            return ArkaBoardColumn(
+              title: '${s.position} ${s.key == 'discom_approval' ? 'Approval' : s.label}',
+              count: here.length,
+              children: [
+                for (final i in here)
+                  ArkaBoardCard(
+                    title: i.job.customerName,
+                    line: i.job.shortLine,
+                    tag: ArkaTag(boardTag(i, now), status: statusOf(i.status.health), small: true, wrap: true),
+                    note: boardNote(i, staff, now),
+                    onTap: () => context.push('/jobs/${i.job.id}'),
+                  ),
+              ],
+            );
+          }),
+        ),
+      ],
+    ]);
   }
 }
 
-/// A filter that opens a short menu: "Stage: all stages".
+/// A filter chip that opens a short menu: "Stage: all", "Owner: Akansha".
 class _MenuChip extends StatelessWidget {
-  const _MenuChip({required this.label, required this.value, required this.options, required this.onPick});
+  const _MenuChip({required this.label, required this.value, required this.allWords, required this.options, required this.onPick});
 
   final String label;
   final String value;
+  final String allWords;
   final List<(String, String)> options;
   final ValueChanged<String> onPick;
 
   @override
   Widget build(BuildContext context) {
-    var words = options.isEmpty ? '' : options.first.$2;
+    var words = allWords;
     for (final o in options) {
       if (o.$1 == value) words = o.$2;
     }
-    final on = value.isNotEmpty && label != 'Order';
+    final text = label.isEmpty ? words : '$label: $words';
     return PopupMenuButton<String>(
-      tooltip: label,
+      tooltip: label.isEmpty ? allWords : label,
       onSelected: onPick,
       itemBuilder: (context) => [
-        for (final o in options) CheckedPopupMenuItem<String>(value: o.$1, checked: o.$1 == value, child: Text(o.$2)),
+        PopupMenuItem<String>(value: '', child: Text(allWords, style: ArkaType.winBody)),
+        for (final o in options) PopupMenuItem<String>(value: o.$1, child: Text(o.$2, style: ArkaType.winBody)),
       ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: on ? ArkaColors.mint : ArkaColors.card,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: on ? ArkaColors.tint : ArkaColors.sep),
+      child: ArkaChip(text, state: value.isEmpty ? ArkaChipState.plain : ArkaChipState.selected, trailing: ArkaIcons.chevronDown),
+    );
+  }
+}
+
+/// A chip with a coloured dot before the words, as the Board's filters have (core/ui's ArkaChip has
+/// an icon but no dot): the same 36 px white stadium.
+class _DotChip extends StatelessWidget {
+  const _DotChip(this.label, {required this.color, required this.selected, required this.onTap});
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? ArkaColors.mint : ArkaColors.card,
+      shape: StadiumBorder(side: selected ? const BorderSide(color: ArkaColors.tint, width: 1.5) : BorderSide.none),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ArkaDot(color: color),
+            const SizedBox(width: 6),
+            Text(label, style: ArkaType.chip.copyWith(color: selected ? ArkaColors.tintDark : ArkaColors.ink, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+          ]),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$label: $words', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: on ? ArkaColors.tintDark : ArkaColors.ink)),
-          const SizedBox(width: 2),
-          Icon(Icons.expand_more, size: 18, color: on ? ArkaColors.tintDark : ArkaColors.ink2),
-        ]),
       ),
     );
+  }
+}
+
+/// The Windows page while it loads or when it could not.
+class _WinFrame extends StatelessWidget {
+  const _WinFrame({required this.title, required this.sub, required this.onRefresh, required this.child});
+
+  final String title;
+  final String sub;
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ArkaWinPage(onRefresh: onRefresh, children: [ArkaTop(title: title, sub: sub, actions: [RefreshButton(onPressed: onRefresh)]), child]);
+  }
+}
+
+/// A line of words in a white card on a Windows page, with Try again when there is something to retry.
+class _WinWords extends StatelessWidget {
+  const _WinWords(this.words, {this.onRetry});
+
+  final String words;
+  final Future<void> Function()? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return ArkaWinCard(children: [
+      Row(children: [
+        const ArkaTile(icon: ArkaIcons.jobs, color: ArkaTileColor.soft),
+        const SizedBox(width: 12),
+        Expanded(child: Text(words, style: ArkaType.winBody)),
+        if (onRetry != null) ArkaButton('Try again', kind: ArkaButtonKind.tint, small: true, onPressed: onRetry),
+      ]),
+    ]);
   }
 }

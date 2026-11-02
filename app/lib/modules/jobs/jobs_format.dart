@@ -52,11 +52,11 @@ String plainNumber(num? value) {
 String kw(num? value) => value == null ? 'Size not set' : '${plainNumber(value)} kW';
 
 /// A day in words: Today, Tomorrow, Yesterday, Mon 2 Nov, or 2 Nov 2025 in another year.
-/// [date] is an office date (midnight) or an India wall-clock time.
-String dayWords(DateTime? date, {bool relative = true}) {
+/// [date] is an office date (midnight) or an India wall-clock time. [now] pins the clock (a screenshot).
+String dayWords(DateTime? date, {bool relative = true, DateTime? now}) {
   if (date == null) return '';
   final day = Ist.dateOf(date);
-  final today = Ist.today();
+  final today = now == null ? Ist.today() : Ist.dayOf(now);
   final diff = day.difference(today).inDays;
   if (relative) {
     if (diff == 0) return 'Today';
@@ -66,17 +66,41 @@ String dayWords(DateTime? date, {bool relative = true}) {
   return DateFormat(day.year == today.year ? 'EEE d MMM' : 'd MMM y').format(day);
 }
 
+/// A date without the weekday: 2 Oct, or 2 Oct 2025 in another year.
+String shortDate(DateTime? date, {DateTime? now}) {
+  if (date == null) return '';
+  final day = Ist.dateOf(date);
+  final today = now == null ? Ist.today() : Ist.dayOf(now);
+  return DateFormat(day.year == today.year ? 'd MMM' : 'd MMM y').format(day);
+}
+
+/// The office date of a moment without the weekday: 22 Oct.
+String momentShort(DateTime? moment, {DateTime? now}) => moment == null ? '' : shortDate(Ist.of(moment), now: now);
+
 /// The time of a moment in India: 11:30 am.
 String clockWords(DateTime moment) => DateFormat('h:mm a').format(Ist.of(moment)).toLowerCase();
 
 /// A moment in India in words: Today, 11:30 am, or Mon 2 Nov, 6:00 pm.
-String momentWords(DateTime? moment) {
+String momentWords(DateTime? moment, {DateTime? now}) {
   if (moment == null) return '';
-  return '${dayWords(Ist.of(moment))}, ${clockWords(moment)}';
+  return '${dayWords(Ist.of(moment), now: now)}, ${clockWords(moment)}';
+}
+
+/// "Mon 6 pm", "Mon 2 Nov, 11 am": the short form the Jobs list uses for a collection.
+String momentBrief(DateTime moment, {DateTime? now}) {
+  final wall = Ist.of(moment);
+  final today = now == null ? Ist.today() : Ist.dayOf(now);
+  final diff = Ist.dateOf(wall).difference(today).inDays;
+  final minutes = wall.minute == 0 ? DateFormat('h a').format(wall) : DateFormat('h:mm a').format(wall);
+  final time = minutes.toLowerCase();
+  if (diff == 0) return 'today $time';
+  if (diff == 1) return 'tomorrow $time';
+  if (diff > 1 && diff < 7) return '${DateFormat('EEE').format(wall)} $time';
+  return '${DateFormat('EEE d MMM').format(wall)}, $time';
 }
 
 /// The office date of a moment in words: Today, Mon 2 Nov.
-String momentDay(DateTime? moment) => moment == null ? '' : dayWords(Ist.of(moment));
+String momentDay(DateTime? moment, {DateTime? now}) => moment == null ? '' : dayWords(Ist.of(moment), now: now);
 
 /// The words for a stored value, from a list of words; unknown values read as plain words.
 String wordFor(Map<String, String> words, String? key) {
@@ -89,6 +113,30 @@ String wordFor(Map<String, String> words, String? key) {
 
 /// "1 day", "3 days".
 String dayCount(int n) => n == 1 ? '1 day' : '$n days';
+
+/// The first word of a name: Kavita.
+String firstName(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  return words.isEmpty ? name : words.first;
+}
+
+/// "Kavita's", "Shiv Shakti Flour Mill's": a short possessive of the customer's name (the first
+/// name for a person, the whole name for a business of three words or more).
+String possessive(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final base = words.length >= 3 ? name.trim() : (words.isEmpty ? name : words.first);
+  return base.endsWith('s') ? "$base'" : "$base's";
+}
+
+/// "Torrent" or "DVVNL" from the DISCOM's full name; "the DISCOM" when none is set.
+String discomShort(String? discom) {
+  if (discom == null || discom.isEmpty) return 'the DISCOM';
+  if (discom.toLowerCase().startsWith('torrent')) return 'Torrent';
+  return discom;
+}
+
+/// "STG-2026-045" from the stored STG_2026_045.
+String jobNoWords(String jobNo) => jobNo.replaceAll('_', '-');
 
 const kindWords = {'do': 'Do', 'check': 'Check', 'ask': 'Ask'};
 
@@ -109,6 +157,34 @@ const personRoleWords = {
   'discom': 'DISCOM work',
   'bank': 'Bank work',
   'closer': 'Closed the job',
+};
+
+/// The short word after a name on the People card: "Aryan · sales, loan work".
+const personRoleShort = {
+  'telecaller': 'first call',
+  'sales_executive': 'sales',
+  'surveyor': 'survey',
+  'documents': 'documents',
+  'installation_lead': 'installation',
+  'installer': 'installation',
+  'checker': 'check',
+  'approver': 'approval',
+  'discom': 'DISCOM',
+  'bank': 'loan work',
+  'closer': 'closing',
+};
+
+/// The role names as Roles and Settings writes them, by role key.
+const roleNames = {
+  'owner': 'owner',
+  'manager': 'manager',
+  'telecaller': 'telecaller',
+  'sales_exec': 'sales executive',
+  'doc_coordinator': 'document coordinator',
+  'inventory': 'inventory manager',
+  'installation_lead': 'installation lead',
+  'installer': 'installer',
+  'bank_coordinator': 'bank coordinator',
 };
 
 const documentStatusWords = {'missing': 'Missing', 'received': 'Received', 'verified': 'Verified', 'rejected': 'Rejected'};
@@ -152,6 +228,9 @@ const bankFolderKinds = {
 };
 
 const modeWords = {'cash': 'Cash', 'cheque': 'Cheque', 'upi': 'UPI', 'bank_transfer': 'Bank transfer'};
+
+/// "in cash", "by cheque", "by UPI", "by bank transfer".
+String modeIn(String mode) => mode == 'cash' ? 'in cash' : 'by ${mode == 'upi' ? 'UPI' : wordFor(modeWords, mode).toLowerCase()}';
 
 const ticketKindWords = {
   'complaint': 'Complaint',

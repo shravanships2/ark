@@ -63,6 +63,7 @@ class JobRow {
     this.portalAgeDays,
     this.price,
     this.paidByCustomer,
+    this.trackingCode = '',
   });
 
   factory JobRow.fromMap(Map<String, dynamic> m) => JobRow(
@@ -103,6 +104,7 @@ class JobRow {
         portalAgeDays: _int(m['portal_age_days']),
         price: _num(m['price']),
         paidByCustomer: _num(m['paid_by_customer']),
+        trackingCode: _textOr(m['tracking_code'], ''),
       );
 
   final String id;
@@ -145,6 +147,9 @@ class JobRow {
   final double? price;
   final double? paidByCustomer;
 
+  /// The customer's page link code.
+  final String trackingCode;
+
   bool get isLoan => payWay == 'bank_loan';
   bool get isCancelled => state == 'cancelled';
   bool get cancelAsked => state == 'cancel_asked';
@@ -158,12 +163,15 @@ class JobRow {
     return '${kw(systemKw)}$type';
   }
 
-  /// "3 kW · Torrent Power · loan", the short line under a name.
+  /// "3 kW · Torrent · loan", the short line under a name.
   String get shortLine => [
         kw(systemKw),
-        if (discom != null) discom!,
+        if (discom != null) discomShort(discom),
         if (isCommercial) 'commercial' else wordFor(payWayWords, payWay),
       ].join(' · ');
+
+  /// "STG-2026-045".
+  String get jobNoText => jobNoWords(jobNo);
 }
 
 /// One step of a job stage: Do, Check or Ask, with one owner.
@@ -945,12 +953,33 @@ JobStep? waitingStep(List<JobStep> stageSteps) {
   return open.isEmpty ? null : open.first;
 }
 
+/// Steps that are ours to do but wait on the customer for one thing (the one-time code for the
+/// agreement): they show as waiting on the customer, with the words that say so.
+bool stepNeedsCustomer(JobStep s) => s.recipeKey == 'agreement_approved';
+
+/// The moment a Do step falls due: its days after the step before it was done (or the stage started).
+DateTime stepDueAt(JobStep s, List<JobStep> stageSteps, DateTime stageSince, int? usualDays) {
+  DateTime from = stageSince;
+  for (final x in stageSteps) {
+    if (x.position < s.position && x.doneAt != null && x.doneAt!.isAfter(from)) from = x.doneAt!;
+  }
+  return from.add(Duration(days: usualDays ?? 1));
+}
+
 /// Where the job stands, worked out from the step it waits for. A Do step is ours and is late after its
 /// days from the stage start (the same due time as its task); a Check step waits on a DISCOM, bank or the
 /// portal and is over its usual time after its check date; an Ask step waits on the customer.
-JobStatus jobStatus({required JobRow job, required JobStep? waiting, required int? usualDays, required DateTime now}) {
+/// [customerName] gives the one-time code step its words ("Needs Anil's code").
+JobStatus jobStatus({
+  required JobRow job,
+  required JobStep? waiting,
+  required int? usualDays,
+  required DateTime now,
+  List<JobStep> stageSteps = const [],
+  PaymentStep? promised,
+}) {
   if (job.isCancelled) return const JobStatus(JobHealth.cancelled, 'Cancelled');
-  if (job.stepsOpen == 0) {
+  if (job.stepsOpen == 0 && waiting == null) {
     return job.stage == 'service'
         ? const JobStatus(JobHealth.service, 'In service')
         : const JobStatus(JobHealth.ready, 'Ready for the next stage');
@@ -958,8 +987,14 @@ JobStatus jobStatus({required JobRow job, required JobStep? waiting, required in
   if (waiting == null) return const JobStatus(JobHealth.onTrack, 'On track');
   final today = Ist.dayOf(now);
   final started = Ist.dayOf(job.stageSince);
+  if (stepNeedsCustomer(waiting)) {
+    return JobStatus(JobHealth.customer, 'Needs ${possessive(job.customerName)} code');
+  }
   switch (waiting.kind) {
     case 'ask':
+      if (promised != null && promised.status == 'promised' && promised.collectAt != null) {
+        return JobStatus(JobHealth.customer, 'Promised ${_promisedWords(promised.collectAt!, now)}');
+      }
       return const JobStatus(JobHealth.customer, 'Waiting on the customer');
     case 'check':
       final usual = usualDays ?? 15;
@@ -968,7 +1003,7 @@ JobStatus jobStatus({required JobRow job, required JobStep? waiting, required in
       if (over > 0) return JobStatus(JobHealth.outside, '${dayCount(over)} over the usual $usual');
       return JobStatus(JobHealth.waiting, 'Day ${Ist.daysBetween(started, today)}, usually $usual');
     default:
-      final due = job.stageSince.add(Duration(days: usualDays ?? 1));
+      final due = stepDueAt(waiting, stageSteps, job.stageSince, usualDays);
       if (now.isAfter(due)) {
         final behind = math.max(1, Ist.daysBetween(Ist.dayOf(due), today));
         return JobStatus(JobHealth.late, 'We are ${dayCount(behind)} late');
@@ -977,20 +1012,50 @@ JobStatus jobStatus({required JobRow job, required JobStep? waiting, required in
   }
 }
 
+/// "Mon 2 Nov, 11 am": the date a customer promised.
+String _promisedWords(DateTime at, DateTime now) {
+  final wall = Ist.of(at);
+  final day = dayWords(wall, now: now);
+  final time = clockWords(at).replaceAll(':00', '');
+  return '$day, $time';
+}
+
 /// One row of the Jobs list: the job, its stage's steps, what it waits for and on whom, and money due.
 class JobListItem {
-  const JobListItem({required this.job, required this.stageSteps, required this.status, this.waiting, this.moneyDue});
+  const JobListItem({
+    required this.job,
+    required this.stageSteps,
+    required this.status,
+    this.waiting,
+    this.moneyDue,
+    this.nextMoney,
+    this.loanBank,
+    this.loanStep,
+    this.usualDays,
+  });
 
   final JobRow job;
   final List<JobStep> stageSteps;
   final JobStatus status;
   final JobStep? waiting;
 
+  /// The waiting step's normal days from the recipe (Settings).
+  final int? usualDays;
+
   /// The first payment due and not paid, for those who see money.
   final PaymentStep? moneyDue;
 
+  /// The next payment that is not due yet (what comes after), for those who see money.
+  final PaymentStep? nextMoney;
+
+  /// The bank on a loan job, when the loan track is the person's to see.
+  final String? loanBank;
+  final String? loanStep;
+
   int get stepsDone => stageSteps.where((s) => !s.isTodo).length;
-  int get daysHere => Ist.daysBetween(Ist.dayOf(job.stageSince), Ist.today());
+
+  /// Whole office days the job has been in this stage.
+  int daysHere(DateTime now) => Ist.daysBetween(Ist.dayOf(job.stageSince), Ist.dayOf(now));
 }
 
 // ------------------------------------------------------------------ money, as payments_refresh counts it
@@ -1006,4 +1071,192 @@ List<double> paidInOrder(List<double> dues, double paidTotal) {
     before += due;
   }
   return out;
+}
+
+// ------------------------------------------------------------------ the kit, the dispatch list and the serials
+
+/// The kit the quote was made for (requirement_lines): what goes on the dispatch list from the quote.
+class KitLine {
+  const KitLine({this.panelCount, this.panelWatt, this.panelBrand, this.panelDcr, this.inverterKw, this.inverterType, this.inverterBrand, this.structureMaterial, this.systemType, this.batteryKwh});
+
+  factory KitLine.fromMap(Map<String, dynamic> m) => KitLine(
+        panelCount: _int(m['panel_count']),
+        panelWatt: _text(m['panel_watt']),
+        panelBrand: _text(m['panel_brand']),
+        panelDcr: m['panel_dcr'] is bool ? m['panel_dcr'] as bool : null,
+        inverterKw: _num(m['inverter_kw']),
+        inverterType: _text(m['inverter_type']),
+        inverterBrand: _text(m['inverter_brand']),
+        structureMaterial: _text(m['structure_material']),
+        systemType: _text(m['system_type']),
+        batteryKwh: _num(m['battery_kwh']),
+      );
+
+  final int? panelCount;
+  final String? panelWatt;
+  final String? panelBrand;
+  final bool? panelDcr;
+  final double? inverterKw;
+  final String? inverterType;
+  final String? inverterBrand;
+  final String? structureMaterial;
+  final String? systemType;
+  final double? batteryKwh;
+
+  bool get hybrid => systemType == 'hybrid' || (batteryKwh ?? 0) > 0;
+}
+
+/// One line of the dispatch list: from the quote (the kit) or the standard list, with a quantity in
+/// words ("× 9", "40 m", "1 set") and whether it is packed.
+class DispatchItem {
+  const DispatchItem({required this.key, required this.title, required this.quantity, this.line, this.fromQuote = false, this.packed = false, this.serials = false});
+
+  final String key;
+  final String title;
+  final String quantity;
+  final String? line;
+  final bool fromQuote;
+  final bool packed;
+
+  /// The item's serials are scanned on the serial page (panels, the inverter).
+  final bool serials;
+
+  DispatchItem copyWith({String? quantity, String? line, bool? packed}) =>
+      DispatchItem(key: key, title: title, quantity: quantity ?? this.quantity, line: line ?? this.line, fromQuote: fromQuote, packed: packed ?? this.packed, serials: serials);
+}
+
+/// The standard items every job's dispatch list starts with (Module 3); Settings edits the list later.
+const List<DispatchItem> standardDispatchItems = [
+  DispatchItem(key: 'dc_cable', title: 'DC cable 4 sq mm, red and black', quantity: '40 m'),
+  DispatchItem(key: 'ac_cable', title: 'AC cable', quantity: '15 m'),
+  DispatchItem(key: 'acdb', title: 'ACDB', quantity: '1'),
+  DispatchItem(key: 'dcdb', title: 'DCDB', quantity: '1'),
+  DispatchItem(key: 'earthing', title: 'Earthing kit', quantity: '3', line: 'Electrode, backfill, cable'),
+  DispatchItem(key: 'arrester', title: 'Lightning arrester', quantity: '1'),
+  DispatchItem(key: 'mc4', title: 'MC4 connector pairs', quantity: '4'),
+  DispatchItem(key: 'lugs', title: 'Lugs, ties and tape', quantity: '1 lot'),
+  DispatchItem(key: 'conduit', title: 'Conduit pipe', quantity: '20 m'),
+  DispatchItem(key: 'stickers', title: 'Logo stickers', quantity: '1 set', line: 'MNRE sizes, a set per job'),
+];
+
+/// The dispatch list of one job as it is being packed. It lives in the app until the Dispatch step is
+/// done; the step's note then keeps what went to the customer.
+class DispatchList {
+  const DispatchList({required this.items, this.vehiclePhoto});
+
+  final List<DispatchItem> items;
+  final String? vehiclePhoto;
+
+  /// The kit from the quote (or, without the quote's line, the panels and inverter by name only)
+  /// then the standard items.
+  factory DispatchList.start(JobRow job, KitLine? kit) {
+    final count = kit?.panelCount;
+    final watt = kit?.panelWatt;
+    final dcr = kit?.panelDcr == true;
+    final inverterKw = kit?.inverterKw;
+    final inverterType = wordFor(systemTypeWords, kit?.systemType ?? job.systemType);
+    final material = kit?.structureMaterial;
+    final panels = DispatchItem(
+      key: 'panels',
+      title: watt == null ? 'Solar panels' : 'Solar panels, $watt W${dcr ? ' DCR' : ''}',
+      quantity: count == null ? 'as quoted' : '× $count',
+      line: 'Serials scanned at dispatch',
+      fromQuote: true,
+      serials: true,
+    );
+    final inverter = DispatchItem(
+      key: 'inverter',
+      title: inverterKw == null ? 'Inverter' : 'Inverter, ${plainNumber(inverterKw)} kW $inverterType'.trim(),
+      quantity: '× 1',
+      line: 'Serial scanned at dispatch',
+      fromQuote: true,
+      serials: true,
+    );
+    final structure = DispatchItem(
+      key: 'structure',
+      title: material == null ? 'Mounting structure' : 'Mounting structure, ${material.toUpperCase()}',
+      quantity: '1 set',
+      line: count == null ? 'For the panels' : 'For $count panels',
+      fromQuote: true,
+    );
+    return DispatchList(items: [
+      panels,
+      inverter,
+      structure,
+      if (kit != null && kit.hybrid) const DispatchItem(key: 'battery', title: 'Battery', quantity: '1 set', fromQuote: true),
+      ...standardDispatchItems,
+    ]);
+  }
+
+  int get packedCount => items.where((i) => i.packed).length;
+  int get total => items.length;
+  List<DispatchItem> get left => [for (final i in items) if (!i.packed) i];
+  bool get complete => left.isEmpty && vehiclePhoto != null;
+
+  DispatchList copyWith({List<DispatchItem>? items, String? vehiclePhoto}) => DispatchList(items: items ?? this.items, vehiclePhoto: vehiclePhoto ?? this.vehiclePhoto);
+
+  DispatchList toggle(String key) => copyWith(items: [for (final i in items) if (i.key == key) i.copyWith(packed: !i.packed) else i]);
+
+  DispatchList withItem(DispatchItem item) => copyWith(items: [...items, item]);
+
+  DispatchList quantity(String key, String quantity) => copyWith(items: [for (final i in items) if (i.key == key) i.copyWith(quantity: quantity) else i]);
+
+  /// What went to the customer, for the step's note: "13 items: Solar panels, 545 W DCR × 9; ...".
+  String get summary => '$total items: ${[for (final i in items) '${i.title} ${i.quantity}'].join('; ')}';
+}
+
+/// One serial typed or scanned on a job.
+class SerialEntry {
+  const SerialEntry({required this.serial, required this.what, required this.at, required this.by, this.typed = false, this.blocked});
+
+  final String serial;
+
+  /// panel or inverter.
+  final String what;
+  final DateTime at;
+  final String by;
+  final bool typed;
+
+  /// Why it does not count: already on this job, or not a serial.
+  final String? blocked;
+
+  bool get counts => blocked == null;
+}
+
+/// The serials of one job as they come in, kept in the app until the Serials step is done; the step's
+/// note then keeps them all.
+class SerialsState {
+  const SerialsState({required this.entries, this.panelsWanted, this.labelsPhoto});
+
+  final List<SerialEntry> entries;
+  final int? panelsWanted;
+  final String? labelsPhoto;
+
+  List<SerialEntry> get panels => [for (final e in entries) if (e.what == 'panel' && e.counts) e];
+  List<SerialEntry> get inverters => [for (final e in entries) if (e.what == 'inverter' && e.counts) e];
+
+  bool get panelsDone => panelsWanted != null && panels.length >= panelsWanted!;
+  bool get inverterDone => inverters.isNotEmpty;
+
+  SerialsState copyWith({List<SerialEntry>? entries, int? panelsWanted, String? labelsPhoto}) =>
+      SerialsState(entries: entries ?? this.entries, panelsWanted: panelsWanted ?? this.panelsWanted, labelsPhoto: labelsPhoto ?? this.labelsPhoto);
+
+  /// Checks a serial and adds it, newest first: blocked when it is already on this job or does not
+  /// look like a serial (at least 8 letters and digits).
+  SerialsState add(String raw, {required String what, required DateTime at, required String by, bool typed = false}) {
+    final serial = raw.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    String? blocked;
+    if (!RegExp(r'^[A-Z0-9-]{8,}$').hasMatch(serial)) {
+      blocked = 'Not a serial: letters and digits, at least 8';
+    } else if (entries.any((e) => e.serial == serial && e.counts)) {
+      blocked = 'Blocked: already scanned on this job';
+    }
+    return copyWith(entries: [SerialEntry(serial: serial, what: what, at: at, by: by, typed: typed, blocked: blocked), ...entries]);
+  }
+
+  /// The serials for the step's note: "9 panels: ...; inverter: ...".
+  String get summary => [
+        '${panels.length} panels: ${[for (final e in panels.reversed) e.serial].join(', ')}',
+        if (inverters.isNotEmpty) 'inverter: ${[for (final e in inverters.reversed) e.serial].join(', ')}',
+      ].join('; ');
 }

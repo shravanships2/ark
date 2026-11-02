@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/clock.dart';
 import '../../core/location.dart';
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
+import '../../core/ui/arka_ui.dart';
 import 'job_access.dart';
 import 'job_sheets.dart';
 import 'jobs_format.dart';
@@ -15,10 +15,10 @@ import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 
-/// Collect a payment (Module 4): what actually came in, how (cash with its receipt photo, a cheque with
-/// its number, bank, date and photo, UPI or a bank transfer with the reference), a new date for any
-/// balance, and the customer's account after it. Less than agreed stays due on the step; more moves on
-/// to the next payment by itself. The place is saved with it on the phone.
+/// Collect a payment (Module 4), as the Collect board draws it: when, how much came in (less stays
+/// due on the step with a new date; more moves on by itself), how it was paid (cash with its receipt
+/// photo, a cheque with its number, bank, date and photo, UPI or a bank transfer with the
+/// reference), the customer's account after it, where a cheque goes next, and slide to save.
 class CollectScreen extends ConsumerWidget {
   const CollectScreen({super.key, required this.jobId, required this.stepId});
 
@@ -27,36 +27,48 @@ class CollectScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
     final detail = ref.watch(jobDetailProvider(jobId));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Collect a payment')),
-      body: detail.when(
-        loading: () => const LoadingList('Opening the payment'),
-        error: (e, _) => ListView(children: [
-          Note(icon: Icons.wifi_off_rounded, text: 'The payment did not load. ${JobsRepository.explain(e)}', gold: true),
-        ]),
-        data: (d) {
-          PaymentStep? step;
-          for (final p in d?.payments ?? const <PaymentStep>[]) {
-            if (p.id == stepId) step = p;
-          }
-          if (d == null || step == null) {
-            return ListView(children: const [
-              Note(icon: Icons.info_outline, text: 'This payment is not on your list. Only those who see the job\'s money collect it.'),
-            ]);
-          }
-          return _CollectForm(key: ValueKey(step.id), c: JobContext.watch(ref, d), step: step);
-        },
-      ),
+    final wide = ArkaFrame.isWide(context);
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/jobs/$jobId');
+      }
+    }
+
+    Widget shell(List<Widget> children) => wide
+        ? WinNarrow(title: 'Collect a payment', crumb: const WinCrumb(first: 'Jobs', firstPath: '/jobs', name: 'Collect a payment'), children: children)
+        : ArkaPage(navBar: ArkaNavBar(back: 'Job', title: 'Collect a payment', onBack: back), children: [const ArkaGap(8), ...children]);
+
+    return detail.when(
+      loading: () => shell(const [LoadingCell('Opening the payment', icon: ArkaIcons.rupee)]),
+      error: (e, _) => shell([ErrorCell(title: 'The payment could not load', error: e)]),
+      data: (d) {
+        PaymentStep? step;
+        for (final p in d?.payments ?? const <PaymentStep>[]) {
+          if (p.id == stepId) step = p;
+        }
+        if (d == null || step == null) {
+          return shell(const [
+            ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray), title: 'Not on your list', subtitle: 'Only those who see the job\'s money collect a payment')]),
+          ]);
+        }
+        final form = _CollectForm(key: ValueKey(step.id), c: JobContext.watch(ref, d, now), step: step, onBack: back, wide: wide);
+        return wide ? shell([form]) : form;
+      },
     );
   }
 }
 
 class _CollectForm extends StatefulWidget {
-  const _CollectForm({super.key, required this.c, required this.step});
+  const _CollectForm({super.key, required this.c, required this.step, required this.onBack, required this.wide});
 
   final JobContext c;
   final PaymentStep step;
+  final VoidCallback onBack;
+  final bool wide;
 
   @override
   State<_CollectForm> createState() => _CollectFormState();
@@ -65,25 +77,22 @@ class _CollectForm extends StatefulWidget {
 class _CollectFormState extends State<_CollectForm> {
   late final TextEditingController _amount = TextEditingController(text: plainNumber(widget.step.balance));
   late String _mode = widget.step.fromBank ? 'bank_transfer' : 'cash';
-  late final String _receiptName = fileFor(widget.c.job.jobNo, 'Receipt ${widget.step.label}');
-  late final TextEditingController _receipt = TextEditingController(text: _receiptName);
+  String? _receipt;
   final _chequeNo = TextEditingController();
   final _chequeBank = TextEditingController();
-  late final TextEditingController _chequePhoto = TextEditingController(text: _chequeName);
-  DateTime? _chequeDate = Ist.today();
+  String? _chequePhoto;
+  late DateTime? _chequeDate = Ist.dayOf(widget.c.now);
   final _reference = TextEditingController();
   final _note = TextEditingController();
   DateTime? _nextAt;
   bool _busy = false;
   String? _problem;
 
-  String get _chequeName => fileFor(widget.c.job.jobNo, 'Cheque ${_chequeNo.text.trim()}');
-
   bool get _onPhone => !kIsWeb && Platform.isAndroid;
 
   @override
   void dispose() {
-    for (final t in [_amount, _receipt, _chequeNo, _chequeBank, _chequePhoto, _reference, _note]) {
+    for (final t in [_amount, _chequeNo, _chequeBank, _reference, _note]) {
       t.dispose();
     }
     super.dispose();
@@ -99,16 +108,16 @@ class _CollectFormState extends State<_CollectForm> {
     if (_typed == null) return 'Type the amount received.';
     switch (_mode) {
       case 'cash':
-        if (_receipt.text.trim().isEmpty) return 'Cash needs the receipt photo.';
+        if (_receipt == null) return 'Cash needs the receipt photo.';
       case 'cheque':
-        if (_chequeNo.text.trim().isEmpty || _chequeBank.text.trim().isEmpty || _chequeDate == null || _chequePhoto.text.trim().isEmpty) {
+        if (_chequeNo.text.trim().isEmpty || _chequeBank.text.trim().isEmpty || _chequeDate == null || _chequePhoto == null) {
           return 'A cheque needs its number, the bank, the date on it and a photo.';
         }
       default:
         if (_reference.text.trim().isEmpty) return 'Type the reference number.';
     }
     final next = _nextAt;
-    if (next != null && !next.isAfter(DateTime.now().toUtc())) return 'The date for the balance has passed. Pick a later one.';
+    if (next != null && !next.isAfter(widget.c.now)) return 'The date for the balance has passed. Pick a later one.';
     return null;
   }
 
@@ -125,30 +134,17 @@ class _CollectFormState extends State<_CollectForm> {
     // Taken before any wait: the screen may change while the phone works.
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Save ${inr(amount)} ${modeIn(_mode)}?'),
-        content: Text('From ${c.job.customerName}, for ${step.label.toLowerCase()}. '
-            '${_mode == 'cheque' ? 'The cheque stays with you until someone takes it from you in the app.' : 'Shravan verifies it against the bank.'}'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not yet')),
-          FilledButton(style: compactFilled, onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
     setState(() {
       _busy = true;
       _problem = null;
     });
     final details = <String, dynamic>{
-      if (_mode == 'cash') 'receipt_path': _receipt.text,
+      if (_mode == 'cash') 'receipt_path': _receipt,
       if (_mode == 'cheque') ...{
         'cheque_no': _chequeNo.text,
         'cheque_bank': _chequeBank.text,
         'cheque_date': Ist.dateParam(_chequeDate!),
-        'cheque_photo_path': _chequePhoto.text,
+        'cheque_photo_path': _chequePhoto,
       },
       if (_mode == 'upi' || _mode == 'bank_transfer') 'reference': _reference.text,
       'note': _note.text,
@@ -165,15 +161,9 @@ class _CollectFormState extends State<_CollectForm> {
     try {
       final receipt = await c.repo.collect(step.id, amount, _mode, details, nextAt: amount < step.balance ? _nextAt : null);
       reloadJob(container, c.job.id);
-      messenger.showSnackBar(SnackBar(
-        content: Text('Saved${receipt == null ? '' : ', receipt $receipt'}: ${inr(amount)} ${modeIn(_mode)}.'),
-      ));
+      messenger.showSnackBar(SnackBar(content: Text('Saved${receipt == null ? '' : ', receipt $receipt'}: ${inr(amount)} ${modeIn(_mode)}.')));
       if (!mounted) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go('/jobs/${c.job.id}');
-      }
+      widget.onBack();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -184,179 +174,207 @@ class _CollectFormState extends State<_CollectForm> {
     }
   }
 
+  Future<void> _pickFile(String what, String suggested, ValueChanged<String> onPick) async {
+    final name = await showArkaSheet<String>(context, builder: (sheet) => _FileSheet(what: what, suggested: suggested));
+    if (name != null && mounted) setState(() => onPick(name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final d = c.detail;
     final step = widget.step;
+    final now = c.now;
+    final j = c.job;
+    final first = firstName(j.customerName);
     final balance = step.balance;
     final typed = _typed ?? 0;
     final short = balance - typed;
+    final price = j.price ?? (c.detail.customerTotal + c.detail.bankTotal);
+    final percent = price > 0 ? (step.amountDue / price * 100).round() : null;
+    final collectAt = step.collectAt;
+    final today = collectAt != null && Ist.daysBetween(Ist.dayOf(collectAt), Ist.dayOf(now)) == 0;
+    final headLine = [
+      '${step.label}${percent == null ? '' : ', $percent%'}',
+      'job ${j.jobNoText}',
+      '${today ? 'agreed for today' : 'agreed'} ${inr(balance)}',
+    ].join(' · ');
+    final whenTitle = collectAt == null ? 'No date set' : momentWords(collectAt, now: now);
+    final whenLine = collectAt == null
+        ? 'Collect now, or set a date and time'
+        : [
+            dayWords(Ist.of(collectAt), relative: false, now: now),
+            '${c.meId == step.collectorId ? 'you collect' : '${c.name(step.collectorId)} collects'}, set from the job',
+            if (step.promisedReason != null) 'promised: ${step.promisedReason}',
+          ].join(' · ');
     final modes = step.fromBank ? const ['bank_transfer'] : const ['cash', 'cheque', 'upi', 'bank_transfer'];
     const modeHelp = {
       'cash': 'Receipt photo; the app numbers the receipt',
       'cheque': 'Cheque number, bank, date and a photo',
       'upi': 'The UPI reference; usually the token only',
-      'bank_transfer': 'The reference number, the UTR for a bank payment',
+      'bank_transfer': 'The reference number',
     };
-    return LayoutBuilder(builder: (context, box) {
-      final side = sideFor(box.maxWidth, 640);
-      return ListView(padding: EdgeInsets.fromLTRB(side, 0, side, 32), children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.job.customerName, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-            Text('${step.label} · job ${c.job.jobNo} · agreed ${inr(balance)}', style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        Group(children: [
-          Cell(
-            icon: Icons.event_outlined,
-            title: step.collectAt == null ? 'No date set' : momentWords(step.collectAt),
-            subtitle: step.collectAt == null
-                ? 'Collect now, or set a date and time'
-                : '${c.name(step.collectorId)} collects${step.promisedReason == null ? '' : ' · promised: ${step.promisedReason}'}',
-            trailing: c.canSchedule(step) && !step.fromBank
-                ? TextButton(
-                    onPressed: () => openJobDialog(context, c.job.id, ScheduleDialog(c: c, step: step), done: 'Date saved.'),
-                    child: Text(step.collectAt == null ? 'Set' : 'Change'),
-                  )
-                : null,
-          ),
+    final can = c.canCollect(step);
+    final slide = SlideToSave(
+      label: 'Slide to save · ${inr(typed)} ${modeIn(_mode)}',
+      onSlide: _save,
+      enabled: can && _check() == null,
+      busy: _busy,
+    );
+
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(j.customerName, style: JobType.nameWin),
+          Text(headLine, style: ArkaType.sub),
         ]),
-        SectionLabel(step.fromBank ? 'How much did the bank pay?' : 'How much did they give?'),
-        JobCard(children: [
+      ),
+      ArkaGroup(children: [
+        ArkaCell(
+          leading: const ArkaTile(icon: ArkaIcons.visits, color: ArkaTileColor.soft),
+          title: whenTitle,
+          subtitle: whenLine,
+          trailing: c.canSchedule(step) && !step.fromBank
+              ? ArkaButton(collectAt == null ? 'Set' : 'Change', kind: ArkaButtonKind.plain, onPressed: () => openJobSheet(context, j.id, (_) => ScheduleSheet(c: c, step: step), done: 'Date saved.'))
+              : null,
+        ),
+      ]),
+      ArkaLabel(step.fromBank ? 'How much did the bank pay?' : 'How much did $first give?'),
+      ArkaCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Expanded(child: Text('Received today', style: TextStyle(fontSize: 13, color: ArkaColors.ink2))),
-            Text('Agreed ${inr(balance)}', style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
+            Expanded(child: Text('Received today', style: ArkaType.sub)),
+            Text('Agreed ${inr(balance)}', style: ArkaType.sub),
           ]),
-          TextField(
-            controller: _amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: ArkaColors.ink),
-            decoration: const InputDecoration(prefixText: '₹ ', fillColor: ArkaColors.card, contentPadding: EdgeInsets.symmetric(vertical: 8)),
-          ),
-          if (typed > 0 && short > 0) ...[
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: ArkaColors.goldSoft, borderRadius: BorderRadius.circular(12)),
-              child: Text(
-                '${inr(short)} short. It stays due on this step, with a new date below if you have one. Had they given more, '
-                'the extra would move to the next payment by itself.',
-                style: const TextStyle(fontSize: 13, height: 1.4, color: ArkaColors.goldInk),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              style: JobType.amount,
+              cursorColor: ArkaColors.tint,
+              decoration: InputDecoration(
+                isCollapsed: true,
+                isDense: true,
+                border: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                prefixText: '₹',
+                prefixStyle: JobType.amount,
+                hintText: '0',
+                hintStyle: JobType.amount.copyWith(color: ArkaColors.placeholder),
               ),
             ),
-            PickRow(
-              icon: Icons.event_outlined,
-              label: 'Balance ${inr(short)}',
-              value: _nextAt == null ? 'Pick the date and time for the balance (optional)' : momentWords(_nextAt),
-              onTap: () async {
-                final m = await pickOfficeMoment(context, initial: _nextAt);
-                if (m != null && mounted) setState(() => _nextAt = m);
-              },
+          ),
+          if (typed > 0 && short > 0) ...[
+            ArkaNote(
+              icon: ArkaIcons.info,
+              kind: ArkaNoteKind.gold,
+              strong: '${inr(short)} short.',
+              text: 'It stays due on this step with a new date below. Had $first given more, the extra would move to the next step by itself.',
+              margin: const EdgeInsets.only(top: 10),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: DateField(
+                text: 'Balance ${inr(short)} · ${_nextAt == null ? 'no date yet' : momentWords(_nextAt, now: now)}',
+                action: _nextAt == null ? 'Set a date' : 'Change',
+                onTap: () async {
+                  final m = await pickOfficeMoment(context, initial: _nextAt, now: now);
+                  if (m != null && mounted) setState(() => _nextAt = m);
+                },
+              ),
             ),
           ],
           if (typed > balance && balance > 0)
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: ArkaColors.mint, borderRadius: BorderRadius.circular(12)),
-              child: Text(
-                '${inr(typed - balance)} more than agreed. The extra moves to the next payment by itself.',
-                style: const TextStyle(fontSize: 13, height: 1.4, color: ArkaColors.tintDark),
-              ),
+            ArkaNote(
+              icon: ArkaIcons.info,
+              kind: ArkaNoteKind.mint,
+              strong: '${inr(typed - balance)} more than agreed.',
+              text: 'The extra moves to the next payment by itself.',
+              margin: const EdgeInsets.only(top: 10),
             ),
         ]),
-        SectionLabel(step.fromBank ? 'How did the bank pay?' : 'How did they pay?'),
-        Group(children: [
-          for (final m in modes)
-            RadioListTile<String>(
-              value: m,
-              groupValue: _mode,
-              onChanged: (v) => setState(() => _mode = v ?? _mode),
-              title: Text(wordFor(modeWords, m)),
-              subtitle: Text(modeHelp[m] ?? ''),
-            ),
-        ]),
-        SectionLabel(wordFor(modeWords, _mode)),
-        JobCard(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
-          if (_mode == 'cash') FileField(controller: _receipt, label: 'Receipt photo', suggestion: _receiptName),
-          if (_mode == 'cheque') ...[
-            Field(controller: _chequeNo, label: 'Cheque number', keyboard: TextInputType.number),
-            Field(controller: _chequeBank, label: 'Bank and branch on the cheque'),
-            PickRow(
-              icon: Icons.event_outlined,
-              label: 'Date on it',
-              value: _chequeDate == null ? 'Pick the date' : dayWords(_chequeDate, relative: false),
-              onTap: () async {
-                final picked = await pickOfficeDate(context, initial: _chequeDate, first: Ist.today().subtract(const Duration(days: 90)));
-                if (picked != null && mounted) setState(() => _chequeDate = picked);
-              },
-            ),
-            FileField(controller: _chequePhoto, label: 'Photo of the cheque', suggestion: _chequeName),
-          ],
-          if (_mode == 'upi') Field(controller: _reference, label: 'UPI reference'),
-          if (_mode == 'bank_transfer') Field(controller: _reference, label: step.fromBank ? 'UTR' : 'Reference number'),
-          Field(controller: _note, label: 'Note (optional)'),
-        ]),
-        ..._account(d, step, typed),
+      ),
+      ArkaLabel(step.fromBank ? 'How did the bank pay?' : 'How did $first pay?'),
+      ChoiceGroup<String>(
+        choices: [for (final m in modes) (m, wordFor(modeWords, m), modeHelp[m])],
+        value: _mode,
+        onPick: (v) => setState(() => _mode = v),
+      ),
+      ArkaLabel(wordFor(modeWords, _mode)),
+      ArkaGroup(inset: ArkaInset.none, children: [
+        if (_mode == 'cash')
+          _photoCell('Receipt photo', _receipt, () => _pickFile('Receipt photo', fileFor(j.jobNo, 'Receipt ${step.label}'), (v) => _receipt = v)),
         if (_mode == 'cheque') ...[
-          const SectionLabel('Where the cheque goes next'),
-          Group(children: [
-            Cell(
-              icon: Icons.looks_one,
-              title: 'With you',
-              subtitle: _onPhone ? 'Saved now, with the place from this phone' : 'Saved now',
-            ),
-            const Cell(icon: Icons.looks_two, title: 'At the office', subtitle: 'The office taps Received when you hand it over; the time is saved'),
-            const Cell(icon: Icons.looks_3, title: 'Deposited', subtitle: 'Whoever deposits it: the bank, the date and a photo of the slip'),
-            const Cell(icon: Icons.looks_4, title: 'Cleared, or bounced', subtitle: 'Shravan ticks it after checking the bank. A bounce comes back to you as a task'),
-          ]),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Text(
-              'You only save step 1. Each later step is one tap by the person who takes the cheque, so it is never with "someone".',
-              style: TextStyle(fontSize: 12, height: 1.4, color: ArkaColors.ink3),
-            ),
+          InputCell(label: 'Number', controller: _chequeNo, hint: '004512', keyboardType: TextInputType.number, onChanged: (_) => setState(() {})),
+          InputCell(label: 'Bank', controller: _chequeBank, hint: 'SBI, Dayal Bagh', onChanged: (_) => setState(() {})),
+          PickCell(
+            label: 'Date on it',
+            value: _chequeDate == null ? 'Pick' : dayWords(_chequeDate, relative: false, now: now),
+            placeholder: _chequeDate == null,
+            onTap: () async {
+              final picked = await pickOfficeDate(context, initial: _chequeDate, first: Ist.dayOf(now).subtract(const Duration(days: 90)), now: now);
+              if (picked != null && mounted) setState(() => _chequeDate = picked);
+            },
           ),
+          _photoCell('Photo of the cheque', _chequePhoto, () => _pickFile('Photo of the cheque', fileFor(j.jobNo, 'Cheque ${_chequeNo.text.trim()}'), (v) => _chequePhoto = v)),
         ],
-        if (_problem != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-            child: Text(_problem!, style: const TextStyle(color: ArkaColors.late, fontWeight: FontWeight.w500)),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-          child: FilledButton.icon(
-            onPressed: _busy || !c.canCollect(step) ? null : _save,
-            icon: _busy
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.check),
-            label: Text(_busy ? 'Saving' : 'Save ${inr(typed)} ${modeIn(_mode)}'),
-          ),
-        ),
-        if (!c.canCollect(step))
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Text('This payment is not yours to collect, or it is already paid.', style: TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-          ),
-      ]);
-    });
+        if (_mode == 'upi') InputCell(label: 'UPI reference', controller: _reference, hint: 'From the app', onChanged: (_) => setState(() {})),
+        if (_mode == 'bank_transfer') InputCell(label: step.fromBank ? 'UTR' : 'Reference', controller: _reference, hint: 'The bank\'s reference', onChanged: (_) => setState(() {})),
+        InputCell(label: 'Note', controller: _note, hint: 'Optional'),
+      ]),
+      ..._account(c, step, typed),
+      if (_mode == 'cheque') ...[
+        const ArkaLabel('Where the cheque goes next'),
+        ArkaGroup(children: [
+          StepCell(check: ArkaCheckState.done, title: 'With you', line: _onPhone ? 'Saved now, with the place from this phone' : 'Saved now', minHeight: 52),
+          const ArkaCell(leading: NumberCircle(2), title: 'At the office', subtitle: 'Akansha or Shravan taps Received when you hand it over; time saved', minHeight: 52),
+          const ArkaCell(leading: NumberCircle(3), title: 'Deposited', subtitle: 'Whoever deposits it: bank, date and a photo of the slip', minHeight: 52),
+          const ArkaCell(leading: NumberCircle(4), title: 'Cleared, or bounced', subtitle: 'Shravan ticks it after checking the bank. A bounce comes back to you as a task', minHeight: 52),
+        ]),
+        ArkaCaption('You only save step 1. Each later step is one tap by the person who takes the cheque, so it is never with "someone". '
+            '${possessive(j.customerName)} page shows paid, still to pay and the next date the same minute.'),
+      ],
+      if (!can) const ArkaCaption('This payment is not yours to collect, or it is already paid.'),
+      ProblemNote(_problem),
+      if (widget.wide) Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 0), child: slide),
+      const ArkaGap(20),
+    ];
+
+    if (widget.wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return FooterPage(
+      navBar: ArkaNavBar(back: 'Job', title: 'Collect a payment', onBack: widget.onBack),
+      footer: JobFooter(child: slide),
+      children: [const ArkaGap(8), ...children],
+    );
+  }
+
+  Widget _photoCell(String what, String? path, VoidCallback onPick) {
+    return ArkaCell(
+      leading: ArkaTile(icon: ArkaIcons.gallery, color: path == null ? ArkaTileColor.gray : ArkaTileColor.green),
+      title: what,
+      titleStyle: ArkaType.titleSmall,
+      subtitle: path == null ? 'Needed before you can save' : 'Added ${clockWords(widget.c.now)} · $path',
+      trailing: ArkaButton(path == null ? 'Add' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: onPick),
+    );
   }
 
   /// The customer's account after this payment, worked out the way the database counts it.
-  List<Widget> _account(JobDetail d, PaymentStep step, double typed) {
+  List<Widget> _account(JobContext c, PaymentStep step, double typed) {
+    final d = c.detail;
+    final now = c.now;
+    final first = firstName(c.job.customerName);
     if (step.fromBank) {
       final banked = d.bankSteps.fold(0.0, (sum, p) => sum + p.amountPaid);
       return [
-        const SectionLabel('The bank\'s money after this'),
-        Group(children: [
-          KeyValue('From the bank in all', inr(d.bankTotal)),
-          KeyValue('Paid so far', inr(banked + typed), strong: true),
-          KeyValue('Still to come', inr((d.bankTotal - banked - typed).clamp(0, double.infinity))),
+        const ArkaLabel('The bank\'s money after this'),
+        ArkaGroup(inset: ArkaInset.none, children: [
+          AccountRow(label: 'From the bank in all', amount: inr(d.bankTotal)),
+          AccountRow(label: 'Paid so far', amount: inr(banked + typed), strong: true),
+          AccountRow(label: 'Still to come', amount: inr((d.bankTotal - banked - typed).clamp(0, double.infinity))),
         ]),
       ];
     }
@@ -364,25 +382,73 @@ class _CollectFormState extends State<_CollectForm> {
     final paidBefore = d.customerPaid;
     final total = d.customerTotal;
     final after = paidInOrder([for (final p in steps) p.amountDue], paidBefore + typed);
-    final lines = <Widget>[];
-    var first = true;
+    final rows = <Widget>[
+      AccountRow(label: c.job.isLoan ? '${possessive(c.job.customerName)} share' : 'Price', amount: inr(total)),
+      for (final col in d.collections.reversed)
+        if (col.payer == 'customer' && col.state != 'bounced')
+          AccountRow(label: '${_stepLabel(d, col.stepId)}, ${momentShort(col.collectedAt, now: now)}, ${wordFor(modeWords, col.mode)}', amount: inr(col.amount)),
+      AccountRow(label: 'Today, ${wordFor(modeWords, _mode).toLowerCase()}', amount: inr(typed)),
+      AccountRow(label: 'Paid so far', amount: inr(paidBefore + typed), strong: true),
+      AccountRow(label: 'Still to pay', amount: inr((total - paidBefore - typed).clamp(0, double.infinity)), strong: true),
+    ];
+    var isNext = true;
     for (var i = 0; i < steps.length; i++) {
       final left = steps[i].amountDue - after[i];
       if (left <= 0) continue;
-      final when = steps[i].id == step.id && _nextAt != null ? ', ${momentWords(_nextAt)}' : '';
-      lines.add(KeyValue('${first ? 'Next' : 'Then'}: ${steps[i].label.toLowerCase()}$when', inr(left)));
-      first = false;
+      final when = steps[i].id == step.id && _nextAt != null ? ', ${momentDay(_nextAt, now: now)}' : '';
+      rows.add(AccountRow(label: '${isNext ? 'Next' : 'Then'}: ${steps[i].label.toLowerCase()}$when', amount: inr(left), color: isNext ? ArkaColors.cust : null));
+      isNext = false;
     }
     return [
-      SectionLabel(d.job.isLoan ? 'Their share after this' : 'Their account after this'),
-      Group(children: [
-        KeyValue(d.job.isLoan ? 'The customer\'s share' : 'Price', inr(total)),
-        if (paidBefore > 0) KeyValue('Paid before', inr(paidBefore)),
-        KeyValue('Today, ${wordFor(modeWords, _mode).toLowerCase()}', inr(typed)),
-        KeyValue('Paid so far', inr(paidBefore + typed), strong: true),
-        KeyValue('Still to pay', inr((total - paidBefore - typed).clamp(0, double.infinity))),
-        ...lines,
-      ]),
+      ArkaLabel("${possessive(first)} account after this"),
+      ArkaGroup(inset: ArkaInset.none, children: rows),
     ];
+  }
+
+  static String _stepLabel(JobDetail d, String stepId) {
+    for (final p in d.payments) {
+      if (p.id == stepId) return p.label;
+    }
+    return 'Paid';
+  }
+}
+
+/// Types the file's name for a photo, until the in-app camera and the Drive upload arrive.
+class _FileSheet extends StatefulWidget {
+  const _FileSheet({required this.what, required this.suggested});
+
+  final String what;
+  final String suggested;
+
+  @override
+  State<_FileSheet> createState() => _FileSheetState();
+}
+
+class _FileSheetState extends State<_FileSheet> {
+  late final TextEditingController _name = TextEditingController(text: widget.suggested);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ArkaSheet(
+      title: widget.what,
+      subtitle: 'The in-app camera comes with the Drive upload',
+      children: [
+        const ArkaGap(14),
+        ArkaForm(children: [fileField('File name in the job\'s Drive folder', _name)]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: ArkaActions(children: [
+            ArkaButton('Use this name', block: true, onPressed: () => Navigator.of(context).pop(_name.text.trim().isEmpty ? null : _name.text.trim())),
+            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
+          ]),
+        ),
+      ],
+    );
   }
 }

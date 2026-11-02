@@ -1,58 +1,88 @@
 # Jobs
 
-Everything after booking: the Jobs list, the job page with its stages and steps, documents, money with
-collections and cheques, the loan track, cancelling and service. It runs on the Operations database
-(`supabase/SCHEMA.md`). The database decides every rule; these screens show them and call its functions.
+Everything after booking: the Jobs list and board, the job page with its stages and steps, each stage's
+page, installation day, collecting a payment, the owner's cancel page, the dispatch list and the serial
+scanner, plus documents, money, the loan track, service and the activity. Built on the design system
+(`core/ui`, see `UI.md`) to the boards in `design/boards` (Jobs, Board, Job, JobWin, Stage, Installation,
+Collect, CancelJob, Dispatch, SerialScanner). It runs on the Operations database (`supabase/SCHEMA.md`):
+the database decides every rule; these screens show them and call its functions.
 
 ## Routes
 
-`jobs_routes.dart` exposes `final List<RouteBase> jobsRoutes`, to sit inside the app's ShellRoute in place of
-the Jobs ComingScreen.
+`jobs_routes.dart` exposes `final List<RouteBase> jobsRoutes`, the only thing the router imports.
 
 | Path | Screen |
 | --- | --- |
-| `/jobs` | `JobsListScreen` |
+| `/jobs` | `JobsListScreen`: the table or, with `?view=board`, the Board view on Windows; the list by stage on the phone |
 | `/jobs/:id` | `JobScreen` (a job id, `jobs.id`) |
+| `/jobs/:id/stage/:stage` | `StageScreen`: one stage with its steps and the action for the open step |
+| `/jobs/:id/installation` | `InstallationScreen`: installation day |
 | `/jobs/:id/collect/:step` | `CollectScreen` (`:step` is a `payment_steps.id`; a `collection` task on My Day has it as `ref_id`) |
-
-The job page links to `/leads/<lead id>` (the Leads module) for the sales history.
+| `/jobs/:id/cancel` | `CancelScreen`: the owner decides a cancel request |
+| `/jobs/:id/dispatch` | `DispatchScreen`: the dispatch list |
+| `/jobs/:id/serials` | `SerialsScreen`: the serial scanner (serials typed for now) |
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `jobs_models.dart` | The rows: `JobRow` (job_list), `JobStep`, `RecipeStep`, `StageNames`, `StaffInfo`, `OpsSettings`, `StageVisit`, `JobPerson`, `JobDocument`, `PaymentStep`, `Collection`, `Loan`, `Cancellation`, `ServiceTicket`, `TimelineLine`, `JobDetail`. Also `jobStatus` and `waitingStep` (what a job waits for) and `paidInOrder` (the database's money order, for the Collect preview) |
-| `jobs_format.dart` | India time (`Ist`, fixed +5:30), rupees with Indian grouping (`inr`), day and time words, the words for stored values, portal-ready file names (`fileFor`) |
-| `jobs_repository.dart` | Every read and every function call; the error codes in plain words (`explain`); the providers |
-| `job_access.dart` | `JobContext`: one job as the signed-in person sees it, and who may do what (the SCHEMA "Who" column) |
-| `jobs_widgets.dart` | Status pills, the stage path, cards, key and value rows, the action dialog frame (`SavingState`, `actionDialog`, `openJobDialog`), fields, file fields, date and time pickers in India time |
-| `jobs_list_screen.dart` | The list |
-| `job_screen.dart` | The job page: header, Now (the stage and its steps), all stages, people, activity |
-| `job_money.dart` | Money: the payment plan, receipts and cheques; the loan track |
-| `job_sections.dart` | Documents, service tickets, cancelling |
-| `job_sheets.dart` | The dialogs and bottom sheets that call the functions |
-| `collect_screen.dart` | Collect a payment |
+| `jobs_models.dart` | The rows (`JobRow`, `JobStep`, `RecipeStep`, `StageNames`, `StaffInfo`, `OpsSettings`, `StageVisit`, `JobPerson`, `JobDocument`, `PaymentStep`, `Collection`, `Loan`, `Cancellation`, `ServiceTicket`, `TimelineLine`, `JobDetail`), the status rule (`jobStatus`, `waitingStep`, `stepDueAt`), `JobListItem`, `paidInOrder`, and the app-side `KitLine`, `DispatchList`, `SerialsState` |
+| `jobs_words.dart` | The words of the process, from the rows: what a job waits for (`waitingFor`), the status tag, the board card (`boardTag`, `boardNote`), the money line (`moneyDue`), the one line at the top of a stage (`nowLine`), the stage lines, each step's line and guide (`stepGuide`: what it is, what it needs, the note) |
+| `jobs_format.dart` | India time (`Ist`), rupees as ₹1,20,000 (`inr`), day and time words that take the clock, names (`firstName`, `possessive`, `discomShort`, `jobNoWords`), the words for stored values, portal-ready file names (`fileFor`) |
+| `jobs_repository.dart` | Every read and function call, the error codes in plain words (`explain`), the providers, `stepDoneAndMoveOn` (the stage closes by itself after the last required step) and `closeStage` (the owner's one action) |
+| `job_access.dart` | `JobContext`: one job as the signed-in person sees it, the clock, and who may do what |
+| `jobs_widgets.dart` | The pieces the boards draw that `core/ui` lacks, in its style: `JobType`, `JobPhoto`, `JobHeader`, `StepCell`, `StageCell`, `WinStageRow`, `WinStepRow`, `MoneyCell`, `AccountRow`, `InputCell`, `PickCell`, `DateField`, `NumberCircle`, `JobFooter`, `FooterPage`, `SlideToSave`, `RedButton`, `WinCrumb`, `WinNarrow`, the loading and error cells, the pickers, the money and cheque tags |
+| `jobs_list_screen.dart` | The list: the Windows table and board, the phone list |
+| `job_screen.dart` | The job page, phone and Windows |
+| `job_sections.dart` | The page's pieces: the stage now (`StageNow`, `NowCard`, `stepCells`), all stages, money, the loan track, people, documents, service, cancelling, the activity |
+| `job_sheets.dart` | The sheets (on `ArkaSheet`) that call the functions, each staying open with the reason when refused |
+| `stage_screen.dart`, `installation_screen.dart`, `collect_screen.dart`, `cancel_screen.dart`, `dispatch_screen.dart`, `serials_screen.dart` | The pages above |
 
-Tests: `app/test/jobs_test.dart` (rows, money, the status rule, India time, error words).
+Tests: `app/test/jobs_test.dart` (rows, money, the status rule, the words, the dispatch list and the
+serials, India time, error words); `app/test/screenshots/jobs_shots_test.dart` with `jobs_fakes.dart`
+(the boards' customers and figures) renders jobs_windows, jobs_board_windows, jobs_phone, job_phone,
+job_windows, stage_phone, installation_phone, collect_phone, cancel_windows, dispatch_phone and
+serials_phone.
+
+## The process, as the owner set it on 1 Nov
+
+- Each step belongs to one person, its owner. Only the owner sees its button (Done, Answer on a Check,
+  Open and Scan on dispatch and serials), on the job page, the stage page, installation day, or from My
+  Day. Nobody else ticks or skips someone's step.
+- The stage closes by itself: `stepDoneAndMoveOn` calls `job_next_stage` after the last required step
+  (`steps_open` and `last_stage` are not errors there). "Move to ..." shows only as a fallback when a
+  stage is ready and did not move.
+- The owner and the manager (`jobs.all` with the owner or manager role) close a stage from the top:
+  one button, "Close Registration: tick the 4 steps left", which ticks the remaining required steps in
+  order and asks only for what the database needs (the application number, the DCR number, the installed
+  kW, the meter number with its photo, the handover sheet). The DISCOM approval date is saved by the
+  database as the day it is ticked, so the sheet does not ask for it.
+- The stage card leads with one line: what is next and whose it is ("Pankaj: get the agreement stamped
+  at Torrent", "Torrent: feasibility, day 9 of 15", "Anil: the one-time code for the agreement"), the
+  status tag and how long it has waited; the steps sit under it, done ones with who and when.
+- Registration shows the database's titles in its order: register on PM Surya Ghar, agreement made,
+  agreement stamped at Torrent or DVVNL, stamped agreement uploaded, feasibility report with the survey
+  photos, approve the agreement from the consumer login, last.
+- Money shows only when `job_list.price` is present (the database blanks it without money rights).
 
 ## What each screen reads and calls
 
-**Jobs list.** Reads `job_list`, the `job_steps` of each job's own stage (one small read per stage, so later
-stages never load), the due `payment_steps` (only when `job_list.price` shows, that is with money rights),
-`job_step_recipe` (usual days), `staff` with roles, `stage_names`. Calls nothing. Search by name, area,
-phone or job number; filters for stage, status, pay way and DISCOM; grouped by stage on a phone, a table
-from 860 px wide. Pull to refresh and a refresh icon.
+**Jobs list.** Reads `job_list`, the `job_steps` of each job's own stage, `loans` (bank and step) on
+loan jobs, `payment_steps` (due and not due, only with money rights), `job_step_recipe`, `staff` with
+roles, `stage_names`. Calls nothing. Search by name, area, phone or job number; filters for stage,
+DISCOM, pay way, owner and status; the board filters by status. Export to Excel copies the table as
+tab-separated rows to paste into a sheet. Pull to refresh on the phone, a refresh icon on Windows.
 
-**Job page.** Reads the job's `job_list` row, `job_steps`, `job_stage_history`, `job_people`, `documents`,
-`payment_steps`, `collections`, `loans`, `job_cancellations`, `service_tickets`, `timeline` (by `job_id`,
-latest 40), and `settings.operations`. Row security leaves out what the person may not see, and those
-sections hide.
+**Job page.** Reads the job's `job_list` row, `job_steps`, `job_stage_history`, `job_people`,
+`documents`, `payment_steps`, `collections`, `loans`, `job_cancellations`, `service_tickets`, `timeline`
+(by `job_id`, latest 40) and `settings.operations`. Row security leaves out what the person may not see,
+and those sections hide.
 
 | Action | Function |
 | --- | --- |
-| Done (with the value or photo the step needs) | `job_step_done` |
-| Not needed on this job | `job_step_skip` |
-| Move to the next stage | `job_next_stage` |
+| A step done by its owner (then the stage closes by itself) | `job_step_done`, then `job_next_stage` |
+| Close the stage from the top (owner, manager) | `job_step_done` for each step left, then `job_next_stage` |
+| Not needed on this job (owner, manager) | `job_step_skip` |
 | Add a person | `job_add_person` |
 | Document received, verified, rejected, or another one added | `document_mark` |
 | Set a date, a new date or a promise | `payment_schedule` |
@@ -60,48 +90,43 @@ sections hide.
 | Cheque received at the office, deposited, cleared, bounced | `cheque_move` |
 | Update the loan, and mark its step done | `loan_save` |
 | Customer wants to cancel | `job_ask_cancel` |
-| Keep the job, or cancel it with the refund | `job_decide_cancel` |
+| Keep the job, or cancel it with the refund (the cancel page) | `job_decide_cancel` |
 | Refund paid | `job_refund_paid` |
-| Open a ticket | `ticket_open` |
-| Close a ticket | `ticket_close` |
+| Open a ticket, close a ticket | `ticket_open`, `ticket_close` |
 
 **Collect a payment.** `payment_collect` with what came in: cash with its receipt photo, a cheque with its
 number, bank, date and photo, UPI or a bank transfer with the reference (bank steps take a bank transfer
-only), the place on Android, and `p_next_at` for a balance left. `payment_schedule` for Change. It shows the
-account after this payment the way the database counts it (`paidInOrder`).
+only), the place on Android, and `p_next_at` for a balance left. `payment_schedule` for Change. The
+account after this payment is shown the way the database counts it (`paidInOrder`).
 
-## Who sees which button
+**Dispatch list and serials.** The database has no dispatch or serial tables yet, so the list being
+packed and the serials entered live in the app (`dispatchListProvider`, `serialsProvider`, kept while
+the app runs). The kit comes from the lead's active `requirement_lines` row when the person may read it
+(the installation team cannot: the items then show without counts). Dispatch does the job's `dispatch`
+step with the loading photo as proof and the whole list in the note; Finish on the scanner does the
+`serials` step with every serial in the note. The scanner checks a serial against the ones on this job
+and its shape; checks against other jobs and the stock list wait for the serial table.
 
-`JobContext` follows each function's "Who": a step's Done for its owner or `jobs.all` on the job's own stage
-(the final installation approval only for the owner or manager role; the token, scan and verify steps are
-done by the database); skip for `jobs.all`; next stage for `jobs.all` or a step owner in the stage; add a
-person for `jobs.all` (the installation lead adds installers); documents verified or rejected with
-`documents.view` (`loans.files` for the Bank folder); collect for `money.all`, the collector, the job's sales
-executive with `money.collect`, or `jobs.loans` on bank steps; cheques cleared or bounced and verifying with
-`money.all`; the loan for `jobs.loans`, `jobs.all` or the sales executive; the cancel decision with
-`jobs.cancel`; the refund with `money.refund`; closing a ticket for its owner or `jobs.all`. A refusal still
-shows the database's reason in plain words, and the dialog stays open.
+## Where it still differs from the boards, and why
 
-## What a job waits for (the status words)
+- Pronouns: the boards say "her documents" and "His PAN"; the database has no gender, so the words use
+  the customer's first name ("Geeta's documents", "Harish's PAN").
+- The job page's Now card shows the one line and every step of the stage (the owner's 1 Nov decision),
+  so the All stages list does not repeat the steps under the stage now; it opens the stage page.
+- "Her page" on the quick actions is "Tracking" (the page code is copied; the link comes with the
+  customer page module).
+- The cancel page has no "spent on this job" line: expenses are not in the database yet.
+- Installation day lists the database's six steps, not the board's seven; the eleven after photos show
+  as a reminder on the install step until the in-app camera arrives.
+- Photos and scans are file names until the Drive upload arrives (a sheet types the portal-ready name).
+- Call and WhatsApp copy the number (no phone-call package yet). A note on a job waits for a function.
+- The serial scanner types serials; camera scanning comes later, and the page says so in one line.
 
-From the first required open step of the job's own stage: a Do step is ours, "On track" until its days
-from the stage start (the same due time its task has), then "We are N days late"; a Check step is
-"Day N, usually 15" until its check date, then "N days over the usual 15"; an Ask step is "Waiting on the
-customer". With no required step left it is "Ready for the next stage" ("In service" at Service). The list
-sorts by these, what needs action first.
+## Not in the design system yet, built here in its style
 
-## Files and photos, for now
-
-File columns are text pointers until the Google Drive upload arrives (SCHEMA.md). Each photo or scan field
-suggests a portal-ready name, `jobs/STG_2026_045/STG_2026_045_Aadhaar_front.pdf`, to keep the file under in
-the job's Drive folder. The in-app camera with the stamp comes with Drive.
-
-## Not built yet
-
-- Taking and uploading photos and scans (Drive), and the job picture.
-- Call and WhatsApp buttons (no phone-call package yet: numbers copy), and the customer's page link.
-- A note on a job: the database has no function for it yet.
-- The board view and Export to Excel on the list; the Money page and Bank desk.
-- The dispatch list, serial scanner and installation photo checklist (Module 3).
-- Helpers on a step's task may also do the step (the database allows it); the button shows only to the
-  step's owner and the office.
+`JobType` (the 26, 24, 22 and 36 px titles, the serial style), `StepCell` and `StageCell`, the Windows
+`WinStageRow` and `WinStepRow` (.stg and .row.stp2), `MoneyCell` and `AccountRow` (.kv with a 150 px
+label), `InputCell` and `PickCell` (a typed or picked value on the right of a cell), `DateField` (.dtf),
+`NumberCircle`, `JobFooter` and `FooterPage` (.ft), `SlideToSave` (.slide), `RedButton` (a red filled
+button), `WinCrumb` (the breadcrumb), `WinNarrow` (a phone-shaped page on Windows), a chip with a dot
+(the Board's filters), and the camera frame of the scanner.

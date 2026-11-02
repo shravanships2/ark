@@ -44,56 +44,77 @@ class JobsRepository {
   }
 
   /// The Jobs list: every job the person sees, the steps of each job's own stage (one small read per
-  /// stage, so later stages' steps never load), and for those who see money the payments now due.
+  /// stage, so later stages' steps never load), the loan's bank on loan jobs, and for those who see
+  /// money the payments now due and the one that comes next.
   Future<List<JobListItem>> list(Map<String, RecipeStep> recipe) async {
     final jobs = [for (final r in _rows(await _db.from('job_list').select())) JobRow.fromMap(r)];
     final atStage = <String, List<String>>{};
     for (final j in jobs) {
       if (!j.isCancelled) atStage.putIfAbsent(j.stage, () => []).add(j.id);
     }
-    // Read together: the payments first (or nothing, without money rights), then one read per stage.
+    final loanJobs = [for (final j in jobs) if (j.isLoan) j.id];
+    // Read together: the payments first (or nothing, without money rights), the loans, then one read
+    // per stage.
     final reads = await Future.wait<_Rows>([
       if (jobs.any((j) => j.seesMoney))
-        _db
-            .from('payment_steps')
-            .select()
-            .eq('is_due', true)
-            .inFilter('status', ['due', 'collection_set', 'promised'])
-            .order('position', ascending: true)
+        _db.from('payment_steps').select().inFilter('status', ['not_due', 'due', 'collection_set', 'promised']).order('position', ascending: true)
       else
         Future<_Rows>.value(<Map<String, dynamic>>[]),
+      if (loanJobs.isNotEmpty) _db.from('loans').select('job_id, bank, step').inFilter('job_id', loanJobs) else Future<_Rows>.value(<Map<String, dynamic>>[]),
       for (final e in atStage.entries)
         _db.from('job_steps').select().eq('stage', e.key).inFilter('job_id', e.value).order('position', ascending: true),
     ]);
 
     final stepsByJob = <String, List<JobStep>>{};
-    for (final list in reads.skip(1)) {
+    for (final list in reads.skip(2)) {
       for (final r in _rows(list)) {
         final s = JobStep.fromMap(r);
         stepsByJob.putIfAbsent(s.jobId, () => []).add(s);
       }
     }
     final dueByJob = <String, PaymentStep>{};
-    for (final r in _rows(reads.first)) {
+    final nextByJob = <String, PaymentStep>{};
+    for (final r in _rows(reads[0])) {
       final p = PaymentStep.fromMap(r);
       if (p.paidInFull) continue;
-      final had = dueByJob[p.jobId];
-      if (had == null || p.position < had.position) dueByJob[p.jobId] = p;
+      if (p.isDue) {
+        final had = dueByJob[p.jobId];
+        if (had == null || p.position < had.position) dueByJob[p.jobId] = p;
+      } else {
+        final had = nextByJob[p.jobId];
+        if (had == null || p.position < had.position) nextByJob[p.jobId] = p;
+      }
     }
-    final now = DateTime.now().toUtc();
-    JobListItem item(JobRow j) {
-      final steps = stepsByJob[j.id] ?? const <JobStep>[];
-      final waiting = waitingStep(steps);
-      return JobListItem(
-        job: j,
-        stageSteps: steps,
-        waiting: waiting,
-        moneyDue: dueByJob[j.id],
-        status: jobStatus(job: j, waiting: waiting, usualDays: recipe[waiting?.recipeKey]?.dueDays, now: now),
-      );
+    final loanByJob = <String, ({String? bank, String? step})>{};
+    for (final r in _rows(reads[1])) {
+      loanByJob[r['job_id'] as String] = (bank: r['bank'] is String ? r['bank'] as String : null, step: r['step'] is String ? r['step'] as String : null);
     }
+    return [for (final j in jobs) buildItem(j, stepsByJob[j.id] ?? const <JobStep>[], recipe, now: DateTime.now().toUtc(), due: dueByJob[j.id], next: nextByJob[j.id], loan: loanByJob[j.id])];
+  }
 
-    return [for (final j in jobs) item(j)];
+  /// One list row from its rows: what the job waits for and its status at [now].
+  static JobListItem buildItem(
+    JobRow j,
+    List<JobStep> steps,
+    Map<String, RecipeStep> recipe, {
+    required DateTime now,
+    PaymentStep? due,
+    PaymentStep? next,
+    ({String? bank, String? step})? loan,
+  }) {
+    final waiting = waitingStep(steps);
+    final usual = recipe[waiting?.recipeKey]?.dueDays;
+    return JobListItem(
+      job: j,
+      stageSteps: steps,
+      waiting: waiting,
+      moneyDue: due,
+      nextMoney: next,
+      loanBank: loan?.bank,
+      loanStep: loan?.step,
+      usualDays: usual,
+      status: jobStatus(job: j, waiting: waiting, usualDays: usual, now: now, stageSteps: steps, promised: due),
+    );
   }
 
   /// The job page: the job and everything on it, read together. Null when the job is not the person's
@@ -132,6 +153,25 @@ class JobsRepository {
     );
   }
 
+  /// The kit the quote was made for: the lead's active requirement line, when the person may read it
+  /// (the installation team cannot: the dispatch list then names the items without the counts).
+  Future<KitLine?> kit(String leadId) async {
+    if (leadId.isEmpty) return null;
+    try {
+      final rows = await _db
+          .from('requirement_lines')
+          .select('panel_count, panel_watt, panel_brand, panel_dcr, inverter_kw, inverter_type, inverter_brand, structure_material, system_type, battery_kwh')
+          .eq('lead_id', leadId)
+          .eq('active', true)
+          .order('updated_at', ascending: false)
+          .limit(1);
+      final list = _rows(rows);
+      return list.isEmpty ? null : KitLine.fromMap(list.first);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static int _docOrder(String kind) {
     final i = documentKinds.indexOf(kind);
     return i < 0 ? documentKinds.length : i;
@@ -146,6 +186,33 @@ class JobsRepository {
       'p_note': _clean(note),
       'p_proof_path': _clean(proofPath),
     });
+  }
+
+  /// A step done by its owner; when it was the last required step of the stage, the stage closes by
+  /// itself (job_next_stage). Returns true when the job moved on.
+  Future<bool> stepDoneAndMoveOn(JobDetail d, JobStep step, {String? value, String? note, String? proofPath}) async {
+    await stepDone(step.id, value: value, note: note, proofPath: proofPath);
+    final left = d.currentSteps.where((s) => s.isTodo && !s.optional && s.id != step.id);
+    if (left.isNotEmpty || d.job.stage == 'service') return false;
+    try {
+      await nextStage(d.job.id);
+      return true;
+    } on PostgrestException catch (e) {
+      // steps_open: another step was added meanwhile; last_stage: Service. The page shows where it is.
+      if (e.message.contains('steps_open') || e.message.contains('last_stage')) return false;
+      rethrow;
+    }
+  }
+
+  /// The owner or the manager closes the stage from the top: the steps left are ticked in order, with
+  /// the values and photos the database needs (from [proofs], by step id), then the job moves on.
+  Future<void> closeStage(JobDetail d, {Map<String, ({String? value, String? proof})> proofs = const {}, String? note}) async {
+    final left = [for (final s in d.currentSteps) if (s.isTodo && !s.optional && !s.doneByItself) s]..sort((a, b) => a.position.compareTo(b.position));
+    for (final s in left) {
+      final p = proofs[s.id];
+      await stepDone(s.id, value: p?.value, proofPath: p?.proof, note: note);
+    }
+    await nextStage(d.job.id, note: note);
   }
 
   Future<void> stepSkip(String stepId, String reason) async {
@@ -384,3 +451,16 @@ void reloadJob(ProviderContainer container, String jobId) {
   container.invalidate(jobDetailProvider(jobId));
   container.invalidate(jobListProvider);
 }
+
+/// The kit from the quote, by lead id, for the dispatch list.
+final jobKitProvider = FutureProvider.autoDispose.family<KitLine?, String>((ref, leadId) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(jobsRepositoryProvider).kit(leadId);
+});
+
+/// The dispatch list being packed on a job, by job id; null until the page starts it from the kit.
+/// It stays while the app runs, so leaving the page and coming back keeps the ticks.
+final dispatchListProvider = StateProvider.family<DispatchList?, String>((ref, jobId) => null);
+
+/// The serials entered on a job, by job id.
+final serialsProvider = StateProvider.family<SerialsState?, String>((ref, jobId) => null);
