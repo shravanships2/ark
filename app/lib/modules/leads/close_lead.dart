@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/data/photos.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/ui/arka_ui.dart'
+    show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChips, ArkaField, ArkaFieldText, ArkaForm, ArkaGap, ArkaGroup, ArkaIcons, ArkaLabel, ArkaNavBar, ArkaNote, ArkaNoteKind, ArkaPage, ArkaSegment, ArkaSegmented, ArkaTile, ArkaTileColor, ArkaType;
 import '../../core/widgets/grouped.dart';
 import 'lead_actions.dart';
+import 'lead_sheets.dart';
 import 'lead_widgets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
 
-/// Token received, make the job (lead_mark_won): the price, how they pay, the token with its mode and
-/// receipt, the bank amount on a loan. The database makes the customer, the job and everything on it.
-/// Returns the job, so the lead page can offer to open it.
+/// Booking amount received, make the job (lead_mark_won): the price, how they pay, the booking amount with
+/// how it came and the receipt photo, the bank's part on a loan. The receipt photo is taken (a file on a
+/// PC) and uploaded to `lead-files/<lead id>/booking-receipt-<millis>.jpg`, passed as p_receipt_path; the
+/// job does not exist yet, so it cannot go to job-files. The database makes the customer, the job and
+/// everything on it, and the booking amount becomes the job's first receipt. Returns the job.
 class WonPage extends ConsumerStatefulWidget {
   const WonPage({super.key, required this.page});
 
@@ -24,14 +30,15 @@ class WonPage extends ConsumerStatefulWidget {
 
 class _WonPageState extends ConsumerState<WonPage> {
   final _price = TextEditingController();
-  final _token = TextEditingController();
+  final _amount = TextEditingController();
   final _bank = TextEditingController();
-  final _receipt = TextEditingController();
   late String _payWay;
-  String _tokenMode = 'upi';
+  String _mode = 'upi';
   String? _quoteId;
   String _segment = 'residential';
   String _variant = 'standard';
+  String? _receiptPath;
+  bool _uploading = false;
   bool _busy = false;
   String? _error;
 
@@ -55,25 +62,44 @@ class _WonPageState extends ConsumerState<WonPage> {
 
   @override
   void dispose() {
-    for (final c in [_price, _token, _bank, _receipt]) {
+    for (final c in [_price, _amount, _bank]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  Future<void> _takeReceipt() async {
+    if (_uploading) return;
+    setState(() {
+      _uploading = true;
+      _error = null;
+    });
+    try {
+      final jpeg = await pickPhoto(camera: canTakePhoto);
+      if (jpeg == null) return;
+      final stored = await uploadPhoto(bucket: 'lead-files', path: '${widget.page.lead.id}/${photoName('booking-receipt')}', jpeg: jpeg);
+      if (mounted) setState(() => _receiptPath = stored.path);
+    } on FormatException {
+      if (mounted) setState(() => _error = 'That file is not a photo. Take the receipt photo again.');
+    } catch (e) {
+      if (mounted) setState(() => _error = 'The receipt photo did not upload. ${LeadsRepository.explain(e)}');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   Future<void> _save() async {
     if (_busy) return;
     final price = numberFrom(_price.text);
-    final token = numberFrom(_token.text);
+    final amount = numberFrom(_amount.text);
     final bank = numberFrom(_bank.text);
-    final receipt = _receipt.text.trim();
     String? problem;
     if (price == null || price <= 0) {
       problem = 'Enter the agreed price.';
-    } else if (_payWay == 'own_funds' && (token == null || token <= 0)) {
-      problem = 'Own funds need the token amount.';
-    } else if ((token ?? 0) > 0 && receipt.isEmpty) {
-      problem = 'A token needs its receipt.';
+    } else if (_payWay == 'own_funds' && (amount == null || amount <= 0)) {
+      problem = 'Own funds need the booking amount.';
+    } else if ((amount ?? 0) > 0 && _receiptPath == null) {
+      problem = 'Take the receipt photo of the booking amount.';
     } else if (_payWay == 'bank_loan' && (bank == null || bank <= 0 || bank > price)) {
       problem = 'Enter what the bank pays, up to the price.';
     }
@@ -89,14 +115,14 @@ class _WonPageState extends ConsumerState<WonPage> {
       _error = null;
     });
     try {
-      final hasToken = (token ?? 0) > 0;
+      final paid = (amount ?? 0) > 0;
       final job = await repo.markWon(
         widget.page.lead.id,
         price: price!,
         payWay: _payWay,
-        token: hasToken ? token : null,
-        tokenMode: hasToken ? _tokenMode : null,
-        receipt: hasToken ? receipt : null,
+        token: paid ? amount : null,
+        tokenMode: paid ? _mode : null,
+        receipt: paid ? _receiptPath : null,
         bankAmount: _payWay == 'bank_loan' ? bank : null,
         quote: _quoteId,
         segment: _segment,
@@ -115,98 +141,104 @@ class _WonPageState extends ConsumerState<WonPage> {
   Widget build(BuildContext context) {
     final lead = widget.page.lead;
     final quotes = _quotes;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Token received')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-        FormWidth(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-              child: Text(lead.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 2, 20, 0),
-              child: Text('Make the job: the price, how they pay and the token.', style: TextStyle(fontSize: 14, color: ArkaColors.ink2)),
-            ),
-            if (quotes.isNotEmpty) ...[
-              const SectionLabel('From the quote'),
-              ChipWrap(children: [
-                for (final q in quotes)
-                  ArkaChip(
-                    label: '${q.label}${q.price != null ? ', ${rupees(q.price)}' : ''}',
-                    selected: _quoteId == q.id,
-                    onTap: () => setState(() => _useQuote(q)),
-                  ),
-                ArkaChip(label: 'No quote', selected: _quoteId == null, onTap: () => setState(() => _quoteId = null)),
-              ]),
-              const Caption('The quote picked becomes Booked. Its price, less its discount, fills the price below.'),
-            ],
-            const SectionLabel('Price'),
-            FormBox(controller: _price, label: 'Agreed price', keyboard: TextInputType.number, suffix: '₹'),
-            const SectionLabel('How they pay'),
-            OneOf<String>(
-              options: const {'own_funds': 'Own funds', 'bank_loan': 'Bank loan'},
-              value: _payWay,
-              onChanged: (v) => setState(() => _payWay = v ?? _payWay),
-            ),
-            if (_payWay == 'bank_loan') ...[
-              const SizedBox(height: 12),
-              FormBox(controller: _bank, label: 'What the bank pays', keyboard: TextInputType.number, suffix: '₹'),
-              const Caption('The customer pays the rest before dispatch; the bank pays in two parts after installation.'),
-            ],
-            const SectionLabel('Token'),
-            FormBox(
-              controller: _token,
-              label: _payWay == 'own_funds' ? 'Token amount' : 'Token amount, if any',
-              keyboard: TextInputType.number,
-              suffix: '₹',
-              onChanged: (_) => setState(() {}),
-            ),
-            if ((numberFrom(_token.text) ?? 0) > 0) ...[
-              OneOf<String>(options: LeadWords.tokenModes, value: _tokenMode, onChanged: (v) => setState(() => _tokenMode = v ?? _tokenMode)),
-              const SizedBox(height: 12),
-              FormBox(controller: _receipt, label: 'Receipt number'),
-              const Caption('The receipt photo uploads to Drive in a later sprint. Until then, type the receipt number.'),
-            ],
-            const SectionLabel('The job'),
-            OneOf<String>(
-              options: const {'residential': 'Residential', 'commercial': 'Commercial'},
-              value: _segment,
-              onChanged: (v) => setState(() => _segment = v ?? _segment),
-            ),
-            if (_segment == 'residential') ...[
-              const SizedBox(height: 10),
-              OneOf<String>(
-                options: const {'standard': 'Standard', 'give_it_up': 'Give It Up'},
-                value: _variant,
-                onChanged: (v) => setState(() => _variant = v ?? _variant),
-              ),
-            ],
-            const SizedBox(height: 12),
-            const Group(children: [
-              Cell(
-                icon: Icons.work_outline,
-                title: 'The job is made in Booking',
-                subtitle: 'Job number, the customer page link, the Booking tasks, the documents checklist and the payment plan',
-              ),
-              Cell(
-                icon: Icons.phone_disabled,
-                tile: ArkaColors.waitBg,
-                iconColor: ArkaColors.wait,
-                title: "The lead's calls and quote task stop",
-                subtitle: 'Booked visits stay. Documents are collected now, in scan mode.',
-              ),
-            ]),
-            if (_error != null) Note(icon: Icons.info_outline, text: _error!, gold: true),
+    final paid = (numberFrom(_amount.text) ?? 0) > 0;
+    return ArkaPage(
+      navBar: ArkaNavBar(back: lead.firstName, title: 'Booking amount'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(lead.name, style: ArkaType.sectionTitle.copyWith(fontSize: 24, height: 30 / 24)),
+            Text('Make the job: the price, how they pay and the booking amount with its receipt photo.', style: ArkaType.sub),
           ]),
         ),
-      ]),
-      bottomNavigationBar: ActionBar(label: 'Make the job', busy: _busy, onPressed: _save),
+        if (quotes.isNotEmpty) ...[
+          const ArkaLabel('From the quote'),
+          ArkaChips(children: [
+            for (final q in quotes) pickChip('${q.label}${q.price != null ? ', ${rupees(q.price! - q.discount)}' : ''}', on: _quoteId == q.id, onTap: () => setState(() => _useQuote(q))),
+            pickChip('No quote', on: _quoteId == null, onTap: () => setState(() => _quoteId = null)),
+          ]),
+          const ArkaCaption('The quote picked becomes Booked. Its price, less its discount, fills the price below.'),
+        ],
+        const ArkaLabel('Price and payment'),
+        ArkaForm(children: [
+          ArkaField(label: 'Agreed price, in ₹', child: ArkaFieldText(controller: _price, hint: '2,40,000', keyboardType: TextInputType.number)),
+          if (_payWay == 'bank_loan')
+            ArkaField(label: 'What the bank pays, in ₹', child: ArkaFieldText(controller: _bank, hint: 'Up to the price', keyboardType: TextInputType.number)),
+        ]),
+        const ArkaGap(12),
+        ArkaSegmented<String>(
+          items: const [ArkaSegment('own_funds', 'Own funds'), ArkaSegment('bank_loan', 'Bank loan')],
+          selected: _payWay,
+          onSelect: (p) => setState(() => _payWay = p),
+        ),
+        if (_payWay == 'bank_loan')
+          const ArkaCaption("The customer's margin money is due before dispatch; the bank pays after installation, as Loan disbursement 1 and 2."),
+        const ArkaLabel('Booking amount'),
+        ArkaForm(children: [
+          ArkaField(
+            label: _payWay == 'own_funds' ? 'Booking amount, in ₹' : 'Booking amount, in ₹, if any',
+            child: ArkaFieldText(controller: _amount, hint: 'What came today', keyboardType: TextInputType.number, onChanged: (_) => setState(() {})),
+          ),
+        ]),
+        if (paid) ...[
+          const ArkaGap(12),
+          ArkaChips(children: [
+            for (final e in LeadWords.tokenModes.entries) pickChip(e.value, on: _mode == e.key, onTap: () => setState(() => _mode = e.key)),
+          ]),
+          const ArkaGap(12),
+          ArkaGroup(children: [
+            ArkaCell(
+              leading: ArkaTile(icon: ArkaIcons.camera, color: _receiptPath == null ? ArkaTileColor.softGold : ArkaTileColor.softGreen),
+              title: _receiptPath == null ? 'Receipt photo' : 'Receipt photo added',
+              subtitle: _receiptPath == null ? 'The receipt the customer got, in one photo' : 'It goes on the job as the booking receipt',
+              trailing: ArkaButton(
+                _uploading ? 'Uploading' : (_receiptPath == null ? (canTakePhoto ? 'Take it' : 'Choose a file') : 'Again'),
+                kind: _receiptPath == null ? ArkaButtonKind.filled : ArkaButtonKind.tint,
+                small: true,
+                onPressed: _uploading ? null : _takeReceipt,
+              ),
+            ),
+          ]),
+        ],
+        const ArkaLabel('The job'),
+        ArkaSegmented<String>(
+          items: const [ArkaSegment('residential', 'Residential'), ArkaSegment('commercial', 'Commercial')],
+          selected: _segment,
+          onSelect: (s) => setState(() => _segment = s),
+        ),
+        if (_segment == 'residential') ...[
+          const ArkaGap(10),
+          ArkaSegmented<String>(
+            items: const [ArkaSegment('standard', 'Standard'), ArkaSegment('give_it_up', 'Give It Up')],
+            selected: _variant,
+            onSelect: (s) => setState(() => _variant = s),
+          ),
+        ],
+        const ArkaGap(12),
+        const ArkaGroup(children: [
+          ArkaCell(
+            leading: ArkaTile(icon: ArkaIcons.jobs),
+            title: 'The job is made in Booking',
+            subtitle: 'Job number, the customer page, the Booking tasks, the documents checklist and the payment plan',
+          ),
+          ArkaCell(
+            leading: ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.softGray),
+            title: "The lead's calls and quote task stop",
+            subtitle: 'Booked visits stay. A load enhancement or name correction joins the job as its own step.',
+          ),
+        ]),
+        if (_error != null) ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: _error!),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: ArkaButton(_busy ? 'Making the job' : 'Make the job', block: true, onPressed: _busy ? null : _save),
+        ),
+      ],
     );
   }
 }
 
-/// Later, until a date (lead_mark_later): no calls until then; one call is due that day at 11 am for
+/// Nurture until a date (lead_mark_later): no calls until then; one call is due that day at 11 am for
 /// whoever has the lead.
 class LaterSheet extends ConsumerStatefulWidget {
   const LaterSheet({super.key, required this.page});
@@ -243,7 +275,7 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
   Future<void> _save() async {
     if (_busy) return;
     if (_until == null) {
-      setState(() => _error = 'Pick the date to call again.');
+      setState(() => _error = 'Pick the day to call again.');
       return;
     }
     final repo = ref.read(leadsRepositoryProvider);
@@ -259,7 +291,7 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
       await repo.markLater(widget.page.lead.id, _until!, reason: reason.isEmpty ? null : reason);
       refreshAfterAction(container, widget.page.lead.id);
       navigator.pop(true);
-      messenger.showSnackBar(SnackBar(content: Text('Later until ${OfficeTime.date(_until!)}.')));
+      messenger.showSnackBar(SnackBar(content: Text('Nurture until ${OfficeTime.date(_until!)}.')));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {
@@ -279,7 +311,7 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 2),
-                child: Text('Later, until a date', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                child: Text('Nurture until a date', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
@@ -310,14 +342,14 @@ class _LaterSheetState extends ConsumerState<LaterSheet> {
             ]),
           ),
         ),
-        ActionBar(label: _until == null ? 'Later' : 'Later until ${OfficeTime.date(_until!)}', busy: _busy, onPressed: _save),
+        ActionBar(label: _until == null ? 'Nurture' : 'Nurture until ${OfficeTime.date(_until!)}', busy: _busy, onPressed: _save),
       ]),
     );
   }
 }
 
-/// Lost, or Not a fit, with the reason (lead_mark_lost): open tasks, visits and checks are cancelled and
-/// sent quotes become Lost.
+/// Lost, or Disqualified, with the reason (lead_mark_lost, p_not_a_fit for Disqualified): open tasks,
+/// visits and checks are cancelled and sent quotes become Lost.
 class LostSheet extends ConsumerStatefulWidget {
   const LostSheet({super.key, required this.page});
 
@@ -381,7 +413,7 @@ class _LostSheetState extends ConsumerState<LostSheet> {
       );
       refreshAfterAction(container, widget.page.lead.id);
       navigator.pop(true);
-      messenger.showSnackBar(SnackBar(content: Text(_notAFit ? 'Marked Not a fit.' : 'Marked Lost.')));
+      messenger.showSnackBar(SnackBar(content: Text(_notAFit ? 'Marked Disqualified.' : 'Marked Lost.')));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {
@@ -400,15 +432,14 @@ class _LostSheetState extends ConsumerState<LostSheet> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 2),
-                child: Text(_notAFit ? 'Not a fit, with the reason' : 'Lost, with a reason',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                child: Text(_notAFit ? 'Disqualified, with the reason' : 'Lost, with a reason', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Text(widget.page.lead.name, style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
               ),
               OneOf<bool>(
-                options: const {false: 'Lost', true: 'Not a fit'},
+                options: const {false: 'Lost', true: 'Disqualified'},
                 value: _notAFit,
                 onChanged: (v) => setState(() {
                   _notAFit = v ?? false;
@@ -435,14 +466,14 @@ class _LostSheetState extends ConsumerState<LostSheet> {
               const SectionLabel('Note'),
               FormBox(controller: _note, hint: 'Anything else, in your words', lines: 2),
               Caption(_notAFit
-                  ? 'Not a fit shows 0 dots and a grey tag. Open tasks, visits and checks are cancelled.'
+                  ? 'Disqualified sets the lead score to 0 with a grey tag. Open tasks, visits and checks are cancelled.'
                   : 'Open tasks, visits and checks are cancelled; sent quotes are marked Lost.'),
               if (_error != null) Note(icon: Icons.info_outline, text: _error!, gold: true),
               const SizedBox(height: 8),
             ]),
           ),
         ),
-        ActionBar(label: _notAFit ? 'Mark Not a fit' : 'Mark Lost', busy: _busy, onPressed: _save),
+        ActionBar(label: _notAFit ? 'Mark Disqualified' : 'Mark Lost', busy: _busy, onPressed: _save),
       ]),
     );
   }
