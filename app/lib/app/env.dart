@@ -2,7 +2,7 @@
 class Env {
   static const _rawUrl = String.fromEnvironment('SUPABASE_URL');
 
-  /// The project's address only (https://<ref>.supabase.co), so a pasted trailing slash or a path such
+  /// The project's address only (`https://<ref>.supabase.co`), so a pasted trailing slash or a path such
   /// as /rest/v1 in the secret does not break the app.
   static String get supabaseUrl {
     final uri = Uri.tryParse(_rawUrl.trim());
