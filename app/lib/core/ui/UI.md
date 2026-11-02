@@ -41,7 +41,7 @@ for every component once.
 | `ArkaVerified` | `.vf .nv` | Verified or Not verified after a call. |
 | `ArkaDots` | `.dots` | Interest, 0 to 5 dots. |
 | `ArkaBadge` | `.badge` | A small red count. |
-| `ArkaAvatar`, `initialsOf` | `.av .y .b .r .k .d .p .sm .xs .lg` | A round avatar with initials; `ArkaAvatar.me(name)` is the dark green one for the signed-in person; `ArkaAvatarColor.forName` keeps a person's colour; `diameter` for the 96 px one. |
+| `ArkaAvatar`, `initialsOf` | `.av .y .b .r .k .d .p .sm .xs .lg` | A round avatar with initials, or the profile photo from `photoUrl` (the initials show while it loads); `ArkaAvatar.me(name)` is the dark green one for the signed-in person; `ArkaAvatarColor.forName` keeps a person's colour; `diameter` for the 96 px one. In a screen use the People module's `PersonAvatar`, which finds the photo. |
 | `ArkaStepper`, `ArkaStepperWide`, `ArkaStepIcon`, `ArkaStep` | `.stp .si .done .now .pend .late .bd .stw` | The 9 stages in a row (icons only) or with names; `ArkaStepState`; `ArkaStepSize.sm` 32, `.lg` 42, `.xl` 56. |
 | `ArkaCheck` | `.ck .on .part .warn` | The round check on a step. |
 | `ArkaProgress` | `.pr .segs` | A 6 px bar, or `ArkaProgress.segments` one per stage. |
@@ -51,6 +51,7 @@ for every component once.
 | `ArkaSheet`, `showArkaSheet` | `.sheet .grab .scrim` | A bottom sheet on the gray ground with the grab handle, a centred title and line. |
 | `ArkaWinPage` | `.main` | A Windows page: 22 26 30 inside, 16 px between the pieces. |
 | `ArkaTop` | `.top h1 .sub` | The Windows page header with its controls on the right. |
+| `ArkaCrumb` | | The way back on a Windows page opened from another ("Roles and Settings / Telecaller"). |
 | `ArkaKpiRow`, `ArkaKpi` | `.kp .k .red .gold .green` | The row of KPI cards. |
 | `ArkaWinCard`, `ArkaWinCardHeader`, `ArkaRows`, `ArkaRow` | `.wc .ph .row` | A white card with a header line and rows with a thin line between them. |
 | `ArkaWinColumns` | | Cards side by side, 16 px apart, with flex shares. |

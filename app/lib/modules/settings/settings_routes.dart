@@ -6,7 +6,7 @@ import 'role_screen.dart';
 import 'settings_screen.dart';
 
 /// Roles and Settings on Windows, the sidebar's last page: /settings, its role pages
-/// (/settings/roles/new, /settings/roles/<id>) and the people it opens (/settings/people/<id>).
+/// (`/settings/roles/new`, `/settings/roles/:id`) and the people it opens (`/settings/people/:id`).
 final List<RouteBase> settingsRoutes = [
   GoRoute(
     path: '/settings',
@@ -24,7 +24,7 @@ final List<RouteBase> settingsRoutes = [
 ];
 
 /// The same page under Profile on the phone (/more/settings), so the More tab stays lit; its people
-/// open in People (/more/people/<id>).
+/// open in People (`/more/people/:id`).
 final GoRoute moreSettingsRoute = GoRoute(
   path: 'settings',
   builder: (context, state) => const SettingsScreen(base: '/more/settings', peopleBase: '/more/people'),

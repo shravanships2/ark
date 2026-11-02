@@ -154,7 +154,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
       margin: wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
       children: [
         ArkaField(
-          label: 'Name',
+          label: 'Full name',
           child: canManage
               ? ArkaFieldText(controller: _name, hint: 'Full name', textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}))
               : Text(_name.text, style: ArkaType.fieldValue),

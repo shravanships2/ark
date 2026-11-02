@@ -30,14 +30,14 @@ docs/ACCOUNTS.md        the accounts to create, in order, and the first login
 
 | Sprint | What it delivers | Status |
 | --- | --- | --- |
-| 3a Foundation | Login, roles editor, people, customers, recipe engine, offline copy, Drive upload test, Home with check-in and location | Mostly built: logins, forgot password, People, attendance; roles editor, offline copy and the Drive test to come |
+| 3a Foundation | Login, roles editor, people, customers, recipe engine, offline copy, Drive upload test, Home with check-in and location | Now. Built: logins, forgot password, attendance with the selfie check-in, Home and Profile to the designs, Roles and Settings (the roles editor), People with roles, adding people and profile photos. Left, in order: the step recipe, customers, the location trail, the offline copy, the Drive test |
 | 3b CRM | Website form with ad tags, Make.com webhook, follow-up engine and Needs attention, survey board, survey with measurements, eligibility, quote history, Agentive IVR, technical site checks | Leads list, add a lead, the lead page with every call outcome and next step, help, visits, technical checks, requirement, won, lost and later built; the website form, Make.com and IVR wait for their accounts |
 | 3c Operations | Tasks with owners and helpers, locks, escalations, My Day, people on the job, documents, photos, scanners, installation check and approval | My Day, Jobs list and the job page with stages, steps, people, documents, payments, collections, loans, cancel and service built; photos, scanners and escalations to come |
 | 3d Money and customers | Token, cash plan, loan lane with documents and letters, WhatsApp, tracking page with stage contacts | Collections and the loan lane basics are on the job page; the money page, WhatsApp and the tracking page to come |
 | 3e Owner and import | Dashboards, Settings, attendance reports, old leads typed in, running jobs entered, backups | Not started |
 | 3f Quote Maker | v2.11 rebuilt as a module for Windows and Android, with its Settings, both designs and its tests | Not started |
 
-The database has 282 tests. The test database (arka-test) carries demo data: 30 leads, 10 jobs, tasks, checks
+The database has 321 tests. The test database (arka-test) carries demo data: 30 leads, 10 jobs, tasks, checks
 and service tickets (supabase/demo; reload with Actions, "Load demo data (test database only)").
 
 ## How builds work

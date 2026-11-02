@@ -39,7 +39,8 @@ String ticksWords(int n) => n == 0 ? 'Nothing ticked' : (n == 1 ? '1 tick' : '$n
 String rightsSummary(Role role, List<RightInfo> catalogue) {
   if (role.rights.isEmpty) return 'Only what they have a step or a task on';
   final labels = [for (final r in catalogue) if (role.rights.contains(r.key)) r.label];
-  return labels.join(', ');
+  if (labels.length <= 4) return labels.join(', ');
+  return '${labels.take(4).join(', ')} and ${labels.length - 4} more';
 }
 
 /// How long a step has, in words: "the same day", "1 day", "15 days".

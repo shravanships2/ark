@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import 'person_screen.dart';
 
-/// The person pages under a list at [base]: [base]/new adds someone, [base]/<staff id> opens them.
+/// The person pages under a list at [base]: `[base]/new` adds someone, `[base]/:id` opens them.
 /// [backWord] and [backPath] are the way back ("People", or "Roles and Settings" on Windows).
 List<RouteBase> personRoutes({required String base, required String backWord, String? backPath}) => [
       GoRoute(

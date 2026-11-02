@@ -1,5 +1,4 @@
 import 'dart:io' show Platform;
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -79,6 +78,8 @@ class ProfilePhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final avatar = PersonAvatar(staffId: person?.id, name: name, me: me, diameter: diameter, fontSize: diameter / 3);
     if (!canChange || person == null) return avatar;
+    // the camera button is 36 px on the 96 px profile photo, smaller on a smaller one
+    final button = diameter >= 90 ? 36.0 : 28.0;
     return SizedBox(
       width: diameter,
       height: diameter,
@@ -97,7 +98,7 @@ class ProfilePhoto extends ConsumerWidget {
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => changePhotoFor(context, ref, person!, mine: me),
-                child: const SizedBox(width: 36, height: 36, child: Icon(ArkaIcons.camera, size: 16, color: ArkaColors.ink)),
+                child: SizedBox(width: button, height: button, child: Icon(ArkaIcons.camera, size: button * 0.44, color: ArkaColors.ink)),
               ),
             ),
           ),

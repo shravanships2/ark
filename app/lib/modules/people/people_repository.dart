@@ -304,7 +304,7 @@ class PeopleRepository {
     await _db.from('staff').update({'phone': phone}).eq('id', staffId);
   }
 
-  /// Puts a new photo in the person's folder, makes it theirs, then lets the old one go.
+  /// Puts a new photo in the person's folder (`staff id/p<time>.jpg`), makes it theirs, then lets the old one go.
   Future<void> setPhoto(Person person, Uint8List jpeg) async {
     final path = '${person.id}/p${DateTime.now().millisecondsSinceEpoch}.jpg';
     final bucket = _db.storage.from(photoBucket);
@@ -331,6 +331,8 @@ class PeopleRepository {
   Future<StaffPhotos> photos(List<Person> people) async {
     final withPhoto = [for (final p in people) if (p.photoPath != null) p];
     if (withPhoto.isEmpty) return StaffPhotos.none;
+    // every path here was just read from the staff rows; a missing file simply shows the initials
+    // ignore: deprecated_member_use
     final signed = await _db.storage.from(photoBucket).createSignedUrls([for (final p in withPhoto) p.photoPath!], 60 * 60 * 24);
     final byPath = {for (final s in signed) s.path: s.signedUrl};
     final byId = <String, String>{};

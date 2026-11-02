@@ -12,7 +12,7 @@ import 'people_repository.dart';
 class PeopleScreen extends ConsumerWidget {
   const PeopleScreen({super.key, this.base = '/more/people'});
 
-  /// Where this list sits; a person opens at [base]/<id>, a new one at [base]/new.
+  /// Where this list sits; a person opens at `[base]/:id`, a new one at `[base]/new`.
   final String base;
 
   Future<void> _refresh(BuildContext context, WidgetRef ref) async {
