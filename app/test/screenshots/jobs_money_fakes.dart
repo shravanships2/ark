@@ -227,8 +227,29 @@ final List<Collection> anilReceipts = [
   _receipt('anil_c1', 21, 5000, 'upi', 'booking', jf.ago(4, 11, 30), step: 'anil_p1', state: 'verified', reference: 'UPI641120'),
 ];
 
-/// Anil's job page with the ledger: the dues, the receipts and the view's totals.
+/// Name correction at the DISCOM, added at Won (the bill is in his father's name): Pankaj's, open from
+/// booking on, with its proof.
+const JobStep anilNameCorrection = JobStep(
+  id: 'anil_name_correction',
+  jobId: 'anil',
+  recipeKey: 'name_correction',
+  stage: 'discom_approval',
+  position: 0,
+  kind: 'do',
+  title: 'Name correction at the DISCOM',
+  optional: false,
+  status: 'todo',
+  ownerId: 'pankaj',
+  proof: [
+    ProofField(key: 'application_no', label: 'Application number', type: 'text', required: true, locked: true),
+    ProofField(key: 'fee_receipt', label: 'Fee receipt', type: 'photo', required: true, locked: true),
+    ProofField(key: 'new_bill', label: 'The new bill with the corrected name', type: 'photo', required: true, locked: true),
+  ],
+);
+
+/// Anil's job page with the ledger: the dues, the receipts, the view's totals and the name correction.
 final JobDetail anilLedger = jf.demoAnil.copyWith(
+  steps: [...jf.demoAnil.steps, anilNameCorrection],
   payments: anilDues,
   collections: anilReceipts,
   money: const JobMoney(planned: 178000, received: 15000, dueNow: 44500, credit: 0),
