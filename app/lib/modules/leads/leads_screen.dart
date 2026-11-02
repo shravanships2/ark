@@ -1,469 +1,520 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
-import '../../core/widgets/marks.dart';
+import '../../core/clock.dart';
+import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
-import '../people/people_repository.dart';
-import 'lead_widgets.dart';
-import 'leads_models.dart';
-import 'leads_repository.dart';
-import 'leads_time.dart';
-import 'leads_words.dart';
+import 'leads_queue_models.dart';
+import 'leads_queue_repository.dart';
+import 'leads_queue_widgets.dart';
+import 'leads_queue_words.dart';
 
-/// Leads: every lead the person may see, by the next step's time (late first). Search by name, phone or
-/// area; filter by status, stage, a few quick picks and, for those who see the whole team, the owner.
-/// Phones get a list; a wide Windows window gets the denser table of the Pipeline design.
+/// The Windows views of Leads.
+enum LeadsView { list, pipeline }
+
+/// Leads (docs/build-14.md, 5.2). The telecaller, and whoever sees every lead, gets the work queues: Due now
+/// (late, due within the hour, or a deadline task due today), New, Follow-ups, Visits, Nurture, All, and
+/// Team for watchers (LeadQueue board). An executive gets My leads: his own leads and those he helps on
+/// (LeadQueueExec board). On Windows the queues are a table with filters and Give to for several leads at
+/// once, or the Pipeline, a column per stage. Live: the rows reload when leads, tasks, visits or quotes
+/// change anywhere.
 class LeadsScreen extends ConsumerStatefulWidget {
-  const LeadsScreen({super.key});
+  const LeadsScreen({super.key, this.queue, this.view = LeadsView.list});
+
+  /// The queue to open on (Due now).
+  final LeadQueue? queue;
+
+  /// The Windows view to open on.
+  final LeadsView view;
 
   @override
   ConsumerState<LeadsScreen> createState() => _LeadsScreenState();
 }
 
 class _LeadsScreenState extends ConsumerState<LeadsScreen> {
-  String _status = 'open';
-  String? _stage;
-  final Set<String> _quick = {};
-
-  /// null: everyone; '': nobody yet; else a staff id.
-  String? _owner;
+  late LeadQueue _queue = widget.queue ?? LeadQueue.dueNow;
+  late LeadsView _view = widget.view;
   final _search = TextEditingController();
   String _query = '';
+  String _stage = '';
+  String _pay = '';
+  String _source = '';
+  String _owner = '';
+  final Set<String> _picked = {};
+  bool _giving = false;
+  Timer? _tick;
 
-  static const _quickWords = {
-    'today': 'Due today',
-    'late': 'Late',
-    'hot': 'Hot',
-    'help': 'Help asked',
-    'loan': 'Bank loan',
-    'mine': 'Mine',
-  };
+  @override
+  void initState() {
+    super.initState();
+    // "3 min left" and "1 h late" follow the clock, not only the data
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    _tick?.cancel();
     _search.dispose();
     super.dispose();
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(leadListProvider(_status));
+    ref.invalidate(queueLeadsProvider);
+    ref.invalidate(callsToLogProvider);
+    ref.invalidate(needsAttentionProvider);
     try {
-      await ref.read(leadListProvider(_status).future);
+      await ref.read(queueLeadsProvider.future);
     } catch (_) {
-      // the list shows the error itself
+      // the page shows the error itself
     }
   }
 
-  bool _quickOk(String pick, LeadRow l, String? meId, DateTime now, DateTime today) => switch (pick) {
-        'today' => l.nextStepAt != null && OfficeTime.daysBetween(today, OfficeTime.wall(l.nextStepAt!)) == 0,
-        'late' => l.nextStepAt != null && l.nextStepAt!.isBefore(now),
-        'hot' => l.isHot,
-        'help' => l.helpOpen,
-        'loan' => l.payWay == 'bank_loan',
-        'mine' => meId != null && l.ownerId == meId,
-        _ => true,
-      };
+  void _open(QueueLead l) => context.push('/leads/${l.id}');
 
-  List<LeadRow> _filtered(List<LeadRow> all, String? meId) {
-    final now = DateTime.now();
-    final today = OfficeTime.today();
-    final out = <LeadRow>[];
-    for (final l in all) {
-      if (_stage != null && l.stage != _stage) continue;
-      if (_owner != null && (l.ownerId ?? '') != _owner) continue;
-      if (!_quick.every((q) => _quickOk(q, l, meId, now, today))) continue;
-      if (!l.matches(_query)) continue;
-      out.add(l);
-    }
-    int byMoment(DateTime? a, DateTime? b) {
-      if (a == null && b == null) return 0;
-      if (a == null) return 1;
-      if (b == null) return -1;
-      return a.compareTo(b);
-    }
+  void _pick(LeadQueue q) => setState(() {
+        _queue = q;
+        _query = '';
+        _search.clear();
+        _picked.clear();
+      });
 
-    switch (_status) {
-      case 'open':
-        // late first, oldest first, then in time order; the stronger lead first at the same time
-        out.sort((a, b) {
-          final c = byMoment(a.nextStepAt, b.nextStepAt);
-          return c != 0 ? c : b.dots.compareTo(a.dots);
-        });
-      case 'later':
-        out.sort((a, b) => byMoment(a.reviveOn, b.reviveOn));
-      default:
-        out.sort((a, b) => byMoment(b.updatedAt, a.updatedAt));
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(clockProvider)();
+    final rightsAsync = ref.watch(queueRightsProvider);
+    final rights = rightsAsync.valueOrNull ?? const QueueRights({});
+    final me = ref.watch(meProvider).valueOrNull;
+    final leads = ref.watch(queueLeadsProvider);
+    final staff = ref.watch(queueStaffProvider).valueOrNull ?? const <QueueStaff>[];
+    final viewer = QueueViewer(rights: rights, meId: me?.id);
+    final queues = queuesFor(rights);
+    final queue = queues.contains(_queue) ? _queue : LeadQueue.dueNow;
+    final state = _Loaded(
+      now: now,
+      rights: rights,
+      viewer: viewer,
+      queues: queues,
+      queue: queue,
+      meName: me?.name,
+      staff: staff,
+      leads: leads,
+      rightsLoading: rightsAsync.isLoading && !rightsAsync.hasValue,
+    );
+    return ArkaFrame.isWide(context) ? _windows(state) : _phone(state);
+  }
+
+  // ---------------------------------------------------------------- the phone
+
+  Widget _phone(_Loaded s) {
+    final all = s.leads.valueOrNull ?? const <QueueLead>[];
+    final counts = queueCounts(all, s.queues, now: s.now, viewer: s.viewer);
+    final open = all.where((l) => isWorked(l) && l.isOpen).length;
+    final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
+    final title = s.rights.queueView ? 'Leads' : 'My leads';
+    return ArkaPage(
+      onRefresh: _refresh,
+      children: [
+        ArkaLargeTitle(
+          eyebrow: s.meName == null || !s.leads.hasValue ? null : '${s.meName} · $open open',
+          title: title,
+          trailing: s.rights.queueView && s.rights.canAdd
+              ? ArkaRoundButton(icon: ArkaIcons.add, label: 'Add a lead', onPressed: () => context.push('/leads/new'))
+              : null,
+        ),
+        ArkaSearchField(hint: 'Name, phone or area', controller: _search, onChanged: (v) => setState(() => _query = v.trim())),
+        const ArkaGap(12),
+        ArkaChips(children: [
+          for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),
+        ]),
+        if (calls.isNotEmpty) ...[
+          const ArkaGap(14),
+          CallsToLogRow(calls: calls, onAdd: (c) {
+            final path = c.path;
+            if (path != null) context.push(path);
+          }),
+        ],
+        if (s.rights.takesNew)
+          ArkaNote(
+            icon: ArkaIcons.addPerson,
+            kind: ArkaNoteKind.mint,
+            strong: 'New leads come to you first.',
+            text: '${_executivesWords(s)} see a lead only once you give it to them.',
+          ),
+        ..._phoneRows(s, all),
+        ArkaCaption(_caption(s)),
+      ],
+    );
+  }
+
+  List<Widget> _phoneRows(_Loaded s, List<QueueLead> all) {
+    if (s.rightsLoading || (s.leads.isLoading && !s.leads.hasValue)) {
+      return [
+        const ArkaLabel('Leads'),
+        const ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.leads, color: ArkaTileColor.soft), title: 'Looking at the leads')]),
+      ];
+    }
+    final error = s.leads.error;
+    if (error != null && !s.leads.hasValue) {
+      return [
+        const ArkaLabel('Leads'),
+        ArkaGroup(children: [
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray),
+            title: 'The leads could not load',
+            subtitle: LeadsQueueRepository.explain(error),
+            trailing: ArkaButton('Try again', kind: ArkaButtonKind.tint, small: true, onPressed: _refresh),
+          ),
+        ]),
+      ];
+    }
+    final sections = _query.isEmpty ? queueSections(all, s.queue, now: s.now, viewer: s.viewer) : _searchSections(s, all);
+    final out = <Widget>[];
+    for (final section in sections) {
+      out.add(ArkaLabel(section.title, trailing: section.hint == null ? null : LabelHint(section.hint!)));
+      if (section.leads.isEmpty) {
+        final (title, line) = _emptyWords(s, all);
+        out.add(ArkaGroup(children: [ArkaCell(leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.soft), title: title, subtitle: line)]));
+        continue;
+      }
+      out.add(ArkaGroup(
+        inset: ArkaInset.avatar,
+        children: [
+          for (final l in section.leads)
+            QueueRow(lead: l, now: s.now, owner: section.ownerName == null ? _ownerFor(l, s.viewer) : null, onTap: () => _open(l)),
+        ],
+      ));
     }
     return out;
   }
 
-  String _eyebrow(int n) => switch (_status) {
-        'open' => '$n open, by the next step',
-        'later' => '$n later, by the call-back date',
-        'lost' => '$n lost, newest first',
-        'not_a_fit' => '$n not a fit, newest first',
-        _ => '$n won, newest first',
-      };
+  /// While searching: the person's leads that match, then the closed ones from the server.
+  List<QueueSection> _searchSections(_Loaded s, List<QueueLead> all) {
+    final matches = [
+      for (final l in all)
+        if ((isWorked(l) || isTeamLead(l, s.viewer)) && l.matches(_query)) l,
+    ]..sort((a, b) => compareQueue(a, b, s.now));
+    final closed = ref.watch(queueSearchProvider(_query)).valueOrNull ?? const <QueueLead>[];
+    return [
+      QueueSection('Matches', matches, hint: matches.length == 1 ? '1 lead' : '${matches.length} leads'),
+      if (closed.isNotEmpty) QueueSection('Closed leads', closed, hint: 'Lost, Disqualified and Won'),
+    ];
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final rights = LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{});
-    final me = ref.watch(meProvider).valueOrNull;
-    final async = ref.watch(leadListProvider(_status));
-    final all = async.valueOrNull ?? const <LeadRow>[];
-    final shown = _filtered(all, me?.id);
-    final now = DateTime.now();
-    final today = OfficeTime.today();
+  (String, String) _emptyWords(_Loaded s, List<QueueLead> all) {
+    if (_query.isNotEmpty) return ('No lead matches', 'Search by name, area or phone number. Lost, Disqualified and Won leads show too.');
+    switch (s.queue) {
+      case LeadQueue.dueNow:
+        final next = [
+          for (final l in all)
+            if (isWorked(l) && !l.isClosed && l.nextAt != null && l.nextAt!.isAfter(s.now)) l,
+        ]..sort((a, b) => compareQueue(a, b, s.now));
+        if (next.isEmpty) return ('Nothing due now', 'Every lead has its next action in time.');
+        final n = next.first;
+        return ('Nothing due now', 'Next: ${n.name}, ${dayWord(n.nextAt!, s.now)} ${officeClock(n.nextAt!)}');
+      case LeadQueue.fresh:
+        return ('No new leads', 'A lead from the website, IVR, Meta or added by hand shows here first.');
+      case LeadQueue.followUps:
+        return ('No follow-ups', 'Calls and WhatsApp after the first contact show here.');
+      case LeadQueue.visits:
+        return ('No visits', 'Booked surveys and office visits show here.');
+      case LeadQueue.quotes:
+        return ('No quotes to make', 'A lead shows here once its survey is done.');
+      case LeadQueue.nurture:
+        return ('Nobody in Nurture', 'A lead waiting for a later date shows here, by its call-back day.');
+      case LeadQueue.all:
+        return ('No open leads', s.rights.queueView ? 'A new lead shows here as soon as it comes in.' : 'A lead shows here once it is given to you.');
+      case LeadQueue.team:
+        return ('No team leads', 'The sales team\'s leads show here, read only.');
+    }
+  }
 
-    final owners = <String, String>{};
-    var nobody = 0;
+  String _emptyLine(_Loaded s, List<QueueLead> all) {
+    final (title, line) = _emptyWords(s, all);
+    return '$title. $line';
+  }
+
+  /// Whose lead a row is, when that is worth saying: someone else's lead in the telecaller's queues or
+  /// Team; never on an executive's own list, nor when the next action is the viewer's own.
+  String? _ownerFor(QueueLead l, QueueViewer v) {
+    if (!v.rights.queueView && !l.isWatched) return null;
+    if (l.nextOwnerId != null && l.nextOwnerId == v.meId) return null;
+    if (l.workerId == null || l.workerId == v.meId) return null;
+    return l.workerName;
+  }
+
+  String _executivesWords(_Loaded s) {
+    final names = [
+      for (final p in s.staff)
+        if (p.active && p.isExecutive && p.id != s.viewer.meId) p.name,
+    ];
+    return names.isEmpty ? 'The sales executives' : namesInWords(names);
+  }
+
+  String _caption(_Loaded s) {
+    final telecallers = [
+      for (final p in s.staff)
+        if (p.active && p.isTelecaller) p.name,
+    ];
+    final telecaller = telecallers.isEmpty ? 'the telecaller' : namesInWords(telecallers);
+    if (s.rights.takesNew) {
+      final others = [
+        for (final p in s.staff)
+          if (p.active && p.seesAll && p.id != s.viewer.meId) p.name,
+      ];
+      final first = 'Every lead from the website, IVR, Meta or added by hand lands here, with ${s.meName ?? 'you'}.';
+      return others.isEmpty ? first : '$first ${namesInWords(others)} ${others.length == 1 ? 'sees' : 'see'} them too.';
+    }
+    if (s.rights.queueView) return 'Every lead, by its next action. A new lead lands with $telecaller first, who gives it to an executive.';
+    return 'Only the leads given to you, and those you help on. A new lead stays with $telecaller until it is given to you.';
+  }
+
+  // ---------------------------------------------------------------- Windows
+
+  Widget _windows(_Loaded s) {
+    final all = s.leads.valueOrNull ?? const <QueueLead>[];
+    final counts = queueCounts(all, s.queues, now: s.now, viewer: s.viewer);
+    final open = all.where((l) => isWorked(l) && l.isOpen).length;
+    final date = DateFormat('EEEE, d MMMM').format(officeWall(s.now));
+    final isList = _view == LeadsView.list;
+    final title = s.rights.queueView ? 'Leads' : 'My leads';
+    final sub = isList
+        ? '$open open · $date, ${officeClock(s.now)} · late first, then by the next action'
+        : '$open open, by stage · $date · a lead moves on by what happened';
+    final attention = ref.watch(needsAttentionProvider).valueOrNull;
+    final due = queueLeads(all, LeadQueue.dueNow, now: s.now, viewer: s.viewer);
+    final late = due.where((l) => l.isLateAt(s.now)).length;
+    final visits = queueLeads(all, LeadQueue.visits, now: s.now, viewer: s.viewer);
+    final nextVisit = ([for (final l in visits) if (l.visitAt != null && l.visitAt!.isAfter(s.now)) l.visitAt!]..sort()).firstOrNull;
+    final help = [for (final l in all) if (isWorked(l) && l.isOpen && (l.helpOpen || l.nextKind == 'help_request')) l];
+    final shown = _windowRows(s, all);
+    final closed = _query.isEmpty ? const <QueueLead>[] : (ref.watch(queueSearchProvider(_query)).valueOrNull ?? const <QueueLead>[]);
+    final rows = [...shown, ...closed];
+    final picking = s.rights.canAssign && isList;
+    final pickedLeads = [for (final l in rows) if (_picked.contains(l.id)) l];
+
+    return ArkaWinPage(
+      onRefresh: _refresh,
+      children: [
+        ArkaTop(title: title, sub: sub, actions: [
+          ArkaSegmented<LeadsView>(
+            compact: true,
+            items: const [ArkaSegment(LeadsView.list, 'List', icon: ArkaIcons.list), ArkaSegment(LeadsView.pipeline, 'Pipeline', icon: ArkaIcons.board)],
+            selected: _view,
+            onSelect: (v) => setState(() => _view = v),
+          ),
+          ArkaWinSearch(hint: 'Name, phone or area', controller: _search, onChanged: (v) => setState(() => _query = v.trim())),
+          if (s.rights.canAdd) ArkaButton('Add lead', icon: ArkaIcons.add, small: true, onPressed: () => context.push('/leads/new')),
+        ]),
+        ArkaKpiRow(columns: 5, children: [
+          ArkaKpi(label: 'Open leads', number: '$open', onTap: () => _pick(LeadQueue.all)),
+          ArkaKpi(
+            label: 'Due now',
+            number: '${counts[LeadQueue.dueNow] ?? 0}',
+            small: late == 0 ? 'none late' : (late == 1 ? '1 late' : '$late late'),
+            look: late > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
+            onTap: () => _pick(LeadQueue.dueNow),
+          ),
+          ArkaKpi(
+            label: 'Visits to come',
+            number: '${visits.length}',
+            small: nextVisit == null ? 'none booked' : 'next ${dayWord(nextVisit, s.now)} ${officeClock(nextVisit)}',
+            onTap: () => _pick(LeadQueue.visits),
+          ),
+          if (s.rights.queueView)
+            ArkaKpi(
+              label: 'Help asked',
+              number: '${help.length}',
+              small: help.isEmpty ? 'nobody waiting' : namesInWords([for (final l in help.take(2)) l.name]) + (help.length > 2 ? ' and more' : ''),
+              look: help.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold,
+            )
+          else
+            ArkaKpi(label: 'Quotes to make', number: '${counts[LeadQueue.quotes] ?? 0}', small: 'after the survey', onTap: () => _pick(LeadQueue.quotes)),
+          ArkaKpi(
+            label: 'Needs attention',
+            number: attention == null ? '...' : '${attention.length}',
+            small: 'late first calls, follow-ups, outcomes',
+            look: (attention?.length ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
+            onTap: () => context.push('/leads/attention'),
+          ),
+        ]),
+        if (isList)
+          ArkaChips(padding: EdgeInsets.zero, children: [
+            for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),
+            QueueMenuChip(
+              label: 'Stage',
+              value: _stage,
+              options: [for (final k in queueStageOrder) (k, stageWords(k))],
+              onPick: (v) => setState(() => _stage = v),
+            ),
+            QueueMenuChip(label: 'Payment', value: _pay, options: [for (final e in queuePayWords.entries) (e.key, e.value)], onPick: (v) => setState(() => _pay = v)),
+            QueueMenuChip(label: 'Source', value: _source, options: [for (final e in queueSourceWords.entries) (e.key, e.value)], onPick: (v) => setState(() => _source = v)),
+            if (s.rights.queueView || s.rights.showsTeam)
+              QueueMenuChip(label: 'Owner', value: _owner, allWords: 'everyone', options: _owners(all), onPick: (v) => setState(() => _owner = v)),
+          ]),
+        if (picking && pickedLeads.isNotEmpty) _pickedBar(s, pickedLeads, rows, all),
+        if (s.rightsLoading || (s.leads.isLoading && !s.leads.hasValue))
+          const _WinWords('Looking at the leads')
+        else if (s.leads.hasError && !s.leads.hasValue)
+          _WinWords(LeadsQueueRepository.explain(s.leads.error!), onRetry: _refresh)
+        else if (isList)
+          (rows.isEmpty
+              ? _WinWords(_query.isEmpty ? _emptyLine(s, all) : 'No lead matches. Search by name, area or phone number.')
+              : QueueTable(
+                  leads: rows,
+                  now: s.now,
+                  meId: s.viewer.meId,
+                  onOpen: _open,
+                  selected: picking ? _picked : null,
+                  onSelect: (l, on) => setState(() => on ? _picked.add(l.id) : _picked.remove(l.id)),
+                ))
+        else
+          QueuePipeline(leads: _pipelineLeads(s, all), now: s.now, meId: s.viewer.meId, onOpen: _open),
+        Text(
+          isList
+              ? 'Payment is asked on the first call: own funds, bank loan or not decided yet.${picking ? ' Tick leads to give them to someone at once.' : ''} Team leads are read only.'
+              : 'A lead moves on by what happened: a connected call makes it Contacted, a booked visit Survey booked, the survey Survey done, a sent quote Quote sent. Cards are never dragged.',
+          style: ArkaType.tiny,
+        ),
+      ],
+    );
+  }
+
+  /// The table's rows: the queue (or every lead matching the search), then the filters.
+  List<QueueLead> _windowRows(_Loaded s, List<QueueLead> all) {
+    final base = _query.isEmpty
+        ? queueLeads(all, s.queue, now: s.now, viewer: s.viewer)
+        : ([
+            for (final l in all)
+              if ((isWorked(l) || isTeamLead(l, s.viewer)) && l.matches(_query)) l,
+          ]..sort((a, b) => compareQueue(a, b, s.now)));
+    return [
+      for (final l in base)
+        if ((_stage.isEmpty || l.stage == _stage) &&
+            (_pay.isEmpty || l.payWay == _pay) &&
+            (_source.isEmpty || l.source == _source) &&
+            (_owner.isEmpty || l.workerId == _owner))
+          l,
+    ];
+  }
+
+  List<QueueLead> _pipelineLeads(_Loaded s, List<QueueLead> all) => [
+        for (final l in all)
+          if (isWorked(l) && l.isOpen && l.matches(_query) && (_owner.isEmpty || l.workerId == _owner)) l,
+      ];
+
+  List<(String, String)> _owners(List<QueueLead> all) {
+    final names = <String, String>{};
     for (final l in all) {
-      if (l.ownerId == null) {
-        nobody++;
-      } else {
-        owners[l.ownerId!] = l.ownerName ?? 'Someone';
+      final id = l.workerId;
+      if (id != null) names[id] = l.workerName ?? 'Someone';
+    }
+    final list = names.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    return [for (final e in list) (e.key, e.value)];
+  }
+
+  Widget _pickedBar(_Loaded s, List<QueueLead> picked, List<QueueLead> rows, List<QueueLead> all) {
+    return ArkaWinCard(
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+      children: [
+        Row(children: [
+          Expanded(child: Text(picked.length == 1 ? '1 lead ticked' : '${picked.length} leads ticked', style: ArkaType.rowName)),
+          ArkaButton('Tick all ${rows.length} shown', kind: ArkaButtonKind.plain, onPressed: () => setState(() => _picked.addAll([for (final l in rows) if (!l.isClosed) l.id]))),
+          const SizedBox(width: 6),
+          ArkaButton('Clear', kind: ArkaButtonKind.plain, onPressed: () => setState(_picked.clear)),
+          const SizedBox(width: 10),
+          ArkaButton(_giving ? 'Giving' : 'Give to', icon: ArkaIcons.addPerson, small: true, onPressed: _giving ? null : () => _giveTo(s, picked, all)),
+        ]),
+      ],
+    );
+  }
+
+  Future<void> _giveTo(_Loaded s, List<QueueLead> leads, List<QueueLead> all) async {
+    final people = [
+      for (final p in s.staff)
+        if (p.active && p.worksLeads) p,
+    ]..sort((a, b) {
+        final e = (b.isExecutive ? 1 : 0).compareTo(a.isExecutive ? 1 : 0);
+        return e != 0 ? e : a.name.compareTo(b.name);
+      });
+    final openBy = <String, int>{};
+    for (final l in all) {
+      final o = l.ownerId;
+      if (l.isOpen && o != null) openBy[o] = (openBy[o] ?? 0) + 1;
+    }
+    final choice = await showGiveTo(context, leads: leads, people: people, openByOwner: openBy);
+    if (choice == null || !mounted) return;
+    final repo = ref.read(leadsQueueRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _giving = true);
+    final failed = <String>[];
+    for (final l in leads) {
+      try {
+        await repo.assign(l.id, choice.to, firstTask: choice.firstTask, note: choice.note);
+      } catch (e) {
+        failed.add('${l.name}, ${LeadsQueueRepository.explain(e)}');
       }
     }
-
-    Widget stateRow() => async.when(
-          data: (_) => shown.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
-                  child: Text(
-                    all.isEmpty ? 'No ${LeadWords.of(LeadWords.statuses, _status).toLowerCase()} leads.' : 'No leads match these picks.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 15, color: ArkaColors.ink2),
-                  ),
-                )
-              : const SizedBox.shrink(),
-          loading: () => const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: CircularProgressIndicator())),
-          error: (e, _) => Note(icon: Icons.wifi_off_rounded, text: LeadsRepository.explain(e), gold: true),
-        );
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Leads'),
-        actions: [
-          IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _refresh),
-          if (rights.canWork) IconButton(tooltip: 'Add a lead', icon: const Icon(Icons.add), onPressed: () => context.go('/leads/new')),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: LayoutBuilder(builder: (context, box) {
-          final table = box.maxWidth >= 760;
-          final header = <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Text(_eyebrow(shown.length).toUpperCase(),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ArkaColors.ink2, letterSpacing: 0.4)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                controller: _search,
-                onChanged: (v) => setState(() => _query = v),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Name, phone or area',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear',
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: () {
-                            _search.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ChipLine(children: [
-              for (final s in LeadWords.statuses.keys)
-                ArkaChip(
-                  label: LeadWords.statuses[s]!,
-                  selected: _status == s,
-                  onTap: () => setState(() {
-                    _status = s;
-                    _stage = null;
-                  }),
-                ),
-            ]),
-            if (_status != 'won') ...[
-              const SizedBox(height: 8),
-              ChipLine(children: [
-                ArkaChip(label: 'All stages ${all.length}', selected: _stage == null, onTap: () => setState(() => _stage = null)),
-                for (final s in LeadWords.stageOrder.where((k) => k != 'won'))
-                  ArkaChip(
-                    label: '${LeadWords.stages[s]} ${all.where((l) => l.stage == s).length}',
-                    selected: _stage == s,
-                    onTap: () => setState(() => _stage = _stage == s ? null : s),
-                  ),
-              ]),
-            ],
-            const SizedBox(height: 8),
-            ChipLine(children: [
-              for (final q in _quickWords.entries)
-                if (_status == 'open' || !(q.key == 'today' || q.key == 'late' || q.key == 'help'))
-                  ArkaChip(
-                    label: '${q.value} ${all.where((l) => _quickOk(q.key, l, me?.id, now, today)).length}',
-                    selected: _quick.contains(q.key),
-                    onTap: () => setState(() {
-                      if (!_quick.remove(q.key)) _quick.add(q.key);
-                    }),
-                  ),
-              if (rights.followsTeam && (owners.length > 1 || nobody > 0))
-                _OwnerMenu(
-                  owners: owners,
-                  nobody: nobody,
-                  value: _owner,
-                  onChanged: (v) => setState(() => _owner = v),
-                ),
-            ]),
-            const SizedBox(height: 14),
-            if (table && shown.isNotEmpty) const _TableHead(),
-          ];
-          final rows = async.hasValue ? shown : const <LeadRow>[];
-          return ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 32),
-            itemCount: header.length + rows.length + 1,
-            itemBuilder: (context, i) {
-              if (i < header.length) return header[i];
-              final k = i - header.length;
-              if (k == rows.length) {
-                return rows.isEmpty
-                    ? stateRow()
-                    : const Caption('How they will pay is asked on the first call: own funds, bank loan or not decided yet.');
-              }
-              final lead = rows[k];
-              return _Rounded(
-                first: k == 0 && !table,
-                last: k == rows.length - 1,
-                divider: k > 0 || table,
-                child: table ? _TableRow(lead: lead, meId: me?.id) : _LeadTile(lead: lead, meId: me?.id),
-              );
-            },
-          );
-        }),
-      ),
-    );
+    if (!mounted) return;
+    setState(() {
+      _giving = false;
+      _picked.clear();
+    });
+    ref.invalidate(queueLeadsProvider);
+    final given = leads.length - failed.length;
+    String leadsWord(int n) => n == 1 ? '1 lead' : '$n leads';
+    messenger.showSnackBar(SnackBar(
+      content: Text(failed.isEmpty
+          ? 'Given ${leadsWord(given)} to ${choice.toName}.'
+          : '${given == 0 ? 'No lead' : leadsWord(given)} given to ${choice.toName}. Not given: ${failed.join('; ')}'),
+    ));
   }
 }
 
-/// A white row that joins the ones above and below into one rounded group.
-class _Rounded extends StatelessWidget {
-  const _Rounded({required this.first, required this.last, required this.divider, required this.child});
+/// What the build reads, in one place for the phone and Windows layouts.
+class _Loaded {
+  const _Loaded({
+    required this.now,
+    required this.rights,
+    required this.viewer,
+    required this.queues,
+    required this.queue,
+    required this.meName,
+    required this.staff,
+    required this.leads,
+    required this.rightsLoading,
+  });
 
-  final bool first;
-  final bool last;
-  final bool divider;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: ArkaColors.card,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(first ? ArkaRadius.card : 0),
-            bottom: Radius.circular(last ? ArkaRadius.card : 0),
-          ),
-        ),
-        child: Column(children: [
-          if (divider) const Divider(height: 1, indent: 16, color: ArkaColors.sep2),
-          child,
-        ]),
-      ),
-    );
-  }
+  final DateTime now;
+  final QueueRights rights;
+  final QueueViewer viewer;
+  final List<LeadQueue> queues;
+  final LeadQueue queue;
+  final String? meName;
+  final List<QueueStaff> staff;
+  final AsyncValue<List<QueueLead>> leads;
+  final bool rightsLoading;
 }
 
-class _LeadTile extends StatelessWidget {
-  const _LeadTile({required this.lead, required this.meId});
+/// A white card with a line of words on Windows: loading, nothing to show, or an error with Try again.
+class _WinWords extends StatelessWidget {
+  const _WinWords(this.text, {this.onRetry});
 
-  final LeadRow lead;
-  final String? meId;
-
-  @override
-  Widget build(BuildContext context) {
-    final when = leadWhen(lead);
-    final owner = lead.ownerId == null ? 'nobody yet' : (lead.ownerId == meId ? null : lead.ownerName);
-    final step = lead.isOpen && lead.nextStep != null
-        ? shortStep(lead.nextStep!, lead.name)
-        : (lead.status == 'lost' || lead.status == 'not_a_fit' || lead.status == 'later' ? lead.closeReason : null);
-    final created = lead.createdAt;
-    final isNew = lead.stage == 'new' && created != null && DateTime.now().toUtc().difference(created).inMinutes < 60;
-    const dot = Text(' · ', style: TextStyle(fontSize: 13, color: ArkaColors.ink3));
-    return InkWell(
-      onTap: () => context.go('/leads/${lead.id}'),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Initials(lead.name, size: 36),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(lead.name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-                ),
-                if (lead.isHot) ...[const SizedBox(width: 6), hotPill],
-                if (isNew) ...[const SizedBox(width: 6), const Pill('New', fg: ArkaColors.goldInk, bg: ArkaColors.goldSoft)],
-              ]),
-              const SizedBox(height: 4),
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 2, children: [
-                Dots(lead.dots),
-                dot,
-                PayWayText(lead.payWay),
-                if ((lead.area ?? '').isNotEmpty) ...[dot, Text(lead.area!, style: const TextStyle(fontSize: 13, color: ArkaColors.ink2))],
-                if (owner != null) ...[dot, Text('with $owner', style: const TextStyle(fontSize: 13, color: ArkaColors.ink2))],
-              ]),
-              if (step != null && step.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(step, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-                ),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(lead.stageLabel ?? LeadWords.of(LeadWords.stages, lead.stage),
-                  textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 3),
-              Text(when.text, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: when.color)),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-const _flex = [26, 11, 11, 22, 13, 10, 12];
-
-class _TableHead extends StatelessWidget {
-  const _TableHead();
+  final String text;
+  final Future<void> Function()? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Lead and interest', 'Pays', 'Stage', 'Next step', 'Due', 'Owner', 'Status'];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-        decoration: const BoxDecoration(
-          color: ArkaColors.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(ArkaRadius.card)),
-        ),
-        child: Row(children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              flex: _flex[i],
-              child: Text(labels[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ArkaColors.ink2)),
-            ),
-        ]),
-      ),
-    );
-  }
-}
-
-class _TableRow extends StatelessWidget {
-  const _TableRow({required this.lead, required this.meId});
-
-  final LeadRow lead;
-  final String? meId;
-
-  @override
-  Widget build(BuildContext context) {
-    final when = leadWhen(lead);
-    final step = lead.isOpen ? (lead.nextStep == null ? 'Nothing planned' : shortStep(lead.nextStep!, lead.name)) : (lead.closeReason ?? '');
-    final under = [
-      if ((lead.area ?? '').isNotEmpty) lead.area!,
-      LeadWords.of(LeadWords.sources, lead.source),
-    ].join(' · ');
-    const small = TextStyle(fontSize: 13.5, color: ArkaColors.ink);
-    return InkWell(
-      onTap: () => context.go('/leads/${lead.id}'),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Row(children: [
-          Expanded(
-            flex: _flex[0],
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(
-                  child: Text(lead.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                ),
-                if (lead.isHot) ...[const SizedBox(width: 6), hotPill],
-                const SizedBox(width: 8),
-                Dots(lead.dots, size: 6),
-              ]),
-              const SizedBox(height: 2),
-              Text(under, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: ArkaColors.ink2)),
-            ]),
-          ),
-          Expanded(flex: _flex[1], child: PayWayText(lead.payWay)),
-          Expanded(flex: _flex[2], child: Text(lead.stageLabel ?? LeadWords.of(LeadWords.stages, lead.stage), style: small)),
-          Expanded(flex: _flex[3], child: Text(step, maxLines: 2, overflow: TextOverflow.ellipsis, style: small)),
-          Expanded(
-            flex: _flex[4],
-            child: Text(when.text, maxLines: 2, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: when.color)),
-          ),
-          Expanded(
-            flex: _flex[5],
-            child: Text(lead.ownerId == null ? 'Nobody yet' : (lead.ownerId == meId ? 'You' : lead.ownerName ?? ''), style: small),
-          ),
-          Expanded(flex: _flex[6], child: Align(alignment: Alignment.centerLeft, child: statusPill(lead))),
-        ]),
-      ),
-    );
-  }
-}
-
-/// Whose leads: everyone, nobody yet, or one person.
-class _OwnerMenu extends StatelessWidget {
-  const _OwnerMenu({required this.owners, required this.nobody, required this.value, required this.onChanged});
-
-  final Map<String, String> owners;
-  final int nobody;
-  final String? value;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = value == null ? 'Everyone' : (value!.isEmpty ? 'Nobody yet' : 'With ${owners[value] ?? 'someone'}');
-    final on = value != null;
-    final sorted = owners.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return PopupMenuButton<String>(
-      tooltip: 'Whose leads',
-      onSelected: (v) => onChanged(v == '*' ? null : v),
-      itemBuilder: (context) => [
-        const PopupMenuItem(value: '*', child: Text('Everyone')),
-        if (nobody > 0) PopupMenuItem(value: '', child: Text('Nobody yet, $nobody')),
-        for (final e in sorted) PopupMenuItem(value: e.key, child: Text('With ${e.value}')),
-      ],
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
-        decoration: BoxDecoration(color: on ? ArkaColors.tint : ArkaColors.card, borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? Colors.white : ArkaColors.ink)),
-          Icon(Icons.expand_more, size: 18, color: on ? Colors.white : ArkaColors.ink2),
-        ]),
-      ),
-    );
+    return ArkaWinCard(children: [
+      Row(children: [
+        Expanded(child: Text(text, style: ArkaType.winBody)),
+        if (onRetry != null) ArkaButton('Try again', kind: ArkaButtonKind.tint, small: true, onPressed: onRetry),
+      ]),
+    ]);
   }
 }

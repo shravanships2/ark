@@ -1,0 +1,519 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
+import '../../core/ui/arka_ui.dart';
+import 'leads_queue_models.dart';
+import 'leads_queue_words.dart';
+
+/// An office visit (the customer at our office): a door, as section 6.6 of the contract draws it. ArkaIcons
+/// has no door yet; this belongs there (reported to the base).
+const IconData officeVisitIcon = LucideIcons.doorOpen;
+
+/// The status colour of the words on the right of a row.
+ArkaStatus statusOfTone(DueTone tone) => switch (tone) {
+      DueTone.late || DueTone.lost => ArkaStatus.late,
+      DueTone.soon => ArkaStatus.cust,
+      DueTone.help => ArkaStatus.out,
+      DueTone.won => ArkaStatus.ok,
+      DueTone.paused || DueTone.plain => ArkaStatus.wait,
+    };
+
+/// The icon tile of a lead's next action, as the LeadQueue boards draw it: a first call on a person with a
+/// plus (red once late, orange before), calls green, WhatsApp teal, the survey a blue house, assigning it a
+/// blue calendar, an office visit a blue door, a quote indigo, help asked purple.
+(IconData, ArkaTileColor) queueTileOf(QueueLead l, DateTime now) {
+  if (l.status == 'won') return (ArkaIcons.badgeCheck, ArkaTileColor.green);
+  if (l.isClosed) return (ArkaIcons.close, ArkaTileColor.gray);
+  if (!l.hasNext && l.nextKind == null) return l.isNurture ? (ArkaIcons.later, ArkaTileColor.gray) : (ArkaIcons.warning, ArkaTileColor.red);
+  switch (l.nextKind) {
+    case 'first_call':
+      return (ArkaIcons.addPerson, l.isLateAt(now) ? ArkaTileColor.red : ArkaTileColor.orange);
+    case 'assign_visit':
+      return (ArkaIcons.calendarCheck, ArkaTileColor.blue);
+  }
+  return switch (l.what) {
+    'call' => (ArkaIcons.call, ArkaTileColor.green),
+    'whatsapp' => (ArkaIcons.whatsapp, ArkaTileColor.teal),
+    'visit' => (ArkaIcons.home, ArkaTileColor.blue),
+    'meeting' => (officeVisitIcon, ArkaTileColor.blue),
+    'quote' => (ArkaIcons.quotes, ArkaTileColor.indigo),
+    'help' => (ArkaIcons.team, ArkaTileColor.purple),
+    _ => (ArkaIcons.myDay, ArkaTileColor.gray),
+  };
+}
+
+class QueueTile extends StatelessWidget {
+  const QueueTile({super.key, required this.lead, required this.now});
+
+  final QueueLead lead;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = queueTileOf(lead, now);
+    return ArkaTile(icon: icon, color: color);
+  }
+}
+
+/// How they will pay, with the rupee mark, in its colour: green once known, amber while undecided, gray
+/// before it is asked.
+class QueuePay extends StatelessWidget {
+  const QueuePay(this.payWay, {super.key, this.size = 13});
+
+  final String payWay;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (payWay) {
+      'own_funds' || 'bank_loan' => ArkaColors.tintDark,
+      'not_decided' => ArkaColors.cust,
+      _ => ArkaColors.ink3,
+    };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(ArkaIcons.rupee, size: 12, color: color),
+      const SizedBox(width: 2),
+      Text(payWords(payWay), style: ArkaType.sub.copyWith(fontSize: size, color: color, fontWeight: FontWeight.w600), maxLines: 1, softWrap: false),
+    ]);
+  }
+}
+
+/// The words on the right of a row: a tag or a strong time over a small line.
+class QueueDue extends StatelessWidget {
+  const QueueDue(this.words, {super.key});
+
+  final DueWords words;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = words.tag;
+    final top = tag != null
+        ? ArkaTag(tag, status: statusOfTone(words.tone))
+        : Text(words.strong ?? '', style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w600, height: 20 / 13), textAlign: TextAlign.right);
+    return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+      top,
+      if (words.line != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(words.line!, style: ArkaType.sub, textAlign: TextAlign.right)),
+    ]);
+  }
+}
+
+/// One lead on a phone queue (.c in a .g.ia group): the next action's tile, the name, the next action with
+/// its reason, the lead score with how they pay (or where they are and where the lead came from), and when
+/// on the right.
+class QueueRow extends StatelessWidget {
+  const QueueRow({super.key, required this.lead, required this.now, this.owner, this.onTap});
+
+  final QueueLead lead;
+  final DateTime now;
+
+  /// Whose lead it is, for a row that is someone else's (Team).
+  final String? owner;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final second = lead.payWay == 'not_asked' || lead.isClosed ? Text(placeLine(lead, now), style: ArkaType.sub) : QueuePay(lead.payWay);
+    return Material(
+      color: ArkaColors.card,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(children: [
+              QueueTile(lead: lead, now: now),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(actionLine(lead, owner: owner), style: ArkaType.sub)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      SizedBox(height: 18, child: Center(widthFactor: 1, child: ArkaDots(lead.score))),
+                      second,
+                    ]),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 14),
+              QueueDue(dueWords(lead, now)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// .chip with a count after the words (.chip span: 0.7 opacity, 500), as the queue chips have.
+class QueueChip extends StatelessWidget {
+  const QueueChip(this.label, {super.key, this.count, this.on = false, this.onTap});
+
+  final String label;
+  final int? count;
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = on ? Colors.white : ArkaColors.ink;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? ArkaColors.tint : ArkaColors.card,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label, style: ArkaType.chip.copyWith(color: fg, fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text('$count', style: ArkaType.chip.copyWith(color: fg.withValues(alpha: 0.7), fontWeight: FontWeight.w500)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The words on the right of a group label ("Late first"): not uppercase.
+class LabelHint extends StatelessWidget {
+  const LabelHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(text, style: ArkaType.label.copyWith(letterSpacing: 0));
+}
+
+/// The calls waiting for an outcome, as one mint row with Add (LeadQueueExec board).
+class CallsToLogRow extends StatelessWidget {
+  const CallsToLogRow({super.key, required this.calls, required this.onAdd});
+
+  final List<CallToLog> calls;
+  final ValueChanged<CallToLog> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = calls.first;
+    final n = calls.length;
+    final at = first.startedAt;
+    final line = [
+      first.leadName ?? spacedDigits(first.phone ?? ''),
+      [talkWords(first.seconds), if (at != null) 'at ${officeClock(at)}'].join(' '),
+    ].join(' · ');
+    return ArkaGroup(
+      inset: ArkaInset.avatar,
+      children: [
+        ArkaCell(
+          color: ArkaColors.mint,
+          leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.green),
+          title: n == 1 ? '1 call to log' : '$n calls to log',
+          titleStyle: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600),
+          subtitle: n > 1 ? '$line, and ${n - 1} more' : line,
+          subtitleStyle: ArkaType.sub.copyWith(color: ArkaColors.onMint),
+          trailing: ArkaButton('Add', small: true, onPressed: () => onAdd(first)),
+          onTap: () => onAdd(first),
+        ),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Windows
+
+/// A filter chip that opens a short menu: "Stage: all", "Owner: Aryan".
+class QueueMenuChip extends StatelessWidget {
+  const QueueMenuChip({super.key, required this.label, required this.value, required this.options, required this.onPick, this.allWords = 'all'});
+
+  final String label;
+  final String value;
+  final List<(String, String)> options;
+  final ValueChanged<String> onPick;
+  final String allWords;
+
+  @override
+  Widget build(BuildContext context) {
+    var words = allWords;
+    for (final o in options) {
+      if (o.$1 == value) words = o.$2;
+    }
+    return PopupMenuButton<String>(
+      tooltip: label,
+      onSelected: onPick,
+      itemBuilder: (context) => [
+        PopupMenuItem<String>(value: '', child: Text('$label: $allWords', style: ArkaType.winBody)),
+        for (final o in options) PopupMenuItem<String>(value: o.$1, child: Text(o.$2, style: ArkaType.winBody)),
+      ],
+      child: ArkaChip('$label: $words', state: value.isEmpty ? ArkaChipState.plain : ArkaChipState.selected, trailing: ArkaIcons.chevronDown),
+    );
+  }
+}
+
+/// The queues as a table (.tw .tbl): the lead with its score, how they pay, the stage, the next action,
+/// when, whose, the quote and the status; with [selected] a box per row for Give to.
+class QueueTable extends StatelessWidget {
+  const QueueTable({
+    super.key,
+    required this.leads,
+    required this.now,
+    required this.onOpen,
+    this.meId,
+    this.selected,
+    this.onSelect,
+  });
+
+  final List<QueueLead> leads;
+  final DateTime now;
+  final ValueChanged<QueueLead> onOpen;
+  final String? meId;
+
+  /// The ids ticked for Give to; null hides the boxes (no leads.assign).
+  final Set<String>? selected;
+  final void Function(QueueLead lead, bool on)? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final picking = selected != null;
+    Widget tap(QueueLead l, Widget child) => MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onOpen(l), child: child),
+        );
+    return ArkaTable(
+      columns: [
+        if (picking) const ArkaTableColumn('', width: 50),
+        const ArkaTableColumn('Lead and score', flex: 1.75),
+        const ArkaTableColumn('Payment', flex: 1.05),
+        const ArkaTableColumn('Stage', flex: 0.95),
+        const ArkaTableColumn('Next action', flex: 2.0),
+        const ArkaTableColumn('Due', flex: 1.05),
+        const ArkaTableColumn('Owner', flex: 0.7),
+        const ArkaTableColumn('Quote', flex: 0.95, right: true),
+        const ArkaTableColumn('Status', flex: 1.45),
+      ],
+      rows: [
+        for (final l in leads)
+          ArkaTableRow(
+            attention: _attention(l),
+            [
+              if (picking)
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Checkbox(
+                    value: selected!.contains(l.id),
+                    onChanged: (v) => onSelect?.call(l, v ?? false),
+                    activeColor: ArkaColors.tint,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    side: const BorderSide(color: ArkaColors.checkBorder, width: 1.5),
+                  ),
+                ),
+              tap(
+                l,
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Text(l.name, style: ArkaType.tableName),
+                    if (l.temperature == 'hot') const ArkaTag('Hot', status: ArkaStatus.gold, small: true),
+                    ArkaDots(l.score),
+                  ]),
+                  Text(tableLine(l), style: ArkaType.tableTiny),
+                ]),
+              ),
+              tap(l, QueuePay(l.payWay, size: 13.5)),
+              tap(l, ArkaTableText(stageWords(l.stage))),
+              tap(l, ArkaTableText(actionLine(l))),
+              tap(l, Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: l.isLateAt(now) ? ArkaColors.late : ArkaColors.ink, fontWeight: l.isLateAt(now) ? FontWeight.w600 : FontWeight.w400))),
+              tap(l, ArkaTableText(_owner(l))),
+              tap(l, quoteWords(l, now) == null ? const ArkaTableText('None yet', tiny: true) : ArkaTableText(quoteWords(l, now)!, tabular: true)),
+              tap(l, Builder(builder: (context) {
+                final s = statusWordsOf(l, now);
+                return ArkaTag(s.words, status: s.tone == DueTone.plain ? ArkaStatus.ok : statusOfTone(s.tone), small: true);
+              })),
+            ],
+          ),
+      ],
+    );
+  }
+
+  bool _attention(QueueLead l) =>
+      l.nextKind == 'help_request' || (l.nextKind == 'first_call' && !l.isLateAt(now) && l.nextAt != null && l.nextAt!.difference(now).inMinutes <= 60);
+
+  String _owner(QueueLead l) {
+    if (l.workerId != null && l.workerId == meId) return 'You';
+    return l.workerName ?? 'Nobody yet';
+  }
+}
+
+/// The Pipeline view: a column per open stage with its count and a card per lead. A lead moves on by what
+/// happened (a connected call, a booked visit, the survey, a sent quote), never by dragging a card.
+class QueuePipeline extends StatelessWidget {
+  const QueuePipeline({super.key, required this.leads, required this.now, required this.onOpen, this.meId});
+
+  final List<QueueLead> leads;
+  final DateTime now;
+  final ValueChanged<QueueLead> onOpen;
+  final String? meId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var i = 0; i < queueStageOrder.length; i++) ...[
+        if (i > 0) const SizedBox(width: 10),
+        Expanded(
+          child: Builder(builder: (context) {
+            final stage = queueStageOrder[i];
+            final here = [for (final l in leads) if (l.isOpen && l.stage == stage) l]..sort((a, b) => compareQueue(a, b, now));
+            return ArkaBoardColumn(
+              title: '${i + 1} ${stageWords(stage)}',
+              count: here.length,
+              children: [
+                for (final l in here)
+                  ArkaBoardCard(
+                    title: l.name,
+                    line: [l.area, payWords(l.payWay)].whereType<String>().join(' · '),
+                    tag: Builder(builder: (context) {
+                      final s = statusWordsOf(l, now);
+                      return ArkaTag(s.words, status: s.tone == DueTone.plain ? ArkaStatus.ok : statusOfTone(s.tone), small: true, wrap: true);
+                    }),
+                    note: [actionLine(l), dueCellWords(l, now), if (l.workerName != null && l.workerId != meId) l.workerName!].join(' · '),
+                    onTap: () => onOpen(l),
+                  ),
+                if (here.isEmpty)
+                  Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 4), child: Text('None here', style: ArkaType.boardCardSub)),
+              ],
+            );
+          }),
+        ),
+      ],
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ Give to (Windows, several leads at once)
+
+/// What Give to asks: who, the first task and a note.
+class GiveToChoice {
+  const GiveToChoice({required this.to, required this.toName, this.firstTask = 'understand_call', this.note});
+
+  final String to;
+  final String toName;
+  final String? firstTask;
+  final String? note;
+}
+
+/// The Give to dialog for the ticked leads: the people who work leads with their open leads, the first
+/// task and a note. Returns the choice, or null when cancelled.
+Future<GiveToChoice?> showGiveTo(BuildContext context, {required List<QueueLead> leads, required List<QueueStaff> people, required Map<String, int> openByOwner}) {
+  return showDialog<GiveToChoice>(
+    context: context,
+    barrierColor: ArkaColors.scrim,
+    builder: (context) => _GiveToDialog(leads: leads, people: people, openByOwner: openByOwner),
+  );
+}
+
+class _GiveToDialog extends StatefulWidget {
+  const _GiveToDialog({required this.leads, required this.people, required this.openByOwner});
+
+  final List<QueueLead> leads;
+  final List<QueueStaff> people;
+  final Map<String, int> openByOwner;
+
+  @override
+  State<_GiveToDialog> createState() => _GiveToDialogState();
+}
+
+class _GiveToDialogState extends State<_GiveToDialog> {
+  String? _to;
+  String? _firstTask = 'understand_call';
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.leads.length;
+    final names = [for (final l in widget.leads.take(3)) l.name];
+    final more = n > 3 ? ', and ${n - 3} more' : '';
+    final who = [for (final p in widget.people) if (p.id == _to) p].firstOrNull;
+    return Dialog(
+      backgroundColor: ArkaColors.bg,
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(ArkaRadius.widget)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(n == 1 ? 'Give ${widget.leads.first.name} to' : 'Give $n leads to', style: ArkaType.sectionTitle),
+            const SizedBox(height: 4),
+            Text('${names.join(', ')}$more', style: ArkaType.sub),
+            const SizedBox(height: 14),
+            Text('WHO', style: ArkaType.label),
+            const SizedBox(height: 8),
+            ArkaWinCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              children: [
+                ArkaRows(children: [
+                  for (final p in widget.people)
+                    ArkaRow(
+                      leading: ArkaAvatar(p.name, size: ArkaAvatarSize.sm),
+                      title: p.name,
+                      subtitle: _openWords(widget.openByOwner[p.id] ?? 0),
+                      trailing: p.id == _to ? const Icon(ArkaIcons.check, size: 18, color: ArkaColors.tint) : null,
+                      onTap: () => setState(() => _to = p.id),
+                    ),
+                ]),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text('FIRST TASK', style: ArkaType.label),
+            const SizedBox(height: 8),
+            ArkaChips(padding: EdgeInsets.zero, children: [
+              for (final e in assignFirstTasks.entries)
+                ArkaChip(e.value, state: e.key == _firstTask ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _firstTask = e.key)),
+            ]),
+            const SizedBox(height: 14),
+            Text(who == null ? 'NOTE' : 'NOTE FOR ${who.name.toUpperCase()}', style: ArkaType.label),
+            const SizedBox(height: 8),
+            ArkaTextArea(hint: 'What they should know before the first call', controller: _note, lines: 2),
+            const SizedBox(height: 8),
+            Text('The first task is due within the hour of office time. They get a notification now.', style: ArkaType.tiny),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: ArkaButton('Cancel', kind: ArkaButtonKind.white, onPressed: () => Navigator.pop(context))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ArkaButton(
+                  who == null ? 'Pick who' : 'Give to ${who.name}',
+                  onPressed: who == null
+                      ? null
+                      : () => Navigator.pop(
+                            context,
+                            GiveToChoice(to: who.id, toName: who.name, firstTask: _firstTask, note: _note.text.trim().isEmpty ? null : _note.text.trim()),
+                          ),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  static String _openWords(int n) => n == 1 ? '1 open lead' : '$n open leads';
+}
