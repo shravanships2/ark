@@ -592,7 +592,11 @@ ok('Booking: the token is done, the documents wait with Aryan and Akansha', step
 ok('a Torrent job has no DVVNL hand file; a residential one has its subsidy stage', !(await one(`select count(*)::int as n from public.job_steps where job_id = $1 and recipe_key = 'dvvnl_file'`, [J1.id])).n
   && (await one(`select count(*)::int as n from public.job_steps where job_id = $1 and stage = 'subsidy'`, [J1.id])).n === 3);
 ok('the documents checklist starts Missing', (await one(`select count(*) filter (where status = 'missing' and required)::int as n from public.documents where job_id = $1`, [J1.id])).n === 7);
-ok('the survey\'s unmet check is a fix task on booking day', (await one(`select owner_id, title from public.tasks where job_id = $1 and kind = 'fix'`, [J1.id])).owner_id === who.Akansha.staff);
+// Build 14 (note 15): the survey's unmet load check is the Load enhancement step from booking day, not a fix task
+ok('the survey\'s unmet load check is the Load enhancement step, with Pankaj\'s task on booking day',
+  (await one(`select t.owner_id from public.tasks t join public.job_steps s on s.id = t.ref_id
+              where t.job_id = $1 and s.recipe_key = 'load_enhancement' and t.status = 'open'`, [J1.id]))?.owner_id === who.Pankaj.staff
+  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'fix'`, [J1.id])).length === 0);
 const wonLead = await one(`select status, stage, customer_id from public.leads where id = $1`, [L1.id]);
 ok('the lead is Won and the customer record is made from it', wonLead.status === 'won' && wonLead.stage === 'won'
   && (await one(`select name, phones from public.customers where id = $1`, [wonLead.customer_id])).phones[0] === '9811120001'
@@ -682,7 +686,9 @@ await asOne('Shravan', `select * from public.cheque_move($1, 'cleared')`, [chq.i
 ok('only the owner verifies cash and UPI', /not_allowed/.test(await err('Shravan (Manager)', `select public.collection_verify($1)`, [c50.id])));
 for (const c of await all(`select id from public.collections where job_id = $1 and state = 'collected'`, [J1.id])) await asOne('Shravan', `select * from public.collection_verify($1)`, [c.id]);
 ok('all verified and cleared: the 50% before dispatch is Verified', (await one(`select status from public.payment_steps where job_id = $1 and kind = 'before_dispatch'`, [J1.id])).status === 'verified');
-await asOne('Aryan', `select * from public.job_step_done($1)`, [await stepId(J1.id, 'cash_before_dispatch')]);
+// Build 14 (note 13): nobody ticks a payment step; the ledger did it when the last of the money was verified
+ok('the ledger marks the 50% before dispatch done once the dues are clear', (await one(`select status, done_by from public.job_steps
+  where id = $1`, [await stepId(J1.id, 'cash_before_dispatch')])).status === 'done');
 ok('then the Payment stage moves on to Installation', (await asOne('Aryan', `select * from public.job_next_stage($1)`, [J1.id])).stage === 'installation');
 const bounceJob = J1.id;
 const chq2 = await asOne('Aryan', `select * from public.payment_collect($1, 25500, 'cheque', $2::jsonb)`, [await stepOf(J1.id, 'after_installation'),
