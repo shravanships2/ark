@@ -1711,8 +1711,10 @@ begin
 
   if p_quote is not null then update public.quotes set status = 'booked' where id = p_quote; end if;
   update public.leads set status = 'won', won_at = p_at, customer_id = v_cust, revive_on = null, updated_at = p_at where id = p_lead;
+  -- the lead's follow-ups stop (with the WhatsApp, meeting and find-the-number tasks of contract 4.2)
   perform private.tasks_cancel(p_by, p_at, 'Won', p_lead => p_lead,
-            p_kinds => array['first_call', 'understand_call', 'follow_up', 'call_back', 'quote', 'help_request']);
+            p_kinds => array['first_call', 'understand_call', 'follow_up', 'call_back', 'quote', 'help_request', 'whatsapp',
+                             'meeting', 'find_number']);
   update public.help_requests set status = 'closed', outcome = 'done', closed_by = p_by, closed_at = p_at
    where lead_id = p_lead and status = 'open';
   perform private.lead_to_stage(p_by, p_at, p_lead, 'won');

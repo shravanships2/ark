@@ -95,6 +95,14 @@ begin
     end if;
   end if;
   update public.job_step_recipe set staff_id = null where staff_id = p_staff;
+  -- leave cover (contract 4.2, once that migration has made the columns): nobody covers for them, they
+  -- cover for nobody, and nobody keeps them as a backup
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'tasks' and column_name = 'cover_id') then
+    execute 'update public.tasks set cover_id = null, cover_until = null where cover_id = $1 and status = ''open''' using p_staff;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'staff' and column_name = 'backup_id') then
+    execute 'update public.staff set backup_id = null where backup_id = $1' using p_staff;
+  end if;
   update public.staff set active = false, archived_at = p_at, archived_by = p_by where id = p_staff returning * into s;
   perform private.team_guard(p_by);
   insert into public.activity_log (at, by_staff, action, ref_table, ref_id, detail)
