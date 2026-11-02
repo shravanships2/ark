@@ -410,7 +410,11 @@ class VisitBooking {
     this.area,
     this.bookedBy,
     this.outcomeNote,
+    this.reachedAt,
     this.leadName,
+    this.leadDots,
+    this.leadPayWay,
+    this.leadWants,
   });
 
   factory VisitBooking.fromMap(Map<String, dynamic> m) {
@@ -429,7 +433,11 @@ class VisitBooking {
       area: readText(m['area']) ?? readText(lead['area']),
       bookedBy: readText(m['booked_by']),
       outcomeNote: readText(m['outcome_note']),
+      reachedAt: readMoment(m['reached_at']),
       leadName: readText(lead['name']),
+      leadDots: readInt(lead['dots']),
+      leadPayWay: readText(lead['pay_way']),
+      leadWants: readText(lead['wants']),
     );
   }
 
@@ -446,7 +454,11 @@ class VisitBooking {
   final String? area;
   final String? bookedBy;
   final String? outcomeNote;
+  final DateTime? reachedAt;
   final String? leadName;
+  final int? leadDots;
+  final String? leadPayWay;
+  final String? leadWants;
 
   /// Still to happen: it can be moved, confirmed or called off.
   bool get isOpen => status == 'pencilled' || status == 'confirmed';
@@ -596,6 +608,7 @@ class QuoteRow {
     required this.isEstimate,
     required this.discount,
     required this.requirementChanged,
+    this.leadId,
     this.lineId,
     this.lineVersion,
     this.quoteNo,
@@ -618,6 +631,7 @@ class QuoteRow {
         isEstimate: m['is_estimate'] == true,
         discount: readNum(m['discount']) ?? 0,
         requirementChanged: m['requirement_changed'] == true,
+        leadId: readText(m['lead_id']),
         lineId: readText(m['line_id']),
         lineVersion: readInt(m['line_version']),
         quoteNo: readText(m['quote_no']),
@@ -639,6 +653,7 @@ class QuoteRow {
   final bool isEstimate;
   final double discount;
   final bool requirementChanged;
+  final String? leadId;
   final String? lineId;
   final int? lineVersion;
   final String? quoteNo;
@@ -848,6 +863,35 @@ class CrmSettings {
   }
 }
 
+/// The site survey and "How did it go?" (a surveys row). The form reads and writes the raw columns.
+class Survey {
+  const Survey({required this.raw});
+
+  factory Survey.fromMap(Map<String, dynamic> m) => Survey(raw: Map<String, dynamic>.from(m));
+
+  final Map<String, dynamic> raw;
+
+  String get id => raw['id'] as String;
+  String? get bookingId => readText(raw['booking_id']);
+  String? get doneBy => readText(raw['done_by']);
+  DateTime? get doneAt => readMoment(raw['done_at']);
+  String get result => readText(raw['result']) ?? 'feasible';
+  String? get keen => readText(raw['keen']);
+  String? get notes => readText(raw['notes']);
+  double? get recommendedKw => readNum(raw['recommended_kw']);
+  bool? get roofDesignWanted => readBool(raw['roof_design_wanted']);
+
+  /// The photo groups: house_front, roof_corners, shade_objects, meter_bill, board_inverter, earthing_cable,
+  /// each a list of paths.
+  Map<String, List<String>> get photos {
+    final p = readMap(raw['photos']);
+    return {for (final e in p.entries) e.key: readTexts(e.value)};
+  }
+
+  int get photoCount => photos.values.fold(0, (n, l) => n + l.length);
+  String? get houseFront => photos['house_front']?.firstOrNull;
+}
+
 /// Everything the lead page shows, read in one go.
 class LeadPage {
   const LeadPage({
@@ -861,6 +905,7 @@ class LeadPage {
     required this.help,
     required this.helperIds,
     required this.jobs,
+    this.surveys = const [],
   });
 
   final LeadRow lead;
@@ -873,9 +918,316 @@ class LeadPage {
   final List<HelpRequest> help;
   final List<String> helperIds;
   final List<JobLink> jobs;
+  final List<Survey> surveys;
 
   VisitBooking? get openVisit => firstOr(visits, (v) => v.isOpen || v.status == 'met');
   HelpRequest? get openHelp => firstOr(help, (h) => h.isOpen);
   List<RequirementLine> get activeLines => [for (final l in lines) if (l.active) l];
   List<TimelineLine> get calls => [for (final t in timeline) if (t.kind == 'call') t];
+  Survey? get latestSurvey => surveys.isEmpty ? null : surveys.first;
+  LeadTask? get quoteTask => firstOr(tasks, (t) => t.kind == 'quote');
+
+  /// The sent quote made from a line's latest version, if any.
+  QuoteRow? quoteFor(RequirementLine line) =>
+      firstOr(quotes, (q) => q.lineId == line.id && q.status != 'not_sent' && q.lineVersion == line.version) ??
+      firstOr(quotes, (q) => q.lineId == line.id && q.status != 'not_sent');
+}
+
+/// One open quotation task on the Quotes queue: the task with its lead, the lines to quote and the quotes
+/// made so far.
+class QuoteTaskRow {
+  const QuoteTaskRow({required this.task, required this.lead, required this.lines, required this.quotes, this.survey});
+
+  final LeadTask task;
+  final LeadRow lead;
+  final List<RequirementLine> lines;
+  final List<QuoteRow> quotes;
+  final Survey? survey;
+
+  List<RequirementLine> get activeLines => [for (final l in lines) if (l.active) l];
+
+  QuoteRow? quoteFor(RequirementLine line) =>
+      firstOr(quotes, (q) => q.lineId == line.id && q.status != 'not_sent' && q.lineVersion == line.version) ??
+      firstOr(quotes, (q) => q.lineId == line.id && q.status != 'not_sent');
+
+  int get sentCount => activeLines.where((l) => quoteFor(l) != null).length;
+  int get toMakeCount => activeLines.length - sentCount;
+  bool get inQueue => task.ownerId == null;
+  bool? get roofDesignWanted => firstOr(activeLines, (l) => l.flag('roof_design_wanted') != null)?.flag('roof_design_wanted') ?? survey?.roofDesignWanted;
+}
+
+/// One of the job's steps, as job_steps holds them.
+class JobStepRow {
+  const JobStepRow({
+    required this.id,
+    required this.stage,
+    required this.position,
+    required this.kind,
+    required this.title,
+    required this.status,
+    required this.optional,
+    this.ownerId,
+    this.nextCheckOn,
+    this.value,
+    this.note,
+    this.doneBy,
+    this.doneAt,
+    this.proofPath,
+  });
+
+  factory JobStepRow.fromMap(Map<String, dynamic> m) => JobStepRow(
+        id: m['id'] as String,
+        stage: readText(m['stage']) ?? 'booking',
+        position: readInt(m['position']) ?? 0,
+        kind: readText(m['kind']) ?? 'do',
+        title: readText(m['title']) ?? '',
+        status: readText(m['status']) ?? 'todo',
+        optional: m['optional'] == true,
+        ownerId: readText(m['owner_id']),
+        nextCheckOn: readDay(m['next_check_on']),
+        value: readText(m['value']),
+        note: readText(m['note']),
+        doneBy: readText(m['done_by']),
+        doneAt: readMoment(m['done_at']),
+        proofPath: readText(m['proof_path']),
+      );
+
+  final String id;
+  final String stage;
+  final int position;
+  final String kind;
+  final String title;
+  final String status;
+  final bool optional;
+  final String? ownerId;
+  final DateTime? nextCheckOn;
+  final String? value;
+  final String? note;
+  final String? doneBy;
+  final DateTime? doneAt;
+  final String? proofPath;
+
+  bool get isDone => status == 'done';
+}
+
+/// One line of the payment plan (payment_steps), seen only with money rights.
+class PaymentStepRow {
+  const PaymentStepRow({required this.id, required this.position, required this.kind, required this.label, required this.payer, required this.amountDue, required this.amountPaid, required this.status, this.collectAt});
+
+  factory PaymentStepRow.fromMap(Map<String, dynamic> m) => PaymentStepRow(
+        id: m['id'] as String,
+        position: readInt(m['position']) ?? 0,
+        kind: readText(m['kind']) ?? 'token',
+        label: readText(m['label']) ?? '',
+        payer: readText(m['payer']) ?? 'customer',
+        amountDue: readNum(m['amount_due']) ?? 0,
+        amountPaid: readNum(m['amount_paid']) ?? 0,
+        status: readText(m['status']) ?? 'not_due',
+        collectAt: readMoment(m['collect_at']),
+      );
+
+  final String id;
+  final int position;
+  final String kind;
+  final String label;
+  final String payer;
+  final double amountDue;
+  final double amountPaid;
+  final String status;
+  final DateTime? collectAt;
+
+  bool get paid => status == 'collected' || status == 'verified' || status == 'cheque_clearing';
+}
+
+/// The loan track of a loan job (one loans row).
+class LoanRow {
+  const LoanRow({required this.step, this.bank, this.branch, this.sanctionedOn, this.bankCheckedOn, this.wcrSentOn, this.bankVisitAskedOn, this.nextCheckOn, this.sanctionAmount, this.updatedAt});
+
+  factory LoanRow.fromMap(Map<String, dynamic> m) => LoanRow(
+        step: readText(m['step']) ?? 'pre_check',
+        bank: readText(m['bank']),
+        branch: readText(m['branch']),
+        sanctionedOn: readDay(m['sanctioned_on']),
+        bankCheckedOn: readDay(m['bank_checked_on']),
+        wcrSentOn: readDay(m['wcr_sent_on']),
+        bankVisitAskedOn: readDay(m['bank_visit_asked_on']),
+        nextCheckOn: readDay(m['next_check_on']),
+        sanctionAmount: readNum(m['sanction_amount']),
+        updatedAt: readMoment(m['updated_at']),
+      );
+
+  final String step;
+  final String? bank;
+  final String? branch;
+  final DateTime? sanctionedOn;
+  final DateTime? bankCheckedOn;
+  final DateTime? wcrSentOn;
+  final DateTime? bankVisitAskedOn;
+  final DateTime? nextCheckOn;
+  final double? sanctionAmount;
+  final DateTime? updatedAt;
+
+  static const steps = ['pre_check', 'jan_samarth', 'branch_visit', 'sanction', 'wcr_bank_visit', 'bank_payments'];
+  static const words = {
+    'pre_check': 'Pre-check',
+    'jan_samarth': 'Applied on Jan Samarth',
+    'branch_visit': 'Branch visit, papers signed',
+    'sanction': 'Sanctioned and checked',
+    'wcr_bank_visit': 'WCR filed; bank visit awaited',
+    'bank_payments': 'Bank payments',
+  };
+
+  /// How many steps are behind the current one (done is past the last).
+  int get position {
+    if (step == 'done') return steps.length;
+    final i = steps.indexOf(step);
+    return i < 0 ? 0 : i;
+  }
+}
+
+/// Who did what on the job (job_people).
+class JobPersonRow {
+  const JobPersonRow({required this.staffId, required this.role});
+
+  factory JobPersonRow.fromMap(Map<String, dynamic> m) => JobPersonRow(staffId: readText(m['staff_id']) ?? '', role: readText(m['role']) ?? '');
+
+  final String staffId;
+  final String role;
+}
+
+/// When the job entered each stage (job_stage_history).
+class StageVisitRow {
+  const StageVisitRow({required this.stage, required this.enteredAt, this.enteredBy, this.leftAt, this.note});
+
+  factory StageVisitRow.fromMap(Map<String, dynamic> m) => StageVisitRow(
+        stage: readText(m['stage']) ?? 'booking',
+        enteredAt: readMoment(m['entered_at']) ?? DateTime.now().toUtc(),
+        enteredBy: readText(m['entered_by']),
+        leftAt: readMoment(m['left_at']),
+        note: readText(m['note']),
+      );
+
+  final String stage;
+  final DateTime enteredAt;
+  final String? enteredBy;
+  final DateTime? leftAt;
+  final String? note;
+}
+
+/// The job a lead became, as the won page shows it: the job_list row and everything on it the person may see.
+class WonJob {
+  const WonJob({
+    required this.id,
+    required this.jobNo,
+    required this.leadId,
+    required this.customerName,
+    required this.stage,
+    required this.payWay,
+    this.customerArea,
+    this.discom,
+    this.systemKw,
+    this.systemType,
+    this.price,
+    this.trackingCode,
+    this.state = 'active',
+    this.stageLabel,
+    this.bookedAt,
+    this.loanBank,
+    this.steps = const [],
+    this.payments = const [],
+    this.loan,
+    this.people = const [],
+    this.history = const [],
+    this.housePhoto,
+    this.customerPhone,
+  });
+
+  factory WonJob.fromMap(Map<String, dynamic> m) => WonJob(
+        id: m['id'] as String,
+        jobNo: readText(m['job_no']) ?? '',
+        leadId: readText(m['lead_id']) ?? '',
+        customerName: readText(m['customer_name']) ?? '',
+        stage: readText(m['stage']) ?? 'booking',
+        payWay: readText(m['pay_way']) ?? 'own_funds',
+        customerArea: readText(m['customer_area']),
+        discom: readText(m['discom']),
+        systemKw: readNum(m['system_kw']),
+        systemType: readText(m['system_type']),
+        price: readNum(m['price']),
+        trackingCode: readText(m['tracking_code']),
+        state: readText(m['state']) ?? 'active',
+        stageLabel: readText(m['stage_label']),
+        bookedAt: readMoment(m['booked_at']),
+        customerPhone: readTexts(m['customer_phones']).firstOrNull,
+      );
+
+  final String id;
+  final String jobNo;
+  final String leadId;
+  final String customerName;
+  final String stage;
+  final String payWay;
+  final String? customerArea;
+  final String? discom;
+  final double? systemKw;
+  final String? systemType;
+  final double? price;
+  final String? trackingCode;
+  final String state;
+  final String? stageLabel;
+  final DateTime? bookedAt;
+  final String? loanBank;
+  final List<JobStepRow> steps;
+  final List<PaymentStepRow> payments;
+  final LoanRow? loan;
+  final List<JobPersonRow> people;
+  final List<StageVisitRow> history;
+  final String? housePhoto;
+  final String? customerPhone;
+
+  WonJob withRows({
+    List<JobStepRow>? steps,
+    List<PaymentStepRow>? payments,
+    LoanRow? loan,
+    List<JobPersonRow>? people,
+    List<StageVisitRow>? history,
+    String? housePhoto,
+    String? loanBank,
+  }) =>
+      WonJob(
+        id: id,
+        jobNo: jobNo,
+        leadId: leadId,
+        customerName: customerName,
+        stage: stage,
+        payWay: payWay,
+        customerArea: customerArea,
+        discom: discom,
+        systemKw: systemKw,
+        systemType: systemType,
+        price: price,
+        trackingCode: trackingCode,
+        state: state,
+        stageLabel: stageLabel,
+        bookedAt: bookedAt,
+        loanBank: loanBank ?? this.loanBank,
+        steps: steps ?? this.steps,
+        payments: payments ?? this.payments,
+        loan: loan ?? this.loan,
+        people: people ?? this.people,
+        history: history ?? this.history,
+        housePhoto: housePhoto ?? this.housePhoto,
+        customerPhone: customerPhone,
+      );
+
+  static const stages = ['booking', 'registration', 'discom_approval', 'payment', 'installation', 'net_meter', 'solar_on', 'subsidy', 'service'];
+
+  /// 1 to 9.
+  int get stagePosition => stages.indexOf(stage) + 1;
+
+  /// "STG-2026-045", as the design writes a job number.
+  String get jobNoWord => jobNo.replaceAll('_', '-');
+
+  List<JobStepRow> stepsOf(String stage) => [for (final s in steps) if (s.stage == stage) s]..sort((a, b) => a.position.compareTo(b.position));
+  StageVisitRow? visitOf(String stage) => firstOr(history, (h) => h.stage == stage);
 }

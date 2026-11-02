@@ -69,7 +69,7 @@ class LeadWords {
     'remind_take_call': 'Remind them to take my call',
     'find_visit_time': 'Find a new visit time',
     'check_interest': 'Check if they are still interested',
-    'other': 'Something else, in my note',
+    'other': 'Something else, type it',
   };
 
   static const checkWhat = {
@@ -78,8 +78,78 @@ class LeadWords {
     'shadow_area': 'Shadow and usable area',
     'cable_route': 'Cable route and inverter spot',
     'earthing': 'Earthing',
-    'customer_request': "The customer's request",
-    'other': 'Something else, in the note',
+    'customer_request': 'Their request',
+    'other': 'Type it in',
+  };
+
+  /// "How did it go?" after the survey.
+  static const surveyResults = {'feasible': 'Feasible', 'feasible_with_fixes': 'Fixes needed', 'not_feasible': 'Not feasible'};
+
+  /// What the customer said on the call before the visit.
+  static const beforeVisit = {
+    'confirmed': ('Confirmed, I am on my way', 'Saved on the visit; nothing is sent by itself'),
+    'new_time': ('Asked for another time', 'Pick the new time below'),
+    'not_today': ('Not today, call me later', 'A call-back at the time they gave'),
+    'no_answer': ('No answer, try again in 10 min', 'On your way anyway? Go, and call from the gate'),
+    'other': ('Something else', 'Type it, then pick the next step'),
+  };
+
+  /// Couldn't meet: the picks for what happened at the door.
+  static const doorReasons = ['Not at home', 'Asked to come later', 'Left before we finished', 'Wrong address', 'Said no at the door'];
+
+  /// The six photo groups of the survey: the key in surveys.photos, the words, and how many shots.
+  static const photoGroups = [
+    ('house_front', 'House front', 'Becomes the job picture', 1),
+    ('roof_corners', 'Roof, 4 corners', 'Surface and parapet', 4),
+    ('shade_objects', 'Shade and objects', 'Tank, stair room, trees', 2),
+    ('meter_bill', 'Meter and bill', 'Meter number must show', 2),
+    ('board_inverter', 'Board and inverter spot', 'Main board, inverter wall', 2),
+    ('earthing_cable', 'Earthing and cable', 'Pit spot and cable route', 2),
+  ];
+
+  /// The eligibility checks the survey asks, in words.
+  static const eligibility = {
+    'names_match': 'Same name on Aadhaar, bill and bank',
+    'own_name': "Connection in the buyer's own name",
+    'no_dues': 'No pending dues',
+    'load_ok': 'Sanctioned load covers the inverter',
+    'phase_ok': 'Phase matches the inverter',
+    'domestic': 'Domestic category',
+    'no_earlier_subsidy': 'No earlier subsidy on this connection',
+    'aadhaar_seeded': 'Bank account Aadhaar-seeded',
+    'loan_ready': 'Loan ready',
+  };
+
+  /// Ideas for each stage, until Shravan writes his own in Settings.
+  static const ideas = {
+    'new': ['Call within 5 minutes; a lead answers best in the first half hour.', 'Ask how they heard of us and what made them look at solar now.'],
+    'contacted': ['Ask the 8 questions in order; the bill and the roof decide the size.', 'Offer the survey slot while you are on the call.'],
+    'survey_booked': [
+      'Meet everyone who decides; ask for the survey when they are all at home.',
+      'Carry the EMI sheet for each line; loan customers decide on the EMI.',
+      'Show photos of a running system of the same size nearby.',
+    ],
+    'survey_done': ['Send the quote the same day, while the visit is fresh.', 'Name the kW that fits and why, from the measurements.'],
+    'quote_sent': [
+      'Call the next day and ask what they thought of the price.',
+      'Send the EMI sheet to a loan customer.',
+      'Offer to show a running system nearby.',
+    ],
+  };
+
+  /// The roles on a job, in words.
+  static const jobRoles = {
+    'telecaller': 'telecaller',
+    'sales_executive': 'sales, loan work',
+    'surveyor': 'survey',
+    'documents': 'documents, portal',
+    'installation_lead': 'installation',
+    'installer': 'installation',
+    'checker': 'check, Torrent, net meter',
+    'approver': 'approval',
+    'discom': 'DISCOM',
+    'bank': 'bank',
+    'closer': 'closing',
   };
 
   static const checkResults = {

@@ -41,6 +41,7 @@ class LeadsRepository {
       _db.from('help_requests').select().eq('lead_id', id).order('created_at', ascending: false),
       _db.from('lead_helpers').select('staff_id').eq('lead_id', id),
       _db.from('jobs').select('id, job_no, stage, state').eq('lead_id', id),
+      _db.from('surveys').select().eq('lead_id', id).order('done_at', ascending: false),
     ]);
     final timeline = [for (final m in r[5]) TimelineLine.fromMap(m)]..sort(TimelineLine.newestFirst);
     return LeadPage(
@@ -54,6 +55,87 @@ class LeadsRepository {
       help: [for (final m in r[6]) HelpRequest.fromMap(m)],
       helperIds: [for (final m in r[7]) if (m['staff_id'] is String) m['staff_id'] as String],
       jobs: [for (final m in r[8]) JobLink.fromMap(m)],
+      surveys: [for (final m in r[9]) Survey.fromMap(m)],
+    );
+  }
+
+  /// The open quotation tasks (and the ones done today, for Sent today) with their leads, requirement lines
+  /// and quotes, for the Quotes queue.
+  Future<List<QuoteTaskRow>> quoteQueue() async {
+    final rows = await _db
+        .from('tasks')
+        .select('*, leads(*)')
+        .eq('kind', 'quote')
+        .inFilter('status', ['open', 'done'])
+        .order('due_at', ascending: true)
+        .limit(200);
+    final tasks = <Map<String, dynamic>>[];
+    final ids = <String>{};
+    for (final r in rows) {
+      final lead = r['leads'];
+      if (lead is! Map) continue;
+      tasks.add(r);
+      ids.add(r['lead_id'] as String);
+    }
+    if (ids.isEmpty) return const [];
+    final parts = await Future.wait<List<Map<String, dynamic>>>([
+      _db.from('requirement_lines').select().inFilter('lead_id', ids.toList()).order('made_at', ascending: true),
+      _db.from('quotes').select().inFilter('lead_id', ids.toList()).order('version', ascending: false),
+      _db.from('surveys').select('id, lead_id, booking_id, done_by, done_at, result, keen, notes, roof_design_wanted, photos').inFilter('lead_id', ids.toList()).order('done_at', ascending: false),
+    ]);
+    final lines = [for (final m in parts[0]) RequirementLine.fromMap(m)];
+    final quotes = [for (final m in parts[1]) QuoteRow.fromMap(m)];
+    final surveys = [for (final m in parts[2]) Survey.fromMap(m)];
+    return [
+      for (final t in tasks)
+        QuoteTaskRow(
+          task: LeadTask.fromMap(t),
+          lead: LeadRow.fromMap(Map<String, dynamic>.from(t['leads'] as Map)),
+          lines: [for (final l in lines) if (l.raw['lead_id'] == t['lead_id']) l],
+          quotes: [for (final q in quotes) if (q.leadId == t['lead_id']) q],
+          survey: firstOr(surveys, (s) => s.raw['lead_id'] == t['lead_id']),
+        ),
+    ];
+  }
+
+  /// The job a won lead became, with its steps, payment plan, loan track, people and stage history (each
+  /// as far as row security lets the person see), for the won page.
+  Future<WonJob?> wonJob(String leadId) async {
+    final Map<String, dynamic>? row;
+    try {
+      row = await _db.from('job_list').select().eq('lead_id', leadId).order('booked_at', ascending: false).limit(1).maybeSingle();
+    } on PostgrestException catch (e) {
+      if (e.code == '22P02') return null;
+      rethrow;
+    }
+    if (row == null) return null;
+    final job = WonJob.fromMap(row);
+    Future<List<Map<String, dynamic>>> quiet(Future<List<Map<String, dynamic>>> f) async {
+      try {
+        return await f;
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    final r = await Future.wait<List<Map<String, dynamic>>>([
+      quiet(_db.from('job_steps').select().eq('job_id', job.id).order('position', ascending: true)),
+      quiet(_db.from('payment_steps').select().eq('job_id', job.id).order('position', ascending: true)),
+      quiet(_db.from('loans').select().eq('job_id', job.id)),
+      quiet(_db.from('job_people').select().eq('job_id', job.id)),
+      quiet(_db.from('job_stage_history').select().eq('job_id', job.id).order('entered_at', ascending: true)),
+      quiet(_db.from('surveys').select('photos').eq('lead_id', leadId).order('done_at', ascending: false).limit(1)),
+      quiet(_db.from('leads').select('loan_bank').eq('id', leadId)),
+    ]);
+    final photos = r[5].isEmpty ? null : Survey.fromMap({'id': 'x', ...r[5].first}).houseFront;
+    return job.withRows(
+      steps: [for (final m in r[0]) JobStepRow.fromMap(m)],
+      payments: [for (final m in r[1]) PaymentStepRow.fromMap(m)],
+      loan: r[2].isEmpty ? null : LoanRow.fromMap(r[2].first),
+      people: [for (final m in r[3]) JobPersonRow.fromMap(m)],
+      history: [for (final m in r[4]) StageVisitRow.fromMap(m)],
+      housePhoto: photos,
+      loanBank: r[6].isEmpty ? null : readText(r[6].first['loan_bank']),
     );
   }
 
@@ -73,11 +155,23 @@ class LeadsRepository {
   Future<List<VisitBooking>> visitsOn(DateTime day) async {
     final rows = await _db
         .from('survey_bookings')
-        .select('*, leads(name, area)')
+        .select('*, leads(name, area, dots, pay_way, wants)')
         .eq('day', OfficeTime.dayKey(day))
         .inFilter('status', ['pencilled', 'confirmed', 'met', 'done'])
         .order('visit_at', ascending: true);
     return [for (final r in rows) VisitBooking.fromMap(r)];
+  }
+
+  /// One visit with its lead, for the visit pages opened from My Day.
+  Future<VisitBooking?> visit(String bookingId) async {
+    final Map<String, dynamic>? row;
+    try {
+      row = await _db.from('survey_bookings').select('*, leads(name, area, dots, pay_way, wants)').eq('id', bookingId).maybeSingle();
+    } on PostgrestException catch (e) {
+      if (e.code == '22P02') return null;
+      rethrow;
+    }
+    return row == null ? null : VisitBooking.fromMap(row);
   }
 
   /// How many open leads each person has, for the Give to an executive page.
@@ -222,6 +316,45 @@ class LeadsRepository {
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});
 
+  /// At the visit: Met, or Couldn't meet with the reason and a next step (visit_log).
+  Future<VisitBooking> logVisit(String booking, String result, {String? note, List<String> tags = const [], DateTime? nextAt, double? lat, double? lng}) async {
+    final row = await _call('visit_log', {
+      'p_booking': booking,
+      'p_result': result,
+      'p_note': note,
+      'p_tags': tags,
+      'p_next_at': nextAt?.toUtc().toIso8601String(),
+      'p_lat': lat,
+      'p_lng': lng,
+    });
+    return VisitBooking.fromMap(row);
+  }
+
+  /// The survey with "How did it go?" (survey_record): the data keys are the surveys columns; the quote task
+  /// goes to me, the office queue, or nobody.
+  Future<Survey> recordSurvey(String booking, Map<String, dynamic> data, {String quoteBy = 'me', DateTime? nextAt}) async {
+    final row = await _call('survey_record', {
+      'p_booking': booking,
+      'p_data': data,
+      'p_quote_by': quoteBy,
+      'p_next_at': nextAt?.toUtc().toIso8601String(),
+    });
+    return Survey.fromMap(row);
+  }
+
+  /// A quote that went by WhatsApp or by hand (quote_mark_sent).
+  Future<void> markQuoteSent(String quote, {String? quoteNo, String how = 'by_hand'}) =>
+      _call('quote_mark_sent', {'p_quote': quote, 'p_quote_no': quoteNo, 'p_how': how});
+
+  /// Records a quote made outside Quote Maker (quote_add): sent, with its number, or not sent yet.
+  Future<QuoteRow> addQuote(String lead, Map<String, dynamic> data, {String? line}) async {
+    final row = await _call('quote_add', {'p_lead': lead, 'p_data': data, 'p_line': line});
+    return QuoteRow.fromMap(row);
+  }
+
+  /// Takes a quote task from the office queue (task_take).
+  Future<void> takeTask(String task) => _call('task_take', {'p_task': task});
+
   Future<SiteCheck> askSiteCheck(String lead, DateTime at, List<String> what, {String? note, String? installer, String? booking}) async {
     final row = await _call('site_check_ask', {
       'p_lead': lead,
@@ -353,4 +486,28 @@ final leadListProvider = FutureProvider.autoDispose.family<List<LeadRow>, String
 final leadPageProvider = FutureProvider.autoDispose.family<LeadPage?, String>((ref, id) async {
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).page(id);
+});
+
+/// The visits of one office day (the key is yyyy-MM-dd), for the Visits board and the booking page.
+final visitsOnProvider = FutureProvider.autoDispose.family<List<VisitBooking>, String>((ref, dayKey) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsRepositoryProvider).visitsOn(DateTime.parse(dayKey));
+});
+
+/// One visit with its lead, for a visit page opened on its own.
+final visitProvider = FutureProvider.autoDispose.family<VisitBooking?, String>((ref, id) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsRepositoryProvider).visit(id);
+});
+
+/// Every open quotation task with its lead, lines and quotes.
+final quoteQueueProvider = FutureProvider.autoDispose<List<QuoteTaskRow>>((ref) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsRepositoryProvider).quoteQueue();
+});
+
+/// The job a won lead became, for the won page; null when there is none the person may see.
+final wonJobProvider = FutureProvider.autoDispose.family<WonJob?, String>((ref, leadId) async {
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsRepositoryProvider).wonJob(leadId);
 });

@@ -49,6 +49,58 @@ class OfficeTime {
     return DateFormat('d MMM yyyy').format(w);
   }
 
+  /// "10:30" before noon, "2:00 pm" after it: the short clock the lists use.
+  static String clockShort(DateTime wall) => wall.hour < 12 ? DateFormat('h:mm').format(wall) : clock(wall);
+
+  /// "10:00": the hour and minute alone (By 10:00).
+  static String hourMinute(DateTime wall) => DateFormat('h:mm').format(wall);
+
+  /// "Today 10:30", "Today 2:00 pm", "Tomorrow 11:00", "Sat 10:30", "Tue 10 Nov": the short words on a
+  /// list row.
+  static String whenShort(DateTime moment, {DateTime? now}) {
+    final w = wall(moment);
+    final n = wall(now ?? DateTime.now());
+    final days = daysBetween(n, w);
+    if (days == 0) return 'Today ${clockShort(w)}';
+    if (days == 1) return 'Tomorrow ${clockShort(w)}';
+    if (days == -1) return 'Yesterday ${clockShort(w)}';
+    if (days > 1 && days < 7) return '${DateFormat('EEE').format(w)} ${clockShort(w)}';
+    if (w.year == n.year) return DateFormat('EEE d MMM').format(w);
+    return DateFormat('d MMM yyyy').format(w);
+  }
+
+  /// "Friday, 30 October", for a Windows page header.
+  static String longDate(DateTime moment) => DateFormat('EEEE, d MMMM').format(wall(moment));
+
+  /// "Fri", the weekday of a day.
+  static String weekday(DateTime day) => DateFormat('EEE').format(day);
+
+  /// "Fri 30 Oct": a day with its weekday.
+  static String dayWord(DateTime day, {DateTime? now}) {
+    final n = wall(now ?? DateTime.now());
+    return day.year == n.year ? DateFormat('EEE d MMM').format(day) : DateFormat('EEE d MMM yyyy').format(day);
+  }
+
+  /// "3 min ago", "2 h ago", "3 days ago": how long since a moment.
+  static String ago(DateTime moment, {DateTime? now}) {
+    final n = (now ?? DateTime.now()).toUtc();
+    final minutes = n.difference(moment.toUtc()).inMinutes;
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return '$minutes min ago';
+    final hours = minutes ~/ 60;
+    if (hours < 24) return '$hours h ago';
+    final days = hours ~/ 24;
+    return days == 1 ? '1 day ago' : '$days days ago';
+  }
+
+  /// "2 min 10 s", "28 s": how long a call lasted.
+  static String length(int seconds) {
+    if (seconds < 60) return '$seconds s';
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return s == 0 ? '$m min' : '$m min ${s.toString().padLeft(2, '0')} s';
+  }
+
   /// "Mon 2 Nov, 5:30 pm": a full day and time, for a next step or a visit.
   static String dayAndTime(DateTime moment, {DateTime? now}) {
     final w = wall(moment);
