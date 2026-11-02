@@ -28,7 +28,7 @@ jobs:
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - run: flutter test --exclude-tags=screenshots   # the screenshot tests run on check branches
 
   android:
     needs: test
