@@ -81,7 +81,9 @@ class DayTimeColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (top, bottom) = OfficeTime.column(at, now);
+    final (top, full) = OfficeTime.column(at, now);
+    // under a weekday the boards write a whole hour short: "Thu" over "7 pm"
+    final bottom = full.replaceFirstMapped(RegExp(r'^(\d{1,2}):00 (am|pm)$'), (m) => '${m[1]} ${m[2]}');
     return SizedBox(
       width: 44,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -288,31 +290,54 @@ class DayOneLineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = task;
     final (icon, _) = taskLook(t, done: t.isDone);
-    return Container(
-      color: ArkaColors.card,
-      constraints: const BoxConstraints(minHeight: 54),
-      padding: padding,
-      child: Row(children: [
-        DayTimeColumn(at: t.isDone ? (t.doneAt ?? t.dueAt) : t.dueAt, now: now),
-        const SizedBox(width: 10),
-        TaskTile(icon: icon, color: ArkaTileColor.gray, label: kindWord(t.kind)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            oneLine(t, ownerName: ownerName, jobNo: jobNo),
-            style: ArkaType.titleSmall.copyWith(color: ArkaColors.ink2, fontWeight: FontWeight.w400),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    final tag = sourceTag(t, jobNo: jobNo);
+    final words = [rowTitle(t, jobNo: jobNo), if (ownerName != null) ownerName!].join(' · ');
+    return Semantics(
+      label: oneLine(t, ownerName: ownerName, jobNo: jobNo),
+      excludeSemantics: true,
+      child: Container(
+        color: ArkaColors.card,
+        constraints: const BoxConstraints(minHeight: 54),
+        padding: padding,
+        child: Row(children: [
+          DayTimeColumn(at: t.isDone ? (t.doneAt ?? t.dueAt) : t.dueAt, now: now),
+          const SizedBox(width: 10),
+          TaskTile(icon: icon, color: ArkaTileColor.gray, label: kindWord(t.kind)),
+          const SizedBox(width: 10),
+          // the job first, so it never falls off the end of the line
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                if (tag != null)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(padding: const EdgeInsets.only(right: 6), child: ArkaTag(tag, status: ArkaStatus.wait, small: true)),
+                  ),
+                TextSpan(text: words),
+              ]),
+              style: ArkaType.titleSmall.copyWith(color: ArkaColors.ink2, fontWeight: FontWeight.w400),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 }
 
 /// A help request on the helper's My Day: who asks, what they want done, in their words (the MyDay board).
 class HelpRow extends StatelessWidget {
-  const HelpRow({super.key, required this.task, required this.now, this.request, this.fromName, this.fromId, this.onTap});
+  const HelpRow({
+    super.key,
+    required this.task,
+    required this.now,
+    this.request,
+    this.fromName,
+    this.fromId,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  });
 
   final DayTask task;
   final DateTime now;
@@ -320,6 +345,7 @@ class HelpRow extends StatelessWidget {
   final String? fromName;
   final String? fromId;
   final VoidCallback? onTap;
+  final EdgeInsets padding;
 
   /// The help row's soft blue, between the card's white and the blue of an outside party.
   static final Color ground = Color.lerp(ArkaColors.card, ArkaColors.outBg, 0.55)!;
@@ -341,16 +367,19 @@ class HelpRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: padding,
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             PersonAvatar(staffId: fromId, name: from, size: ArkaAvatarSize.sm),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text(task.name ?? task.title, style: ArkaType.titleBold, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (task.dots != null) ...[const SizedBox(width: 6), ArkaDots(task.dots!)],
-                  const Spacer(),
+                  Expanded(
+                    child: Row(children: [
+                      Flexible(child: Text(task.name ?? task.title, style: ArkaType.titleBold, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      if (task.dots != null) ...[const SizedBox(width: 6), ArkaDots(task.dots!)],
+                    ]),
+                  ),
                   const SizedBox(width: 6),
                   ArkaTag(fresh ? 'New · ${OfficeTime.clock(asked)}' : OfficeTime.when(asked, now), status: fresh ? ArkaStatus.out : ArkaStatus.wait, small: true),
                 ]),
@@ -381,7 +410,16 @@ class HelpRow extends StatelessWidget {
 
 /// A call that waits while a helper tries: "Anjali is trying", on the owner's My Day (the MyDayExec board).
 class TryingRow extends StatelessWidget {
-  const TryingRow({super.key, required this.task, required this.now, this.request, this.helperName, this.helperId, this.onTap});
+  const TryingRow({
+    super.key,
+    required this.task,
+    required this.now,
+    this.request,
+    this.helperName,
+    this.helperId,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  });
 
   final DayTask task;
   final DateTime now;
@@ -389,6 +427,7 @@ class TryingRow extends StatelessWidget {
   final String? helperName;
   final String? helperId;
   final VoidCallback? onTap;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +441,7 @@ class TryingRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: padding,
           child: Row(children: [
             PersonAvatar(staffId: helperId, name: who, size: ArkaAvatarSize.sm),
             const SizedBox(width: 12),

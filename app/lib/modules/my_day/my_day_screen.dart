@@ -245,11 +245,27 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     }
     if (g.section == DaySection.help) {
       final ask = t.refId == null ? null : d.help[t.refId];
-      return HelpRow(task: t, now: now, request: ask, fromName: ask == null ? null : d.names[ask.fromStaff], fromId: ask?.fromStaff, onTap: onTap);
+      return HelpRow(
+        task: t,
+        now: now,
+        request: ask,
+        fromName: ask == null ? null : d.names[ask.fromStaff],
+        fromId: ask?.fromStaff,
+        onTap: onTap,
+        padding: padding,
+      );
     }
     if (g.section == DaySection.trying) {
       final ask = d.trying[t.leadId];
-      return TryingRow(task: t, now: now, request: ask, helperName: ask == null ? null : d.names[ask.toStaff], helperId: ask?.toStaff, onTap: onTap);
+      return TryingRow(
+        task: t,
+        now: now,
+        request: ask,
+        helperName: ask == null ? null : d.names[ask.toStaff],
+        helperId: ask?.toStaff,
+        onTap: onTap,
+        padding: padding,
+      );
     }
     final phone = t.leadId == null ? null : phones[t.leadId];
     return DayTaskRow(

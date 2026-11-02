@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phone_state/phone_state.dart';
 
 import '../../core/data/live.dart';
+import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import 'arka_notifications.dart';
 import 'call_tracker.dart';
@@ -65,6 +66,11 @@ class CallWatch {
     _ref.listen<AsyncValue<List<LeadPhone>>>(leadPhonesProvider, (_, next) {
       final phones = next.valueOrNull;
       if (phones != null) _book = phoneBook(phones);
+    });
+    // someone signing in (or another person on a shared phone) gets a look at once, not at the next resume
+    _ref.listen<AsyncValue<Staff>>(meProvider, (previous, next) {
+      final id = next.valueOrNull?.id;
+      if (id != null && id != previous?.valueOrNull?.id) unawaited(scan());
     });
     _live = _ref.read(liveHubProvider).changes.listen(_onLive);
     unawaited(_open());

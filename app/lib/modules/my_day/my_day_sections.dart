@@ -194,7 +194,19 @@ List<DayTask> nextUp(Iterable<DayTask> tasks, DateTime now, {int count = 2, bool
 // booked visit, assigning a visit, technical checks, job steps, collections and service tickets. Done here
 // closes the rest with an outcome. A refund is left to the job page too: it is marked paid there
 // (job_refund_paid), which also closes its task.
-const Set<String> _ownAction = {'assign_visit', 'site_check', 'job_step', 'collection', 'service', 'refund'};
+// Build 14's lead tasks (a WhatsApp, an office meeting, finding the number) close with what happened, on the
+// lead page's Log sheet (lead_log with the task).
+const Set<String> _ownAction = {
+  'assign_visit',
+  'site_check',
+  'job_step',
+  'collection',
+  'service',
+  'refund',
+  'whatsapp',
+  'meeting',
+  'find_number',
+};
 
 /// True when My Day may close the task with task_done.
 bool canMarkDone(DayTask t) =>

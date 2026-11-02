@@ -26,7 +26,7 @@ void main() {
       tester,
       'calls_day_my_day_phone',
       const AppShell(location: '/my-day', child: MyDayScreen()),
-      height: 2560,
+      height: 2780,
       overrides: [...demoOverrides(myDay: demoDayAryan), ...callsDayOverrides()],
     );
   });
@@ -55,12 +55,12 @@ void main() {
     );
   });
 
-  testWidgets("my day of Aryan, phone (Anjali watches): read only, a job task as one line", (tester) async {
+  testWidgets('my day of Aryan, phone (Anjali watches): read only, a job task as one line', (tester) async {
     await shoot(
       tester,
       'calls_day_my_day_watched_phone',
       const AppShell(location: '/my-day/of/aryan', child: MyDayScreen(staffId: 'aryan', name: 'Aryan')),
-      height: 1500,
+      height: 1760,
       overrides: [
         ...demoOverrides(me: _anjali, rights: _telecallerRights, myDay: demoDayAnjali),
         ...callsDayOverrides(calls: const [], personRights: {'tasks.watch', 'leads.watch'}),
@@ -83,7 +83,7 @@ void main() {
       tester,
       'calls_day_setup_phone',
       const AppShell(location: '/calls/setup', child: CallsSetupScreen()),
-      height: 1260,
+      height: 1420,
       overrides: [...demoOverrides(), ...callsDayOverrides()],
     );
   });
@@ -103,7 +103,7 @@ void main() {
       tester,
       'calls_day_home_phone',
       const AppShell(location: '/home', child: HomeScreen()),
-      height: 970,
+      height: 1120,
       overrides: [...demoOverrides(), ...callsDayOverrides(calls: [demoCallsToLog.first])],
     );
   });
@@ -113,7 +113,7 @@ void main() {
       tester,
       'calls_day_home_owner_phone',
       const AppShell(location: '/home', child: HomeScreen()),
-      height: 1300,
+      height: 1420,
       overrides: [...demoOverrides(me: demoShravan), ...callsDayOverrides(calls: const [], canDial: false)],
     );
   });

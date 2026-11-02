@@ -218,7 +218,7 @@ List<Override> callsDayOverrides({
     [
       callsToLogProvider.overrideWith((ref) async => calls ?? demoCallsToLog),
       leadPhonesProvider.overrideWith((ref) async => [
-            for (final (i, t) in demoDayTasks.indexed)
+            for (final (i, t) in [...demoDayTasks, ...demoDayAnjali.tasks].indexed)
               if (t.leadId != null) LeadPhone(phone: '98370${10000 + i}', name: t.leadName ?? '', leadId: t.leadId),
           ]),
       if (canDial) callTrackerProvider.overrideWithValue(DialingTracker()),

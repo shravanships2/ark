@@ -7,7 +7,7 @@ import 'calls_to_log_screen.dart';
 /// - /calls/setup: Calls on this phone (from More): the permissions, the office SIM, the battery saving
 ///   exemption and the last look at the call log;
 /// - /calls/to-log: your calls with leads waiting for what happened (from My Day and Home); each opens
-///   /leads/<lead id>?call=<call record id>.
+///   `/leads/<lead id>?call=<call record id>`.
 ///
 /// The module: call_tracker.dart (the contract: dial, pending, takeFor) with call_watch.dart inside it on
 /// Android; phone_calls.dart (permissions, the call log, the phone state, what is kept on the phone);
