@@ -1,0 +1,10 @@
+
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), phone (Aryan): design/boards/Profile.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), windows (Shravan): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/components_shots_test.dart: components sheet
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, phone (Aryan, sales executive): design/boards/Main.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, windows (Shravan, owner): no board, the Windows pieces
+
+🎉 7 tests passed.
