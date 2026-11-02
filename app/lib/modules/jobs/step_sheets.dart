@@ -251,7 +251,7 @@ class StepSheet extends ConsumerWidget {
         if (s.isTodo && guide.what != null) Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: Text(guide.what!, style: ArkaType.sub)),
         if (s.isDone && (values.isNotEmpty || photos.isNotEmpty)) ...[
           ArkaLabel('What was given', trailing: Text(momentShort(s.doneAt, now: c.now), style: ArkaType.label)),
-          if (values.isNotEmpty) ArkaGroup(inset: ArkaInset.none, children: [for (final v in values) ArkaKeyValue(label: v.label, value: v.words)]),
+          if (values.isNotEmpty) ArkaGroup(inset: ArkaInset.none, children: [for (final v in values) AccountRow(label: v.label, amount: v.words, strong: true)]),
           if (photos.isNotEmpty) ...[
             if (values.isNotEmpty) const ArkaGap(),
             ArkaCard(padding: const EdgeInsets.all(12), child: StoredPhotos(photos)),
@@ -339,20 +339,29 @@ class StepSheet extends ConsumerWidget {
     };
     final summary = proofSummary(step.proof, e.values, now: c.now);
     final photos = valuePhotos(e.values);
-    return ArkaCell(
-      leading: ArkaTile(icon: icon, color: color),
-      title: e.by == null ? words : '$words by ${c.name(e.by)}',
-      subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(momentWords(e.at, now: c.now), style: ArkaType.sub),
-        if (summary.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(summary, style: ArkaType.sub.copyWith(color: ArkaColors.ink))),
-        if (e.reason != null)
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(10)),
-            child: Text('"${e.reason}"', style: ArkaType.caption.copyWith(color: ArkaColors.ink)),
-          ),
-        if (photos.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: StoredPhotos(photos, size: 48)),
+    // A history line can run long (a reason, the photos), so the tile stays at the top, as on a timeline.
+    return Container(
+      color: ArkaColors.card,
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ArkaTile(icon: icon, color: color),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(e.by == null ? words : '$words by ${c.name(e.by)}', style: ArkaType.title),
+            Padding(padding: const EdgeInsets.only(top: 2), child: Text(momentWords(e.at, now: c.now), style: ArkaType.sub)),
+            if (summary.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(summary, style: ArkaType.sub.copyWith(color: ArkaColors.ink))),
+            if (e.reason != null)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(10)),
+                child: Text('"${e.reason}"', style: ArkaType.caption.copyWith(color: ArkaColors.ink)),
+              ),
+            if (photos.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: StoredPhotos(photos, size: 48)),
+          ]),
+        ),
       ]),
     );
   }
@@ -412,7 +421,8 @@ class _ReopenSheetState extends State<ReopenSheet> with SavingState<ReopenSheet>
 // ------------------------------------------------------------------ Add a step
 
 /// Add a step by hand (job_step_add): Name correction or Load enhancement at the DISCOM, with the
-/// reason. Arka adds them at Won when the bill or the load calls for them; this is for the rest.
+/// reason. Arka adds them when the lead is won and the bill or the load calls for them; this is for
+/// what comes up later.
 class AddStepSheet extends StatefulWidget {
   const AddStepSheet({super.key, required this.c});
 
@@ -462,7 +472,7 @@ class _AddStepSheetState extends State<AddStepSheet> with SavingState<AddStepShe
       title: 'Add a step',
       subtitle: 'A correction this job needs at ${discomShort(c.job.discom)}',
       children: [
-        sheetWords('Arka adds these at Won when the bill is in another name or the sanctioned load is short. Add one here when it comes up later.'),
+        sheetWords('Arka adds these when the lead is won, if the bill is in another name or the sanctioned load is short. Add one here when it comes up later.'),
         const ArkaLabel('Which step'),
         if (steps.isEmpty)
           const ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray), title: 'Both are on this job already')])

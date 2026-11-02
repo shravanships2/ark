@@ -12,6 +12,7 @@ import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'money_ledger.dart';
 
 /// The owner's cancel page, as the CancelJob board draws it: who flagged it and why, the reason to
 /// keep or change, the money and the refund decision, what happens when the job is cancelled, and
@@ -92,15 +93,9 @@ class _CancelBodyState extends State<_CancelBody> {
     super.dispose();
   }
 
-  /// What the customer paid, as the database counts it for the refund: every customer collection
-  /// that did not bounce.
-  double get _paid {
-    var sum = 0.0;
-    for (final col in widget.c.detail.collections) {
-      if (col.payer == 'customer' && col.state != 'bounced') sum += col.amount;
-    }
-    return sum;
-  }
+  /// What the customer paid, for the refund: every receipt on the customer's side that did not bounce
+  /// and was not reversed, less any credit already paid back.
+  double get _paid => customerNet(widget.c.detail.collections);
 
   String? get _reasonWords => _reason == _typeIt ? (_typed.text.trim().isEmpty ? null : _typed.text.trim()) : _reason;
 
@@ -229,15 +224,14 @@ class _CancelBodyState extends State<_CancelBody> {
             trailing: Text('Price ${inr(j.price ?? (c.detail.customerTotal + c.detail.bankTotal))}', style: ArkaType.small),
             children: [
               ArkaRows(children: [
-                for (final col in c.detail.collections.reversed)
-                  if (col.payer == 'customer' && col.state != 'bounced')
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(children: [
-                        Expanded(child: Text('Paid by $first: ${_stepLabel(c, col.stepId).toLowerCase()}, ${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}', style: JobType.win14)),
-                        Text(inr(col.amount), style: JobType.win14Bold.copyWith(fontFeatures: ArkaType.tabular)),
-                      ]),
-                    ),
+                for (final col in standingCustomerMoney(c.detail.collections).reversed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      Expanded(child: Text(_paidLine(c, col, first, now), style: JobType.win14)),
+                      Text(ledgerAmount(col), style: JobType.win14Bold.copyWith(fontFeatures: ArkaType.tabular)),
+                    ]),
+                  ),
                 if (paid == 0) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Nothing paid by $first yet', style: JobType.win14)),
               ]),
               Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 2), child: Text('Your refund decision', style: ArkaType.winCardTitle)),
@@ -295,9 +289,7 @@ class _CancelBodyState extends State<_CancelBody> {
         if (askedNote != null) ArkaNote(icon: ArkaIcons.note, text: '"$askedNote" ${flaggedBy ?? ''}'),
         ArkaLabel('Money', trailing: Text('Price ${inr(j.price ?? (c.detail.customerTotal + c.detail.bankTotal))}', style: ArkaType.label)),
         ArkaGroup(inset: ArkaInset.none, children: [
-          for (final col in c.detail.collections.reversed)
-            if (col.payer == 'customer' && col.state != 'bounced')
-              MoneyCell(label: 'Paid by $first: ${_stepLabel(c, col.stepId).toLowerCase()}, ${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}', amount: inr(col.amount)),
+          for (final col in standingCustomerMoney(c.detail.collections).reversed) MoneyCell(label: _paidLine(c, col, first, now), amount: ledgerAmount(col)),
           if (paid == 0) MoneyCell(label: 'Nothing paid by $first yet', amount: inr(0)),
         ]),
         const ArkaLabel('Your refund decision'),
@@ -337,6 +329,15 @@ class _CancelBodyState extends State<_CancelBody> {
       if (p.id == stepId) return paymentLabel(c, p);
     }
     return 'Payment';
+  }
+
+  /// "Paid by Anil: booking amount, Cash, 28 Oct"; "Paid back to Anil: UPI, 2 Nov" for a refund.
+  static String _paidLine(JobContext c, Collection col, String first, DateTime now) {
+    final how = '${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}';
+    if (col.isRefund) return 'Paid back to $first: $how';
+    final what = col.hasStep ? _stepLabel(c, col.stepId) : receiptKindLabel(col, c.detail.payments);
+    final by = col.payer == 'other' && (col.payerName ?? '').isNotEmpty ? col.payerName! : first;
+    return 'Paid by $by: ${what.toLowerCase()}, $how';
   }
 
   Widget _winChoice(String words, bool on, VoidCallback onTap) {

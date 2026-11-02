@@ -257,17 +257,22 @@ Widget? bankRiskNote(JobContext c, {EdgeInsets? margin}) {
   );
 }
 
-/// The day a payment step's money came in: its latest collection that did not bounce.
+/// The day a payment step's money came in: the latest receipt that went to it on the ledger, else the
+/// latest one given for it that stands (not bounced, not reversed).
 DateTime? paidOn(JobContext c, PaymentStep p) {
+  final ledger = Ledger.of(c.detail.payments, c.detail.collections);
   DateTime? at;
+  DateTime? given;
   for (final col in c.detail.collections) {
-    if (col.stepId == p.id && col.state != 'bounced' && (at == null || col.collectedAt.isAfter(at))) at = col.collectedAt;
+    if ((ledger.of(col)?.shares.any((s) => s.stepId == p.id) ?? false) && (at == null || col.collectedAt.isAfter(at))) at = col.collectedAt;
+    if (col.stepId == p.id && col.state != 'bounced' && !col.isReversed && !col.isReversal && (given == null || col.collectedAt.isAfter(given))) given = col.collectedAt;
   }
-  return at;
+  return at ?? given;
 }
 
 /// Money still on its way: cheques in hand, at the office or deposited, cash to verify, bounced.
-List<Collection> collectionsInMotion(JobContext c) => [for (final col in c.detail.collections) if (!col.settled) col];
+List<Collection> collectionsInMotion(JobContext c) =>
+    [for (final col in c.detail.collections) if (!col.settled && !col.isReversed && !col.isReversal && !col.isRefund) col];
 
 /// What to do when a payment line is tapped: collect it, or set its date.
 VoidCallback? paymentTap(BuildContext context, JobContext c, PaymentStep p) {

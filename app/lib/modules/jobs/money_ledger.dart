@@ -187,6 +187,25 @@ String payerLabel(Collection r, {required String customer, String? bank}) => swi
       _ => r.payerName == null || r.payerName!.isEmpty ? customer : r.payerName!,
     };
 
+/// A receipt's amount as a list shows it: money taken back (a reversing row) or paid back (a refund)
+/// with a minus before the rupee sign, "-₹5,000"; the rest as it came in, "₹5,000".
+String ledgerAmount(Collection r) => r.isReversal || r.isRefund || r.amount < 0 ? '-${inr(r.amount.abs())}' : inr(r.amount);
+
+/// The customer's money that stands, for the lists of what was paid: receipts on the customer's side
+/// (the customer, or someone for them) that did not bounce and were not reversed, and the refunds. A
+/// reversed receipt and its reversing row cancel out, so both are left out.
+List<Collection> standingCustomerMoney(List<Collection> all) =>
+    [for (final c in all) if (c.payer != 'bank' && c.state != 'bounced' && !c.isReversed && !c.isReversal) c];
+
+/// What the customer's side has paid, less what was paid back.
+double customerNet(List<Collection> all) {
+  var sum = 0.0;
+  for (final c in standingCustomerMoney(all)) {
+    sum += c.isRefund ? -c.amount.abs() : c.amount;
+  }
+  return _round(sum);
+}
+
 /// The cheque, draft or reference of a receipt: "SBI 004512, dated 30 Oct 2026", "UPI641120".
 String receiptReference(Collection r) {
   if (r.isCheque) {

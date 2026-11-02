@@ -9,6 +9,7 @@ import '../../core/ui/arka_ui.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_widgets.dart';
+import 'money_entry.dart';
 
 // Step proof on the phone and the PC: the photos (taken on Android, chosen from files on Windows,
 // shrunk on the device and uploaded to the private job-files bucket), the typed values, the dates and
@@ -121,7 +122,14 @@ class ProofDraft extends ChangeNotifier {
       switch (f.type) {
         case 'number':
         case 'text':
-          final t = TextEditingController(text: v == null ? '' : (v is num ? plainNumber(v) : '$v'));
+          final t = TextEditingController(
+            text: switch (v) {
+              null => '',
+              num n when f.unit == '₹' && n == n.roundToDouble() => groupedDigits('${n.toInt()}'),
+              num n => plainNumber(n),
+              _ => '$v',
+            },
+          );
           t.addListener(_changed);
           _text[f.key] = t;
         case 'date':
@@ -487,15 +495,28 @@ class ProofFields extends ConsumerWidget {
     return ArkaField(
       label: f.label,
       child: Row(children: [
-        if (rupees) Padding(padding: const EdgeInsets.only(right: 2), child: Text('₹', style: ArkaType.fieldValue)),
-        Expanded(
-          child: ArkaFieldText(
-            controller: draft.text(f.key),
-            hint: shape ?? (number ? (rupees ? '0' : 'A number') : null),
-            keyboardType: number || (shape != null) ? const TextInputType.numberWithOptions(decimal: true) : null,
-            textCapitalization: TextCapitalization.none,
+        if (rupees) ...[
+          Padding(padding: const EdgeInsets.only(right: 2), child: Text('₹', style: ArkaType.fieldValue)),
+          // An amount is typed as money everywhere in Arka: whole rupees, grouped the Indian way (2,500).
+          Expanded(
+            child: TextField(
+              controller: draft.text(f.key),
+              keyboardType: TextInputType.number,
+              inputFormatters: const [IndianGrouping()],
+              style: ArkaType.fieldValue.copyWith(fontFeatures: ArkaType.tabular),
+              cursorColor: ArkaColors.tint,
+              decoration: InputDecoration(isCollapsed: true, isDense: true, border: InputBorder.none, filled: false, contentPadding: EdgeInsets.zero, hintText: '0', hintStyle: ArkaType.fieldPlaceholder),
+            ),
           ),
-        ),
+        ] else
+          Expanded(
+            child: ArkaFieldText(
+              controller: draft.text(f.key),
+              hint: shape ?? (number ? 'A number' : null),
+              keyboardType: number || (shape != null) ? const TextInputType.numberWithOptions(decimal: true) : null,
+              textCapitalization: TextCapitalization.none,
+            ),
+          ),
         if (number && !rupees && f.unit != null && f.unit!.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: Text(f.unit!, style: ArkaType.fieldUnit)),
         const SizedBox(width: 10),
         _mark(f),

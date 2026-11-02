@@ -222,7 +222,7 @@ class _PhoneMoney extends StatelessWidget {
         if (actions.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: ArkaActions(columns: actions.length == 1 ? 1 : 2, children: [
+            child: ArkaActions(children: [
               for (final a in actions) ArkaButton(a.label, icon: a.icon, kind: a.main ? ArkaButtonKind.filled : ArkaButtonKind.tint, block: true, onPressed: a.onTap),
             ]),
           ),
@@ -260,7 +260,7 @@ class _PhoneMoney extends StatelessWidget {
           for (final r in m.receipts)
             ArkaCell(
               leading: ArkaTile(icon: r.isCheque ? ArkaIcons.document : ArkaIcons.rupee, color: _receiptTile(r)),
-              title: '${inr(r.amount)} · ${receiptKindLabel(r, m.dues)}',
+              title: '${ledgerAmount(r)} · ${receiptKindLabel(r, m.dues)}',
               titleStyle: _struck(r, ArkaType.title),
               subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(m.receiptLine(r), style: ArkaType.sub),
@@ -394,7 +394,7 @@ class _WinMoney extends StatelessWidget {
                   _tap(
                     context,
                     r,
-                    Text(inr(r.amount), style: (_struck(r, ArkaType.tableName) ?? ArkaType.tableName).copyWith(fontFeatures: ArkaType.tabular), textAlign: TextAlign.right),
+                    Text(ledgerAmount(r), style: (_struck(r, ArkaType.tableName) ?? ArkaType.tableName).copyWith(fontFeatures: ArkaType.tabular), textAlign: TextAlign.right),
                   ),
                   _tap(context, r, ArkaTableText(m.where(r), tiny: !(m.ledger.of(r)?.counts ?? false))),
                   _tap(context, r, ArkaTableText(c.name(r.collectedBy))),

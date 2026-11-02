@@ -275,6 +275,22 @@ void main() {
       expect(dueLabel(due('p', 2, 'booking', 1)), 'At booking');
     });
 
+    test('money taken back or paid back shows with a minus; a reversed pair drops out of what the customer paid', () {
+      final cash = receipt('r1', 21, 5000, mode: 'cash', step: 'p1', day: 1);
+      final twice = receipt('x1', 23, 5000, mode: 'cash', step: 'p1', day: 2, reversedBy: 'x2');
+      final back = receipt('x2', 25, -5000, mode: 'cash', day: 3, reverses: 'x1');
+      final refund = receipt('k3', 32, 2000, kind: 'refund', day: 8);
+      final bounced = receipt('b1', 27, 10000, mode: 'cheque', state: 'bounced', day: 4);
+      final other = Collection.fromMap({'id': 'o1', 'receipt_no': 33, 'amount': 3000, 'mode': 'upi', 'payer': 'other', 'payer_name': 'Rahul Bansal'});
+      final bank = receipt('k1', 30, 120000, mode: 'bank_transfer', payer: 'bank', kind: 'loan_disbursement', day: 6);
+      expect(ledgerAmount(cash), '₹5,000');
+      expect(ledgerAmount(back), '-₹5,000');
+      expect(ledgerAmount(refund), '-₹2,000');
+      final all = [cash, twice, back, refund, bounced, other, bank];
+      expect([for (final c in standingCustomerMoney(all)) c.id], ['r1', 'k3', 'o1']);
+      expect(customerNet(all), 6000);
+    });
+
     test('a receipt\'s reference: the cheque with its bank and date, else the UPI or bank reference', () {
       final c = Collection.fromMap({'id': 'c', 'amount': 50000, 'mode': 'cheque', 'cheque_no': '004512', 'cheque_bank': 'SBI', 'cheque_date': '2026-10-30'});
       expect(receiptReference(c), 'SBI 004512, dated 30 Oct 2026');

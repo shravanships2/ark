@@ -401,9 +401,12 @@ class _CollectFormState extends State<_CollectForm> {
     final after = paidInOrder([for (final p in steps) p.amountDue], paidBefore + typed);
     final rows = <Widget>[
       AccountRow(label: c.job.isLoan ? '${possessive(c.job.customerName)} share' : 'Price', amount: inr(total)),
-      for (final col in d.collections.reversed)
-        if (col.payer == 'customer' && col.state != 'bounced')
-          AccountRow(label: '${_stepLabel(d, col.stepId)}, ${momentShort(col.collectedAt, now: now)}, ${wordFor(modeWords, col.mode)}', amount: inr(col.amount)),
+      for (final col in standingCustomerMoney(d.collections).reversed)
+        if (!col.isRefund)
+          AccountRow(
+            label: '${col.hasStep ? _stepLabel(d, col.stepId) : receiptKindLabel(col, d.payments)}, ${momentShort(col.collectedAt, now: now)}, ${wordFor(modeWords, col.mode)}',
+            amount: inr(col.amount),
+          ),
       AccountRow(label: 'Today, ${wordFor(modeWords, _mode).toLowerCase()}', amount: inr(typed)),
       AccountRow(label: 'Paid so far', amount: inr(paidBefore + typed), strong: true),
       AccountRow(label: 'Still to pay', amount: inr((total - paidBefore - typed).clamp(0, double.infinity)), strong: true),
