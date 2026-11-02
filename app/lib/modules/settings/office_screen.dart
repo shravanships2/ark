@@ -219,9 +219,11 @@ class _OfficeScreenState extends ConsumerState<OfficeScreen> {
             Text(howTo, style: ArkaType.tiny),
           ]),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ArkaWinCard(title: 'Counts as the office within', children: [radiusChips]),
-            const SizedBox(height: 16),
-            ArkaWinCard(title: 'Name', children: [nameForm]),
+            Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text('COUNTS AS THE OFFICE WITHIN', style: ArkaType.label)),
+            radiusChips,
+            const SizedBox(height: 18),
+            Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text('NAME', style: ArkaType.label)),
+            nameForm,
             const SizedBox(height: 16),
             ArkaWinCard(title: 'What a check-in reads', children: [
               ArkaRows(children: [for (final r in reads) ArkaRow(leading: ArkaTile(icon: r.$1, color: r.$2), title: r.$3, subtitle: r.$4)]),

@@ -682,7 +682,10 @@ final openWorkProvider = FutureProvider.autoDispose.family<({int leads, int task
   return ref.watch(peopleRepositoryProvider).openWork(staffId);
 });
 
+/// The roles. `roles` is not in the live feed (liveTables), so a change on another device arrives with the
+/// next resync (the app back in front, a reconnect, a pull).
 final rolesProvider = FutureProvider<List<Role>>((ref) async {
+  watchLive(ref, {'roles'});
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).roles();
 });
@@ -692,7 +695,10 @@ final rightsCatalogueProvider = FutureProvider<List<RightInfo>>((ref) async {
   return ref.watch(peopleRepositoryProvider).rights();
 });
 
+/// The step recipe, with each step's proof. `job_step_recipe` is not in the live feed either: it reloads on a
+/// resync.
 final recipeStepsProvider = FutureProvider<List<RecipeStepInfo>>((ref) async {
+  watchLive(ref, {'job_step_recipe'});
   await ref.watch(meProvider.future);
   return ref.watch(peopleRepositoryProvider).recipe();
 });

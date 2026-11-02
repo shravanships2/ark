@@ -123,7 +123,7 @@ class SettingsScreen extends ConsumerWidget {
               ArkaRow(
                 leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.green),
                 title: 'Steps of each stage',
-                subtitle: 'Who does each step on a job, in how many days, and the team\'s own steps',
+                subtitle: 'Who does each step on a job, in how many days, the proof it needs, and the team\'s own steps',
                 trailing: const ArkaChevron(),
                 onTap: openSteps,
               ),
@@ -190,7 +190,7 @@ class SettingsScreen extends ConsumerWidget {
             ArkaCell(
               leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.green),
               title: 'Steps of each stage',
-              subtitle: 'Who does each step on a job, and in how many days',
+              subtitle: 'Who does each step on a job, in how many days, and the proof it needs',
               chevron: true,
               onTap: openSteps,
             ),

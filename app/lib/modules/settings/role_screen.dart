@@ -79,9 +79,13 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
       messenger.showSnackBar(const SnackBar(content: Text('Give the role a name.')));
       return;
     }
+    // only the role rights the catalogue knows: a right given to one person, or one no longer in the list,
+    // would be refused (unknown_right)
+    final known = {for (final r in ref.read(rightsCatalogueProvider).valueOrNull ?? const <RightInfo>[]) if (!r.forPerson) r.key};
+    final rights = known.isEmpty ? _rights : _rights.where(known.contains).toSet();
     setState(() => _busy = true);
     try {
-      final saved = await ref.read(peopleRepositoryProvider).saveRole(roleId: role?.id, name: name, rights: _rights);
+      final saved = await ref.read(peopleRepositoryProvider).saveRole(roleId: role?.id, name: name, rights: rights);
       refreshPeople(container);
       if (_isNew) {
         messenger.showSnackBar(SnackBar(content: Text('${saved.name} added. Give it to people on their pages.')));

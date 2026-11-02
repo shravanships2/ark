@@ -246,7 +246,9 @@ class _ProofFieldSheetState extends State<ProofFieldSheet> {
       child: ArkaSheet(
         title: _isNew ? 'New proof' : (_f.label.trim().isEmpty ? 'Proof' : _f.label.trim()),
         subtitle: _locked
-            ? 'Arka\'s rules need this one. Its words can change, and it can ask for more photos.'
+            ? (_f.type == 'photo'
+                ? 'Arka\'s rules need this one. Its words can change, and it can ask for more photos.'
+                : 'Arka\'s rules need this one. Its words can change; the rest stays as the rules need it.')
             : 'What Done asks for on this step, on every job.',
         children: [
           const ArkaGap(14),
@@ -259,7 +261,8 @@ class _ProofFieldSheetState extends State<ProofFieldSheet> {
           ArkaLabel('Kind', trailing: _locked ? const Icon(ArkaIcons.lock, size: 14, color: ArkaColors.ink3) : null),
           ArkaChips(children: [
             for (final t in proofTypes)
-              ArkaChip(proofTypeWords(t), state: _f.type == t ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked || _f.type == t ? null : () => _setType(t)),
+              if (!_locked || _f.type == t)
+                ArkaChip(proofTypeWords(t), state: _f.type == t ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked || _f.type == t ? null : () => _setType(t)),
           ]),
           if (_f.type == 'photo') ...[
             const ArkaLabel('Photos, at least'),
@@ -294,7 +297,8 @@ class _ProofFieldSheetState extends State<ProofFieldSheet> {
             ArkaLabel('Check', trailing: _locked ? const Icon(ArkaIcons.lock, size: 14, color: ArkaColors.ink3) : null),
             ArkaChips(children: [
               for (final (c, words) in const [(TextCheck.any, 'Any text'), (TextCheck.digits, 'Digits only'), (TextCheck.exact, 'A set number of digits'), (TextCheck.pattern, 'A pattern')])
-                ArkaChip(words, state: _check == c ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked ? null : () => setState(() => _check = c)),
+                if (!_locked || _check == c)
+                  ArkaChip(words, state: _check == c ? ArkaChipState.on : ArkaChipState.plain, onTap: _locked ? null : () => setState(() => _check = c)),
             ]),
             if (_check == TextCheck.exact) ...[
               const ArkaGap(10),
@@ -329,10 +333,15 @@ class _ProofFieldSheetState extends State<ProofFieldSheet> {
           ArkaGroup(inset: ArkaInset.none, children: [
             ArkaCell(
               title: 'Required',
-              subtitle: _f.isRequired ? 'Done is refused until it is in' : 'Optional: asked for, not needed for Done',
-              trailing: ArkaSwitch(
-                value: _f.isRequired,
-                onChanged: lockedRequired && _f.isRequired ? null : (v) => setState(() => _f = _f.copyWith(isRequired: v)),
+              subtitle: lockedRequired
+                  ? 'Done is refused until it is in. Arka\'s rules need it.'
+                  : (_f.isRequired ? 'Done is refused until it is in' : 'Optional: asked for, not needed for Done'),
+              trailing: Opacity(
+                opacity: lockedRequired ? 0.5 : 1,
+                child: ArkaSwitch(
+                  value: _f.isRequired,
+                  onChanged: lockedRequired && _f.isRequired ? null : (v) => setState(() => _f = _f.copyWith(isRequired: v)),
+                ),
               ),
             ),
           ]),

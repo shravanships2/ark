@@ -196,7 +196,7 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
               ),
           ]),
         ],
-        if (item.parts.any((p) => p.kind == SettingPartKind.many)) const ArkaCaption('Tap to add or take off; they run in order.'),
+        if (item.parts.any((p) => p.kind == SettingPartKind.many)) const ArkaCaption('Hours and days: tap one to add it or take it off. They run in order.'),
         if (_error != null) SheetProblem(_error!),
         SheetButtons(canEdit: widget.canEdit, busy: _busy, onSave: () => _save(s)),
       ],

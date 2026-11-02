@@ -46,7 +46,8 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> with WidgetsBindi
     if (_onPhone) {
       WidgetsBinding.instance.addObserver(this);
       _startCamera();
-      _locate();
+      _locating = true;
+      Future.microtask(_locate);
     }
   }
 
@@ -91,6 +92,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> with WidgetsBindi
 
   /// Finds the place to show before the selfie: against the office pin, with the area when away.
   Future<void> _locate() async {
+    if (!mounted) return;
     setState(() {
       _locating = true;
       _placeError = null;
@@ -268,7 +270,7 @@ class CheckInBody extends StatelessWidget {
             subtitle: 'Office hours ${rules.officeHours}. On time until ${rules.onTimeUntil}.',
           ),
         ]),
-        if (streak > 0)
+        if (streak > 0 && rules.isWorkingWeekday(OfficeTime.wall(now)) && rules.isOnTime(OfficeTime.wall(now)))
           ArkaNote(
             icon: ArkaIcons.badgeCheck,
             kind: ArkaNoteKind.mint,

@@ -37,7 +37,7 @@ void main() {
       tester,
       'person_watch_phone',
       const AppShell(location: '/more/people/anjali', child: PersonScreen(staffId: 'anjali')),
-      height: 2300,
+      height: 2620,
       overrides: demoOverrides14(),
     );
   });
@@ -51,7 +51,7 @@ void main() {
         child: PersonScreen(staffId: 'anjali', base: '/settings/people', backWord: 'Roles and Settings', backPath: '/settings'),
       ),
       size: windows,
-      height: 1150,
+      height: 1360,
       overrides: demoOverrides14(),
     );
   });
@@ -61,7 +61,18 @@ void main() {
       tester,
       'archive_sheet_phone',
       sheet(ArchiveSheet(person: demoPerson14('aryan'), typed: 'Aryan', to: 'gaurav')),
-      height: 1250,
+      height: 1140,
+      overrides: demoOverrides14(),
+    );
+  });
+
+  testWidgets('the backup for leave cover, phone: for Aryan', (tester) async {
+    final aryan = demoPerson14('aryan');
+    await shoot(
+      tester,
+      'backup_sheet_phone',
+      sheet(BackupSheet(name: aryan.name, current: aryan.backupId, choices: handOverChoices(aryan, demoPeople14))),
+      height: 1000,
       overrides: demoOverrides14(),
     );
   });
@@ -71,7 +82,7 @@ void main() {
       tester,
       'person_archived_phone',
       const AppShell(location: '/more/people/deepak', child: PersonScreen(staffId: 'deepak')),
-      height: 1900,
+      height: 1300,
       overrides: demoOverrides14(),
     );
   });
@@ -81,7 +92,7 @@ void main() {
       tester,
       'people_archived_phone',
       const AppShell(location: '/more/people', child: PeopleScreen()),
-      height: 1150,
+      height: 1060,
       overrides: demoOverrides14(),
     );
   });
@@ -104,7 +115,7 @@ void main() {
       'role_owner_windows',
       const AppShell(location: '/settings/roles/r-owner', child: RoleScreen(roleId: 'r-owner')),
       size: windows,
-      height: 1300,
+      height: 1580,
       overrides: demoOverrides14(),
     );
   });
@@ -116,17 +127,17 @@ void main() {
       tester,
       'step_proof_phone',
       sheet(StepSheet(step: demoInstallStep, stage: demoStages[4])),
-      height: 2050,
+      height: 1860,
       overrides: demoOverrides14(),
     );
   });
 
   testWidgets('a proof field, phone: the after photos', (tester) async {
-    await shoot(tester, 'proof_field_phone', sheet(ProofFieldSheet(field: demoInstallProof[1])), height: 1150, overrides: demoOverrides14());
+    await shoot(tester, 'proof_field_phone', sheet(ProofFieldSheet(field: demoInstallProof[1])), height: 1000, overrides: demoOverrides14());
   });
 
   testWidgets('a locked proof field, phone: the installed kW', (tester) async {
-    await shoot(tester, 'proof_locked_phone', sheet(ProofFieldSheet(field: demoInstallProof[0])), height: 1150, overrides: demoOverrides14());
+    await shoot(tester, 'proof_locked_phone', sheet(ProofFieldSheet(field: demoInstallProof[0])), height: 960, overrides: demoOverrides14());
   });
 
   testWidgets('one of the team\'s own steps, phone: its kind can change', (tester) async {
@@ -134,7 +145,7 @@ void main() {
       tester,
       'step_custom_phone',
       sheet(StepSheet(step: demoCustomStep, stage: demoStages[1])),
-      height: 1900,
+      height: 1520,
       overrides: demoOverrides14(),
     );
   });
@@ -146,7 +157,7 @@ void main() {
       tester,
       'settings_group_phone',
       const AppShell(location: '/more/settings', child: SettingsScreen(base: '/more/settings', peopleBase: '/more/people')),
-      height: 2000,
+      height: 2180,
       overrides: demoOverrides14(),
     );
   });
@@ -156,7 +167,7 @@ void main() {
       tester,
       'sales_settings_phone',
       const AppShell(location: '/more/settings/sales', child: SalesSettingsScreen(base: '/more/settings')),
-      height: 2650,
+      height: 2420,
       overrides: demoOverrides14(),
     );
   });
@@ -177,7 +188,7 @@ void main() {
       tester,
       'cadence_sheet_phone',
       sheet(SettingSheet(item: salesGroups[1].items.first, canEdit: true, initial: SalesSettings(demoCrm14))),
-      height: 1100,
+      height: 960,
       overrides: demoOverrides14(),
     );
   });
@@ -187,7 +198,7 @@ void main() {
       tester,
       'template_sheet_phone',
       sheet(TemplateSheet(templateKey: 'visit_confirm', canEdit: true, initial: SalesSettings(demoCrm14))),
-      height: 1250,
+      height: 1060,
       overrides: demoOverrides14(),
     );
   });
@@ -197,7 +208,7 @@ void main() {
       tester,
       'telecaller_sheet_phone',
       sheet(TelecallerSheet(canEdit: true, initial: SalesSettings(demoCrm14))),
-      height: 900,
+      height: 760,
       overrides: demoOverrides14(),
     );
   });
@@ -207,7 +218,7 @@ void main() {
       tester,
       'office_pin_phone',
       const AppShell(location: '/more/settings/office', child: OfficeScreen(base: '/more/settings', found: (lat: 27.19962, lng: 78.00571, accuracy: 9.0))),
-      height: 1800,
+      height: 1520,
       overrides: demoOverrides14(),
     );
   });
@@ -227,7 +238,7 @@ void main() {
       tester,
       'company_phone',
       const AppShell(location: '/more/settings/company', child: CompanyScreen(base: '/more/settings')),
-      height: 1300,
+      height: 1160,
       overrides: demoOverrides14(),
     );
   });

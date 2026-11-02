@@ -323,6 +323,86 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
           )
         : null;
 
+    // an archived person: who they were and what they held, with Restore and Delete; nothing else changes
+    if (p != null && p.archived) {
+      final held = [for (final r in roles) if (p.roleIds.contains(r.id)) r];
+      if (wide) {
+        return ArkaWinPage(children: [
+          ArkaCrumb(first: widget.backWord, firstPath: widget.backPath, name: title),
+          ArkaTop(title: title, sub: p.roles.isEmpty ? 'No role' : p.roles.join(', '), actions: [LoginTag(person: p)]),
+          archivedNote!,
+          ArkaWinColumns(flex: const [2, 3], children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ArkaWinCard(children: [
+                Row(children: [
+                  PersonAvatar(staffId: p.id, name: p.name, diameter: 72, fontSize: 24),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(p.name, style: ArkaType.profileName),
+                      Text(p.phone ?? 'No phone number', style: ArkaType.small),
+                    ]),
+                  ),
+                ]),
+              ]),
+              if (leaving.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                ArkaWinCard(title: 'Leaving the team', children: [
+                  ArkaRows(children: [
+                    for (final c in leaving) ArkaRow(leading: ArkaTile(icon: c.$1, color: c.$2), title: c.$3, subtitle: c.$4, trailing: const ArkaChevron(), onTap: c.$5),
+                  ]),
+                ]),
+              ],
+            ]),
+            ArkaWinCard(title: 'Roles they held', children: [
+              ArkaRows(children: [
+                if (held.isEmpty) const ArkaRow(title: 'No role', minHeight: 44),
+                for (final r in held) ArkaRow(leading: _RoleTile(role: r), title: r.name, subtitle: rightsSummary(r, catalogue)),
+              ]),
+            ]),
+          ]),
+        ]);
+      }
+      return ArkaPage(
+        navBar: ArkaNavBar(back: widget.backWord),
+        children: [
+          ArkaCard(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+            child: Column(children: [
+              PersonAvatar(staffId: p.id, name: p.name, diameter: 96, fontSize: 32),
+              Padding(padding: const EdgeInsets.only(top: 14), child: Text(p.name, style: ArkaType.profileName, textAlign: TextAlign.center)),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text([if (p.roles.isNotEmpty) p.roles.join(', '), p.phone ?? 'No phone number'].join(' · '), style: ArkaType.sub, textAlign: TextAlign.center),
+              ),
+              const SizedBox(height: 10),
+              LoginTag(person: p),
+            ]),
+          ),
+          archivedNote!,
+          const ArkaLabel('Roles they held'),
+          ArkaGroup(children: [
+            if (held.isEmpty) const ArkaCell(title: 'No role'),
+            for (final r in held) ArkaCell(leading: _RoleTile(role: r), title: r.name, subtitle: rightsSummary(r, catalogue)),
+          ]),
+          if (leaving.isNotEmpty) ...[
+            const ArkaLabel('Leaving the team'),
+            ArkaGroup(children: [
+              for (final c in leaving)
+                ArkaCell(
+                  leading: ArkaTile(icon: c.$1, color: c.$2),
+                  title: c.$3,
+                  titleStyle: c.$6 ? ArkaType.title.copyWith(color: ArkaColors.late) : null,
+                  subtitle: c.$4,
+                  chevron: !c.$6,
+                  onTap: c.$5,
+                ),
+            ]),
+          ],
+        ],
+      );
+    }
+
     if (wide) {
       return ArkaWinPage(children: [
         ArkaCrumb(first: widget.backWord, firstPath: widget.backPath, name: title),
@@ -334,7 +414,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
             if (canEdit) ArkaButton(_isNew ? 'Add to the team' : 'Save', small: true, onPressed: onSave),
           ],
         ),
-        if (archivedNote != null) archivedNote,
         ArkaWinColumns(flex: const [2, 3], children: [
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (p != null) ...[
@@ -447,7 +526,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
               LoginTag(person: p),
             ]),
           ),
-        if (archivedNote != null) archivedNote,
         ArkaLabel(_isNew ? 'Who' : 'Name', first: _isNew),
         fields,
         if (_isNew) const ArkaCaption('The login uses the mobile number. It can come later.'),
