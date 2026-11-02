@@ -1,0 +1,43 @@
+
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), phone (Aryan): design/boards/Profile.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), windows (Shravan): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, phone (Anjali, telecaller): design/boards/LeadQueue.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: my leads, phone (Aryan, sales executive): design/boards/LeadQueueExec.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, phone, Team (Anjali with leads.watch): the sales team's leads, read only
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: add a lead, phone, a known number: design/boards/AddLead.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, windows (Shravan): the queues as a table, design/boards/Pipeline.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, windows (Shravan): the Pipeline, a column per stage
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: needs attention, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: needs attention, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/components_shots_test.dart: components sheet
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: roles and settings, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: roles and settings, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a role, phone: the telecaller
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a role, windows: the document coordinator, with her steps
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new role, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: people, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: people, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a person, phone: Saurav
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a person, windows: Saurav
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new person, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: steps of each stage, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: steps of each stage, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a step, phone: the agreement stamp, one of Arka's steps
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new step, phone: in Registration
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, phone (Aryan, sales executive): design/boards/Main.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, windows (Shravan, owner): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, windows (Shravan): design/boards/Jobs.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs board, windows (Shravan): design/boards/Board.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, phone (Aryan): the list by stage, in the style of design/boards/Leads.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, phone (Aryan): design/boards/Job.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, windows (Shravan): design/boards/JobWin.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: stage, phone (Akansha): design/boards/Stage.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: installation, phone (Saurav): design/boards/Installation.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: collect, phone (Aryan): design/boards/Collect.png, with 50,000 by cheque typed in
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: cancel, windows (Shravan): design/boards/CancelJob.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: dispatch, phone (Pankaj): design/boards/Dispatch.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: serials, phone (Saurav): design/boards/SerialScanner.png
+
+🎉 40 tests passed.
