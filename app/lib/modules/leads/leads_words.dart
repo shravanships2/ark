@@ -151,6 +151,9 @@ class LeadWords {
   static const discomShort = {'Torrent Power': 'Torrent', 'DVVNL': 'DVVNL'};
 
   static const roofs = {'rcc': 'Flat RCC', 'tin_shed': 'Tin shed', 'tiled': 'Tiled'};
+
+  /// The roof in a sentence of the activity: "Flat roof, about 420 sq ft without shade".
+  static const roofsShort = {'rcc': 'Flat roof', 'tin_shed': 'Tin shed', 'tiled': 'Tiled roof'};
   static const phases = {'single': 'Single', 'three': 'Three'};
   static const systemTypes = {'on_grid': 'On-grid', 'hybrid': 'Hybrid', 'off_grid': 'Off-grid'};
   static const subsidies = {'central_and_state': 'Central and UP state', 'central_only': 'Central only', 'none': 'None'};

@@ -189,19 +189,41 @@ class LeadQuickActions extends StatelessWidget {
     final page = v.page;
     final lead = v.lead;
     if (!v.works) {
-      return ArkaQuickActions(children: [
+      final watch = [
         if (lead.isOpen) ArkaQuickAction(icon: LeadIcons.remind, label: 'Remind', onTap: () => remindLead(context, page, owner: v.ownerName)),
         if (v.rights.canAssign && lead.status != 'won') ArkaQuickAction(icon: ArkaIcons.addPerson, label: 'Give to', onTap: () => openAssign(context, page)),
         if (lead.mainPhone != null) ArkaQuickAction(icon: LeadIcons.copy, label: 'Number', onTap: () => showNumberToDial(context, phone: lead.mainPhone!, name: lead.name)),
-      ]);
+      ];
+      if (watch.isEmpty) return const SizedBox.shrink();
+      return ArkaQuickActions(columns: watch.length, children: watch);
     }
     final open = firstOr(page.visits, (v) => v.isOpen);
-    final canBook = !lead.isClosed && (open != null || !page.visits.any((v) => v.status == 'met' || v.status == 'done'));
+    // a square never sits dead: what it cannot do yet, it says
     return ArkaQuickActions(children: [
-      ArkaQuickAction(icon: ArkaIcons.call, label: 'Call', onTap: lead.mainPhone == null ? null : () => callLead(context, page)),
-      ArkaQuickAction(icon: ArkaIcons.whatsapp, label: 'WhatsApp', onTap: lead.mainPhone == null ? null : () => whatsappLead(context, page)),
+      ArkaQuickAction(icon: ArkaIcons.call, label: 'Call', onTap: () => callLead(context, page)),
+      ArkaQuickAction(
+        icon: ArkaIcons.whatsapp,
+        label: 'WhatsApp',
+        onTap: () {
+          if (lead.mainPhone == null) {
+            leadToast(context, noNumberWords);
+          } else {
+            whatsappLead(context, page);
+          }
+        },
+      ),
       ArkaQuickAction(icon: LeadIcons.log, label: 'Log', onTap: () => openLog(context, page)),
-      ArkaQuickAction(icon: LeadIcons.bookVisit, label: 'Visit', onTap: canBook ? () => openBookVisit(context, page, booking: open) : null),
+      ArkaQuickAction(
+        icon: LeadIcons.bookVisit,
+        label: 'Visit',
+        onTap: () {
+          if (lead.isClosed) {
+            leadToast(context, closedVisitWords(lead));
+          } else {
+            openBookVisit(context, page, booking: open);
+          }
+        },
+      ),
     ]);
   }
 }
@@ -229,10 +251,10 @@ class StandLines extends StatelessWidget {
         Row(children: [
           ArkaDot(color: standColor(lines[i].tone)),
           const SizedBox(width: 10),
-          Expanded(child: Text(lines[i].label, style: ArkaType.sub)),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 3,
+          // the label on one line, the value on the right with what room is left
+          Text(lines[i].label, style: leadSub, softWrap: false),
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(
               lines[i].value,
               textAlign: TextAlign.right,
@@ -427,12 +449,22 @@ class LeadStepper extends StatelessWidget {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < order.length; i++)
           Expanded(
-            child: Text(
-              _stageLines[order[i]]!,
-              textAlign: TextAlign.center,
-              style: ArkaType.rungLabel.copyWith(
-                color: i + 1 == pos && lead.status != 'won' ? ArkaColors.ink : ArkaColors.ink2,
-                fontWeight: i + 1 == pos && lead.status != 'won' ? FontWeight.w700 : FontWeight.w500,
+            // a word wider than its column ("Contacted") stays whole, centred under its step
+            child: SizedBox(
+              height: 28,
+              child: OverflowBox(
+                minWidth: 0,
+                maxWidth: double.infinity,
+                alignment: Alignment.topCenter,
+                child: Text(
+                  _stageLines[order[i]]!,
+                  textAlign: TextAlign.center,
+                  softWrap: false,
+                  style: ArkaType.rungLabel.copyWith(
+                    color: i + 1 == pos && lead.status != 'won' ? ArkaColors.ink : ArkaColors.ink2,
+                    fontWeight: i + 1 == pos && lead.status != 'won' ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ),
@@ -504,16 +536,19 @@ class StageCard extends StatelessWidget {
 
 /// One row of the win checklist: the round check, what it is, how it stands (amber until done).
 class WinRow extends StatelessWidget {
-  const WinRow({super.key, required this.item, this.trailing, this.wide = false});
+  const WinRow({super.key, required this.item, this.trailing, this.wide = false, this.onTap});
 
   final WinItem item;
   final Widget? trailing;
   final bool wide;
 
+  /// The worry's row on Windows: asks, then marks it answered.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    final lineStyle = wide ? ArkaType.tiny : ArkaType.sub;
-    return Padding(
+    final lineStyle = wide ? leadTiny : leadSub;
+    final row = Padding(
       padding: EdgeInsets.symmetric(vertical: wide ? 7 : 10, horizontal: wide ? 0 : 16),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ArkaCheck(state: item.done ? ArkaCheckState.done : ArkaCheckState.open),
@@ -527,6 +562,8 @@ class WinRow extends StatelessWidget {
         if (trailing != null) ...[const SizedBox(width: 10), trailing!],
       ]),
     );
+    if (onTap == null) return row;
+    return MouseRegion(cursor: SystemMouseCursors.click, child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row));
   }
 }
 
@@ -544,16 +581,14 @@ class WinChecklistCard extends StatelessWidget {
       title: 'To win',
       trailing: ArkaTag('$done of ${items.length}', status: done == items.length ? ArkaStatus.ok : ArkaStatus.gold),
       children: [
-        for (final i in items) WinRow(item: i, wide: true, trailing: _worryButton(context, v, i, small: true)),
+        for (final i in items) WinRow(item: i, wide: true, onTap: _canAnswer(v, i) ? () => confirmWorryAnswered(context, v.page) : null),
       ],
     );
   }
 }
 
-Widget? _worryButton(BuildContext context, LeadView v, WinItem i, {bool small = true}) {
-  if (i.done || i.title != 'Main worry answered' || !v.works || (v.lead.worry ?? '').trim().isEmpty) return null;
-  return ArkaButton('Answered', kind: ArkaButtonKind.tint, small: small, onPressed: () => markWorryAnswered(context, v.page));
-}
+/// The worry's line can be ticked by hand (the other lines tick from what is on the lead).
+bool _canAnswer(LeadView v, WinItem i) => !i.done && i.title == 'Main worry answered' && v.works && (v.lead.worry ?? '').trim().isNotEmpty;
 
 /// The win checklist on the phone, from the stage card.
 Future<void> openWinChecklist(BuildContext context, LeadView v) {
@@ -572,7 +607,7 @@ Future<void> openWinChecklist(BuildContext context, LeadView v) {
           for (final i in items)
             WinRow(
               item: i,
-              trailing: _worryButton(sheet, v, i) == null
+              trailing: !_canAnswer(v, i)
                   ? null
                   : ArkaButton('Answered', kind: ArkaButtonKind.tint, small: true, onPressed: () {
                       Navigator.pop(sheet);

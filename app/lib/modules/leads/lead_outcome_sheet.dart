@@ -273,7 +273,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final doNow = talked ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
     final started = call.startedAt;
-    final ended = started == null ? null : started.add(Duration(seconds: call.seconds ?? 0));
+    final ended = started?.add(Duration(seconds: call.seconds ?? 0));
     final line = [
       lead.name,
       if (ended != null) 'ended ${OfficeTime.clock(OfficeTime.wall(ended))}',

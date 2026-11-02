@@ -301,13 +301,12 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
     final page = v.page;
     final lead = v.lead;
     final open = firstOr(page.visits, (b) => b.isOpen);
-    final canBook = v.works && !lead.isClosed && (open != null || !page.visits.any((b) => b.status == 'met' || b.status == 'done'));
     final buttons = <Widget>[
       if (v.works) ...[
         ArkaButton('Call', icon: ArkaIcons.call, small: true, onPressed: lead.mainPhone == null ? null : () => callLead(context, page)),
         ArkaButton('WhatsApp', icon: ArkaIcons.whatsapp, kind: ArkaButtonKind.tint, small: true, onPressed: lead.mainPhone == null ? null : () => whatsappLead(context, page)),
         ArkaButton('Log', icon: LeadIcons.log, kind: ArkaButtonKind.tint, small: true, onPressed: () => openLog(context, page)),
-        ArkaButton(open == null ? 'Book a visit' : 'Move the visit', icon: LeadIcons.bookVisit, kind: ArkaButtonKind.tint, small: true, onPressed: canBook ? () => openBookVisit(context, page, booking: open) : null),
+        ArkaButton(open == null ? 'Book a visit' : 'Move the visit', icon: LeadIcons.bookVisit, kind: ArkaButtonKind.tint, small: true, onPressed: lead.isClosed ? null : () => openBookVisit(context, page, booking: open)),
       ] else ...[
         if (lead.isOpen) ArkaButton('Remind', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: true, onPressed: () => remindLead(context, page, owner: v.ownerName)),
         if (v.rights.canAssign && lead.status != 'won') ArkaButton('Give to someone else', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => openAssign(context, page)),

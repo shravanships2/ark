@@ -47,12 +47,19 @@ Future<T?> openPage<T>(BuildContext context, Widget page) => Navigator.of(contex
 
 // ====================================================================== calls, the outcome and the Log
 
+/// What Call and WhatsApp say on a lead without a number.
+const String noNumberWords = 'This lead has no number yet. Add it in Details.';
+
+/// What Visit says on a closed lead.
+String closedVisitWords(LeadRow lead) =>
+    lead.status == 'won' ? 'Won: the visits are on the job now.' : 'Open the lead again first (More, Open it again).';
+
 /// Calls the customer from the phone (CallTracker.dial: back in Arka the outcome sheet opens with the call
 /// from the call log). On a PC, or a phone that cannot call, the number shows with Copy.
 Future<void> callLead(BuildContext context, LeadPage page, {LeadTask? task, String? phone}) async {
   final number = phone ?? page.lead.mainPhone;
   if (number == null) {
-    leadToast(context, 'This lead has no number yet. Add it in Details.');
+    leadToast(context, noNumberWords);
     return;
   }
   final tracker = ProviderScope.containerOf(context, listen: false).read(callTrackerProvider);
@@ -111,7 +118,6 @@ Future<void> whatsappLead(BuildContext context, LeadPage page) async {
 /// time), lead_log with a new next action (another type, Nurture), or the visit booked first.
 Future<void> changeNextAction(BuildContext context, LeadPage page) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final repo = container.read(leadsRepositoryProvider);
   final now = container.read(clockProvider)();
   final current = page.nextTask;
   if (current != null && current.isVisitTask) {
@@ -137,6 +143,7 @@ Future<void> changeNextAction(BuildContext context, LeadPage page) async {
   if (choice == null || !context.mounted) return;
   final plan = changePlan(current, choice, now: now, proposal: proposal);
   try {
+    final repo = container.read(leadsRepositoryProvider);
     switch (plan) {
       case MovePlan(:final task, :final at, :final reason, :final owner):
         await repo.moveTask(task, at, reason, owner: owner);
@@ -155,6 +162,21 @@ Future<void> changeNextAction(BuildContext context, LeadPage page) async {
   } catch (e) {
     if (context.mounted) leadToast(context, LeadsRepository.explain(e));
   }
+}
+
+/// Asks first, then marks the main worry answered (from its row on Details or on the Windows checklist).
+Future<void> confirmWorryAnswered(BuildContext context, LeadPage page) async {
+  final worry = (page.lead.worry ?? '').trim();
+  if (worry.isEmpty) return;
+  final yes = await showLeadSheet<bool>(
+    context,
+    builder: (sheet) => LeadSheetBody(children: [
+      LeadSheetTitle(title: "${page.lead.firstName}'s worry answered?", line: worry),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Yes, answered', block: true, onPressed: () => Navigator.pop(sheet, true))),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: ArkaButton('Not yet', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(sheet, false))),
+    ]),
+  );
+  if (yes == true && context.mounted) await markWorryAnswered(context, page);
 }
 
 /// The main worry answered: a note tagged so, which ticks the win checklist.

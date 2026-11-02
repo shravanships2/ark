@@ -71,9 +71,17 @@ LineWords lineWords(TimelineLine l, LeadView v, {TimelineLine? merged}) {
         final time = seconds == null ? null : talkTime(seconds);
         final title0 = time == null ? (gap != null || whatsapp ? head : 'Connected') : (head == 'Spoke' ? 'Spoke $time' : '$head, $time');
         final headline = _headline(answers, v);
+        // what the title or the worry already says is not repeated in the tags
+        final worry = (readText(answers['worry']) ?? '').trim();
+        final tags = [
+          for (final t in l.tags)
+            if (!(t == 'family_decides' && (headline ?? '').startsWith('decides')) &&
+                !(worry.isNotEmpty && worry.toLowerCase().contains(LeadWords.of(LeadWords.tags, t).toLowerCase())))
+              t,
+        ];
         return LineWords(
           title: headline == null ? title0 : '$title0: $headline',
-          sub: _join([gap, _tagWords(l.tags)], '; '),
+          sub: _join([gap, _tagWords(tags), if (worry.isNotEmpty) worryHeard(worry, names: [lead.name, lead.secondContactName ?? ''])], '; '),
           quote: l.note,
           verified: whatsapp ? null : l.verified == true,
           who: by,
@@ -120,7 +128,7 @@ LineWords lineWords(TimelineLine l, LeadView v, {TimelineLine? merged}) {
         return LineWords(
           title: title,
           sub: _join([
-            _join([lead.roofType == null ? null : LeadWords.of(LeadWords.roofs, lead.roofType), if (sqft != null) 'about ${plainNumber(sqft)} sq ft without shade'], ', '),
+            _join([lead.roofType == null ? null : LeadWords.of(LeadWords.roofsShort, lead.roofType), if (sqft != null) 'about ${plainNumber(sqft)} sq ft without shade'], ', '),
             if ((s?.photoCount ?? 0) > 0) '${s!.photoCount} photos',
           ]),
           quote: l.note,
@@ -256,7 +264,7 @@ class ActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = words;
-    final subStyle = ArkaType.sub;
+    final subStyle = leadSub;
     return Container(
       color: w.hand ? ArkaColors.mint2 : null,
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: w.faint ? 9 : 11),
@@ -284,15 +292,17 @@ class ActivityRow extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 6),
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                 decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(10)),
-                child: Text('"${w.quote!.trim()}"', style: ArkaType.sub.copyWith(color: ArkaColors.ink)),
+                child: Text('"${w.quote!.trim()}"', style: leadSub.copyWith(color: ArkaColors.ink)),
               ),
           ]),
         ),
         if (!w.faint) ...[
-          const SizedBox(width: 12),
+          // 10, not the sheet's 12: Flutter sets a line a pixel or two wider than the browser, and the
+          // boards' titles fill their column to the pixel
+          const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(w.who, style: ArkaType.tiny.copyWith(color: ArkaColors.ink2, fontWeight: FontWeight.w600)),
-            Text(OfficeTime.clock(OfficeTime.wall(at)), style: ArkaType.tiny.copyWith(color: ArkaColors.ink3)),
+            Text(w.who, style: leadTiny.copyWith(color: ArkaColors.ink2, fontWeight: FontWeight.w600)),
+            Text(OfficeTime.clock(OfficeTime.wall(at)), style: leadTiny.copyWith(color: ArkaColors.ink3)),
           ]),
         ],
       ]),

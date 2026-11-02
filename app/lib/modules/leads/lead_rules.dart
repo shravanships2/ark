@@ -327,8 +327,6 @@ bool isTry(TimelineLine l) =>
 /// The talk time of a call line, from the call log when it is known.
 int? lineSeconds(TimelineLine l) => readInt(l.detail['seconds']);
 
-bool _isVisitLine(TimelineLine l) => const {'visit', 'survey', 'site_check', 'office_visit'}.contains(l.kind);
-
 /// A stage line written at the same moment as the event that moved the stage (the quote, the survey):
 /// that event already says it.
 bool _coincides(TimelineLine stage, List<TimelineLine> all) => all.any((o) =>
@@ -580,6 +578,11 @@ Eligibility eligibilityOf(LeadRow lead, {SurveyFacts? survey, double? planned}) 
   return const Eligibility(EligibilityState.eligible);
 }
 
+String _lowerFirst(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+
+/// "Load enhancement, 3 kW to 4 kW; name correction on the bill".
+String _corrections(List<String> items) => [for (var i = 0; i < items.length; i++) i == 0 ? items[i] : _lowerFirst(items[i])].join('; ');
+
 /// The line under the eligibility title.
 String eligibilityLine(Eligibility e, {String? discom, String? inventoryName}) {
   final at = discom == null ? '' : ' at ${LeadWords.discomShort[discom] ?? discom}';
@@ -587,11 +590,21 @@ String eligibilityLine(Eligibility e, {String? discom, String? inventoryName}) {
   final one = e.corrections.length == 1;
   return switch (e.state) {
     EligibilityState.afterCorrections =>
-      '${e.corrections.join('; ')}. Arka adds ${one ? 'it' : 'them'} to the job as $who ${one ? 'step' : 'steps'}$at, started at booking.',
+      '${_corrections(e.corrections)}. Arka adds ${one ? 'it' : 'them'} to the job as $who ${one ? 'step' : 'steps'}$at, started at booking.',
     EligibilityState.notEligible => '${e.blockers.join('. ')}.',
     EligibilityState.notKnown => 'Ask for the bill: the DISCOM, the sanctioned load and the name on it decide.',
     EligibilityState.eligible => 'The sanctioned load covers the plan and the bill is in the right name.',
   };
+}
+
+/// The same, short, after the title in a note: "load enhancement, 3 kW to 4 kW, as Pankaj's step at
+/// Torrent from booking."
+String eligibilityShort(Eligibility e, {String? discom, String? inventoryName}) {
+  if (e.state != EligibilityState.afterCorrections) return _lowerFirst(eligibilityLine(e, discom: discom, inventoryName: inventoryName));
+  final at = discom == null ? '' : ' at ${LeadWords.discomShort[discom] ?? discom}';
+  final who = inventoryName == null ? "the inventory manager's" : "$inventoryName's";
+  final one = e.corrections.length == 1;
+  return '${_lowerFirst(_corrections(e.corrections))}, as $who ${one ? 'step' : 'steps'}$at from booking.';
 }
 
 // ====================================================================== size, worry, missing answers
@@ -623,6 +636,19 @@ String lowerPhrase(String s, {Iterable<String> names = const []}) {
   if (known.contains(first.toLowerCase())) return t;
   if (first.length > 1 && first == first.toUpperCase()) return t; // an abbreviation: DVVNL, PAN
   return t[0].toLowerCase() + t.substring(1);
+}
+
+/// A phrase that is a question in itself: "How long the load enhancement takes", "Whether the subsidy
+/// comes".
+bool isQuestionPhrase(String s) {
+  final first = s.trim().split(RegExp(r'\s+')).first.toLowerCase();
+  return const {'how', 'what', 'when', 'whether', 'why', 'which', 'who', 'if', 'will', 'can', 'is', 'are', 'does', 'do'}.contains(first);
+}
+
+/// The worry as a call heard it: "asked how long the load enhancement takes", "worried about the price".
+String worryHeard(String worry, {Iterable<String> names = const []}) {
+  final w = lowerPhrase(worry, names: names);
+  return isQuestionPhrase(worry) ? 'asked $w' : 'worried about $w';
 }
 
 /// Whether the worry was answered after it was written down: a line tagged "Answered the worry" newer
@@ -726,7 +752,9 @@ List<WinItem> winChecklist(LeadPage page, {required DateTime now}) {
       title: 'Main worry answered',
       line: worry.isEmpty ? 'Ask what worries $first most' : '$worry: ${answered ? 'answered' : 'not answered yet'}',
       done: answered,
-      next: worry.isEmpty ? 'ask what worries $first most' : "answer $first's worry, ${lowerPhrase(worry, names: names)}",
+      next: worry.isEmpty
+          ? 'ask what worries $first most'
+          : (isQuestionPhrase(worry) ? 'tell $first ${lowerPhrase(worry, names: names)}' : "answer $first's worry: ${lowerPhrase(worry, names: names)}"),
     ),
   ];
 }

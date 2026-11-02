@@ -24,7 +24,7 @@ EdgeInsets _margin(bool wide) => wide ? EdgeInsets.zero : const EdgeInsets.symme
 
 /// A key and its value in a card (.kv), the value in amber while nobody has asked it.
 class DetailRow extends StatelessWidget {
-  const DetailRow(this.label, this.value, {super.key, this.good = false});
+  const DetailRow(this.label, this.value, {super.key, this.good = false, this.icon, this.onTap});
 
   final String label;
 
@@ -34,12 +34,15 @@ class DetailRow extends StatelessWidget {
   /// A tick before the value, in green (the name on the bill matches).
   final bool good;
 
+  /// A small mark after the value that says a tap shows more (the bill photo).
+  final IconData? icon;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final missing = value == null || value!.trim().isEmpty;
     final style = ArkaType.valueStrong.copyWith(color: missing ? ArkaColors.cust : (good ? ArkaColors.ok : ArkaColors.ink));
-    return Container(
-      color: ArkaColors.card,
+    final row = Container(
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(children: [
@@ -49,16 +52,18 @@ class DetailRow extends StatelessWidget {
           child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             if (good && !missing) ...[const Icon(ArkaIcons.check, size: 14, color: ArkaColors.ok), const SizedBox(width: 5)],
             Flexible(child: Text(missing ? notAsked : value!, style: style, textAlign: TextAlign.right)),
+            if (icon != null) ...[const SizedBox(width: 6), Icon(icon, size: 16, color: ArkaColors.tint)],
           ]),
         ),
       ]),
     );
+    return Material(color: ArkaColors.card, child: onTap == null ? row : InkWell(onTap: onTap, child: row));
   }
 }
 
 /// A soft coloured row at the foot of a card: eligibility, the worry.
 class DetailFlag extends StatelessWidget {
-  const DetailFlag({super.key, required this.icon, required this.tile, required this.background, required this.title, this.line, this.lineColor, this.trailing});
+  const DetailFlag({super.key, required this.icon, required this.tile, required this.background, required this.title, this.line, this.lineColor, this.trailing, this.onTap});
 
   final IconData icon;
   final ArkaTileColor tile;
@@ -67,11 +72,11 @@ class DetailFlag extends StatelessWidget {
   final String? line;
   final Color? lineColor;
   final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: background,
+    final row = Padding(
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ArkaTile(icon: icon, color: tile),
@@ -79,12 +84,13 @@ class DetailFlag extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: ArkaType.titleBold.copyWith(fontSize: 15)),
-            if (line != null) Text(line!, style: ArkaType.sub.copyWith(color: lineColor ?? ArkaColors.onGoldSoft)),
+            if (line != null) Text(line!, style: leadSub.copyWith(color: lineColor ?? ArkaColors.onGoldSoft)),
           ]),
         ),
         if (trailing != null) ...[const SizedBox(width: 10), trailing!],
       ]),
     );
+    return Material(color: background, child: onTap == null ? row : InkWell(onTap: onTap, child: row));
   }
 }
 
@@ -147,8 +153,9 @@ class DetailsTab extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!wide)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-          child: Text('Each card has its own Edit. A detail nobody has asked yet shows in amber, and the next call asks for it.', style: ArkaType.caption),
+          // the page already leaves 12 under the tabs
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+          child: Text('Each card has its own Edit. A detail nobody has asked yet shows in amber, and the next call asks for it.', style: leadCaption),
         ),
       label('Contact', _contactFields(lead)),
       ArkaGroup(margin: _margin(wide), children: [
@@ -167,7 +174,7 @@ class DetailsTab extends ConsumerWidget {
             dense: true,
             leading: const ArkaTile(icon: LeadIcons.contacts),
             title: lead.secondContactName ?? 'Second contact',
-            subtitle: [if (secondPhone != null) spacedPhone(secondPhone), 'second contact'].join(' · '),
+            subtitle: [if (secondPhone != null) spacedPhone(secondPhone), _decidesToo(lead) ? 'decides with $first' : 'second contact'].join(' · '),
             trailing: secondPhone == null ? null : ArkaRoundButton(icon: ArkaIcons.call, kind: ArkaRoundKind.soft, label: 'Call the second contact', onPressed: () => callLead(context, page, phone: secondPhone)),
           ),
       ]),
@@ -197,8 +204,9 @@ class DetailsTab extends ConsumerWidget {
         DetailRow('Consumer no.', lead.consumerNo),
         DetailRow('Name on bill', lead.nameOnBill, good: lead.namesMatch == true),
         DetailRow('Sanctioned', sanctionedWords(lead)),
-        DetailRow('Monthly bill', billWords(lead)),
-        _BillPhotoRow(v: v),
+        // with the bill photo in, the bill's row shows it; without, a row asks for it
+        DetailRow('Monthly bill', billWords(lead), icon: lead.billPhotoPath == null ? null : ArkaIcons.camera, onTap: lead.billPhotoPath == null ? null : () => showBillPhoto(context, v)),
+        if (lead.billPhotoPath == null) _BillPhotoRow(v: v),
         eligibilityFlag(v),
       ]),
       if (size != null) ArkaCaption(size),
@@ -258,9 +266,16 @@ class DetailsTab extends ConsumerWidget {
       background: ArkaColors.custBg,
       title: title,
       line: 'Not answered yet · the next call asks',
-      trailing: v.works ? ArkaButton('Answered', kind: ArkaButtonKind.white, small: true, onPressed: () => markWorryAnswered(context, v.page)) : null,
+      onTap: v.works ? () => confirmWorryAnswered(context, v.page) : null,
     );
   }
+}
+
+/// The second contact decides too: the decider names them ("Ritu and Rajesh").
+bool _decidesToo(LeadRow lead) {
+  final second = (lead.secondContactName ?? '').trim().split(RegExp(r'[\s,]+')).first.toLowerCase();
+  final decider = (lead.decider ?? '').toLowerCase();
+  return second.length > 1 && RegExp('\\b${RegExp.escape(second)}\\b').hasMatch(decider);
 }
 
 /// How they pay: the three choices (a tap saves it) and what the plan means.
@@ -312,7 +327,8 @@ class _PaymentCard extends ConsumerWidget {
   }
 }
 
-/// The bill photo: see it, or ask for it on WhatsApp, or add it from the camera (a file on a PC).
+/// No bill photo yet: ask for it on WhatsApp, or add it from the camera (a file on a PC). Once it is in,
+/// the Monthly bill row shows it.
 class _BillPhotoRow extends ConsumerWidget {
   const _BillPhotoRow({required this.v});
 
@@ -321,18 +337,6 @@ class _BillPhotoRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lead = v.lead;
-    final path = lead.billPhotoPath;
-    if (path != null) {
-      return ArkaCell(
-        minHeight: 50,
-        leading: const ArkaTile(icon: ArkaIcons.camera),
-        title: 'Bill photo',
-        titleStyle: ArkaType.titleSmall,
-        value: 'See it',
-        chevron: true,
-        onTap: () => showBillPhoto(context, v),
-      );
-    }
     final ask = v.settings.whatsapp.containsKey('bill_ask') && lead.mainPhone != null;
     return ArkaCell(
       minHeight: 50,
@@ -677,7 +681,7 @@ class WinConnectionCard extends StatelessWidget {
     final lead = v.lead;
     final e = eligibilityOf(lead, survey: v.page.survey, planned: plannedKw(v.page));
     final inventory = firstOr(v.staff.active, (p) => p.isInventory)?.name;
-    final line = eligibilityLine(e, discom: lead.discom, inventoryName: inventory);
+    final line = eligibilityShort(e, discom: lead.discom, inventoryName: inventory);
     final rows = <(String, String?, bool)>[
       ('DISCOM', lead.discom, false),
       ('Consumer no.', lead.consumerNo, false),
@@ -713,7 +717,7 @@ class WinConnectionCard extends StatelessWidget {
               ),
             ]),
           ),
-        ArkaNote(icon: ArkaIcons.discom, kind: kind, strong: '${e.title}:', text: lowerPhrase(line), margin: const EdgeInsets.only(top: 6)),
+        ArkaNote(icon: ArkaIcons.discom, kind: kind, strong: '${e.title}:', text: line, margin: const EdgeInsets.only(top: 6)),
       ],
     );
   }

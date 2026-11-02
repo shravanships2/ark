@@ -164,8 +164,16 @@ void main() {
       expect(two.title, 'Eligible after 2 corrections');
       expect(
         eligibilityLine(two, discom: 'DVVNL'),
-        "Load enhancement, 2 kW to 3 kW; Name correction on the bill. Arka adds them to the job as the inventory manager's steps at DVVNL, started at booking.",
+        "Load enhancement, 2 kW to 3 kW; name correction on the bill. Arka adds them to the job as the inventory manager's steps at DVVNL, started at booking.",
       );
+    });
+
+    test('the short line of the Windows note', () {
+      final page = rituPage();
+      final e = eligibilityOf(page.lead, survey: page.survey, planned: plannedKw(page));
+      expect(eligibilityShort(e, discom: page.lead.discom, inventoryName: 'Pankaj'), "load enhancement, 3 kW to 4 kW, as Pankaj's step at Torrent from booking.");
+      final fine = eligibilityOf(_lead({'own_house': true, 'discom': 'DVVNL', 'sanctioned_kw': 5, 'names_match': true}), planned: 3);
+      expect(eligibilityShort(fine), 'the sanctioned load covers the plan and the bill is in the right name.');
     });
 
     test('the size from the bill, and how far the customer is', () {
@@ -191,7 +199,15 @@ void main() {
       expect(items[2].line, '4 kW on-grid, 8 panels');
       expect(items[3].line, 'R-118 on Sat 31 Oct, the day of the survey');
       expect(items[4].done, isFalse);
-      expect(items[4].next, "answer Ritu's worry, how long the load enhancement takes");
+      expect(items[4].next, 'tell Ritu how long the load enhancement takes');
+    });
+
+    test('a worry is a question to answer, or a thing to talk through', () {
+      expect(isQuestionPhrase('How long the load enhancement takes'), isTrue);
+      expect(isQuestionPhrase('The price'), isFalse);
+      expect(worryHeard('How long the load enhancement takes'), 'asked how long the load enhancement takes');
+      expect(worryHeard('The price'), 'worried about the price');
+      expect(worryHeard('DVVNL delays'), 'worried about DVVNL delays');
     });
 
     test('the worry counts as answered once a line says so after it was written down', () {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +13,13 @@ import 'leads_time.dart';
 // swiped away when it must be answered), the left-aligned title of the Log, Next action and outcome
 // sheets, the grid of type tiles, the date field, small pickers, and the number or text to copy when a PC
 // cannot call or open WhatsApp.
+
+/// The design sheet sets -0.006em on all text (body) and its .s, .cap and .tiny lines keep it; ArkaType's
+/// sub, caption and tiny leave it out, so a long line breaks a word early. The lead page's own lines
+/// carry it, so they break where the boards do.
+final TextStyle leadSub = ArkaType.sub.copyWith(letterSpacing: -0.006 * 13);
+final TextStyle leadCaption = ArkaType.caption.copyWith(letterSpacing: -0.006 * 13);
+final TextStyle leadTiny = ArkaType.tiny.copyWith(letterSpacing: -0.006 * 12);
 
 /// Opens a sheet on the gray ground, as showArkaSheet does. With [dismissible] false it cannot be swiped
 /// down or closed by tapping outside: it closes only by its own Save.
@@ -91,7 +100,8 @@ class LeadSheetBody extends StatelessWidget {
             ),
           ),
           ...children,
-          SizedBox(height: 30 + bottom),
+          // the sheet's 30 at the foot, which the home indicator sits in (as the boards draw it)
+          SizedBox(height: math.max(30.0, bottom)),
         ]),
       ),
     );
@@ -228,11 +238,16 @@ class CardChip extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: SizedBox(
           height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
-          child: Text(label, style: ArkaType.chip.copyWith(color: on ? Colors.white : ArkaColors.ink, fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            // as wide as its word (a Container with an alignment would take the whole row)
+            child: Center(
+              widthFactor: 1,
+              child: Text(label, style: ArkaType.chip.copyWith(color: on ? Colors.white : ArkaColors.ink, fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
+            ),
+          ),
         ),
       ),
     );
