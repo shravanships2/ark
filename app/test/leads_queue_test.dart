@@ -203,6 +203,15 @@ void main() {
       expect(list.map((l) => l.name), ['Also strong', 'Strong', 'Weak']);
     });
 
+    test('a help request is due now but never late: it sorts by the time it was asked', () {
+      final help = lead('Help', kind: 'help_request', next: ist(10, 30, 9, 56));
+      expect(help.isLateAt(now), isFalse);
+      expect(inq(help, LeadQueue.dueNow), isTrue);
+      final list = [lead('Soon', kind: 'first_call', stage: 'new', next: ist(10, 30, 10, 8)), help, lead('Late', kind: 'follow_up', next: ist(10, 30, 9, 0))]
+        ..sort((a, b) => compareQueue(a, b, now));
+      expect(list.map((l) => l.name), ['Late', 'Help', 'Soon']);
+    });
+
     test('an open lead with nothing planned comes before every late one', () {
       final list = [lead('Late', kind: 'follow_up', next: ist(10, 29, 9, 0)), lead('Nothing')]..sort((a, b) => compareQueue(a, b, now));
       expect(list.first.name, 'Nothing');

@@ -62,7 +62,9 @@ class LeadsQueueRepository {
     } else if (digits.length == q.replaceAll(RegExp(r'[\s+-]'), '').length) {
       return const []; // part of a number: only the leads on the phone can be searched by part
     } else {
-      filter = filter.or('name.ilike."*$q*",area.ilike."*$q*"');
+      // a value with a dot or a colon in it ("R.K. Sharma") is quoted, as PostgREST wants
+      final v = q.contains('.') || q.contains(':') ? '"*$q*"' : '*$q*';
+      filter = filter.or('name.ilike.$v,area.ilike.$v');
     }
     final rows = await filter.order('updated_at', ascending: false).limit(30);
     return [for (final r in rows) QueueLead.fromMap(r)];

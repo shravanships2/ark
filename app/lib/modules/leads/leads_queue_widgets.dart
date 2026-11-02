@@ -357,7 +357,7 @@ class QueueTable extends StatelessWidget {
               tap(l, ArkaTableText(stageWords(l.stage))),
               tap(l, ArkaTableText(actionLine(l))),
               tap(l, Builder(builder: (context) {
-                final late = l.isLateAt(now) && l.nextKind != 'help_request';
+                final late = l.isLateAt(now);
                 return Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: late ? ArkaColors.late : ArkaColors.ink, fontWeight: late ? FontWeight.w600 : FontWeight.w400));
               })),
               tap(l, ArkaTableText(_owner(l))),

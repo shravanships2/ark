@@ -239,11 +239,13 @@ class QueueLead {
   bool get hasNext => nextAt != null;
 
   /// Late at [now]: an open or Nurture lead whose next action is past its time. An open lead with nothing
-  /// planned is treated as late too: it needs a next action now.
+  /// planned is treated as late too: it needs a next action now. A help request is due from the moment it
+  /// is asked and is never late (it says Help, and when it was asked).
   bool isLateAt(DateTime now) {
     if (isClosed) return false;
     final at = nextAt;
     if (at == null) return isOpen;
+    if (nextKind == 'help_request') return false;
     return at.isBefore(now);
   }
 
