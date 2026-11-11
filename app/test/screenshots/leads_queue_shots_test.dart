@@ -8,7 +8,7 @@ import 'package:arka/modules/leads/leads_screen.dart';
 import 'package:arka/modules/leads/needs_attention_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'fakes.dart';
+import 'fakes.dart' hide demoAnjali;
 import 'leads_queue_fakes.dart';
 import 'shots.dart';
 

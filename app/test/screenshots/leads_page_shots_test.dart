@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'fakes.dart';
+import 'fakes.dart' hide demoAnjali;
 import 'leads_page_fakes.dart';
 import 'shots.dart';
 

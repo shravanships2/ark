@@ -69,8 +69,8 @@ and `office_set` (contract: `docs/build-14.md`, 4.1 to 4.4).
 ## Live
 
 `settingValueProvider` watches `settings` (its key); People and the rights watch `staff`, `staff_roles` and
-`staff_rights`. `roles` and `job_step_recipe` are not in the live feed (`liveTables`), so the roles editor and
-the steps read again after a change on this device and on a pull.
+`staff_rights`. `roles` and `job_step_recipe` joined the live feed (`liveTables`) at the merge of Build 14; the
+roles editor and the steps still read again after a change on this device and on a pull.
 
 ## Not here yet
 
