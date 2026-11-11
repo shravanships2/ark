@@ -1648,6 +1648,15 @@ ok('the owner role keeps each of the five: owner_keeps_rights', /owner_keeps_rig
   [await roleOf('owner'), (await rightsOf('owner')).filter(r => r !== 'money.all')])) && (await rightsOf('owner')).includes('money.all'));
 
 console.log('\nBuild 14: who sees a lead: full, watch, site (4.1)');
+const UL = await Lx('Unassigned Lead', '9811170002', null, null, {}, who.Anjali.staff);
+const aryanSees = async (lead) => [await seen('Aryan', 'leads', lead.id),
+  (await asAll('Aryan', `select 1 from public.lead_list where id = $1`, [lead.id])).length > 0,
+  (await asAll('Aryan', `select 1 from public.timeline where lead_id = $1`, [lead.id])).length > 0,
+  (await asAll('Aryan', `select 1 from public.tasks where lead_id = $1`, [lead.id])).length > 0];
+ok('an unassigned lead is the telecaller\'s: no executive sees it in leads, the list, timeline or tasks',
+  UL.owner_id === null && (await aryanSees(UL)).every(v => v === false) && await accessOf('Anjali', UL) === 'full');
+await asOne('Anjali', `select * from public.lead_assign($1, $2)`, [UL.id, who.Aryan.staff]);
+ok('once given to him he sees it in all four, and Anjali watches it', (await aryanSees(UL)).every(v => v === true) && await accessOf('Anjali', UL) === 'watch');
 const WL = await Lx('Watched Lead', '9811170001', 'Gaurav');
 ok('the owner and Every lead work it (full); Anjali watches it; another executive has nothing', await accessOf('Gaurav', WL) === 'full'
   && await accessOf('Shravan (Manager)', WL) === 'full' && await accessOf('Anjali', WL) === 'watch' && await accessOf('Aryan', WL) === null);
@@ -2126,6 +2135,9 @@ ok('a lead added by someone with New leads (and no Give leads) is theirs to work
 const DJ = await asOne('Desk Caller', `select * from public.lead_mark_won($1, 150000, 'own_funds', 5000, 'upi', 'r/desk.jpg')`, [DL.id]);
 ok('they record Won: the job is made', DJ.stage === 'booking' && (await one(`select status from public.leads where id = $1`, [DL.id])).status === 'won');
 ok('an executive cannot record Won on a lead he does not work', /not_allowed/.test(await err('Aryan', `select public.lead_mark_won($1, 150000, 'own_funds', 5000, 'upi', 'r/x.jpg')`, [WL.id])));
+const GW = await Lx('Gaurav Wins', '9811170802', 'Gaurav');
+ok('and records it on his own', (await asOne('Gaurav', `select * from public.lead_mark_won($1, 150000, 'own_funds', 5000, 'cash', 'r/gw.jpg')`, [GW.id])).stage === 'booking'
+  && (await one(`select status from public.leads where id = $1`, [GW.id])).status === 'won');
 
 console.log('\nBuild 14: the live feed and the lead files');
 const published = (await all(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'`)).map(r => r.tablename);
