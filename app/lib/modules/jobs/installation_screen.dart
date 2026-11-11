@@ -6,12 +6,12 @@ import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
 import 'job_access.dart';
 import 'job_sections.dart';
-import 'job_sheets.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'step_sheets.dart';
 
 /// Installation day, as the Installation board draws it: the customer and the team, the steps done
 /// with the bar, today's checklist (the dispatch list and the serials open their pages; the install
@@ -164,7 +164,7 @@ class InstallationScreen extends ConsumerWidget {
         line = s.isDone ? _doneLine(c, s) : 'Every module must show in the array photo';
       case 'install_check':
         title = '${c.name(s.ownerId)} checks the installation';
-        line = s.isDone ? _doneLine(c, s) : 'Against the QC list and the after photos; problems come back as fix tasks';
+        line = s.isDone ? _doneLine(c, s) : 'Against the QC list and the after photos; problems come back as snags';
       case 'install_approve':
         title = '${c.name(s.ownerId)} approves';
         line = s.isDone ? _doneLine(c, s) : 'The final approval before the inspection is asked for';
@@ -190,13 +190,12 @@ class InstallationScreen extends ConsumerWidget {
               if (mine)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: ArkaButton('Done, with the installed kW', icon: ArkaIcons.camera, small: true,
-                      onPressed: () => openJobSheet(context, j.id, (_) => StepDoneSheet(c: c, step: s), done: 'Installed. ${c.name(c.detail.steps.where((x) => x.recipeKey == 'install_check').firstOrNull?.ownerId)} checks next.')),
+                  child: ArkaButton('Done, with the photos and the installed kW', icon: ArkaIcons.camera, small: true, onPressed: () => openStepDone(context, c, s)),
                 ),
             ])
           : null,
       trailing: open && mine && !opensPage && !showPhotos ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
-      onTap: opensPage ? () => context.push('/jobs/${j.id}/${s.recipeKey == 'dispatch' ? 'dispatch' : 'serials'}') : (open && mine && !showPhotos ? () => doStep(context, c, s) : null),
+      onTap: opensPage ? () => context.push('/jobs/${j.id}/${s.recipeKey == 'dispatch' ? 'dispatch' : 'serials'}') : () => showStepSheet(context, c, s),
     );
   }
 

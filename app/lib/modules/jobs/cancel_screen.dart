@@ -12,6 +12,7 @@ import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'money_ledger.dart';
 
 /// The owner's cancel page, as the CancelJob board draws it: who flagged it and why, the reason to
 /// keep or change, the money and the refund decision, what happens when the job is cancelled, and
@@ -92,15 +93,9 @@ class _CancelBodyState extends State<_CancelBody> {
     super.dispose();
   }
 
-  /// What the customer paid, as the database counts it for the refund: every customer collection
-  /// that did not bounce.
-  double get _paid {
-    var sum = 0.0;
-    for (final col in widget.c.detail.collections) {
-      if (col.payer == 'customer' && col.state != 'bounced') sum += col.amount;
-    }
-    return sum;
-  }
+  /// What the customer paid, for the refund: every receipt on the customer's side that did not bounce
+  /// and was not reversed, less any credit already paid back.
+  double get _paid => customerNet(widget.c.detail.collections);
 
   String? get _reasonWords => _reason == _typeIt ? (_typed.text.trim().isEmpty ? null : _typed.text.trim()) : _reason;
 
@@ -172,7 +167,7 @@ class _CancelBodyState extends State<_CancelBody> {
     final reasons = [...cancelReasons, _typeIt];
     final refunds = <(String, String)>[
       ('all', 'Refund all of it, ${inr(paid)}'),
-      ('none', paid > 0 ? 'Keep the token' : 'Nothing to refund'),
+      ('none', paid > 0 ? 'Keep the booking amount' : 'Nothing to refund'),
       ('other', 'Another amount'),
     ];
     final happens = _happens(c);
@@ -229,15 +224,14 @@ class _CancelBodyState extends State<_CancelBody> {
             trailing: Text('Price ${inr(j.price ?? (c.detail.customerTotal + c.detail.bankTotal))}', style: ArkaType.small),
             children: [
               ArkaRows(children: [
-                for (final col in c.detail.collections.reversed)
-                  if (col.payer == 'customer' && col.state != 'bounced')
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(children: [
-                        Expanded(child: Text('Paid by $first: ${_stepLabel(c, col.stepId).toLowerCase()}, ${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}', style: JobType.win14)),
-                        Text(inr(col.amount), style: JobType.win14Bold.copyWith(fontFeatures: ArkaType.tabular)),
-                      ]),
-                    ),
+                for (final col in standingCustomerMoney(c.detail.collections).reversed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      Expanded(child: Text(_paidLine(c, col, first, now), style: JobType.win14)),
+                      Text(ledgerAmount(col), style: JobType.win14Bold.copyWith(fontFeatures: ArkaType.tabular)),
+                    ]),
+                  ),
                 if (paid == 0) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Nothing paid by $first yet', style: JobType.win14)),
               ]),
               Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 2), child: Text('Your refund decision', style: ArkaType.winCardTitle)),
@@ -295,9 +289,7 @@ class _CancelBodyState extends State<_CancelBody> {
         if (askedNote != null) ArkaNote(icon: ArkaIcons.note, text: '"$askedNote" ${flaggedBy ?? ''}'),
         ArkaLabel('Money', trailing: Text('Price ${inr(j.price ?? (c.detail.customerTotal + c.detail.bankTotal))}', style: ArkaType.label)),
         ArkaGroup(inset: ArkaInset.none, children: [
-          for (final col in c.detail.collections.reversed)
-            if (col.payer == 'customer' && col.state != 'bounced')
-              MoneyCell(label: 'Paid by $first: ${_stepLabel(c, col.stepId).toLowerCase()}, ${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}', amount: inr(col.amount)),
+          for (final col in standingCustomerMoney(c.detail.collections).reversed) MoneyCell(label: _paidLine(c, col, first, now), amount: ledgerAmount(col)),
           if (paid == 0) MoneyCell(label: 'Nothing paid by $first yet', amount: inr(0)),
         ]),
         const ArkaLabel('Your refund decision'),
@@ -334,9 +326,18 @@ class _CancelBodyState extends State<_CancelBody> {
 
   static String _stepLabel(JobContext c, String stepId) {
     for (final p in c.detail.payments) {
-      if (p.id == stepId) return p.label;
+      if (p.id == stepId) return paymentLabel(c, p);
     }
     return 'Payment';
+  }
+
+  /// "Paid by Anil: booking amount, Cash, 28 Oct"; "Paid back to Anil: UPI, 2 Nov" for a refund.
+  static String _paidLine(JobContext c, Collection col, String first, DateTime now) {
+    final how = '${wordFor(modeWords, col.mode)}, ${momentShort(col.collectedAt, now: now)}';
+    if (col.isRefund) return 'Paid back to $first: $how';
+    final what = col.hasStep ? _stepLabel(c, col.stepId) : receiptKindLabel(col, c.detail.payments);
+    final by = col.payer == 'other' && (col.payerName ?? '').isNotEmpty ? col.payerName! : first;
+    return 'Paid by $by: ${what.toLowerCase()}, $how';
   }
 
   Widget _winChoice(String words, bool on, VoidCallback onTap) {
@@ -373,7 +374,7 @@ class _CancelBodyState extends State<_CancelBody> {
             : 'Nothing was dispatched for this job. Had it been, he would get a return task against the dispatch list, and the serials go back to stock.',
       ),
       _Happens(ArkaIcons.rupee, ArkaTileColor.yellow, amount > 0 ? 'Money shows the refund to pay' : 'Nothing to refund',
-          amount > 0 ? '${inr(amount)}${_by == null ? '' : ' by ${dayWords(_by, now: c.now)}'}, until it is marked paid' : 'The token stays with us, as decided'),
+          amount > 0 ? '${inr(amount)}${_by == null ? '' : ' by ${dayWords(_by, now: c.now)}'}, until it is marked paid' : 'The booking amount stays with us, as decided'),
       _Happens(ArkaIcons.whatsapp, ArkaTileColor.blue, '${possessive(firstName(j.customerName))} page closes with a short, polite line', 'No more stage updates go out'),
       _Happens(ArkaIcons.attention, ArkaTileColor.red, 'Reports count it as Lost after booking', 'By reason${reason == null ? '' : ', $reason'}, and the stage it reached, ${c.names.numbered(j.stage)}'),
       const _Happens(ArkaIcons.lock, ArkaTileColor.green, 'Owner only', 'Cancel and refund are owner rights in Roles and Settings. Everyone on the job can flag Customer wants to cancel.'),

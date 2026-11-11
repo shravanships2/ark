@@ -175,7 +175,7 @@ class ActionBar extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool busy;
 
-  /// A second, quieter button on the left (Pencil in, Save without quoting).
+  /// A second, quieter button on the left (Keep it tentative, Save without quoting).
   final Widget? secondary;
 
   /// A line above the buttons.
@@ -248,21 +248,21 @@ class PayWayText extends StatelessWidget {
 
 const hotPill = Pill('Hot', fg: ArkaColors.goldInk, bg: ArkaColors.goldSoft);
 
-/// What a lead row says on the right: how late, Help asked, Later until, or how it closed.
+/// What a lead row says on the right: how late, Help asked, Nurture until, or how it closed.
 ({String text, Color color}) leadWhen(LeadRow l, {DateTime? now}) {
   switch (l.status) {
     case 'later':
-      return (text: l.reviveOn == null ? 'Later' : 'Later, ${OfficeTime.date(l.reviveOn!, now: now)}', color: ArkaColors.wait);
+      return (text: l.reviveOn == null ? 'Nurture' : 'Nurture, ${OfficeTime.date(l.reviveOn!, now: now)}', color: ArkaColors.wait);
     case 'lost':
       return (text: 'Lost', color: ArkaColors.late);
     case 'not_a_fit':
-      return (text: 'Not a fit', color: ArkaColors.wait);
+      return (text: 'Disqualified', color: ArkaColors.wait);
     case 'won':
       return (text: 'Won', color: ArkaColors.ok);
   }
   if (l.helpOpen) return (text: 'Help asked', color: ArkaColors.out);
   final at = l.nextStepAt;
-  if (at == null) return (text: 'No next step', color: ArkaColors.cust);
+  if (at == null) return (text: 'No next action', color: ArkaColors.cust);
   final late = OfficeTime.late(at, now: now);
   if (late != null) return (text: late, color: ArkaColors.late);
   return (text: OfficeTime.when(at, now: now), color: ArkaColors.ink2);
@@ -276,13 +276,13 @@ Pill statusPill(LeadRow l, {DateTime? now}) {
     case 'lost':
       return const Pill('Lost', fg: ArkaColors.late, bg: ArkaColors.lateBg);
     case 'not_a_fit':
-      return const Pill('Not a fit', fg: ArkaColors.wait, bg: ArkaColors.waitBg);
+      return const Pill('Disqualified', fg: ArkaColors.wait, bg: ArkaColors.waitBg);
     case 'later':
-      return const Pill('Later, paused', fg: ArkaColors.wait, bg: ArkaColors.waitBg);
+      return const Pill('Nurture', fg: ArkaColors.wait, bg: ArkaColors.waitBg);
   }
   if (l.helpOpen) return const Pill('Help asked', fg: ArkaColors.out, bg: ArkaColors.outBg);
   final at = l.nextStepAt;
-  if (at == null) return const Pill('No next step', fg: ArkaColors.cust, bg: ArkaColors.custBg);
+  if (at == null) return const Pill('No next action', fg: ArkaColors.cust, bg: ArkaColors.custBg);
   if (OfficeTime.late(at, now: now) != null) return const Pill('Our delay', fg: ArkaColors.late, bg: ArkaColors.lateBg);
   return const Pill('On track', fg: ArkaColors.ok, bg: ArkaColors.okBg);
 }

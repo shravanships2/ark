@@ -6,6 +6,19 @@ notifications come from the foundation migration, and the roles editor from
 `20261102110000_roles_editor.sql`. The tests in `supabase/tests/run.mjs` show every
 function in use.
 
+Build 14 adds, for leads, `20261103090000_lead_access.sql` (lead access levels full, watch and site; rights
+of one person; every new lead lands with the telecaller; the owner keeps his rights; the live feed),
+`20261103100000_calls_and_follow_ups.sql` (lead_log, the follow-up cadences, calls from the phone's call
+log, repeat enquiries, Needs attention, leave cover, the quote's valid-until day, the new My Day and Leads
+list columns) and `20261103130000_build14_fixups.sql` (lead_mark_won with the new rights); for jobs and
+money, `20261103110000_steps_and_money.sql` (step proof, Undo and Reopen, the DISCOM correction steps, the
+receipts ledger, the referral step) and, for people and places, `20261103120000_people_and_places.sql`
+(archive or delete a person, the office pin, checked Settings).
+
+Words: the app uses the Build 14 glossary. `later` is **Nurture**, `not_a_fit` is **Disqualified**, the call
+result `talked` is **Connected**, a lead's next open task is its **Next action**, a `pencilled` visit is
+**Tentative**, and `dots` is the **Lead score**. Timeline lines written since Build 14 use these words.
+
 ## How to use it
 
 - **Read** tables and the two views with `supabase.from('<name>').select()`. Row security returns only the
@@ -27,23 +40,31 @@ function in use.
 
 ## Things to know that the columns do not say
 
-1. **The outcome sheet.** Every call ends with `lead_log_call`. For "call again" pass `p_next_at`. For any
-   other next step, do that action first (`survey_book` or `survey_move`, `help_ask`, `task_add`,
-   `lead_mark_later`, `lead_mark_lost`, `lead_mark_won`), then call `lead_log_call` without `p_next_at`.
-   On an open lead it fails with `next_step_required` when no open task is left. Pass `p_task` (the task the
-   call came from) to close it with the result. A call on a closed lead is kept as history only.
-2. **Whose next step.** A next step from a call, note or visit goes to the person writing it when they own
-   or help on the lead, otherwise to the lead's owner.
+1. **The outcome sheet and the Log sheet** both call `lead_log` (Build 14): what happened (`p_kind`: a
+   call, a WhatsApp call or chat, a site or office visit, a note), its result, and the next action in
+   `p_next`: a call, a WhatsApp, an office meeting or the quote, at a time (the cadence's proposal from
+   `lead_next_proposal`, or the person's own with a reason), or a close (Nurture, Lost, Disqualified). A
+   visit is booked first with `survey_book`, then logged with `p_next` null. On an open lead it fails with
+   `next_step_required` when no open task is left. Pass `p_task` (the task it answers) to close it with the
+   outcome, and `p_call` (the call record) to log a call from the call log, verified. A call on a closed
+   lead is kept as history only. Build 13 phones still call `lead_log_call` (`p_next_at` is a call at that
+   time) and `lead_add_note`, which now go through `lead_log`.
+2. **Whose next step.** A next action goes to the person writing it when they own or help on the lead, or
+   when the lead has no owner and they are its telecaller or hold New leads; otherwise to the lead's owner
+   (else its telecaller). Giving it to someone else needs Give leads (`p_next.owner`).
 3. **The lead's next step** (`next_step`, `next_step_at`, `next_step_owner`) is the earliest open task on
    the lead, kept by the database. The Leads list sorts by `next_step_at`. A lead with nothing there has no
    next date.
 4. **Stage and status.** `stage` is how far the lead got and never goes back; `status` says whether it is
-   open. A Later lead comes back to `open` when a call is logged on or after `revive_on`, or when someone
-   books a visit, sends a quote or wins it.
+   open. A Nurture (`later`) lead comes back to `open` when a call is logged on or after `revive_on`, or
+   when someone books a visit, sends a quote or wins it; a Lost, Disqualified or Nurture lead is opened
+   again by hand with `lead_reopen`.
 5. **Dots** are worked out by the database after every action and again each night (the date lines);
    show `dots`, `dots_word`, and the lines in `dots_why`. Grey (`dots_why.grey`) means Not a fit.
-6. **Tasks close through their own action**, which `task_done` refuses with `use_its_action`: calls
-   (`lead_log_call` with `p_task`), `help_request` (`help_close`), `visit` and `call_before_visit` of a booking
+6. **Tasks close through their own action**, which `task_done` refuses with `use_its_action`: calls,
+   WhatsApps, office meetings and numbers to find (`lead_log` with `p_task`; a WhatsApp chat or an office
+   visit also closes your own `whatsapp` or `meeting` task due by today when something else carries the
+   lead), `help_request` (`help_close`), `visit` and `call_before_visit` of a booking
    (`visit_log`, `survey_record`), `assign_visit` (`survey_move` with an executive), `site_check`
    (`site_check_record`), `job_step` (`job_step_done`), `collection` (`payment_collect`), `service`
    (`ticket_close`). `task_done` closes the rest with an outcome. A quote task closes by itself when every
@@ -51,26 +72,70 @@ function in use.
 7. **My Day** (`my_day`): sections `help` (open help requests, always first), `late`, `today` (an open
    `assign_visit` shows here from the moment the visit is booked), `tomorrow`, `done` (done today). Show
    rows in `sort_order`. `paused` is true on a call whose lead has an open help request from its owner:
-   show "Anjali is trying". Filters use `filter_group`.
+   show "Anjali is trying". Filters use `filter_group`. Build 14 adds each row's `action`, its cadence step
+   (`attempt`, `cadence`, `cadence_step`, `cadence_of`: "Follow-up 2 of 4"), `tries` (unanswered tries from
+   the call log), `cover_for` (the person whose task you cover today; covered tasks are on the backup's day,
+   not the owner's), `can_open` (false for a job task whose job you cannot open) and `source` (`lead` or
+   `job`).
 8. **Visits.** Booking makes the executive's `call_before_visit` (an hour before, Settings) and `visit`
    tasks, or `assign_visit` for the person who booked when no executive is set yet (due at `assign_by`).
    Moving a visit moves them. A visit beyond the comfortable number in the slot is `pencilled` with
    `over_cap`; only that executive confirms it (`survey_confirm`).
-9. **Job steps.** Only the current stage's steps can be done (`step_not_now`). Some take a value or a
-   photo (table below). Three are done by the database: `token` at Won, `scan_documents` when every
-   required document is in, `verify_documents` when every required document is verified. Optional steps
-   do not hold a stage; `job_next_stage` marks the ones left as not needed. A stage with no steps on this
-   job is skipped (Subsidy on commercial and Give It Up jobs).
-10. **Money.** Won makes the payment plan; `job_list.price` (the plan's total) shows only to those who see
-    money. Each step's `amount_paid` is worked out from all collections in step order, so less than agreed
-    leaves the balance on the step and more moves on to the next one by itself. A step falls due when the
-    job reaches its `due_stage`. A bounced cheque stops counting, the step is due again and the collector
-    gets a `cheque_bounced` task.
+9. **Job steps.** A step can be done once the job reaches its stage (`step_not_now` before). Name
+   correction and Load enhancement can be done from Booking on (their `start_stage`), and a step that was
+   reopened or added in a stage already passed can be done there. Each step carries its proof
+   (`job_steps.proof`, copied from the recipe): the fields Done needs (table below, and "Proof fields").
+   The app sends them in `p_values` and the database refuses Done until every required one is in
+   (`proof_missing`, with the field key as `details` and its label as `hint`: "Needs the receipt photo").
+   Some steps are done by the database: `token` at Won, `scan_documents` when every required document is
+   in, `verify_documents` when every required document is verified, and the payment milestones by the
+   ledger (10). Optional steps do not hold a stage; `job_next_stage` marks the ones left as not needed. A
+   stage with no steps on this job is skipped (Subsidy on commercial and Give It Up jobs).
+   - **Undo.** Done sets `undo_until` (30 seconds) and writes down what it changed in `done_effects`. The
+     same person's `job_step_undo` in that time puts the job back exactly (the step, its task, the job's
+     own fields, the people it added, its timeline line); once anything else changed on the job it is
+     refused (`undo_blocked`), and after the 30 seconds `undo_expired`. The app shows its Undo bar for 10.
+   - **Reopen.** After that, `job_step_reopen` with a reason: the person who did it while the job is still
+     in that stage and no other step of the stage was done after it, otherwise someone with `jobs.reopen`
+     (Owner and Manager). The step is to do again, its task opens for its owner, and its values go into
+     the history line. The job's own fields keep the last values until it is done again.
+   - **History.** Every done, skip, reopen and add writes a `step` line on the job's timeline with `detail`
+     `step_id`, `recipe_key`, `action` (`done`, `skipped`, `reopened`, `added`), `values` and `reason`
+     (and `value`, as before). The step sheet reads its history from these lines (`ref_id` is the step).
+   - **Build 13 phones** call Done without `p_values`: their `p_value` and `p_proof_path` fill the step's
+     first text or number field and first photo field, and only the locked fields (today's needs) are
+     checked, with today's codes. The Build 14 app always sends `p_values` (at least `{}`).
+10. **Money** is a ledger of receipts. Won makes the payment schedule (`payment_steps`, the dues);
+    `job_list.price` (its total) shows only to those who see money. Every amount received is one receipt
+    in `collections`, with what it is for (`kind`) and who paid (`payer`).
+    - **Allocation**, per payer side (the bank's receipts pay the bank's dues; the customer's and others'
+      pay the customer's): refunds first take back the newest money; then each receipt, oldest first,
+      clears the due it names (`step_id`, which a person may give) and then the oldest open dues in
+      position order, due yet or not; what is left is credit. `amount_paid` is that allocation counting
+      cash, UPI and bank transfers once collected and cheques and drafts once cleared; `amount_verified`
+      counts only verified money and cleared cheques. Reversed receipts and reversing rows never count. A
+      bounced cheque stops counting, its due is open again and the collector gets a `cheque_bounced` task.
+      A due falls due when the job reaches its `due_stage`.
+    - **No edits, only reversals:** a wrong receipt is reversed (`receipt_reverse`) and entered again;
+      credit is paid back with `receipt_refund`; extra work the customer agrees to is a `variation` due.
+    - **The milestones clear themselves:** the ledger marks `cash_before_dispatch`, `loan_balance` and
+      `cash_last_15` done as soon as the customer's dues falling due at or before their stage are paid and
+      verified (even before the job reaches that stage), and back to to do if those dues open again before
+      the job has left that stage. Nobody ticks them (`done_by_ledger`). Dispatch waits until the
+      customer's dues up to Payment are paid and verified (`payment_due`).
+    - **The bank gap:** when `loan_save` records a sanction below the bank's planned dues, the two loan
+      disbursements are worked out again from the sanction (`bank_first_percent` first) and the gap moves to
+      the customer's margin money due, with a `payment` line. The subsidy is never a receipt.
+    - `job_money` sums it up per job (Views).
 11. **Won** (`lead_mark_won`) makes the customer (matched by phone, else from the lead), the job with
-    `job_no` and `tracking_code`, people on the job, every step from the recipe, the Booking stage's tasks,
-    the documents checklist (Missing), the payment plan with the token as collected, the loan track on loan
-    jobs, and a `fix` task for each eligibility check the survey found false. The lead's calls and quote
-    task stop; booked visits stay.
+    `job_no` and `tracking_code`, people on the job, every step from the recipe with its proof, the Booking
+    stage's tasks, the documents checklist (Missing), the payment schedule with the booking amount as a
+    `booking` receipt, the loan track on loan jobs, and the DISCOM corrections the lead already shows, each
+    with its task at once: Name correction when the bill is not in the applicant's name (`names_match`
+    false on the lead or the survey), Load enhancement when the sanctioned load is below the planned kW (the
+    booked quote's `system_kw`, else the requirement's, else `suggested_kw`) or the survey found the load
+    short. Any other eligibility check the survey found false makes a `fix` task; the name and the load no
+    longer do. The lead's calls and quote task stop; booked visits stay.
 12. **Cancelling.** Anyone on the job flags it (`job_ask_cancel`): `jobs.state` becomes `cancel_asked`
     and the owner is told. The owner decides (`job_decide_cancel`). A cancelled job is never deleted and
     refuses every action (`job_not_active`).
@@ -79,23 +144,95 @@ function in use.
 14. **Pushes** are rows in `notifications` (`to_staff`, `kind`, `title`, `body`, `ref_table`, `ref_id`) with
     these kinds: `task` (a task given to you), `lead_moved`, `help_answer`, `visit_moved`,
     `site_check_moved`, `site_check_result`, `task_helper`, `job_person`, `won` (play the won moment),
-    `cancel_asked`, `cancel_decided`. Nobody gets a push for their own action.
+    `cancel_asked`, `cancel_decided`, and since Build 14 `new_lead` (a new or reopened lead for its
+    telecaller; `ref_table` `leads`), `missed_call` (`leads`), `reminder` (`leads`), `enquiry` (a repeat
+    enquiry, `leads`) and `covering` (you cover someone's calls today; `ref_table` `staff`, `ref_id` the
+    person). Nobody gets a push for their own action (a missed call's push goes to the next action's owner
+    even when it is the phone's owner).
 15. **Customers** are made at Won. The foundation lets every staff member read `customers`; leads keep
     their own contact details under lead row security.
-16. **Not built yet** (later sprints): the follow-up cadence and Needs attention list, IVR call matching
-    (`verified` stays false), WhatsApp messages, escalations, AMC scheduling, Drive file access, the
-    product lists for the requirement form, expenses, and help requests on jobs.
+16. **Not built yet** (later sprints): IVR call matching (calls are matched from the phone's call log only),
+    sending WhatsApp messages from the server (the app opens WhatsApp with the Settings text and logs it),
+    escalations beyond Needs attention, AMC scheduling, Drive file access, the product lists for the
+    requirement form, expenses, and help requests on jobs.
+17. **Lead access** (Build 14): `full` (works the lead: every change needs it), `watch` (reads everything,
+    reminds, helps when asked, gives the lead to someone else with Give leads) or `site` (the installer of a
+    technical check: the lead and the check only). See "Who sees what".
+18. **Every new lead lands with the telecaller** (note 21): `lead_create` honours `p_owner` only from
+    `leads.assign` or `leads.all`; otherwise the lead has no owner and its telecaller is the person adding it
+    when they hold New leads, else `settings.crm.default_telecaller` (an active New leads holder), else the
+    New leads holder with the fewest open unassigned leads. The first call is the telecaller's (or the
+    owner's), with a `new_lead` push in place of the task push. An executive sees a lead he added only once
+    it is given to him (`lead_assign`). With nobody holding New leads the person adding it owns it.
+19. **The cadences** (Settings, `crm.cadences`). `lead_next_proposal` says what comes next after an
+    outcome; a task made from the proposal carries its `cadence`, `cadence_step` and `cadence_of`:
+    - `speed_to_lead` (stage New): the first call within `first_call_minutes`, retries 1 and 3 hours after
+      the lead came in (or was opened again), then on days 1, 3 and 7 at another time of day than the last
+      try (6 steps); run out, it closes as Nurture for 30 days, and after 2 rounds as Lost (not reachable);
+    - `qualification` (Contacted, no visit): days 2, 5 and 10 after the first contact; run out, Nurture;
+    - `visit_confirmation` (Survey booked): the call before the visit (step 1), once more 10 minutes later
+      (step 2), then the visit as booked;
+    - Survey done: the quote task (the open one, from the office queue too);
+    - `proposal` (Quote sent): days 1, 3, 7 and 15 after the quote, or the customer's own decision day when
+      Connected and it falls while the quote holds; past the quote's `valid_until`, a re-quote;
+    - `nurture` (Nurture): a WhatsApp check-in 2 days before `revive_on` (step 1), the call on it (step 2).
+    Connected proposes the stage's next step (book the visit while New or Contacted); Call back asks the
+    customer's time (`at` null); Wrong number proposes finding the right number (`find_number` task). Every
+    time keeps to office hours and days off, at least 10 minutes ahead, an hour after the last attempt, at
+    most 3 attempts a day (tries from the call log count), and no WhatsApp in the quiet hours (21:00 to
+    08:00).
+20. **Calls from the phone's call log** (`calls_sync`, never recordings): only numbers of leads and
+    customers the person sees leave the phone (`my_lead_phones`); any other number is answered `ignored` and
+    never stored. A conversation at or over `min_talk_seconds` waits for its outcome (`to_log`, "Calls to
+    log"); a redial within `redial_minutes` of the person's previous call with the number joins its
+    conversation (`grouped`, the first call carries the outcome); unanswered and short calls are tries
+    (`try`: from the dialpad one folded line each, `detail.try`, counted in the call task's `tries`; from
+    Arka the app asks for the outcome, and the day's end folds the rest); a missed or rejected incoming call
+    is `missed`: its own line, a `call_back` due now for the next action's owner (one at a time) and a
+    `missed_call` push. At `settle_time` (8:30 pm) conversations still waiting become `unlogged` with a line
+    "Spoke 4 min, no outcome given" (the contact counts: New becomes Contacted).
+21. **Leave cover.** A person's `backup_id` covers their open calls and WhatsApps due today or late when
+    they have not checked in an hour after the office opens (`apply_cover`, every 15 minutes on working
+    days): `cover_id` and `cover_until` (the end of the day) on the tasks, one `covering` push for the backup.
+    The backup works those leads today (full access) and the next actions stay the owner's. Checking in ends
+    the cover; it never carries to the next day; archiving a person clears the covers they hold and the
+    `backup_id` naming them.
+22. **Quotes hold `quote_valid_days`** (15): `valid_until` is the sent day plus 15. Sending one starts the
+    proposal follow-ups for whoever works the lead (step 1 on day 1 at `follow_up_time`), in place of the
+    other open follow-ups. Each morning (`quotes_expire`) a sent quote past `valid_until`, with no newer
+    quote, ends its follow-ups and its lead's quote task asks "Re-quote: R-118 expired on 15 Nov".
+23. **The same number again.** Add a lead first asks `lead_find_by_phone` (every lead with the number, even
+    ones the person cannot open). A repeat enquiry joins its open or Nurture lead (`lead_add_enquiry`): the
+    enquiry is kept, the next action's owner gets a call back within `first_call_minutes` (unless a call is
+    due sooner) and an `enquiry` push. A closed lead is opened again (`lead_reopen`): no owner, back with
+    the telecaller, a new first call (a new round of speed to lead).
 
 ## Who sees what (starting roles)
 
-"Works the lead" means: `leads.all`; or owns it, is its telecaller, helps on it, or has a task on it
-(other than a technical check); or holds `leads.sales_team` and the lead is unassigned or the sales team's.
+A person's access to a lead (`private.lead_access`, Build 14):
+
+- **full** ("works the lead"): `leads.all`; or owns it; or helps on it (`lead_helpers`); or an open help
+  request on it is addressed to them; or owns, helps on or covers today an open task on it (any kind but a
+  technical check); or, while the lead has no owner, is its telecaller or holds `leads.new`.
+- **watch**: holds `leads.watch` (a right of one person) and the lead's owner works leads (holds
+  `leads.assigned` or `leads.new`), open or closed. Reads everything on the lead; changes nothing except
+  `lead_remind`, `lead_assign` (with Give leads) and help asked of them.
+- **site**: holds `site_checks.do` and a technical check on the lead is given to them: the lead's address
+  and the check, no history, no quotes.
+- otherwise none. Being the telecaller gives nothing once the lead has an owner.
+
+Row security on leads, timeline, tasks, visits, surveys, quotes, requirement lines, help requests,
+enquiries and call records reads it (`can_see_lead(p_lead, true)`: full or watch). Tasks are seen by their
+owner, helpers and today's cover; on leads seen full or watch; on jobs seen; and with `tasks.watch` (a right
+of one person) every task, of a lead or a job, whose owner works leads (seeing a job task does not open its
+job). Every function that changes a lead, its tasks, visits, quotes, help requests or requirement lines
+needs full access (the list at the end of "Functions").
 
 | Role (rights) | Leads, their tasks, history and quotes | Jobs | Money and loans | ID and bank documents |
 | --- | --- | --- | --- | --- |
 | Owner (`leads.all`, `jobs.all`, `money.all`) | all | all | all | all |
 | Manager (`leads.all`, `jobs.all`, `money.view`) | all | all | all, view | all |
-| Telecaller (`leads.sales_team`, `team.follow`) | her own, unassigned and the sales team's; every lead task | jobs where she is the telecaller | none | none |
+| Telecaller (`leads.new`, `leads.assign`; Anjali also `leads.watch` and `tasks.watch`) | works the unassigned leads and those she helps on; watches the sales team's; their tasks | none (a won lead shows its job's line, `lead_jobs`) | none | none |
 | Sales executive (`leads.assigned`, `money.collect`) | the leads he works | his jobs (sales executive, a step, a task) | his jobs | his jobs (to capture) |
 | Document coordinator (`jobs.all`, `documents.view`) | none | all | all, view | all; she verifies |
 | Inventory manager (no rights ticked) | none | jobs with his steps, tasks or tickets | none | none |
@@ -104,6 +241,23 @@ function in use.
 
 The recipe gives the inventory manager and the installation lead steps on every job, so today they see
 every job. The job timeline's `payment` lines need money rights.
+
+Job files sit in the private `job-files` bucket at `<job id>/steps/<step id>/<name>.jpg` (step proof) and
+`<job id>/money/<name>.jpg` (receipt, cheque and draft photos): whoever sees the job reads the job's files
+and uploads into its folder; the `money/` folder is read only by those who see the job's money. The
+`job_money` view shows only to those who see the job's money; `customer_referrals` (two counts per
+customer) to everyone in the team.
+
+Lead files sit in the private `lead-files` bucket at `<lead id>/<name>.jpg` (the bill photo
+`bill-<millis>.jpg`, the booking receipt `booking-receipt-<millis>.jpg`): whoever sees the lead (full or
+watch) reads them, whoever works it (full) uploads.
+
+The live feed (Supabase Realtime, publication `supabase_realtime`) carries every table the app watches:
+`leads`, `tasks`, `timeline`, `survey_bookings`, `site_checks`, `quotes`, `help_requests`, `jobs`,
+`job_steps`, `payment_steps`, `collections`, `documents`, `loans`, `call_records`, `notifications`,
+`attendance_days`, `attendance_requests`, `staff`, `staff_roles`, `staff_rights`, `settings`, `enquiries`,
+`roles`, `job_step_recipe`, `job_people`, `job_cancellations`, `service_tickets`. Row security still decides
+which changes reach whom.
 
 ## Tables
 
@@ -133,11 +287,14 @@ the running jobs (open steps and their tasks).
 | title | text not null |  |
 | role_key | text not null | role that does it by default; `sales_exec` means the job's own sales executive |
 | staff_id | uuid | or one named person |
-| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey`; `off` for a step taken out (past jobs keep it, new jobs do not get it) |
+| applies_to | text not null | `all`, `own_funds`, `bank_loan`, `dvvnl`, `no_survey`; `off` for a step taken out (past jobs keep it, new jobs do not get it; `discom_fixes` is off since Build 14) |
 | optional | boolean not null | the stage moves on without it |
-| due_days | integer not null | Do: days to do it; Check: the normal window |
+| due_days | integer not null | Do: days to do it; Check: the normal window; Ask: days until its task is due (0: at once) |
 | skip_for | text[] not null | `give_it_up`, `commercial` skip it |
 | custom | boolean not null | one of the team's own steps (added in Settings); Arka's own steps are false and cannot be taken out |
+| proof | jsonb not null | the proof fields Done needs ("Proof fields" below); `[]` for none |
+| condition | text | `name_mismatch`, `load_short`: added to a job at Won only when it holds, or by hand (`job_step_add`) |
+| start_stage | text | the stage from which it can be done, before its own (`booking` for the DISCOM corrections) |
 
 ### leads
 One row per enquiry. The Leads list reads `lead_list` (below).
@@ -175,6 +332,8 @@ One row per enquiry. The Leads list reads `lead_list` (below).
 | shadow_free_sqft | integer |  |
 | floors | integer |  |
 | pay_way | text not null | `not_asked`, `own_funds`, `bank_loan`, `not_decided` |
+| bill_photo_path | text | the electricity bill photo in `lead-files` (`lead_set_bill`) |
+| worry | text | the customer's main worry, in words (lead_log `p_details.answers.worry`, `lead_update`) |
 | loan_bank | text |  |
 | customer_age | integer |  |
 | aadhaar_mobile_linked | boolean |  |
@@ -186,10 +345,10 @@ One row per enquiry. The Leads list reads `lead_list` (below).
 | wants | text | what they want, if they know |
 | fit | text | `fit`, `fit_with_fixes`, `not_a_fit` |
 | suggested_kw | numeric(6,2) | from the units (4.2 a day per kW) and the roof (100 sq ft per kW) |
-| owner_id | uuid | the one person working it now |
-| telecaller_id | uuid |  |
+| owner_id | uuid | the one person working it now; null while it waits with the telecaller (note 21) |
+| telecaller_id | uuid | the New leads holder it landed with |
 | stage | text not null | how far it got: `new` `contacted` `survey_booked` `survey_done` `quote_sent` `won`; never goes back |
-| status | text not null | `open`, `later`, `lost`, `not_a_fit`, `won` |
+| status | text not null | `open`, `later` (Nurture), `lost`, `not_a_fit` (Disqualified), `won` |
 | temperature | text | `hot`, `warm`, `cold` |
 | dots | smallint not null | 0 to 5 |
 | dots_why | jsonb not null | `{"adds": [text], "takes": [text], "grey": bool}`: the lines in words; grey means Not a fit |
@@ -226,16 +385,16 @@ One line for everything that happened on a lead or a job, with who and when. New
 | by_staff | uuid |  |
 | lead_id | uuid |  |
 | job_id | uuid |  |
-| kind | text not null | `created` `details` `call` `visit` `note` `stage` `status` `assigned` `help` `survey` `site_check` `requirement` `quote` `task` `won` `step` `person` `document` `payment` `loan` `cancel` `ticket` |
-| summary | text not null | one line in plain words, with names |
+| kind | text not null | `created` `details` `call` `visit` `note` `stage` `status` `assigned` `help` `survey` `site_check` `requirement` `quote` `task` `won` `step` `person` `document` `payment` `loan` `cancel` `ticket`; since Build 14 `whatsapp` (a chat), `office_visit`, `enquiry` (a repeat enquiry), `reminder`, `next_action` (a moved next action: `detail` `task_id`, `from`, `to`, `reason`, `owner_from`, `owner_to`) |
+| summary | text not null | one line in plain words, with names ("Call by Aryan: Connected", "Missed call from Ritu Agrawal", "Spoke 6 min, no outcome given") |
 | note | text | the person's own words |
-| result | text | calls: `talked` `no_answer` `busy` `switched_off` `call_back` `wrong_number`; visits: `met` `couldnt_meet`; checks: their result |
-| tags | text[] not null | picks; these count in the dots: `not_answering` `price` `comparing` `replied_whatsapp` `asked_quote_or_visit` |
+| result | text | calls: `talked` `no_answer` `busy` `switched_off` `call_back` `wrong_number`, and `missed` (the customer called and nobody answered); a try under the talk line has none; visits: `met` `couldnt_meet`; checks: their result |
+| tags | text[] not null | picks; these count in the dots: `not_answering` `price` `comparing` `replied_whatsapp` `asked_quote_or_visit`; `worry_answered` marks the worry answered |
 | next_step_at | timestamptz |  |
-| verified | boolean | calls: false until the IVR or phone call log is connected |
+| verified | boolean | calls: true for a call from the phone's call log (`p_call`, tries, missed and unlogged calls), false when typed by hand; WhatsApp calls are never verified |
 | ref_table | text |  |
 | ref_id | uuid |  |
-| detail | jsonb not null | extra facts (from and to, changes) |
+| detail | jsonb not null | extra facts (from and to, changes). lead_log lines: `kind` (the `p_kind`), `met`, `met_by`, `at`, `from` (`customer` for a chat from the customer), `received`, `sent`, `answers`; from the call log `call_id`, `seconds` (the conversation's talk time), `calls`, `direction`, `source` (`arka`, `dialpad`), and `try`, `missed` or `unlogged` true; details lines `fields` and `answers` |
 
 ### survey_bookings
 The survey booking board: days across, executives down, three slots a day.
@@ -429,6 +588,7 @@ Quote history: every quote, newest is the highest `version`. Not visible to the 
 | discount_by | uuid |  |
 | net_cost | numeric(12,2) | after subsidy |
 | sent_at | timestamptz |  |
+| valid_until | date | the last day the price holds: the sent day plus `quote_valid_days` (Things to know 22) |
 | sent_by | uuid |  |
 | sent_how | text | `quote_maker`, `whatsapp`, `by_hand` |
 | link_url | text |  |
@@ -444,8 +604,17 @@ Everything on My Day.
 | column | type | notes |
 | --- | --- | --- |
 | id | uuid not null |  |
-| kind | text not null | `first_call` `understand_call` `follow_up` `call_back` `call_before_visit` `visit` `assign_visit` `quote` `help_request` `site_check` `collection` `cheque_bounced` `job_step` `document` `fix` `cancel_paperwork` `stock_return` `refund` `service` `other` |
-| filter_group | text, generated | `calls` `visits` `quotes` `money` `other`: the My Day filters |
+| kind | text not null | `first_call` `understand_call` `follow_up` `call_back` `call_before_visit` `visit` `assign_visit` `quote` `help_request` `site_check` `collection` `cheque_bounced` `job_step` `document` `fix` `cancel_paperwork` `stock_return` `refund` `service` `other`; since Build 14 `whatsapp` (a WhatsApp to send), `meeting` (an office meeting), `find_number` (find the right number) |
+| filter_group | text, generated | `calls` (with `whatsapp` and `find_number`) `visits` (with `meeting`) `quotes` `money` `other`: the My Day filters |
+| action | text | lead tasks: `call` `whatsapp` `site_visit` `office_meeting` `quote` `other` (from the kind); null on job tasks |
+| cadence | text | `speed_to_lead` `qualification` `visit_confirmation` `proposal` `nurture` (Things to know 19) |
+| cadence_step | integer | the step in the cadence ("2 of 4") |
+| cadence_of | integer | the cadence's steps |
+| tries | integer not null | unanswered tries counted from the call log |
+| moved | integer not null | how many times it was moved (`task_move`) |
+| cover_id | uuid | who covers it today (leave cover) |
+| cover_until | timestamptz | the end of that day |
+| call_id | uuid | the call record that closed it |
 | title | text not null |  |
 | reason | text | why it is due |
 | lead_id | uuid |  |
@@ -488,6 +657,72 @@ Everything on My Day.
 | created_at | timestamptz not null |  |
 | closed_by | uuid |  |
 | closed_at | timestamptz |  |
+
+### call_records
+One entry of a person's phone call log with a lead's or a customer's number (Build 14): the number, the
+time and the length, never what was said. Written only by `calls_sync`, `lead_log` and `calls_settle`.
+Readable by its `staff_id`, by `leads.all`, and by whoever sees the lead (full or watch).
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| staff_id | uuid not null | whose phone |
+| lead_id | uuid | the lead of the number, or the lead the call was dialled for; a won customer's call carries the won lead |
+| job_id | uuid | for a won customer's number |
+| task_id | uuid | the task it was dialled for |
+| phone | text not null | 10 digits |
+| direction | text not null | `outgoing` `incoming` `missed` `rejected` |
+| started_at | timestamptz not null |  |
+| seconds | integer not null | talk time |
+| sim | text | the phone's SIM label or account id |
+| source | text not null | `arka` (dialled from Arka) or `dialpad` (found in the call log) |
+| device_id | text not null | the call log entry's id; unique with `staff_id` |
+| status | text not null | `to_log` (waits for its outcome), `try` (unanswered or under the talk line), `missed`, `grouped` (a redial in the conversation of `conversation_id`, which carries the outcome), `logged`, `unlogged` (the day ended without an outcome) |
+| conversation_id | uuid | the conversation's first call |
+| timeline_id | bigint | the line that holds its outcome (the contract says uuid; timeline ids are bigint) |
+| created_at | timestamptz not null |  |
+
+### enquiries
+Every enquiry that brought a lead: the first (made with the lead, and backfilled for the leads before
+Build 14) and each repeat one (`lead_add_enquiry`, `lead_reopen` with a source). Readable by whoever sees
+the lead (full or watch).
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid not null |  |
+| lead_id | uuid not null |  |
+| source | text not null | as `leads.source` |
+| campaign | text |  |
+| ad | text |  |
+| utm | jsonb not null |  |
+| referrer_customer_id | uuid |  |
+| referrer_name | text |  |
+| form_answers | jsonb not null |  |
+| note | text |  |
+| created_by | uuid |  |
+| created_at | timestamptz not null |  |
+
+### staff_rights
+Rights given to one person (Build 14), beside the rights of their roles: the `person` rights of `rights`
+(`leads.watch`, `tasks.watch`). Readable by every active staff member; changed only by `staff_set_right`.
+Every rule that asks whether someone holds a right counts both.
+
+| column | type | notes |
+| --- | --- | --- |
+| staff_id | uuid not null |  |
+| right_key | text not null |  |
+| given_by | uuid |  |
+| given_at | timestamptz not null |  |
+
+`rights` gains `scope` (`role`: ticked on roles in the role editor; `person`: switched on one person in
+People) and `owner_locked` (true for `leads.all`, `jobs.all`, `money.all`, `people.manage`,
+`settings.edit`: the owner role keeps them). The Build 14 rights: `leads.new` (role, "New leads": every new
+and unassigned lead comes to you first, and you give it to an executive) in place of `leads.sales_team`;
+`leads.watch` (person, "Watch the sales team's leads": read only, with Remind, Help when asked and Give to
+someone else) and `tasks.watch` (person, "Watch the sales team's tasks": their tasks, their day and their
+end of day report) in place of `leads.sales_team` and `team.follow`. The Telecaller role holds `leads.new`;
+Anjali holds both watch rights; both Shravans hold `tasks.watch`. `staff` gains `backup_id` (who covers
+their calls when they are away).
 
 ### jobs
 
@@ -562,13 +797,33 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | title | text not null |  |
 | optional | boolean not null |  |
 | owner_id | uuid |  |
-| status | text not null | `todo`, `done`, `skipped` |
+| status | text not null | `todo`, `done`, `skipped`; to do in a stage already passed when reopened or added late |
 | next_check_on | date | Check steps: when someone looks again |
-| value | text | what the step recorded (application, DCR or meter number, installed kW) |
-| proof_path | text |  |
+| value | text | the first text or number field's value (application, DCR or meter number, installed kW), for Build 13 |
+| proof_path | text | the first photo field's first path, for Build 13 |
 | note | text |  |
-| done_by | uuid |  |
+| done_by | uuid | who did it (for a step the database did, the person whose action did it) |
 | done_at | timestamptz |  |
+| proof | jsonb not null | the step's proof fields, copied from the recipe (open copies follow Settings) |
+| values | jsonb not null | what the proof holds, by field key ("Proof fields"); `{}` until done |
+| undo_until | timestamptz | Done can be undone by the same person until then (30 seconds) |
+| done_effects | jsonb | what the Done changed, for Undo: `mark`, `job` (the job's fields with their old values), `step` (its old fields), `tasks` (closed, with their old fields), `made_tasks`, `notifications`, `timeline` (ids), `job_people` (added), `steps` (done by the database because of it). Null when there is nothing to undo |
+
+#### Proof fields
+`proof` is a list of fields, each with every key:
+`{"key": "receipt_photo", "label": "Receipt photo", "type": "photo", "required": true, "min": 1, "unit": null, "options": null, "pattern": null, "locked": false}`.
+
+- `type`: `photo` `number` `text` `date` `choice` `yesno`. `min` is the photo count (photos only, 1 to 20);
+  `unit` labels a number (`₹`, `kW`); `options` lists a choice; `pattern` checks a text (a regular
+  expression); `locked` marks a field Arka's own rules read (it cannot be removed or loosened; only its
+  label changes). Keys are lower case words (`[a-z][a-z0-9_]*`).
+- `values` by type: photo a list of `{path, at, lat, lng}` (as `StoredPhoto.toJson()`; a plain path is read
+  as a photo); number a JSON number (a numeric string is taken); text a string (trimmed, up to 500); date
+  `"YYYY-MM-DD"`; choice one of `options`; yesno `true` or `false`. Empty is missing: null, blank text, an
+  empty list. `values.extra_photos` takes extra photos on any step. Other keys are dropped.
+- Errors (Build 14 app): `proof_missing` (detail: the key; hint: the label) for a required field that is
+  missing or has fewer photos than `min`; `invalid_value` (detail: the key) for a value of the wrong kind or
+  not matching its pattern, except the DCR number (`dcr_number_invalid`).
 
 ### documents
 The documents checklist. Visible only to those who see ID and bank documents (table above).
@@ -590,15 +845,16 @@ The documents checklist. Visible only to those who see ID and bank documents (ta
 | verified_at | timestamptz |  |
 
 ### payment_steps
-The payment plan: token, cash plan or loan split. Visible only with money rights.
+The payment schedule (the dues): the booking amount, the cash plan or the loan split, and variations.
+Visible only with money rights.
 
 | column | type | notes |
 | --- | --- | --- |
 | id | uuid not null |  |
 | job_id | uuid not null |  |
 | position | integer not null |  |
-| kind | text not null | `token` `booking` `before_dispatch` `after_installation` `balance` `bank_first` `bank_last` |
-| label | text not null |  |
+| kind | text not null | `token` (Booking amount) `booking` (At booking) `before_dispatch` `after_installation` `balance` (Margin money before dispatch) `bank_first` (Loan disbursement 1) `bank_last` (Loan disbursement 2) `variation` (extra work, label `Variation: <reason>`) |
+| label | text not null | the words to show |
 | payer | text not null | `customer`, `bank` |
 | amount_due | numeric(12,2) not null |  |
 | due_stage | text | the job stage at which it falls due |
@@ -608,29 +864,35 @@ The payment plan: token, cash plan or loan split. Visible only with money rights
 | promised_reason | text | set with a new date: a promise or a slip |
 | on_hold | boolean not null | not set by any function yet (money on hold for a complaint comes later) |
 | hold_reason | text |  |
-| amount_paid | numeric(12,2) not null | worked out from collections in step order (more moves on to the next step) |
-| amount_verified | numeric(12,2) not null | the part verified or cleared |
-| status | text not null | `not_due` `due` `collection_set` `promised` `collected` `cheque_clearing` `verified` `on_hold` |
+| amount_paid | numeric(12,2) not null | the allocation of receipts to this due (Things to know 10): cash, UPI and bank once collected, cheques and drafts once cleared |
+| amount_verified | numeric(12,2) not null | the same with verified money and cleared cheques only |
+| status | text not null | `not_due` `due` `collection_set` `promised` `collected` (paid, not all verified) `cheque_clearing` (paid once a cheque or draft clears) `verified` `on_hold` |
 
 ### collections
-Money that came in, and where each cheque is.
+The receipts ledger: every amount received, what it is for, and where each cheque or draft is. Nothing is
+edited: a reversal and a refund are rows of their own.
 
 | column | type | notes |
 | --- | --- | --- |
 | id | uuid not null |  |
-| receipt_no | integer not null | numbered by the app |
+| receipt_no | integer not null | numbered by the database, for the receipt PDF |
 | job_id | uuid not null |  |
-| step_id | uuid not null |  |
-| payer | text not null |  |
-| amount | numeric(12,2) not null |  |
-| mode | text not null | `cash`, `cheque`, `upi`, `bank_transfer` |
-| reference | text | UPI or bank reference, UTR for a bank payment |
+| kind | text not null | `booking` (the booking amount) `advance` `margin` (margin money) `loan_disbursement` `milestone` `variation` `refund` |
+| step_id | uuid | the due it was given for (it pays that due first); null: the oldest open dues |
+| payer | text not null | `customer`, `bank` (loan disbursements only, by bank transfer), `other` (someone paying for the customer; the customer's side) |
+| payer_name | text | who paid, when it was not the customer or to say who |
+| amount | numeric(12,2) not null | above 0 for a receipt; below 0 for a refund and for a reversing row (the opposite of the original) |
+| mode | text not null | `cash`, `cheque`, `demand_draft` (like a cheque), `upi`, `bank_transfer` |
+| reference | text | UPI or bank reference, UTR for a bank payment; for a refund, its reference |
 | receipt_path | text |  |
-| cheque_no | text |  |
+| cheque_no | text | a cheque's or a draft's number |
 | cheque_bank | text |  |
 | cheque_date | date |  |
 | cheque_photo_path | text |  |
-| state | text not null | cash, UPI, bank: `collected` then `verified`; cheque: `with_executive` `at_office` `deposited` `cleared` or `bounced` |
+| state | text not null | cash, UPI, bank: `collected` then `verified`; cheque or draft: `with_executive` `at_office` `deposited` `cleared` or `bounced`; reversing rows and refunds: `verified` |
+| reverses | uuid | on a reversing row: the receipt it reverses |
+| reversed_by | uuid | on a reversed receipt: its reversing row (neither counts any more) |
+| reverse_reason | text | why it was reversed |
 | held_by | uuid | cheques: who has it now |
 | state_at | timestamptz not null | since when |
 | deposit_bank | text |  |
@@ -717,23 +979,39 @@ The loan track on loan jobs (one row per job).
 ## Views
 
 - **`lead_list`**: every `leads` column plus `owner_name`, `telecaller_name`, `stage_label`, `help_open`
-  (an open help request).
+  (an open help request), and since Build 14 (for the leads the person works or watches; null otherwise):
+  `next_task_id`, `next_action` (the `action` of the next task), `next_kind`, `next_reason`,
+  `next_is_late`, `next_cadence`, `next_cadence_step`, `next_cadence_of`, `next_tries`, `enquiries` (count),
+  `last_source` (of the newest enquiry), `last_activity_at` (the newest key event, tries left out),
+  `visit_id`, `visit_at`, `visit_status` (the open visit, else the newest), `quote_no` and
+  `quote_valid_until` (the newest sent quote), and `access` (`full`, `watch` or `site`).
 - **`job_list`**: every `jobs` column plus `customer_name`, `customer_phones`, `customer_area`,
   `sales_executive_name`, `stage_label`, `steps_open` (required steps left in this stage),
   `next_step_title`, `portal_age_days` (days since registration, until Service; amber from 45, red from 60,
   `settings.operations`), `price` and `paid_by_customer` (null without money rights).
+- **`job_money`**: one row per job the person sees the money of: `job_id`, `planned` (the customer's dues),
+  `received` (what the customer's side paid that counts: collected cash, UPI and bank money, cleared
+  cheques and drafts; not reversed), `due_now` (the customer's dues that are due and unpaid), `credit` (what
+  is left above every due, both sides, after refunds), `refunded`, `bank_planned` (the bank's dues),
+  `bank_received`. All numeric.
+- **`customer_referrals`**: `customer_id`, `leads` (leads whose `referrer_customer_id` is the customer) and
+  `won` (of those, won), for every staff member (counts only).
 
 ## Job steps: keys and what they need
 
-| Stage | `recipe_key` (kind, default owner) | Needs |
+The proof fields are keyed as below (`*` locked: Arka's own rules read them; a Build 13 phone's `p_value`
+fills the first text or number field and `p_proof_path` the first photo field). Every field here is
+required. Settings may change the unlocked fields and add others.
+
+| Stage | `recipe_key` (kind, default owner) | Proof fields and rules |
 | --- | --- | --- |
-| booking | `site_survey` (do, sales exec, only when the token came before any survey), `token` (do, done at Won), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
-| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `p_value` = application number (starts the portal age clock) |
-| discom_approval | `discom_feasibility` (check, 15 days), `discom_fixes` (do, optional) | sets `discom_approved_on` |
-| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional) | `cash_before_dispatch`: the before-dispatch payment `verified`; `loan_sanctioned`: the loan past its sanction step |
-| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `install`: `p_value` = installed kW, within 10% of `system_kw` (`capacity_mismatch`); `install_approve`: done by the owner or manager role only |
-| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid`, `net_meter` (check, 15 days, inventory) | `dcr_number`: 16 digits; `portal_upload`: `locked` until `agreement_approved` is done; `net_meter`: `p_value` = meter number and `p_proof_path` |
-| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional) | `handover`: `p_proof_path` (the signed sheet) |
+| booking | `site_survey` (do, sales exec, only when the booking amount came before any survey), `token` (do, done at Won: the booking amount), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
+| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `application_no`* (text; sets `portal_app_no` and starts the portal age clock) |
+| discom_approval | `name_correction` (do, inventory, 21 days, from booking, only when the bill is not in the applicant's name), `load_enhancement` (do, inventory, 21 days, from booking, only when the sanctioned load is short), `discom_feasibility` (check, 15 days); `discom_fixes` is off (open copies on running jobs were skipped: "Replaced by Name correction and Load enhancement") | `name_correction`: `application_no` (text), `fee_receipt` (photo), `new_bill` (photo, the bill with the corrected name); `load_enhancement`: `application_no` (text), `fee_receipt` (photo), `new_load_kw` (number, kW), `new_bill` (photo); `discom_feasibility` sets `discom_approved_on` |
+| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional: the margin money) | `cash_before_dispatch` and `loan_balance`: done by the ledger when the customer's dues up to Payment are paid and verified (`done_by_ledger` for a person); `loan_sanctioned`: the loan past its sanction step |
+| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `dispatch`: waits for the customer's dues up to Payment, paid and verified (`payment_due`); `install`: `installed_kw`* (number, kW, within 10% of `system_kw`: `capacity_mismatch`), `after_photos` (photo, at least 5: panels, inverter, earthing, ACDB, DCDB), `inverter_serial` (text); `install_approve`: done by the owner or manager role only |
+| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid` (inventory), `net_meter` (check, 15 days, inventory) | `dcr_number`: `dcr_no`* (text, 16 digits: `dcr_number_invalid`); `portal_upload`: `locked` until `agreement_approved` is done; `estimate_paid`: `receipt_photo` (photo), `estimate_no` (text), `amount` (number, ₹), `paid_on` (date); `net_meter`: `meter_no`* (text), `meter_photo`* (photo) |
+| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional), `referral_ask` (ask, sales exec, optional, due in 7 days: "Ask for referrals") | `handover`: `signed_sheet`* (photo, the signed sheet); `cash_last_15`: done by the ledger when the customer's dues up to Solar ON are paid and verified |
 | subsidy | `jcr_submitted`, `central_subsidy` (check, 45 days), `state_subsidy` (check, 90 days) | not on commercial or Give It Up jobs |
 | service | `closure` (inventory, 45 days) | Service is the last stage (`last_stage`) |
 
@@ -745,17 +1023,76 @@ Call with `supabase.rpc(name, params: {...})`. Each takes the signed-in person a
 
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
-| `lead_create(p_name text, p_phone text, p_area text = null, p_source text = 'walk_in', p_details jsonb = '{}', p_owner uuid = null)` | leads | `leads.all`, `leads.assign`, `leads.assigned` or `leads.sales_team`; `p_owner` other than yourself needs `leads.assign` | Quick add or any new enquiry. `p_details` may hold any lead field plus `campaign`, `ad`, `utm`, `referrer_customer_id`, `referrer_name`, `form_answers`. Makes the first call task, due 5 minutes later in office time. `duplicate_phone` when the number has an open or Later lead |
-| `lead_update(p_lead uuid, p_details jsonb)` | leads | works the lead | Corrects contact, connection and need fields (any status) |
+| `lead_create(p_name text, p_phone text, p_area text = null, p_source text = 'walk_in', p_details jsonb = '{}', p_owner uuid = null)` | leads | `leads.all`, `leads.assign`, `leads.assigned` or `leads.new`; `p_owner` is honoured only from `leads.assign` or `leads.all` (otherwise left out, not refused) | Quick add or any new enquiry (Things to know 18). `p_details` may hold any lead field plus `campaign`, `ad`, `utm`, `referrer_customer_id`, `referrer_name`, `form_answers`. Makes the first enquiry and the first call task (step 1 of speed to lead), due 5 minutes later in office time, with a `new_lead` push. `duplicate_phone` when the number has an open or Nurture lead |
+| `lead_update(p_lead uuid, p_details jsonb)` | leads | works the lead | Corrects contact, connection and need fields (any status), the `worry` too |
 | `lead_qualify(p_lead uuid, p_answers jsonb, p_fit text, p_reason text = null)` | leads | works the lead | The qualifying questions: answers, then `fit`, `fit_with_fixes` or `not_a_fit` (reason required; closes the lead). Sets `suggested_kw`; New becomes Contacted |
-| `lead_assign(p_lead uuid, p_to uuid, p_first_task text = 'understand_call', p_note text = null)` | leads | `leads.assign` | Gives the lead: first task `understand_call`, `quote` or `visit`, or null for none, due within the hour of office time. Cancels the waiting calls; the old owner is told |
-| `lead_log_call(p_lead uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_task uuid = null)` | timeline | works the lead | The outcome sheet after a call (see "Things to know" 1). Talked on a New lead makes it Contacted |
-| `lead_add_note(p_lead uuid, p_note text, p_tags text[] = '{}', p_next_at timestamptz = null)` | timeline | works the lead | A note with picks as tags and an optional next step |
-| `help_ask(p_lead uuid, p_message text, p_asks text[] = '{}', p_to uuid = null)` | help_requests | works the lead | Ask Anjali to help (`p_to` defaults to the lead's telecaller). One open request per lead |
-| `help_close(p_request uuid, p_outcome text, p_note text = null, p_next_at timestamptz = null, p_to uuid = null, p_until date = null)` | help_requests | the helper, or `leads.assign` | `back_to_owner` (note and `p_next_at` required), `taken` (she keeps it), `reassigned` (`p_to`), `later` (`p_until`), `lost` (note is the reason), `not_reachable` (hers, Later in 30 days) |
-| `lead_mark_lost(p_lead uuid, p_reason text, p_note text = null, p_competitor text = null, p_competitor_price numeric = null, p_not_a_fit boolean = false)` | leads | works the lead | Lost, or Not a fit, with the reason. Cancels open tasks, visits and checks; sent quotes become `lost` |
-| `lead_mark_later(p_lead uuid, p_until date, p_reason text = null)` | leads | works the lead | Later until a date: calls stop, one `call_back` is due on the date at 11 am |
-| `lead_mark_won(p_lead uuid, p_price numeric, p_pay_way text, p_token numeric = null, p_token_mode text = null, p_receipt_path text = null, p_bank_amount numeric = null, p_quote uuid = null, p_segment text = 'residential', p_variant text = 'standard')` | jobs | a lead right, and works the lead | Won (see "Things to know" 11). Own funds need a token; a token needs `p_token_mode` (`upi`, `cash`) and the receipt photo; a loan needs `p_bank_amount`. `p_quote` becomes `booked` |
+| `lead_assign(p_lead uuid, p_to uuid, p_first_task text = 'understand_call', p_note text = null)` | leads | `leads.assign`, with any access to the lead (a watcher gives the sales team's leads) | Gives the lead: first task `understand_call`, `quote` or `visit`, or null for none, due within the hour of office time. Cancels the waiting calls and WhatsApps; the old owner is told. `lead_closed` for a closed lead |
+| `lead_log(p_lead uuid, p_kind text, p_result text = null, p_note text = null, p_tags text[] = '{}', p_details jsonb = '{}', p_next jsonb = null, p_task uuid = null, p_call uuid = null)` | timeline | works the lead | The one way to record what happened (Things to know 1), below |
+| `lead_next_proposal(p_lead uuid, p_result text = null, p_task uuid = null)` | jsonb | works the lead | What the cadence proposes after this outcome (Things to know 19): `{"type", "at", "owner", "owner_name", "cadence", "step", "of", "label", "why"}` ("Follow-up 2 of 4 after the quote"; "No answer: next try in 1 hour, in office hours"), or `{"close": "nurture", "until", "why"}` and `{"close": "lost", "why"}` when a cadence runs out; `{}` when nothing applies. `lead_closed` on a closed lead, `invalid_value` for a result the outcome sheet does not have |
+| `lead_log_call(p_lead uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_task uuid = null)` | timeline | works the lead | Build 13 phones: `lead_log` of a call, with a call at `p_next_at` as its next action |
+| `lead_add_note(p_lead uuid, p_note text, p_tags text[] = '{}', p_next_at timestamptz = null)` | timeline | works the lead | Build 13 phones: `lead_log` of a note, the next step optional as before |
+| `lead_remind(p_lead uuid, p_note text = null)` | timeline | full or watch | A `reminder` push to whoever has the next action and a `reminder` line. Once an hour per person and lead (`reminded_recently`); `lead_closed` for a closed lead |
+| `lead_find_by_phone(p_phone text)` | list (below) | anyone who may add leads | Every lead with this number (the last 10 digits), newest first, even ones the person cannot open (`can_open`) |
+| `lead_add_enquiry(p_lead uuid, p_source text, p_details jsonb = '{}', p_note text = null)` | enquiries | anyone who may add leads | A repeat enquiry joins its open or Nurture lead (`lead_closed` otherwise: open it again). `p_details`: `campaign`, `ad`, `utm`, `referrer_customer_id`, `referrer_name`, `form_answers`. The next action's owner gets a `call_back` due in `first_call_minutes` (unless an open call is due sooner), an `enquiry` push, and the lead an `enquiry` line |
+| `lead_reopen(p_lead uuid, p_reason text, p_source text = null)` | leads | `leads.new`, `leads.assign` or `leads.all` | A Lost, Disqualified or Nurture lead opens again: no owner, its telecaller (you, when you hold New leads), its waiting follow-ups replaced by a first call (a new round of speed to lead), a `new_lead` push and a `status` line "Opened again by Anjali: reason". With `p_source` the new enquiry is kept. `lead_not_closed` for an open or won lead, `reason_required` |
+| `lead_set_bill(p_lead uuid, p_path text)` | leads | works the lead | The bill photo, uploaded first to `lead-files` at `<lead id>/<name>.jpg` (`file_required`, `invalid_value` outside the lead's folder); null takes it off. A `details` line |
+| `lead_jobs(p_lead uuid)` | list: `job_id`, `job_no`, `stage`, `stage_name`, `state`, `can_open` | full or watch | The job made from the lead, for the line "Won · Job 1043 · Installation"; `can_open` false when the person cannot open the job |
+| `help_ask(p_lead uuid, p_message text, p_asks text[] = '{}', p_to uuid = null)` | help_requests | works the lead | Ask Anjali to help (`p_to` defaults to the lead's telecaller, else a New leads holder). One open request per lead |
+| `help_close(p_request uuid, p_outcome text, p_note text = null, p_next_at timestamptz = null, p_to uuid = null, p_until date = null)` | help_requests | the helper, or `leads.assign` | `back_to_owner` (note and `p_next_at` required), `taken` (she keeps it), `reassigned` (`p_to`), `later` (`p_until`), `lost` (note is the reason), `not_reachable` (hers, Nurture for 30 days) |
+| `lead_mark_lost(p_lead uuid, p_reason text, p_note text = null, p_competitor text = null, p_competitor_price numeric = null, p_not_a_fit boolean = false)` | leads | works the lead | Lost, or Disqualified (`p_not_a_fit`), with the reason. Cancels open tasks, visits and checks; sent quotes become `lost` |
+| `lead_mark_later(p_lead uuid, p_until date, p_reason text = null)` | leads | works the lead | Nurture until a date: the follow-ups stop; a `whatsapp` check-in (step 1) is due 2 days before at 11 am and a `call_back` (step 2) on the date (Settings, `crm.cadences.nurture`) |
+| `lead_mark_won(p_lead uuid, p_price numeric, p_pay_way text, p_token numeric = null, p_token_mode text = null, p_receipt_path text = null, p_bank_amount numeric = null, p_quote uuid = null, p_segment text = 'residential', p_variant text = 'standard')` | jobs | `leads.all`, `leads.assign`, `leads.assigned` or `leads.new`, and works the lead | Won (see "Things to know" 11). Own funds need a booking amount (`p_token`); it needs `p_token_mode` (`upi`, `cash`) and the receipt photo, and becomes a `booking` receipt; a loan needs `p_bank_amount`. `p_quote` becomes `booked` |
+
+**`lead_log` in detail.**
+
+- `p_kind`: `call` (with `p_call`, one of your call records, it is verified from the call log; without, it
+  was typed by hand), `whatsapp_call` (never verified), `whatsapp` (a chat: `p_details.sent` lists what was
+  sent, such as `brochure`, `quote`, `bill_ask`, `documents_list`; `p_details.from` `customer` with
+  `received` for what the customer sent), `site_visit` and `office_visit` (`p_details.met`: who was met,
+  `met_by`: the staff member), `note`. A note or chat needs words, a tag or what was sent (`note_required`).
+- `p_result` for `call` and `whatsapp_call`: `talked` `no_answer` `busy` `switched_off` `call_back`
+  `wrong_number` (`result_required`); ignored for the other kinds.
+- `p_details.answers`: lead fields answered (`monthly_bill`, `monthly_units`, `own_house`, `sanctioned_kw`,
+  `discom`, `pay_way`, `decider`, `decides_by`, `worry`, `roof_type`...), applied as `lead_update` does and
+  written as one `details` line. `p_details.at`: when it happened, up to 7 days back (`invalid_value`
+  otherwise); the line sits there. The keys `met`, `met_by`, `at`, `from`, `received`, `sent` and `answers`
+  are kept in the line's `detail`.
+- `p_next`: `{"type": "call" | "whatsapp" | "office_meeting" | "quote", "at": timestamptz, "owner": uuid or
+  null, "reason": text or null, "proposed": true | false}` makes a `follow_up` (`call_back` after Call back,
+  `find_number` after Wrong number), `whatsapp`, `meeting` or the lead's one `quote` task, taking the
+  proposal's cadence step. `proposed: false` (the person changed the proposal) needs `reason`
+  (`reason_required`); `at` is required (`due_required`) and ahead (`next_step_in_past`); another owner
+  needs Give leads. `type: "site_visit"` is refused (`use_its_action`). Or a close: `{"close": "nurture",
+  "until": date, "reason"}`, `{"close": "lost", "reason", "note"}`, `{"close": "disqualified", "reason"}`.
+  Null when another open task already carries the lead.
+- `p_task`: the task it answers, closed with the outcome (and its `call_id`). `p_call`: one of your call
+  records (`call_not_yours`, `call_logged`); it and the rest of its conversation become `logged`, and the
+  line gets `verified` true, the call's time and `detail` `call_id`, `seconds`, `calls`, `direction`,
+  `source`.
+- Connected (or a visit) on a New lead makes it Contacted; a call on or after a Nurture lead's date brings it
+  back and ends its Nurture steps; the lead score is worked out again; an open lead keeps an open task
+  (`next_step_required`).
+
+`lead_find_by_phone` returns rows of: `lead_id, name, area, stage, status, owner_id, owner_name,
+telecaller_name, can_open, last_activity_at, job_no`.
+
+### Calls and Needs attention
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `calls_sync(p_calls jsonb)` | jsonb | any staff member, for their own phone | Saves call log entries (Things to know 20). `p_calls`: up to 500 of `{"device_id", "phone", "direction", "started_at", "seconds", "sim", "from_arka", "lead_id", "task_id"}`. Returns `{"calls": [{"device_id", "call_id", "lead_id", "lead_name", "status", "seconds", "direction", "started_at"}]}`; `status` `ignored` (and no `call_id`) for a number the person does not see. The same `device_id` again returns the saved call |
+| `my_lead_phones()` | list: `phone`, `lead_id`, `job_id`, `name`, `line` | any staff member | The numbers the phone may match: the open and Nurture leads the person works or watches (with second contacts) and the customers of active jobs they see. `line` is the caller card: "Quote sent · with Aryan · decides by Fri" |
+| `my_calls_to_log()` | list: `call_id`, `lead_id`, `lead_name`, `phone`, `direction`, `started_at`, `seconds`, `calls` | yourself | Your conversations waiting for an outcome, newest first (`seconds` is the conversation's talk time, `calls` how many calls), after your older ones are settled |
+| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's) |
+
+`needs_attention` returns rows of: `kind, lead_id, lead_name, task_id, call_id, owner_id, owner_name
+("Office queue" for none), due_at, late_minutes, detail` (`{"words": "..."}` in plain words for the kinds
+other than `unlogged_calls`).
+
+Scheduled (Supabase pg_cron, when the extension is available): `private.calls_settle()` daily at 20:30 IST
+(`crm.calls.settle_time`; the day's conversations without an outcome become `unlogged`, the Arka tries get
+their folded line), `private.apply_cover()` every 15 minutes (leave cover, working days only),
+`private.quotes_expire()` daily at 5:45 IST (the re-quote).
 
 ### Visits, surveys and technical checks
 
@@ -768,7 +1105,7 @@ Call with `supabase.rpc(name, params: {...})`. Each takes the signed-in person a
 | `visit_log(p_booking uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | survey_bookings | the executive, or `leads.all` | At the visit: `met` or `couldnt_meet` (reason and a next step). The place goes on his trail |
 | `survey_record(p_booking uuid, p_data jsonb, p_quote_by text = 'me', p_next_at timestamptz = null)` | surveys | the executive, or `leads.all` | The survey with "How did it go?" (`p_data` keys are the `surveys` columns; `result` required). Survey done; the quotation task is `me`, `office` (queue) or `none` |
 | `site_check_ask(p_lead uuid, p_check_at timestamptz, p_what text[], p_note text = null, p_photos text[] = '{}', p_installer uuid = null, p_booking uuid = null)` | site_checks | works the lead | Asks the installation team (Saurav by default) for a date and time; his task and push |
-| `site_check_move(p_check uuid, p_check_at timestamptz, p_reason text = null)` | site_checks | the installer (reason required), the asker, or whoever works the lead | A new time; the other person is told |
+| `site_check_move(p_check uuid, p_check_at timestamptz, p_reason text = null)` | site_checks | the installer (reason required), or whoever works the lead (the asker too while he works it) | A new time; the other person is told |
 | `site_check_record(p_check uuid, p_result text, p_changes text = null, p_note text = null, p_photos text[] = '{}', p_new_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | site_checks | the installer on it (`site_checks.do`), or `leads.all` | `feasible`, `feasible_with_changes` (`p_changes`), `not_feasible` (reason in `p_note`), or `couldnt_check` (reason and `p_new_at`; stays open) |
 
 ### Requirement, quotes and tasks
@@ -776,40 +1113,63 @@ Call with `supabase.rpc(name, params: {...})`. Each takes the signed-in person a
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
 | `requirement_save(p_lead uuid, p_line uuid = null, p_data jsonb = '{}', p_how text = 'office')` | requirement_lines | works the lead | New line (null `p_line`) or a change; `p_data` keys are the line's columns, plus `name` to name it by hand. Keeps every version; older quotes get `requirement_changed` |
-| `quote_add(p_lead uuid, p_data jsonb, p_line uuid = null)` | quotes | `quotes.make` or `leads.all`, and works the lead | Records a quote: `quote_no`, `status` (`sent` by default, or `not_sent`), `system_kw`, `kit`, `price`, `discount`, `net_cost`, `sent_how`, `link_url`, `file_path`, `note`. Discount within the role's limit (`discount_over_limit`) |
-| `quote_mark_sent(p_quote uuid, p_quote_no text = null, p_how text = 'by_hand')` | quotes | `quotes.make` or `leads.all` | A quote that went by WhatsApp or by hand |
+| `quote_add(p_lead uuid, p_data jsonb, p_line uuid = null)` | quotes | `quotes.make` or `leads.all`, and works the lead | Records a quote: `quote_no`, `status` (`sent` by default, or `not_sent`), `system_kw`, `kit`, `price`, `discount`, `net_cost`, `sent_how`, `link_url`, `file_path`, `note`. Discount within the role's limit (`discount_over_limit`). A sent quote gets `valid_until` and starts the proposal follow-ups (Things to know 22) |
+| `quote_mark_sent(p_quote uuid, p_quote_no text = null, p_how text = 'by_hand')` | quotes | `quotes.make` or `leads.all`, and works the lead | A quote that went by WhatsApp or by hand; `valid_until` and the follow-ups as above |
 | `task_add(p_kind text, p_title text, p_due_at timestamptz = null, p_lead uuid = null, p_job uuid = null, p_owner uuid = null, p_reason text = null, p_queue boolean = false)` | tasks | works the lead or sees the job; for someone else `leads.assign` (lead) or `jobs.all` (job) | A task by hand: `follow_up` `call_back` `understand_call` `visit` `quote` `document` `fix` `other`. A `quote` task with `p_queue` goes to the office queue; one open quote task per lead, due 7 pm by default |
-| `task_done(p_task uuid, p_outcome text)` | tasks | its owner or helper; `leads.all` or `jobs.all` | Done with an outcome (see "Things to know" 6) |
+| `task_done(p_task uuid, p_outcome text)` | tasks | its owner, helper or today's cover; `leads.all` or `jobs.all`; on a lead task, someone who works the lead | Done with an outcome (see "Things to know" 6) |
+| `task_move(p_task uuid, p_at timestamptz, p_reason text, p_owner uuid = null)` | tasks | the task's owner, helper or cover; `leads.assign`; `leads.all`; and works the lead | Moves a lead follow-up to `p_at` with a reason (`reason_required`, `next_step_in_past`), counted in `moved`, with a `next_action` line; a new owner needs `leads.assign` and gets a `task` push. Visit tasks move with `survey_move`, checks and help requests their own way (`use_its_action`) |
 | `task_take(p_task uuid)` | tasks | `quotes.make` or `leads.all`, and works the lead | Takes a quote task from the office queue |
-| `task_add_helper(p_task uuid, p_staff uuid)` | tasks | its owner; `leads.assign` or `jobs.all` | Adds a helper, who gets a push |
-| `my_day(p_staff uuid = null)` | list (below) | yourself; anyone's with `team.follow` or `leads.all` | My Day, in order |
+| `task_add_helper(p_task uuid, p_staff uuid)` | tasks | its owner; `leads.assign` or `jobs.all`; on a lead task, someone who works the lead | Adds a helper, who gets a push |
+| `my_day(p_staff uuid = null)` | list (below) | yourself; with `tasks.watch` anyone who works leads; with `leads.all` anyone | My Day, in order (Things to know 7) |
 
 `my_day` returns rows of: `task_id, kind, filter_group, title, reason, due_at, status, section, is_late,
 paused, is_helper, lead_id, lead_name, lead_area, dots, pay_way, job_id, job_no, customer_name, ref_table,
-ref_id, owner_id, outcome, done_at, sort_order`.
+ref_id, owner_id, outcome, done_at, sort_order`, and since Build 14 `action, attempt, cadence, cadence_step,
+cadence_of, tries, cover_for, can_open, source`.
 
 ### Jobs, money and service
 
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
-| `job_step_done(p_step uuid, p_value text = null, p_note text = null, p_proof_path text = null)` | job_steps | the step's owner, a helper on its task, or `jobs.all` | Done, with what the step needs (table above) |
-| `job_step_skip(p_step uuid, p_reason text)` | job_steps | `jobs.all` | Not needed on this job, or done before the app |
+| `job_step_done(p_step uuid, p_value text = null, p_note text = null, p_proof_path text = null, p_values jsonb = null)` | job_steps | the step's owner, a helper on its task, or `jobs.all` | Done, with the step's proof in `p_values` (table above; `proof_missing`, `invalid_value`, `done_by_ledger`, `payment_due`). Without `p_values` (Build 13) `p_value` and `p_proof_path` fill the first text or number and photo fields and only the locked fields are checked. Sets `undo_until` (30 seconds) and `done_effects` |
+| `job_step_undo(p_step uuid)` | job_steps | the person who did it, before `undo_until` | Puts the job back exactly as before that Done (Things to know 9). `undo_expired` after the 30 seconds or with nothing to undo, `undo_blocked` once anything else changed on the job |
+| `job_step_reopen(p_step uuid, p_reason text)` | job_steps | the person who did it while the job is in that stage and no other step of the stage was done after it; otherwise `jobs.reopen` | Back to to do with the reason (`reason_required`); its values move into the history line and its task opens again for its owner. A step reopened in a stage already passed can be done there. Not the ledger's milestones (`done_by_ledger`); a step still to do: `invalid_value` |
+| `job_step_add(p_job uuid, p_key text, p_reason text)` | job_steps | `jobs.all`, the job's sales executive, or someone holding the step's role | Adds a conditional step by hand (`name_correction`, `load_enhancement`), with its task once the job has reached its start. `invalid_value` for a step without a condition, `already_on_job`, `reason_required` |
+| `job_step_skip(p_step uuid, p_reason text)` | job_steps | `jobs.all` | Not needed on this job, or done before the app; writes a `skipped` line |
 | `job_next_stage(p_job uuid, p_note text = null)` | jobs | `jobs.all`, or the owner of a step in this stage | Moves on when every required step is done (`steps_open`); makes the next stage's tasks; payments of that stage fall due |
 | `job_add_person(p_job uuid, p_staff uuid, p_role text)` | job_people | `jobs.all`; the installation lead may add an `installer` | People on the job |
 | `document_mark(p_job uuid, p_kind text, p_status text, p_file_path text = null, p_reason text = null)` | documents | received: whoever sees the documents; verified or rejected: `documents.view` (`loans.files` for the Bank folder) | `received` (file required), `verified`, `rejected` (reason; a task back to the sales executive). An unlisted kind is added |
 | `payment_schedule(p_step uuid, p_collect_at timestamptz, p_collector uuid = null, p_reason text = null)` | payment_steps | `money.all`, the collector or the job's sales executive; a new collector needs `money.all` | The date, time and collector; with a reason it is a promise or a slip. Makes the collection task |
-| `payment_collect(p_step uuid, p_amount numeric, p_mode text, p_details jsonb = '{}', p_next_at timestamptz = null)` | collections | `money.all`, the collector, the job's sales executive (`money.collect`); `jobs.loans` for bank steps | What actually came in. `p_details`: cash `receipt_path`; cheque `cheque_no`, `cheque_bank`, `cheque_date`, `cheque_photo_path`; UPI or bank `reference`; any `lat`, `lng`, `note`. Bank steps take `bank_transfer` only. `p_next_at` sets the date for a balance left |
-| `cheque_move(p_collection uuid, p_to text, p_details jsonb = '{}')` | collections | `at_office`, `deposited`: `money.all`, `jobs.all` or whoever holds it; `cleared`, `bounced`: `money.all` | Hand to hand, forward only. `deposited` needs `deposit_bank`, `deposit_on`, `deposit_slip_path` |
-| `collection_verify(p_collection uuid)` | collections | `money.all` | Cash, UPI or bank transfer checked against the bank |
-| `loan_save(p_job uuid, p_data jsonb = '{}', p_step_done boolean = false, p_note text = null)` | loans | `jobs.loans`, `jobs.all`, or the job's sales executive | Saves loan fields; with `p_step_done` moves the track on. Jan Samarth needs the portal registration and `e_token`; branch visit `officer_name`; sanction `sanction_amount`, `loan_account_no`, `bank_checked_on`; WCR `wcr_sent_on`, `bank_visit_asked_on`; bank payments both bank steps verified |
+| `receipt_record(p_job uuid, p_amount numeric, p_mode text, p_kind text, p_payer text = 'customer', p_details jsonb = '{}', p_step uuid = null)` | collections | as `payment_collect` (`money.all`, the due's collector, the job's sales executive with `money.collect`; `jobs.loans` for the bank's money) | Any amount received, with what it is for: `p_kind` `booking` `advance` `margin` `loan_disbursement` `milestone` `variation` (`refund` only through `receipt_refund`); `p_payer` `customer`, `bank` (with `loan_disbursement` only, by `bank_transfer`) or `other`. `p_details`: cash `receipt_path`; cheque or draft `cheque_no`, `cheque_bank`, `cheque_date`, `cheque_photo_path`; UPI or bank `reference`; any `payer_name`, `note`, `lat`, `lng`. `p_step` names the due it pays first (`invalid_value` for the other side's due); a cheque or draft starts with the person who took it |
+| `payment_collect(p_step uuid, p_amount numeric, p_mode text, p_details jsonb = '{}', p_next_at timestamptz = null)` | collections | as before | For Build 13 phones: a `receipt_record` for that due, of its kind (`token` gives `booking`, `balance` `margin`, the bank's `loan_disbursement`, `variation` `variation`, the rest `milestone`). `p_next_at` sets the date for a balance left |
+| `receipt_reverse(p_collection uuid, p_reason text)` | collections | `money.all` | No edits, only reversals: a reversing row of the opposite amount (`reverses`), the original marked (`reversed_by`, `reverse_reason`); neither counts. Returns the reversing row. `already_reversed`, `reason_required`; a reversing row or a bounced cheque: `invalid_value` |
+| `payment_variation_add(p_job uuid, p_amount numeric, p_reason text, p_due_stage text)` | payment_steps | `money.all` | Extra work the customer agreed to, as a customer due falling due at `p_due_stage` (`amount_required`, `reason_required`, `invalid_value`) |
+| `receipt_refund(p_job uuid, p_amount numeric, p_mode text, p_reference text, p_reason text)` | collections | `money.refund` | Pays back credit: a `refund` row of negative amount (`cash`, `upi`, `bank_transfer`, `cheque`; a reference except for cash). Never more than the credit (`refund_over_credit`) |
+| `cheque_move(p_collection uuid, p_to text, p_details jsonb = '{}')` | collections | `at_office`, `deposited`: `money.all`, `jobs.all` or whoever holds it; `cleared`, `bounced`: `money.all` | A cheque or demand draft, hand to hand, forward only (not once reversed: `cheque_not_there`). `deposited` needs `deposit_bank`, `deposit_on`, `deposit_slip_path` |
+| `collection_verify(p_collection uuid)` | collections | `money.all` | Cash, UPI or bank transfer checked against the bank (not a reversed receipt, a reversing row or a refund: `not_to_verify`) |
+| `loan_save(p_job uuid, p_data jsonb = '{}', p_step_done boolean = false, p_note text = null)` | loans | `jobs.loans`, `jobs.all`, or the job's sales executive | Saves loan fields; with `p_step_done` moves the track on. Jan Samarth needs the portal registration and `e_token`; branch visit `officer_name`; sanction `sanction_amount`, `loan_account_no`, `bank_checked_on`; WCR `wcr_sent_on`, `bank_visit_asked_on`; bank payments both bank steps verified. A `sanction_amount` below the bank's planned dues moves the gap to the margin money (Things to know 10) |
 | `job_ask_cancel(p_job uuid, p_reason text, p_note text = null)` | job_cancellations | anyone who sees the job | Customer wants to cancel |
 | `job_decide_cancel(p_job uuid, p_cancel boolean, p_refund_amount numeric = null, p_refund_how text = null, p_refund_paid_on date = null, p_note text = null)` | job_cancellations | `jobs.cancel` (the owner) | Goes on (`kept`) or cancelled; makes the paperwork, stock return and refund tasks as needed |
 | `job_refund_paid(p_job uuid, p_how text, p_paid_on date)` | job_cancellations | `money.refund` | Marks the refund paid |
 | `ticket_open(p_job uuid, p_kind text, p_description text, p_category text = null, p_source text = 'call', p_owner uuid = null, p_due_at timestamptz = null)` | service_tickets | anyone who sees the job; another owner needs `jobs.all` | A complaint, AMC visit, portal complaint, inspection defect or first bill check, with its clock; owner defaults to the inventory manager |
 | `ticket_close(p_ticket uuid, p_resolution text, p_customer_confirmed boolean = null, p_rating int = null, p_photos text[] = '{}', p_inverter_reading text = null)` | service_tickets | its owner, or `jobs.all` | Closed with what was done |
 
-`can_see_lead(p_lead, p_full)`, `can_see_job`, `can_see_money`, `can_see_documents(p_job, p_folder)` and
-`can_see_task` answer true or false for the signed-in person; row security uses them.
+`can_see_lead(p_lead, p_full)` (`p_full` true: full or watch access; false: any access), `can_see_job`,
+`can_see_money`, `can_see_documents(p_job, p_folder)` and `can_see_task` answer true or false for the
+signed-in person; row security uses them. `can_work_lead(p_lead)` (full access) guards the lead-files
+upload. A job's `telecaller` row in `job_people` no longer opens the job (note 2).
+
+**Every function that changes a lead needs full access** (Build 14 audit; `lead_for_work` or
+`lead_access = 'full'`): `lead_update`, `lead_qualify`, `lead_log` (with `lead_log_call` and
+`lead_add_note`), `lead_next_proposal`, `lead_set_bill`, `help_ask`, `help_close`, `lead_mark_lost`,
+`lead_mark_later`, `lead_mark_won`, `survey_book`, `survey_move`, `survey_confirm`, `survey_cancel`,
+`visit_log`, `survey_record`, `site_check_ask`, `site_check_move` (or its installer), `requirement_save`,
+`quote_add`, `quote_mark_sent`, `task_add` (on a lead), `task_done` (on a lead), `task_take`,
+`task_add_helper` (on a lead), `task_move`. The exceptions: `lead_remind` (full or watch), `lead_assign`
+(`leads.assign` with any access), `site_check_record` (the check's installer or `leads.all`), and for anyone
+who may add leads `lead_create`, `lead_add_enquiry` and `lead_find_by_phone` (no access to the lead),
+`lead_reopen` (`leads.new`, `leads.assign` or `leads.all`). The database's own jobs (`calls_sync` for your
+own calls, `calls_settle`, `apply_cover`, `quotes_expire`) change tasks and lines without a person's access.
 
 ### People and roles
 
@@ -820,15 +1180,26 @@ which are renamed, never removed). Who holds what: `staff_roles`. Changes go thr
 
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
-| `role_save(p_role uuid, p_name text, p_rights text[])` | roles | `people.manage` | Adds a role (`p_role` null; the key comes from the name) or changes a role's name and rights. Rights only from `rights`, kept in its order. The owner role keeps `people.manage` and `settings.edit` |
+| `role_save(p_role uuid, p_name text, p_rights text[])` | roles | `people.manage` | Adds a role (`p_role` null; the key comes from the name) or changes a role's name and rights. Rights only from `rights` with `scope` `role` (`unknown_right` for a person right), kept in its order. The owner role keeps every `owner_locked` right (`owner_keeps_rights`) |
+| `staff_set_right(p_staff uuid, p_right text, p_on boolean)` | void | `people.manage` | Switches a right of one person (`scope` `person`: `leads.watch`, `tasks.watch`) on or off (`unknown_right` for a role right, `not_staff`); written in the activity log (`staff.right`) |
+| `staff_set_backup(p_staff uuid, p_backup uuid)` | staff | `people.manage` | Who covers the person's calls when they are away (Things to know 21); null clears it (`not_staff`, `backup_self`); written in the activity log (`staff.backup`) |
 | `role_remove(p_role uuid)` | void | `people.manage` | Removes a role nobody holds and no step in `job_step_recipe` uses; not a built-in one |
 | `staff_set_roles(p_staff uuid, p_roles uuid[])` | void | `people.manage` | The person's roles, all at once (at least one). Someone active keeps the owner role and you keep `people.manage` |
 | `staff_add(p_name text, p_phone text, p_roles uuid[], p_tracked boolean = true)` | staff | `people.manage` | A new person with their roles; the phone may come later (a login needs it) |
 | `staff_update(p_staff uuid, p_name text, p_tracked boolean, p_away_preapproved boolean)` | staff | `people.manage` | The name, whether they check in, and whether an away check-in counts as approved (the installation team on sites) |
 | `staff_set_photo(p_staff uuid, p_path text)` | staff | yourself, or `people.manage` | The profile photo: `<staff id>/<name>.jpg` in the private `profile-photos` bucket (null takes it off). Everyone in the team can read the bucket; a person uploads into their own folder, `people.manage` into anyone's |
-| `recipe_step_update(p_key text, p_title text, p_role text, p_staff uuid, p_due_days int, p_optional boolean, p_move_open boolean = true)` | job_step_recipe | `settings.edit` | A step's words, its role and (optionally) one named person in the role's place, its days (0 to 180) and whether it is optional. The open copies on jobs take the words; with `p_move_open` they and their tasks go to the new owner |
-| `recipe_step_add(p_stage text, p_title text, p_kind text, p_role text, p_staff uuid, p_due_days int, p_optional boolean = false, p_applies_to text = 'all', p_after text = null)` | job_step_recipe | `settings.edit` | One of the team's own steps (`custom`, key `custom_<words>`), after `p_after` or at the stage's end. Running jobs not past the stage get it; those in it get its task |
+| `recipe_step_update(p_key text, p_title text, p_role text, p_staff uuid, p_due_days int, p_optional boolean, p_move_open boolean = true, p_kind text = null, p_proof jsonb = null)` | job_step_recipe | `settings.edit` | A step's words, its role and (optionally) one named person in the role's place, its days (0 to 180), whether it is optional, its kind (the team's own steps only: `built_in_step`) and its proof (the list replaces the old one; `locked_field`, detail the key, when a locked field is removed or loosened; `invalid_value`, detail the key, for a field out of shape). The open copies on jobs take the words, kind and proof; with `p_move_open` they and their tasks go to the new owner |
+| `recipe_step_add(p_stage text, p_title text, p_kind text, p_role text, p_staff uuid, p_due_days int, p_optional boolean = false, p_applies_to text = 'all', p_after text = null, p_proof jsonb = '[]')` | job_step_recipe | `settings.edit` | One of the team's own steps (`custom`, key `custom_<words>`) with its proof (no field of it is locked), after `p_after` or at the stage's end. Running jobs not past the stage get it; those in it get its task |
 | `recipe_step_remove(p_key text)` | void | `settings.edit` | Takes one of the team's own steps out: its open copies leave the jobs and their tasks close. Removed completely when never done, else kept as `off` |
+| `staff_archive(p_staff uuid, p_name_typed text, p_to uuid = null)` | staff | `people.manage` | Someone who leaves: the name typed to confirm (`name_mismatch`), not yourself (`keep_your_own`), never the last owner (`owner_needed`). Their open work goes to `p_to` (`handover_required` when there is any and `p_to` is null): open and Nurture leads they own or call for (with an `assigned` line), open tasks, steps still to do, dues they collect, open tickets, visits, technical checks and help asked of them; a recipe step that named them goes back to its role; `p_to` gets one `task` push. Then inactive (`active` false, `archived_at`, `archived_by`): no login, out of every picker, the name kept on the history |
+| `staff_restore(p_staff uuid)` | staff | `people.manage` | Back to active with their roles; the work handed over stays where it went |
+| `staff_delete(p_staff uuid, p_name_typed text)` | void | `people.manage` | Only for someone added by mistake: no row anywhere names them, apart from their own roles and person rights (`has_history`: archive instead). The name typed to confirm (`name_mismatch`); not yourself. A login made for them stays in Supabase Authentication with nobody to sign in as |
+| `office_set(p_lat float8, p_lng float8, p_radius_m int, p_name text)` | jsonb | `settings.edit` | The office pin from where the phone is: writes `settings.attendance.office` (`lat`, `lng`, `radius_m`, `name`) and returns it. `radius_invalid` outside 50 to 1000 m, `name_required`, `invalid_value` for a place that is not on the map |
+| `settings_update(p_key text, p_patch jsonb)` | jsonb | `settings.edit` | Saves part of a setting (`crm`, `operations`, `attendance`, `company`) and returns the whole setting as saved (Settings, below) |
+
+`staff` gains `archived_at` and `archived_by` (who archived them). The rights list gains `jobs.reopen` (jobs,
+"Reopen any step": take back a step done by mistake, at any stage, with a reason), held by the Owner and
+Manager roles.
 
 ## Settings
 
@@ -838,17 +1209,57 @@ which are renamed, never removed). Who holds what: `staff_roles`. Changes go thr
 `call_before_visit_minutes` 60, `not_reachable_days` 30, `units_per_kw_day` 4.2, `sqft_per_kw` 100,
 `dots` (`bill_min` 2500, `decides_within_days` 30, `no_answer_tries` 3, `decides_after_days` 60),
 `discount_limits` by role key (telecaller 0, sales_exec 2000, manager 5000).
+Since Build 14 `settings.crm` also holds (merged in, the keys already there kept): `default_telecaller`
+(null, or an active New leads holder), `quote_valid_days` 15, `calls` (`min_talk_seconds` 20,
+`redial_minutes` 15, `settle_time` 20:30), `cadences` (`speed_to_lead` `retry_hours` [1, 3], `days` [1, 3, 7],
+`nurture_days` 30, `rounds` 2; `qualification` `days` [2, 5, 10]; `visit_confirmation` `minutes_before` 60,
+`retry_minutes` 10; `proposal` `days` [1, 3, 7, 15]; `nurture` `whatsapp_days_before` 2), `limits`
+(`attempts_per_day` 3, `min_gap_minutes` 60, `whatsapp_quiet_from` 21:00, `whatsapp_quiet_to` 08:00),
+`sla` (`first_call_minutes` 30, `attempt_overdue_minutes` 120, `outcome_missing_minutes` 30) and
+`whatsapp`, the texts the app opens WhatsApp with: `intro`, `bill_ask`, `documents_list`, `visit_confirm`,
+`quote_follow_up`, `nurture`, `referral_ask`, with `{name}` (the customer's full name), `{staff}`,
+`{company}`, `{visit}` (day and time), `{quote_no}` and `{valid_until}`.
 `settings.operations`: `cash_plan` (35, 50, 15), `bank_first_percent` 70, `capacity_tolerance_percent` 10,
 `portal_age_amber_days` 45, `portal_age_red_days` 60, `ticket_days` (complaint 2, portal_complaint 8,
 inspection_defect 15, amc_visit 7, first_bill_check 45). Office hours and days off come from
 `settings.attendance`.
+`settings.company` (for receipts): `name` "ST Green Energy", `address`, `phone`, `email`, `gstin`, blank until
+someone types them.
+`settings.attendance.office` (`lat`, `lng`, `radius_m`, `name`) is set with `office_set`. A check-in or
+check-out inside the radius reads the office's name ("Office, Sanjay Place"; "Office, " is put in front of a
+name that does not start with it); away, the phone sends the area it found in `p_place` and the place reads
+"Away, Sikandra, 2.4 km from the office" ("Away, 2.4 km from the office" without one; an away request names
+the area). Until the pin is set: the area, else "Phone location".
+
+**Changing Settings** (`settings_update`): the top-level keys of `p_patch` replace the stored ones and the
+others stay, so a group (`calls`, `cadences`, `slots`, `whatsapp`...) is sent whole. Every key is checked:
+`unknown_setting` (detail: the key) for a setting or key Arka does not know; `invalid_value` (detail: the
+key path, such as `calls.min_talk_seconds` or `cadences.proposal.days`) for a value out of its kind or range:
+whole numbers and amounts in their ranges, times as `HH:MM`, day lists rising, `weekly_off` days 0 (Sunday)
+to 6, templates up to 1000 characters (not blank), `default_telecaller` an active person or null, the cash
+plan adding up to 100, `gstin` a GSTIN or blank, the office end after its start, `portal_age_red_days` not
+below the amber days, the alert not before the notice. An office in `attendance` keeps the `office_set`
+rules (`radius_invalid`, `name_required`). The `crm` keys of contract 4.2 (`default_telecaller`,
+`quote_valid_days`, `calls`, `cadences`, `limits`, `sla`, `whatsapp`) are checked whether or not they are
+stored yet.
 
 ## Demo data (test database only)
 
 `supabase/demo/demo_data.sql`, loaded by the "Load demo data (test database only)" workflow: 30 leads in
 every stage, 10 jobs in every stage after booking, tasks due yesterday, today and tomorrow, three technical
 checks, a help request on Anjali's My Day, a visit to assign, cheques in several places and two service
-tickets. Demo leads carry `form_answers.demo = true`; running it again replaces them.
+tickets. Demo leads carry `form_answers.demo = true`; running it again replaces them. Since Build 14 the
+leads follow the new rules: Anjali's own leads wait with her (no owner), the executives book their own
+visits, and Satish Kushwaha's visit (Anjali's) waits for an executive. The follow-ups carry their cadences
+(speed to lead, the visit confirmation, the proposal follow-ups after each quote, Nurture), quotes have
+their `valid_until`, and the phones' call logs bring: Ritu Agrawal (quote R-118, three days ago) tried twice
+from the dialpad today, then a six-minute call from Arka logged with her decision day and her worry, the
+next action "Follow-up 2 of 4 after the quote" on that day; a four-minute call with Geeta Devi Sharma
+waiting for its outcome; a missed call from Ashok Kumar Rathore (a call back and a push for Gaurav); and a
+repeat enquiry on WhatsApp from Sunita Chauhan. Its last section, "Build 14: jobs and money", adds step
+proof (a load enhancement and an estimate paid, with their photos and numbers) and receipts of several
+kinds: the booking amounts, an advance and a reversed receipt, margin money, a loan disbursement, a
+variation due and a credit.
 
 ## Error codes
 
@@ -859,8 +1270,14 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `not_found` | no such record (or not on that lead) |
 | `invalid_value` | a value outside its list |
 | `phone_invalid` | not a 10-digit Indian mobile number |
-| `duplicate_phone` | an open or Later lead has this number; `details` is its id |
-| `lead_closed` | the lead is Lost, Not a fit or Won |
+| `duplicate_phone` | an open or Nurture lead has this number; `details` is its id |
+| `lead_closed` | the lead is Lost, Disqualified or Won (and, for a reminder or an enquiry, not open or Nurture) |
+| `lead_not_closed` | only a Lost, Disqualified or Nurture lead opens again |
+| `reminded_recently` | you reminded about this lead less than an hour ago |
+| `call_not_yours` | the call record is another person's |
+| `call_logged` | the call (or its conversation) is already logged |
+| `backup_self` | a person is not their own backup |
+| `owner_keeps_rights` | the owner role keeps Every lead, Every job, All money, People and Settings |
 | `next_step_required` | an open lead would be left with no open task, or a help answer has no next step |
 | `next_step_in_past` | the next step time has passed |
 | `note_required` | a note needs words or a tag |
@@ -871,7 +1288,7 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `date_required` | a later date is needed (Later, Couldn't check) |
 | `visit_already_booked` | the lead has an open visit: move it instead |
 | `visit_not_open` | the visit is done, cancelled or already met |
-| `result_required` | the survey needs its result |
+| `result_required` | the survey needs its result; a call needs its result |
 | `not_installer` | the person named for a technical check does not hold `site_checks.do` |
 | `what_required` | say what to check |
 | `check_not_open` | the technical check is done or cancelled |
@@ -893,11 +1310,18 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `locked` | the installation upload waits for the customer's agreement approval |
 | `capacity_mismatch` | installed kW is outside the tolerance of the applied kW |
 | `proof_required` | the step needs its photo |
+| `proof_missing` | a required proof field is missing or has too few photos; `details` is the field key, `hint` its label |
+| `undo_expired` | the 30 seconds to undo have passed, or there is nothing to undo: reopen instead |
+| `undo_blocked` | something else changed on the job since that Done: reopen instead |
+| `already_on_job` | the job has that step already |
+| `locked_field` | Arka's rules read this proof field: it stays, and is not loosened; `details` is the key |
+| `done_by_ledger` | the ledger does this payment milestone when the dues are clear; nobody ticks it |
+| `payment_due` | dispatch waits until the dues before dispatch are paid and verified |
 | `payment_not_verified` | the before-dispatch payment is not verified yet |
 | `loan_not_sanctioned` | the loan has not passed its sanction step |
 | `steps_open` | required steps of this stage are still open |
 | `last_stage` | Service is the last stage |
-| `file_required` | a received document needs its file |
+| `file_required` | a received document needs its file; the bill photo must be uploaded first |
 | `document_missing` | verify or reject a document only once it is received |
 | `payment_done` | the step is fully paid |
 | `amount_required` | the amount must be more than 0 |
@@ -915,6 +1339,8 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `cancel_already_asked` | a cancel already waits for the owner |
 | `cancel_not_asked` | nobody asked to cancel this job |
 | `refund_over_paid` | the refund is more than the customer paid |
+| `already_reversed` | the receipt was reversed already |
+| `refund_over_credit` | the refund is more than the credit on the job |
 | `no_refund_due` | no refund waits to be paid |
 | `description_required` | a ticket needs a description |
 | `ticket_not_open` | the ticket is closed |
@@ -924,15 +1350,20 @@ tickets. Demo leads carry `form_answers.demo = true`; running it again replaces 
 | `bank_amount_required` | a loan job needs the bank amount, up to the price |
 | `name_required` | a role or a person needs a name |
 | `name_taken` | another role has this name |
-| `unknown_right` | a right that is not in the rights list |
-| `owner_keeps_people` | the owner role keeps People and Settings |
+| `unknown_right` | a right that is not in the rights list, or not of that kind (a person right on a role, a role right on one person) |
+| `owner_keeps_people` | the owner role keeps People and Settings (since Build 14 `role_save` answers `owner_keeps_rights` first) |
 | `owner_needed` | someone active must hold the owner role |
 | `keep_your_own` | you would lose People yourself |
 | `role_required` | a person holds at least one role |
+| `name_mismatch` | the name typed does not match the person's name |
+| `has_history` | something names this person: archive instead of deleting |
+| `handover_required` | the person has open work: say who takes it over |
 | `system_role` | the rules need this role; rename it instead |
 | `role_in_use` | someone holds this role |
 | `role_has_steps` | a step in the recipe uses this role |
 | `phone_taken` | the number belongs to someone else in the team |
 | `title_required` | a step needs its words |
 | `unknown_role` | no role with that key |
+| `radius_invalid` | the office radius is outside 50 to 1000 m |
+| `unknown_setting` | a setting or a key that Arka does not know; `details` is the key |
 | `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |

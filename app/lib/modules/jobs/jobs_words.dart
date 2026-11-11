@@ -48,7 +48,7 @@ String stepThing(JobStep s, JobRow job, {String? bank}) {
     case 'site_survey':
       return 'Site survey';
     case 'token':
-      return 'Token';
+      return 'Booking amount';
     case 'scan_documents':
       return 'Aadhaar, PAN, bill and passbook';
     case 'updates_number':
@@ -71,12 +71,16 @@ String stepThing(JobStep s, JobRow job, {String? bank}) {
       return '$discom feasibility';
     case 'discom_fixes':
       return 'Fixes from the $discom check';
+    case 'name_correction':
+      return 'Name correction at $discom';
+    case 'load_enhancement':
+      return 'Load enhancement at $discom';
     case 'cash_before_dispatch':
       return '50% before dispatch';
     case 'loan_sanctioned':
       return '${bank ?? 'Bank'} sanction';
     case 'loan_balance':
-      return '$name balance above the loan';
+      return '$name margin money';
     case 'dispatch':
       return 'Dispatch list';
     case 'serials':
@@ -113,6 +117,8 @@ String stepThing(JobStep s, JobRow job, {String? bank}) {
       return 'UP subsidy';
     case 'closure':
       return 'Closure';
+    case 'referral_ask':
+      return 'Ask for referrals';
   }
   return s.title;
 }
@@ -126,7 +132,7 @@ String stepPhrase(JobStep s, JobRow job, {String? bank}) {
     case 'site_survey':
       return 'do the site survey';
     case 'token':
-      return 'take the token';
+      return 'take the booking amount';
     case 'scan_documents':
       return 'scan Aadhaar, PAN, the bill and the passbook';
     case 'updates_number':
@@ -149,12 +155,16 @@ String stepPhrase(JobStep s, JobRow job, {String? bank}) {
       return 'wait for the $discom feasibility';
     case 'discom_fixes':
       return 'fixes from the $discom check';
+    case 'name_correction':
+      return 'file the name correction at $discom';
+    case 'load_enhancement':
+      return 'file the load enhancement at $discom';
     case 'cash_before_dispatch':
       return '50% before dispatch';
     case 'loan_sanctioned':
       return 'the ${bank ?? 'bank'} sanction';
     case 'loan_balance':
-      return '$name balance above the loan';
+      return '$name margin money';
     case 'dispatch':
       return 'dispatch list';
     case 'serials':
@@ -191,6 +201,8 @@ String stepPhrase(JobStep s, JobRow job, {String? bank}) {
       return 'UP subsidy';
     case 'closure':
       return 'closure: money and the first bill checked';
+    case 'referral_ask':
+      return 'ask $first for referrals';
   }
   return s.title.toLowerCase();
 }
@@ -391,7 +403,8 @@ String nowLine({
       return switch (s.recipeKey) {
         'updates_number' => '$first: save our updates number',
         'cash_before_dispatch' => '$first: 50% before dispatch',
-        'loan_balance' => '$first: the balance above the loan',
+        'loan_balance' => '$first: the margin money',
+        'referral_ask' => '$first: referrals',
         'cash_last_15' => '$first: the last 15%',
         _ => '$first: ${stepThing(s, job, bank: bank).toLowerCase()}',
       };
@@ -445,7 +458,7 @@ String doneStageLine({
   switch (stage) {
     case 'booking':
       final v = nameOf('verify_documents');
-      what = v.isEmpty ? 'token and documents verified' : 'token and documents, verified by $v';
+      what = v.isEmpty ? 'booking amount and documents verified' : 'booking amount and documents, verified by $v';
     case 'registration':
       final a = nameOf('agreement_approved');
       what = a.isEmpty ? 'agreement approved on the portal' : '$a approved the agreement from ${possessive(job.customerName)} login';
@@ -533,18 +546,24 @@ String stepLine({
 }) {
   String name(String? id) => id == null ? '' : staff[id]?.name ?? 'someone';
   if (s.isDone) {
+    final photos = valuePhotos(s.values).length + (s.proofPath != null && !valuePhotos(s.values).contains(s.proofPath) ? 1 : 0);
+    final summary = proofSummary(s.proof, s.values, now: now);
     return [
       momentShort(s.doneAt, now: now),
       if (s.doneBy != null) name(s.doneBy),
-      if (s.value != null) s.value!,
-      if (s.proofPath != null) 'photo saved',
+      if (summary.isNotEmpty) summary else if (s.value != null) s.value!,
+      if (photos == 1) 'photo saved' else if (photos > 1) '$photos photos',
       if (extra != null) extra,
     ].join(' · ');
   }
-  if (s.isSkipped) return ['Not needed', if (s.doneBy != null) name(s.doneBy), if (s.note != null) s.note!].join(' · ');
+  if (s.isSkipped) return ['Not applicable', if (s.doneBy != null) name(s.doneBy), if (s.note != null) s.note!].join(' · ');
   switch (s.recipeKey) {
     case 'token':
       return 'Done at Won, with the receipt photo';
+    case 'cash_before_dispatch':
+    case 'loan_balance':
+    case 'cash_last_15':
+      return ['Clears by itself when the money is in', if (s.ownerId != null) name(s.ownerId)].join(' · ');
     case 'scan_documents':
       return 'Done by itself when every required document is in';
     case 'verify_documents':
@@ -560,9 +579,9 @@ String stepLine({
         if (extra != null) extra,
       ].join(' · ');
     case 'ask':
-      return ['Ask', if (who.isNotEmpty) who, if (extra != null) extra].join(' · ');
+      return [if (s.optional) 'Optional', 'Ask', if (who.isNotEmpty) who, if (extra != null) extra].join(' · ');
   }
-  return ['Do', if (who.isNotEmpty) who, if (s.optional) 'if needed', if (extra != null) extra].join(' · ');
+  return [if (s.optional) 'Optional', 'Do', if (who.isNotEmpty) who, if (extra != null) extra].join(' · ');
 }
 
 /// What a step needs and how it goes (SCHEMA.md "Job steps: keys and what they need", Module 2).
@@ -596,9 +615,9 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
   final discom = discomShort(job.discom);
   switch (s.recipeKey) {
     case 'site_survey':
-      return const StepGuide(what: 'The token came on an estimate, so the survey comes first: the roof, the meter, the shade and the board spot.', doneWords: 'Done, survey saved');
+      return const StepGuide(what: 'The booking amount came on an estimate, so the survey comes first: the roof, the meter, the shade and the board spot.', doneWords: 'Done, survey saved');
     case 'token':
-      return const StepGuide(what: 'Taken at Won, with the receipt photo.');
+      return const StepGuide(what: 'The booking amount, taken at Won with its receipt photo. It is the first receipt on the Money page.');
     case 'scan_documents':
       return const StepGuide(what: 'Aadhaar, PAN, the bill and the passbook as portal-ready PDFs. Done by itself when every required document is in.');
     case 'updates_number':
@@ -639,12 +658,22 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
       );
     case 'discom_fixes':
       return StepGuide(what: 'A name change, a load enhancement, or whatever $discom asked for.');
+    case 'name_correction':
+      return StepGuide(
+        what: 'The bill is not in the applicant\'s name. File the name correction at $discom with the fee, then add the new bill with the corrected name.',
+        doneWords: 'Done, the name is corrected',
+      );
+    case 'load_enhancement':
+      return StepGuide(
+        what: 'The sanctioned load is below the planned ${kw(job.systemKw)}. Apply for the load enhancement at $discom with the fee, then add the new sanctioned load and the new bill.',
+        doneWords: 'Done, the load is enhanced',
+      );
     case 'cash_before_dispatch':
-      return StepGuide(what: '$first pays 50% before the material goes out. It counts once Shravan verifies it against the bank.', doneWords: 'Done, the payment is verified');
+      return StepGuide(what: '$first pays 50% before the material goes out. It clears by itself once the money is in: record each payment as a receipt on the Money page.');
     case 'loan_sanctioned':
       return StepGuide(what: '${bank ?? 'The bank'} sanctions the loan and checks it. Installation can start after that; it does not wait for the money.', doneWords: 'Done, the loan is sanctioned');
     case 'loan_balance':
-      return StepGuide(what: '$name share above the loan, if any, before dispatch.');
+      return StepGuide(what: '$name margin money (the share above the loan), before dispatch. It clears by itself once it is received on the Money page.');
     case 'dispatch':
       return const StepGuide(what: 'Tick the dispatch list on the job, with a photo of the loaded vehicle.', doneWords: 'Open the dispatch list', proofLabel: 'Photo of the loaded vehicle');
     case 'serials':
@@ -657,7 +686,7 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
         proofLabel: 'After photos',
       );
     case 'install_check':
-      return const StepGuide(what: 'The site against the QC list and the after photos: a thumbs up, or the problems go back to the team as fix tasks.', doneWords: 'Checked, all good');
+      return const StepGuide(what: 'The site against the QC list and the after photos: a thumbs up, or the problems go back to the team as snags.', doneWords: 'Checked, all good');
     case 'install_approve':
       return const StepGuide(what: 'The final approval before the inspection is asked for.', doneWords: 'Approved');
     case 'wcr_signed':
@@ -673,7 +702,7 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
     case 'dvvnl_file':
       return const StepGuide(what: 'DVVNL takes the whole file by hand, at the division office.', doneWords: 'Done, filed');
     case 'estimate_paid':
-      return StepGuide(what: 'Pay the $discom estimate and keep the receipt photo.', doneWords: 'Done, paid', proofLabel: 'Receipt photo');
+      return StepGuide(what: 'Pay the $discom estimate at the office and keep the receipt: its photo, the estimate number, the amount and the day it was paid.', doneWords: 'Done, paid', proofLabel: 'Receipt photo');
     case 'net_meter':
       return StepGuide(
         what: '$discom inspects the site and fits the net meter, normally within 15 days of the estimate.',
@@ -687,7 +716,7 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
     case 'handover':
       return StepGuide(what: '$first signs the handover sheet; the app fills it in.', doneWords: 'Done, signed', proofLabel: 'Photo of the signed handover sheet', proofRequired: true);
     case 'cash_last_15':
-      return const StepGuide(what: 'The last 15%, if still due, at handover.');
+      return const StepGuide(what: 'The last 15%, if still due, at handover. It clears by itself once the money is in.');
     case 'jcr_submitted':
       return const StepGuide(what: 'Submit the JCR on the portal.', doneWords: 'Done, submitted');
     case 'central_subsidy':
@@ -696,6 +725,11 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
       return const StepGuide(what: 'The UP subsidy, normally within 90 days.', doneWords: 'Credited today');
     case 'closure':
       return const StepGuide(what: 'Money and the first bill checked: export units visible and the bill down.', doneWords: 'Closed');
+    case 'referral_ask':
+      return StepGuide(
+        what: 'Ask $first for neighbours or relatives who may want solar. WhatsApp opens with the message from Settings filled in; nothing is sent until you tap Send there.',
+        doneWords: 'Done, $first was asked',
+      );
   }
   return const StepGuide();
 }
@@ -703,3 +737,52 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
 /// The proof the DISCOM or the bank will want later, when the owner closes a stage from the top:
 /// the steps left whose value or photo the database needs.
 bool stepNeedsProof(JobStep s) => const {'portal_register', 'dcr_number', 'install', 'net_meter', 'handover'}.contains(s.recipeKey);
+
+// ------------------------------------------------------------------ step proof, as people read it
+
+/// A proof value in words: ₹2,500, 3.24 kW, 24 Oct 2026, Yes, the words typed; photos as a count.
+String proofValueWords(ProofField f, Object? v, {DateTime? now}) {
+  if (v == null) return '';
+  switch (f.type) {
+    case 'photo':
+      final n = photoCountOf(v);
+      return n == 0 ? '' : (n == 1 ? '1 photo' : '$n photos');
+    case 'number':
+      final x = v is num ? v : double.tryParse('$v'.replaceAll(',', ''));
+      if (x == null) return '$v';
+      if (f.unit == '₹') return inr(x);
+      return f.unit == null || f.unit!.isEmpty ? plainNumber(x) : '${plainNumber(x)} ${f.unit}';
+    case 'date':
+      final d = readDate(v);
+      return d == null ? '$v' : fullDate(d);
+    case 'yesno':
+      return v == true ? 'Yes' : (v == false ? 'No' : '');
+  }
+  return '$v'.trim();
+}
+
+/// A step's values as label and words, in the proof's order, then any value the proof no longer lists.
+/// Photos are left out: they show as pictures.
+List<({String label, String words})> proofLines(List<ProofField> proof, Map<String, dynamic> values, {DateTime? now}) {
+  final out = <({String label, String words})>[];
+  final known = <String>{extraPhotosKey};
+  for (final f in proof) {
+    known.add(f.key);
+    if (f.isPhoto) continue;
+    final words = proofValueWords(f, values[f.key], now: now);
+    if (words.isNotEmpty) out.add((label: f.label, words: words));
+  }
+  for (final e in values.entries) {
+    final v = e.value;
+    if (known.contains(e.key) || v == null || v is Map || v is List) continue;
+    final words = v is bool ? (v ? 'Yes' : 'No') : '$v'.trim();
+    if (words.isNotEmpty) out.add((label: wordFor(const {}, e.key), words: words));
+  }
+  return out;
+}
+
+/// Every photo in a step's values: its proof photos and the extra ones.
+List<String> valuePhotos(Map<String, dynamic> values) => [for (final v in values.values) ...photoPathsOf(v)];
+
+/// A step's values on one line: "4471 · ₹2,500 · 24 Oct 2026".
+String proofSummary(List<ProofField> proof, Map<String, dynamic> values, {DateTime? now}) => [for (final l in proofLines(proof, values, now: now)) l.words].join(' · ');

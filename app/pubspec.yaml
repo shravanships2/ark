@@ -18,6 +18,18 @@ dependencies:
   geolocator: ^13.0.2
   image_picker: ^1.1.2
   image: ^4.2.0
+  # Build 14: calls from the phone, local notifications, receipts and links
+  url_launcher: ^6.3.1          # the phone's dialer, WhatsApp with the message filled in, Maps
+  shared_preferences: ^2.3.3    # per-phone settings: the office SIM, the last call log scan
+  permission_handler: ^11.3.1   # the call log, phone state and notification permissions
+  call_log: ^6.0.1              # Android only: reads the phone's call log for leads' numbers
+  phone_state: ^2.1.1           # Android only: a call ending or ringing, while Arka runs
+  flutter_local_notifications: ^18.0.1   # Android only (18.x has no Windows plugin)
+  timezone: any                 # scheduled notifications (a visit in 30 minutes); the version flutter_local_notifications needs
+  geocoding: ^3.0.0             # Android only: the area name of an away check-in
+  pdf: ^3.11.1                  # receipts as PDF
+  share_plus: ^10.1.4           # share a receipt PDF on WhatsApp
+  path_provider: ^2.1.5         # a place to write the PDF before sharing
 
 dev_dependencies:
   flutter_test:

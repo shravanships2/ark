@@ -61,11 +61,6 @@ const Map<String, ({String title, String line, IconData icon})> beingBuiltPages 
     line: 'The quote queue: every open quotation task from the field with the lead, who asked, the lines to quote, the due time and who took it; late ones in red.',
     icon: ArkaIcons.quotes,
   ),
-  '/attention': (
-    title: 'Needs attention',
-    line: 'One list of everything that slipped: missed first calls, overdue follow-ups, results missing, quiet leads, unassigned visits and late tasks, each with its owner and how late it is.',
-    icon: ArkaIcons.attention,
-  ),
   '/money': (
     title: 'Money',
     line: 'Pending from customers, received, cheques not cleared yet and pending from banks as four plain numbers, then the pending list, the cheque table and the bank block.',

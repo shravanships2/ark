@@ -7,8 +7,9 @@ import 'my_day_time.dart';
 // screen splits today into Now (the next hour) and Later today, and keeps the calls that wait while a
 // helper tries in their own section, so they do not count as late.
 
-/// The sections of My Day, in the order they show.
-enum DaySection { help, late, now, later, tomorrow, trying, done }
+/// The sections of My Day, in the order they show. [covering] holds the tasks you cover today for someone
+/// on leave (one group per person).
+enum DaySection { help, late, now, later, covering, tomorrow, trying, done }
 
 /// "Now" is anything due within this time.
 const Duration nowWindow = Duration(minutes: 60);
@@ -18,6 +19,7 @@ const Map<DaySection, String> sectionWords = {
   DaySection.late: 'Late',
   DaySection.now: 'Now',
   DaySection.later: 'Later today',
+  DaySection.covering: 'Covering today',
   DaySection.tomorrow: 'Tomorrow',
   DaySection.trying: 'Help asked',
   DaySection.done: 'Done today',
@@ -32,6 +34,8 @@ DaySection? sectionOf(DayTask t, DateTime now) {
   if (!t.isOpen) return null;
   if (t.kind == 'help_request') return DaySection.help;
   if (t.paused) return DaySection.trying;
+  // a cover lasts the day: the covered tasks stay together, late ones first
+  if (t.coverFor != null) return DaySection.covering;
   if (t.dueAt.isBefore(now)) return DaySection.late;
   final days = OfficeTime.dayDiff(now, t.dueAt);
   if (days == 0) return t.dueAt.difference(now) <= nowWindow ? DaySection.now : DaySection.later;
@@ -56,16 +60,19 @@ int compareInSection(DaySection s, DayTask a, DayTask b) {
   return c;
 }
 
-/// One section of the list with its tasks in order.
+/// One section of the list with its tasks in order. A covering group names the person covered.
 class DayGroup {
-  const DayGroup(this.section, this.tasks);
+  const DayGroup(this.section, this.tasks, {this.coverFor});
 
   final DaySection section;
   final List<DayTask> tasks;
+
+  /// Whose tasks these are, in a covering group.
+  final String? coverFor;
 }
 
 /// The list as it shows now: the sections that have something, in order. With a filter (a filter_group
-/// such as calls), only that group.
+/// such as calls), only that group. Covered tasks come in one group per person covered.
 List<DayGroup> groupDay(Iterable<DayTask> tasks, DateTime now, {String? filter}) {
   final by = <DaySection, List<DayTask>>{};
   for (final t in tasks) {
@@ -79,10 +86,49 @@ List<DayGroup> groupDay(Iterable<DayTask> tasks, DateTime now, {String? filter})
     final list = by[s];
     if (list == null) continue;
     list.sort((a, b) => compareInSection(s, a, b));
+    if (s == DaySection.covering) {
+      final people = <String, List<DayTask>>{};
+      for (final t in list) {
+        (people[t.coverFor!] ??= <DayTask>[]).add(t);
+      }
+      for (final e in people.entries) {
+        out.add(DayGroup(s, e.value, coverFor: e.key));
+      }
+      continue;
+    }
     out.add(DayGroup(s, list));
   }
   return out;
 }
+
+/// The groups as the boards show them: Now and Later today in one Today group, in time order (a task due
+/// within the hour says so on its row).
+List<DayGroup> boardGroups(List<DayGroup> groups) {
+  final out = <DayGroup>[];
+  DayGroup? today;
+  for (final g in groups) {
+    if (g.section == DaySection.now || g.section == DaySection.later) {
+      if (today == null) {
+        today = DayGroup(DaySection.now, [...g.tasks]);
+        out.add(today);
+      } else {
+        today.tasks.addAll(g.tasks);
+      }
+      continue;
+    }
+    out.add(g);
+  }
+  return out;
+}
+
+/// The label over a group on the boards: "Today", "Covering for Gaurav today", "Anjali is trying".
+/// [names] are the staff names by id; [helper] is who tries on the waiting calls, when only one does.
+String groupLabel(DayGroup g, {Map<String, String> names = const {}, String? helper}) => switch (g.section) {
+      DaySection.now || DaySection.later => 'Today',
+      DaySection.covering => g.coverFor != null && names[g.coverFor] != null ? 'Covering for ${names[g.coverFor]} today' : 'Covering today',
+      DaySection.trying => helper == null ? 'Help asked, your calls wait' : '$helper is trying',
+      _ => sectionWords[g.section]!,
+    };
 
 /// How many in each section.
 class DayCounts {
@@ -92,9 +138,10 @@ class DayCounts {
 
   int of(DaySection s) => bySection[s] ?? 0;
 
-  /// What is left for today: help requests, late, now and later today. Calls that wait while a helper
-  /// tries, and tomorrow, are not counted.
-  int get toDo => of(DaySection.help) + of(DaySection.late) + of(DaySection.now) + of(DaySection.later);
+  /// What is left for today: help requests, late, now, later today and the tasks you cover today. Calls
+  /// that wait while a helper tries, and tomorrow, are not counted.
+  int get toDo =>
+      of(DaySection.help) + of(DaySection.late) + of(DaySection.now) + of(DaySection.later) + of(DaySection.covering);
   int get done => of(DaySection.done);
   int get late => of(DaySection.late);
 
@@ -111,7 +158,7 @@ DayCounts countDay(Iterable<DayTask> tasks, DateTime now) {
   return DayCounts(by);
 }
 
-const Set<DaySection> _toDoSections = {DaySection.help, DaySection.late, DaySection.now, DaySection.later};
+const Set<DaySection> _toDoSections = {DaySection.help, DaySection.late, DaySection.now, DaySection.later, DaySection.covering};
 
 /// The filters to offer, in order: every group with something on the list, with what is left for today.
 List<(String, int)> filterCounts(Iterable<DayTask> tasks, DateTime now) {
@@ -147,7 +194,19 @@ List<DayTask> nextUp(Iterable<DayTask> tasks, DateTime now, {int count = 2, bool
 // booked visit, assigning a visit, technical checks, job steps, collections and service tickets. Done here
 // closes the rest with an outcome. A refund is left to the job page too: it is marked paid there
 // (job_refund_paid), which also closes its task.
-const Set<String> _ownAction = {'assign_visit', 'site_check', 'job_step', 'collection', 'service', 'refund'};
+// Build 14's lead tasks (a WhatsApp, an office meeting, finding the number) close with what happened, on the
+// lead page's Log sheet (lead_log with the task).
+const Set<String> _ownAction = {
+  'assign_visit',
+  'site_check',
+  'job_step',
+  'collection',
+  'service',
+  'refund',
+  'whatsapp',
+  'meeting',
+  'find_number',
+};
 
 /// True when My Day may close the task with task_done.
 bool canMarkDone(DayTask t) =>
@@ -158,7 +217,9 @@ bool canMarkDone(DayTask t) =>
     !(t.kind == 'visit' && t.refId != null);
 
 /// Where a tap on the task goes: the technical check or the help request in My Day, else the job or the lead.
+/// A job task whose job the person cannot open goes nowhere.
 String? routeFor(DayTask t) {
+  if (!t.canOpen) return null;
   if (t.kind == 'site_check' && t.refId != null) return '/my-day/site-check/${t.refId}';
   if (t.kind == 'help_request' && t.refId != null) return '/my-day/help/${t.refId}';
   if (t.jobId != null) return '/jobs/${t.jobId}';
@@ -183,3 +244,99 @@ List<String> detailParts(DayTask t, {String? area, String? stage}) {
   if (fresh(why) && !parts.any((p) => p.toLowerCase() == why!.toLowerCase())) parts.add(why!);
   return parts;
 }
+
+// ---------------------------------------------------------------- the words on a row (note 12)
+
+/// The tag that says where a task comes from: "Lead · Rakesh Sharma", or "Job · STG-2026-041" for a task of
+/// a job (with the job's number from [jobNo] when the row has none). Null for a task of neither.
+String? sourceTag(DayTask t, {String? jobNo}) {
+  if (t.isJob) {
+    final no = t.jobNo ?? jobNo;
+    if (no != null) return 'Job · $no';
+    return t.customerName == null ? 'Job' : 'Job · ${t.customerName}';
+  }
+  if (t.leadId != null || t.leadName != null) return t.leadName == null ? 'Lead' : 'Lead · ${t.leadName}';
+  return null;
+}
+
+/// The title on a task's row, without what its tag already says: a lead task drops the lead's name ("Site
+/// survey, Rakesh Sharma" reads "Site survey"), a job task its job number. A title left with nothing reads as
+/// the task's kind.
+String rowTitle(DayTask t, {String? jobNo}) {
+  final drop = t.isJob ? (t.jobNo ?? jobNo) : t.leadName;
+  var s = t.title;
+  if (drop != null && drop.trim().isNotEmpty) {
+    // the whole name only, so "Ram" leaves "Ramesh" alone
+    s = s.replaceAll(RegExp("(?<!\\w)${RegExp.escape(drop.trim())}('s)?(?!\\w)", caseSensitive: false), ' ');
+  }
+  s = tidyTitle(s);
+  if (s.isEmpty) return kindWord(t.kind);
+  return s[0].toUpperCase() + s.substring(1);
+}
+
+/// A title put right after a word was taken out: no separator left alone or doubled, no "for" at the end.
+String tidyTitle(String text) {
+  var s = text.replaceAll(RegExp(r'\s+'), ' ');
+  // "Visit: , Kamla Nagar" reads "Visit, Kamla Nagar": a separator right before another one goes
+  s = s.replaceAll(RegExp(r'[:,·]\s*(?=[:,·])'), '');
+  s = s.replaceAllMapped(RegExp(r'\s+([,:])'), (m) => m[1]!);
+  for (var i = 0; i < 3; i++) {
+    s = s.trim().replaceAll(RegExp(r'^[\s:,·\-]+|[\s:,·\-]+$'), '');
+    s = s.replaceAll(RegExp(r'\s+(for|with|to|of|and|by)$', caseSensitive: false), '');
+  }
+  return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// "call 4 of 6": where a task stands in its cadence, when it has one.
+String? attemptWords(DayTask t) {
+  final step = t.cadenceStep ?? t.attempt;
+  final of = t.cadenceOf;
+  if (step == null || of == null || of <= 0) return null;
+  return switch (t.doing) {
+    'call' => 'call $step of $of',
+    'whatsapp' => 'message $step of $of',
+    _ => 'step $step of $of',
+  };
+}
+
+/// The small words under a row's title, after the tag, the lead score and the payment: the stage of a job
+/// step, the area, the cadence step, the unanswered tries and the reason, each only once and only when the
+/// title does not say it.
+List<String> rowDetails(DayTask t, {String? title, String? area, String? stage}) {
+  final shown = (title ?? rowTitle(t)).toLowerCase();
+  final parts = <String>[];
+  bool fresh(String? s) =>
+      s != null && s.isNotEmpty && !shown.contains(s.toLowerCase()) && !parts.any((p) => p.toLowerCase() == s.toLowerCase());
+  if (t.kind == 'job_step' && fresh(stage)) parts.add(stage!);
+  final where = area ?? t.leadArea;
+  if (fresh(where)) parts.add(where!);
+  final step = attemptWords(t);
+  if (step != null) parts.add(step);
+  if (t.tries > 0) parts.add(t.tries == 1 ? '1 try, no answer' : '${t.tries} tries, no answer');
+  if (fresh(t.reason)) parts.add(t.reason!);
+  return parts;
+}
+
+/// A job task the person cannot open, as one line: what, whose and which job ("Register on PM Surya
+/// Ghar · Akansha · Job · STG_2026_045"); the time is in its own column.
+String oneLine(DayTask t, {String? ownerName, String? jobNo}) {
+  final tag = sourceTag(t, jobNo: jobNo);
+  return [rowTitle(t, jobNo: jobNo), if (ownerName != null) ownerName, if (tag != null) tag].join(' · ');
+}
+
+/// The words of a day's count by group, as the boards read it: "3 visits · 4 calls · 2 quotes · 1 collection".
+List<String> breakdownWords(List<(String, int)> counts) {
+  String word(String group, int n) => switch (group) {
+        'calls' => n == 1 ? 'call' : 'calls',
+        'visits' => n == 1 ? 'visit' : 'visits',
+        'quotes' => n == 1 ? 'quote' : 'quotes',
+        'money' => n == 1 ? 'collection' : 'collections',
+        _ => n == 1 ? 'other task' : 'other tasks',
+      };
+  const order = ['visits', 'calls', 'quotes', 'money', 'other'];
+  final sorted = [...counts]..sort((a, b) => order.indexOf(a.$1).compareTo(order.indexOf(b.$1)));
+  return [for (final (g, n) in sorted) if (n > 0) '$n ${word(g, n)}'];
+}
+
+/// True when the row may offer the call button: a call to make on a lead, from the person's own day.
+bool offersCall(DayTask t) => t.isOpen && !t.paused && t.canOpen && t.leadId != null && t.doing == 'call';

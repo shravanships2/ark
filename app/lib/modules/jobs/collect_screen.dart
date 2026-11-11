@@ -2,7 +2,6 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,11 +14,16 @@ import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
+import 'money_entry.dart';
+import 'money_ledger.dart';
+import 'money_sheets.dart';
+import 'receipt_screen.dart';
 
 /// Collect a payment (Module 4), as the Collect board draws it: when, how much came in (less stays
 /// due on the step with a new date; more moves on by itself), how it was paid (cash with its receipt
-/// photo, a cheque with its number, bank, date and photo, UPI or a bank transfer with the
-/// reference), the customer's account after it, where a cheque goes next, and slide to save.
+/// photo, a cheque or draft with its number, bank, date and photo, UPI or a bank transfer with the
+/// reference), the customer's account after it, where a cheque goes next, and slide to save. It is a
+/// receipt for this due (receipt_record), with the photo uploaded to job-files under money/.
 class CollectScreen extends ConsumerWidget {
   const CollectScreen({super.key, required this.jobId, required this.stepId});
 
@@ -76,12 +80,12 @@ class _CollectForm extends StatefulWidget {
 }
 
 class _CollectFormState extends State<_CollectForm> {
-  late final TextEditingController _amount = TextEditingController(text: _grouped(plainNumber(widget.step.balance)));
+  late final TextEditingController _amount = TextEditingController(text: groupedDigits(plainNumber(widget.step.balance)));
   late String _mode = widget.step.fromBank ? 'bank_transfer' : 'cash';
-  String? _receipt;
+  final _receipt = MoneyPhoto();
   final _chequeNo = TextEditingController();
   final _chequeBank = TextEditingController();
-  String? _chequePhoto;
+  final _chequePhoto = MoneyPhoto();
   late DateTime? _chequeDate = Ist.dayOf(widget.c.now);
   final _reference = TextEditingController();
   final _note = TextEditingController();
@@ -99,21 +103,25 @@ class _CollectFormState extends State<_CollectForm> {
     super.dispose();
   }
 
-  double? get _typed {
-    final v = double.tryParse(_amount.text.replaceAll(',', '').replaceAll('₹', '').trim());
-    return v == null || v <= 0 ? null : v;
-  }
+  double? get _typed => typedAmount(_amount);
+
+  bool get _cheque => _mode == 'cheque' || _mode == 'demand_draft';
 
   /// What is wrong before saving, in plain words; null when it can be saved.
   String? _check() {
     if (_typed == null) return 'Type the amount received.';
     switch (_mode) {
       case 'cash':
-        if (_receipt == null) return 'Cash needs the receipt photo.';
+        final receiptPhoto = _receipt.problem('receipt photo');
+        if (receiptPhoto != null) return receiptPhoto;
       case 'cheque':
-        if (_chequeNo.text.trim().isEmpty || _chequeBank.text.trim().isEmpty || _chequeDate == null || _chequePhoto == null) {
-          return 'A cheque needs its number, the bank, the date on it and a photo.';
+      case 'demand_draft':
+        final what = _mode == 'cheque' ? 'cheque' : 'draft';
+        if (_chequeNo.text.trim().isEmpty || _chequeBank.text.trim().isEmpty || _chequeDate == null) {
+          return 'A $what needs its number, the bank, the date on it and a photo.';
         }
+        final chequePhoto = _chequePhoto.problem('photo of the $what');
+        if (chequePhoto != null) return chequePhoto;
       default:
         if (_reference.text.trim().isEmpty) return 'Type the reference number.';
     }
@@ -140,12 +148,12 @@ class _CollectFormState extends State<_CollectForm> {
       _problem = null;
     });
     final details = <String, dynamic>{
-      if (_mode == 'cash') 'receipt_path': _receipt,
-      if (_mode == 'cheque') ...{
+      if (_mode == 'cash') 'receipt_path': _receipt.path,
+      if (_cheque) ...{
         'cheque_no': _chequeNo.text,
         'cheque_bank': _chequeBank.text,
         'cheque_date': Ist.dateParam(_chequeDate!),
-        'cheque_photo_path': _chequePhoto,
+        'cheque_photo_path': _chequePhoto.path,
       },
       if (_mode == 'upi' || _mode == 'bank_transfer') 'reference': _reference.text,
       'note': _note.text,
@@ -160,9 +168,22 @@ class _CollectFormState extends State<_CollectForm> {
       }
     }
     try {
-      final receipt = await c.repo.collect(step.id, amount, _mode, details, nextAt: amount < step.balance ? _nextAt : null);
+      final made = await c.repo.recordReceipt(c.job.id, amount, _mode, kindForDue(step), payer: step.fromBank ? 'bank' : 'customer', details: details, stepId: step.id);
+      // the balance left keeps its new date (payment_schedule), as payment_collect's p_next_at did
+      String? dateWords;
+      final next = _nextAt;
+      if (amount < step.balance && next != null) {
+        try {
+          await c.repo.schedulePayment(step.id, next);
+        } catch (e) {
+          dateWords = ' The date for the balance did not save: ${JobsRepository.explain(e)}';
+        }
+      }
       reloadJob(container, c.job.id);
-      messenger.showSnackBar(SnackBar(content: Text('Saved${receipt == null ? '' : ', receipt $receipt'}: ${inr(amount)} ${modeIn(_mode)}.')));
+      messenger.showSnackBar(SnackBar(
+        content: Text('Saved${made == null ? '' : ', receipt ${made.receiptNo}'}: ${inr(amount)} ${modeIn(_mode)}.${dateWords ?? ''}'),
+        action: made == null ? null : SnackBarAction(label: 'Receipt PDF', onPressed: () => shareReceiptPdfOn(messenger, container, c, made, also: [made])),
+      ));
       if (!mounted) return;
       widget.onBack();
     } catch (e) {
@@ -173,11 +194,6 @@ class _CollectFormState extends State<_CollectForm> {
         });
       }
     }
-  }
-
-  Future<void> _pickFile(String what, String suggested, ValueChanged<String> onPick) async {
-    final name = await showArkaSheet<String>(context, builder: (sheet) => _FileSheet(what: what, suggested: suggested));
-    if (name != null && mounted) setState(() => onPick(name));
   }
 
   @override
@@ -195,7 +211,7 @@ class _CollectFormState extends State<_CollectForm> {
     final collectAt = step.collectAt;
     final today = collectAt != null && Ist.daysBetween(Ist.dayOf(collectAt), Ist.dayOf(now)) == 0;
     final headLine = [
-      '${step.label}${percent == null ? '' : ', $percent%'}',
+      '${dueLabel(step, bankDues: c.detail.bankSteps.length)}${percent == null ? '' : ', $percent%'}',
       'job ${j.jobNoText}',
       '${today ? 'agreed for today' : 'agreed'} ${inr(balance)}',
     ].join(' · ');
@@ -207,11 +223,12 @@ class _CollectFormState extends State<_CollectForm> {
             '${c.meId == step.collectorId ? 'you collect' : '${c.name(step.collectorId)} collects'}, set from the job',
             if (step.promisedReason != null) 'promised: ${step.promisedReason}',
           ].join(' · ');
-    final modes = step.fromBank ? const ['bank_transfer'] : const ['cash', 'cheque', 'upi', 'bank_transfer'];
+    final modes = step.fromBank ? const ['bank_transfer'] : const ['cash', 'cheque', 'demand_draft', 'upi', 'bank_transfer'];
     const modeHelp = {
       'cash': 'Receipt photo; the app numbers the receipt',
       'cheque': 'Cheque number, bank, date and a photo',
-      'upi': 'The UPI reference; usually the token only',
+      'demand_draft': 'Draft number, bank, date and a photo',
+      'upi': 'The UPI reference; usually the booking amount only',
       'bank_transfer': 'The reference number',
     };
     final can = c.canCollect(step);
@@ -253,7 +270,7 @@ class _CollectFormState extends State<_CollectForm> {
             child: TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [const _IndianGrouping()],
+              inputFormatters: const [IndianGrouping()],
               onChanged: (_) => setState(() {}),
               style: JobType.amount,
               cursorColor: ArkaColors.tint,
@@ -310,9 +327,8 @@ class _CollectFormState extends State<_CollectForm> {
       ),
       ArkaLabel(wordFor(modeWords, _mode)),
       ArkaGroup(inset: ArkaInset.none, children: [
-        if (_mode == 'cash')
-          _photoCell('Receipt photo', _receipt, () => _pickFile('Receipt photo', fileFor(j.jobNo, 'Receipt ${step.label}'), (v) => _receipt = v)),
-        if (_mode == 'cheque') ...[
+        if (_mode == 'cash') MoneyPhotoCell(what: 'Receipt photo', jobId: j.id, file: 'receipt', photo: _receipt, onChanged: () => setState(() {}), onProblem: (w) => setState(() => _problem = w)),
+        if (_cheque) ...[
           InputCell(label: 'Number', controller: _chequeNo, hint: '004512', keyboardType: TextInputType.number, onChanged: (_) => setState(() {})),
           InputCell(label: 'Bank', controller: _chequeBank, hint: 'SBI, Dayal Bagh', onChanged: (_) => setState(() {})),
           PickCell(
@@ -324,15 +340,22 @@ class _CollectFormState extends State<_CollectForm> {
               if (picked != null && mounted) setState(() => _chequeDate = picked);
             },
           ),
-          _photoCell('Photo of the cheque', _chequePhoto, () => _pickFile('Photo of the cheque', fileFor(j.jobNo, 'Cheque ${_chequeNo.text.trim()}'), (v) => _chequePhoto = v)),
+          MoneyPhotoCell(
+            what: _mode == 'cheque' ? 'Photo of the cheque' : 'Photo of the draft',
+            jobId: j.id,
+            file: _mode == 'cheque' ? 'cheque' : 'draft',
+            photo: _chequePhoto,
+            onChanged: () => setState(() {}),
+            onProblem: (w) => setState(() => _problem = w),
+          ),
         ],
         if (_mode == 'upi') InputCell(label: 'UPI reference', controller: _reference, hint: 'From the app', onChanged: (_) => setState(() {})),
         if (_mode == 'bank_transfer') InputCell(label: step.fromBank ? 'UTR' : 'Reference', controller: _reference, hint: 'The bank\'s reference', onChanged: (_) => setState(() {})),
         InputCell(label: 'Note', controller: _note, hint: 'Optional'),
       ]),
       ..._account(c, step, typed),
-      if (_mode == 'cheque') ...[
-        const ArkaLabel('Where the cheque goes next'),
+      if (_cheque) ...[
+        ArkaLabel('Where the ${_mode == 'cheque' ? 'cheque' : 'draft'} goes next'),
         ArkaGroup(children: [
           StepCell(check: ArkaCheckState.done, title: 'With you', line: _onPhone ? 'Saved now, with the place from this phone' : 'Saved now', minHeight: 52),
           const ArkaCell(leading: NumberCircle(2), title: 'At the office', subtitle: 'Akansha or Shravan taps Received when you hand it over; time saved', minHeight: 52),
@@ -353,16 +376,6 @@ class _CollectFormState extends State<_CollectForm> {
       navBar: ArkaNavBar(back: 'Job', title: 'Collect a payment', onBack: widget.onBack),
       footer: JobFooter(child: slide),
       children: [const ArkaGap(8), ...children],
-    );
-  }
-
-  Widget _photoCell(String what, String? path, VoidCallback onPick) {
-    return ArkaCell(
-      leading: ArkaTile(icon: ArkaIcons.gallery, color: path == null ? ArkaTileColor.gray : ArkaTileColor.green),
-      title: what,
-      titleStyle: ArkaType.titleSmall,
-      subtitle: path == null ? 'Needed before you can save' : 'Added ${clockWords(widget.c.now)} · ${path.split('/').last}',
-      trailing: ArkaButton(path == null ? 'Add' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: onPick),
     );
   }
 
@@ -388,9 +401,12 @@ class _CollectFormState extends State<_CollectForm> {
     final after = paidInOrder([for (final p in steps) p.amountDue], paidBefore + typed);
     final rows = <Widget>[
       AccountRow(label: c.job.isLoan ? '${possessive(c.job.customerName)} share' : 'Price', amount: inr(total)),
-      for (final col in d.collections.reversed)
-        if (col.payer == 'customer' && col.state != 'bounced')
-          AccountRow(label: '${_stepLabel(d, col.stepId)}, ${momentShort(col.collectedAt, now: now)}, ${wordFor(modeWords, col.mode)}', amount: inr(col.amount)),
+      for (final col in standingCustomerMoney(d.collections).reversed)
+        if (!col.isRefund)
+          AccountRow(
+            label: '${col.hasStep ? _stepLabel(d, col.stepId) : receiptKindLabel(col, d.payments)}, ${momentShort(col.collectedAt, now: now)}, ${wordFor(modeWords, col.mode)}',
+            amount: inr(col.amount),
+          ),
       AccountRow(label: 'Today, ${wordFor(modeWords, _mode).toLowerCase()}', amount: inr(typed)),
       AccountRow(label: 'Paid so far', amount: inr(paidBefore + typed), strong: true),
       AccountRow(label: 'Still to pay', amount: inr((total - paidBefore - typed).clamp(0, double.infinity)), strong: true),
@@ -411,67 +427,8 @@ class _CollectFormState extends State<_CollectForm> {
 
   static String _stepLabel(JobDetail d, String stepId) {
     for (final p in d.payments) {
-      if (p.id == stepId) return p.label;
+      if (p.id == stepId) return dueLabel(p, bankDues: d.bankSteps.length);
     }
     return 'Paid';
-  }
-}
-
-/// "50000" as "50,000", with Indian grouping, while the amount is typed.
-String _grouped(String digits) {
-  var clean = digits.replaceAll(RegExp(r'[^0-9]'), '');
-  if (clean.isEmpty) return '';
-  if (clean.length > 12) clean = clean.substring(0, 12);
-  return inr(int.parse(clean)).substring(1);
-}
-
-/// Keeps the typed amount grouped the Indian way (1,20,000) as it is typed; whole rupees only.
-class _IndianGrouping extends TextInputFormatter {
-  const _IndianGrouping();
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = _grouped(newValue.text);
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-  }
-}
-
-/// Types the file's name for a photo, until the in-app camera and the Drive upload arrive.
-class _FileSheet extends StatefulWidget {
-  const _FileSheet({required this.what, required this.suggested});
-
-  final String what;
-  final String suggested;
-
-  @override
-  State<_FileSheet> createState() => _FileSheetState();
-}
-
-class _FileSheetState extends State<_FileSheet> {
-  late final TextEditingController _name = TextEditingController(text: widget.suggested);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ArkaSheet(
-      title: widget.what,
-      subtitle: 'The in-app camera comes with the Drive upload',
-      children: [
-        const ArkaGap(14),
-        ArkaForm(children: [fileField('File name in the job\'s Drive folder', _name)]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-          child: ArkaActions(children: [
-            ArkaButton('Use this name', block: true, onPressed: () => Navigator.of(context).pop(_name.text.trim().isEmpty ? null : _name.text.trim())),
-            ArkaButton('Cancel', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.of(context).pop()),
-          ]),
-        ),
-      ],
-    );
   }
 }

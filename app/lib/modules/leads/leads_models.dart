@@ -115,6 +115,29 @@ class LeadRow {
     this.wonAt,
     this.createdAt,
     this.updatedAt,
+    this.lat,
+    this.lng,
+    this.worry,
+    this.createdBy,
+    this.nextTaskId,
+    this.nextAction,
+    this.nextKind,
+    this.nextReason,
+    this.nextIsLate = false,
+    this.nextCadence,
+    this.nextCadenceStep,
+    this.nextCadenceOf,
+    this.nextTries = 0,
+    this.enquiries = 0,
+    this.lastSource,
+    this.lastActivityAt,
+    this.visitId,
+    this.visitAt,
+    this.visitStatus,
+    this.quoteNo,
+    this.quoteValidUntil,
+    this.access,
+    this.billPhotoPath,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -180,6 +203,29 @@ class LeadRow {
       wonAt: readMoment(m['won_at']),
       createdAt: readMoment(m['created_at']),
       updatedAt: readMoment(m['updated_at']),
+      lat: readNum(m['lat']),
+      lng: readNum(m['lng']),
+      worry: readText(m['worry']),
+      createdBy: readText(m['created_by']),
+      nextTaskId: readText(m['next_task_id']),
+      nextAction: readText(m['next_action']),
+      nextKind: readText(m['next_kind']),
+      nextReason: readText(m['next_reason']),
+      nextIsLate: m['next_is_late'] == true,
+      nextCadence: readText(m['next_cadence']),
+      nextCadenceStep: readInt(m['next_cadence_step']),
+      nextCadenceOf: readInt(m['next_cadence_of']),
+      nextTries: readInt(m['next_tries']) ?? 0,
+      enquiries: readInt(m['enquiries']) ?? 0,
+      lastSource: readText(m['last_source']),
+      lastActivityAt: readMoment(m['last_activity_at']),
+      visitId: readText(m['visit_id']),
+      visitAt: readMoment(m['visit_at']),
+      visitStatus: readText(m['visit_status']),
+      quoteNo: readText(m['quote_no']),
+      quoteValidUntil: readDay(m['quote_valid_until']),
+      access: readText(m['access']),
+      billPhotoPath: readText(m['bill_photo_path']),
     );
   }
 
@@ -252,12 +298,56 @@ class LeadRow {
   final DateTime? wonAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final double? lat;
+  final double? lng;
+
+  /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
+  final String? worry;
+  final String? createdBy;
+
+  // Build 14, from lead_list: the next action, the enquiries, the visit and the quote, and the access.
+  final String? nextTaskId;
+  final String? nextAction;
+  final String? nextKind;
+  final String? nextReason;
+  final bool nextIsLate;
+  final String? nextCadence;
+  final int? nextCadenceStep;
+  final int? nextCadenceOf;
+  final int nextTries;
+  final int enquiries;
+  final String? lastSource;
+  final DateTime? lastActivityAt;
+  final String? visitId;
+  final DateTime? visitAt;
+  final String? visitStatus;
+  final String? quoteNo;
+  final DateTime? quoteValidUntil;
+
+  /// `full` (works the lead) or `watch` (reads it, with Remind and Give to someone else); null from a
+  /// database before Build 14.
+  final String? access;
+
+  /// The electricity bill photo in the `lead-files` bucket.
+  final String? billPhotoPath;
 
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';
   bool get isHot => temperature == 'hot';
   String? get mainPhone => phones.isEmpty ? null : phones.first;
   int get stagePosition => LeadRowStages.position(stage);
+
+  /// Nurture (the database's `later`).
+  bool get isNurture => status == 'later';
+
+  /// Read only, with Remind and Give to someone else.
+  bool get isWatched => access == 'watch';
+
+  /// "Ritu" for Ritu Agrawal: the customer as the team says the name on a call.
+  String get firstName {
+    final words = name.trim().split(RegExp(r'\s+'));
+    return words.isEmpty || words.first.isEmpty ? name : words.first;
+  }
 
   /// What the search box matches: the name, the area, the address and every phone number.
   bool matches(String query) {
@@ -353,6 +443,16 @@ class LeadTask {
     this.refId,
     this.ownerId,
     this.createdBy,
+    this.action,
+    this.cadence,
+    this.cadenceStep,
+    this.cadenceOf,
+    this.tries = 0,
+    this.moved = 0,
+    this.coverId,
+    this.coverUntil,
+    this.callId,
+    this.createdAt,
   });
 
   factory LeadTask.fromMap(Map<String, dynamic> m) => LeadTask(
@@ -368,6 +468,16 @@ class LeadTask {
         refId: readText(m['ref_id']),
         ownerId: readText(m['owner_id']),
         createdBy: readText(m['created_by']),
+        action: readText(m['action']),
+        cadence: readText(m['cadence']),
+        cadenceStep: readInt(m['cadence_step']),
+        cadenceOf: readInt(m['cadence_of']),
+        tries: readInt(m['tries']) ?? 0,
+        moved: readInt(m['moved']) ?? 0,
+        coverId: readText(m['cover_id']),
+        coverUntil: readMoment(m['cover_until']),
+        callId: readText(m['call_id']),
+        createdAt: readMoment(m['created_at']),
       );
 
   final String id;
@@ -383,15 +493,57 @@ class LeadTask {
   final String? ownerId;
   final String? createdBy;
 
-  /// The tasks a call closes through the outcome sheet (lead_log_call with p_task).
-  static const callKinds = ['first_call', 'understand_call', 'follow_up', 'call_back', 'call_before_visit'];
+  /// `call` `whatsapp` `site_visit` `office_meeting` `quote` `other` (Build 14; null on older rows).
+  final String? action;
+
+  /// The follow-up plan the task belongs to (`speed_to_lead` `qualification` `visit_confirmation`
+  /// `proposal` `nurture`), its step and how many steps it has.
+  final String? cadence;
+  final int? cadenceStep;
+  final int? cadenceOf;
+
+  /// Unanswered tries counted from the call log, and how many times it was moved.
+  final int tries;
+  final int moved;
+
+  /// Leave cover: who covers it today, and until when.
+  final String? coverId;
+  final DateTime? coverUntil;
+
+  /// The call that closed it.
+  final String? callId;
+  final DateTime? createdAt;
+
+  /// The tasks a call closes through the outcome sheet (lead_log with p_task).
+  static const callKinds = ['first_call', 'understand_call', 'follow_up', 'call_back', 'call_before_visit', 'find_number'];
+
+  /// The tasks of a booked visit: they move with survey_move, never with task_move.
+  static const visitKinds = ['visit', 'call_before_visit', 'assign_visit'];
 
   bool get isCall => callKinds.contains(kind);
+
+  /// The next action type: the task's own action, else the one its kind stands for.
+  String get actionKey => action ?? LeadTaskActions.forKind(kind);
+
+  /// A task of a booked visit (it moves with the visit).
+  bool get isVisitTask => visitKinds.contains(kind) && refTable == 'survey_bookings';
 
   /// Closed by task_done with an outcome; the others close through their own action.
   bool get closesByHand =>
       ['quote', 'document', 'fix', 'other', 'stock_return', 'refund', 'cancel_paperwork'].contains(kind) ||
       (kind == 'visit' && refId == null);
+}
+
+/// What a task kind stands for when the task has no action of its own (rows made before Build 14).
+class LeadTaskActions {
+  static String forKind(String kind) => switch (kind) {
+        'first_call' || 'understand_call' || 'follow_up' || 'call_back' || 'call_before_visit' || 'find_number' => 'call',
+        'whatsapp' => 'whatsapp',
+        'visit' || 'assign_visit' => 'site_visit',
+        'meeting' => 'office_meeting',
+        'quote' => 'quote',
+        _ => 'other',
+      };
 }
 
 /// A survey visit on the booking board.
@@ -609,6 +761,7 @@ class QuoteRow {
     this.note,
     this.madeBy,
     this.madeAt,
+    this.validUntil,
   });
 
   factory QuoteRow.fromMap(Map<String, dynamic> m) => QuoteRow(
@@ -631,6 +784,7 @@ class QuoteRow {
         note: readText(m['note']),
         madeBy: readText(m['made_by']),
         madeAt: readMoment(m['made_at']),
+        validUntil: readDay(m['valid_until']),
       );
 
   final String id;
@@ -652,6 +806,9 @@ class QuoteRow {
   final String? note;
   final String? madeBy;
   final DateTime? madeAt;
+
+  /// The last day the price holds (set when the quote is sent: the day sent plus quote_valid_days).
+  final DateTime? validUntil;
 
   /// "R-041" or "Quote 2".
   String get label => quoteNo ?? 'Quote $version';
@@ -704,7 +861,7 @@ class HelpRequest {
 
 /// The job a won lead became.
 class JobLink {
-  const JobLink({required this.id, required this.jobNo, this.stage, this.state});
+  const JobLink({required this.id, required this.jobNo, this.stage, this.state, this.stageName, this.canOpen = true});
 
   factory JobLink.fromMap(Map<String, dynamic> m) => JobLink(
         id: m['id'] as String,
@@ -713,10 +870,190 @@ class JobLink {
         state: readText(m['state']),
       );
 
+  /// A row of lead_jobs(p_lead): the job made from the lead, and whether this person may open it.
+  factory JobLink.fromLeadJobs(Map<String, dynamic> m) => JobLink(
+        id: readText(m['job_id']) ?? readText(m['id']) ?? '',
+        jobNo: readText(m['job_no']) ?? '',
+        stage: readText(m['stage']),
+        state: readText(m['state']),
+        stageName: readText(m['stage_name']),
+        canOpen: m['can_open'] != false,
+      );
+
   final String id;
   final String jobNo;
   final String? stage;
   final String? state;
+
+  /// The stage in words ("Installation").
+  final String? stageName;
+
+  /// False when the job is not this person's to open (the telecaller sees the line, not the job).
+  final bool canOpen;
+}
+
+/// One call from the phone's call log (call_records), saved by calls_sync.
+class CallRecord {
+  const CallRecord({
+    required this.id,
+    required this.phone,
+    required this.direction,
+    required this.startedAt,
+    required this.seconds,
+    required this.status,
+    this.staffId,
+    this.leadId,
+    this.jobId,
+    this.taskId,
+    this.source,
+    this.conversationId,
+    this.timelineId,
+  });
+
+  factory CallRecord.fromMap(Map<String, dynamic> m) => CallRecord(
+        id: m['id'] as String,
+        phone: readText(m['phone']) ?? '',
+        direction: readText(m['direction']) ?? 'outgoing',
+        startedAt: readMoment(m['started_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        seconds: readInt(m['seconds']) ?? 0,
+        status: readText(m['status']) ?? 'to_log',
+        staffId: readText(m['staff_id']),
+        leadId: readText(m['lead_id']),
+        jobId: readText(m['job_id']),
+        taskId: readText(m['task_id']),
+        source: readText(m['source']),
+        conversationId: readText(m['conversation_id']),
+        timelineId: readText(m['timeline_id']),
+      );
+
+  final String id;
+  final String phone;
+
+  /// `outgoing` `incoming` `missed` `rejected`.
+  final String direction;
+  final DateTime startedAt;
+
+  /// Talk time.
+  final int seconds;
+
+  /// `to_log` `try` `missed` `grouped` `logged` `unlogged`.
+  final String status;
+  final String? staffId;
+  final String? leadId;
+  final String? jobId;
+  final String? taskId;
+
+  /// `arka` (dialled from Arka) or `dialpad` (found in the call log).
+  final String? source;
+  final String? conversationId;
+  final String? timelineId;
+
+  DateTime get endedAt => startedAt.add(Duration(seconds: seconds));
+
+  /// Its outcome is already on the lead (it, or the conversation it belongs to).
+  bool get isLogged => status == 'logged' || status == 'grouped';
+  bool get answered => seconds > 0 && direction != 'missed' && direction != 'rejected';
+}
+
+/// What lead_next_proposal says comes next: a next action with its time, its owner and the follow-up
+/// plan it belongs to, or a close to Nurture when a plan runs out.
+class NextProposal {
+  const NextProposal({this.type, this.at, this.ownerId, this.ownerName, this.cadence, this.step, this.of, this.label, this.why, this.close, this.until});
+
+  factory NextProposal.fromMap(Map<String, dynamic> m) => NextProposal(
+        type: readText(m['type']),
+        at: readMoment(m['at']),
+        ownerId: readText(m['owner']),
+        ownerName: readText(m['owner_name']),
+        cadence: readText(m['cadence']),
+        step: readInt(m['step']),
+        of: readInt(m['of']),
+        label: readText(m['label']),
+        why: readText(m['why']),
+        close: readText(m['close']),
+        until: readDay(m['until']),
+      );
+
+  /// `call` `whatsapp` `site_visit` `office_meeting` `quote`; null when it closes.
+  final String? type;
+  final DateTime? at;
+  final String? ownerId;
+  final String? ownerName;
+  final String? cadence;
+  final int? step;
+  final int? of;
+
+  /// "Follow-up 2 of 4 after the quote".
+  final String? label;
+
+  /// "No answer: next try in 1 hour, in office hours".
+  final String? why;
+
+  /// `nurture` when the plan runs out.
+  final String? close;
+  final DateTime? until;
+
+  bool get closes => close != null;
+}
+
+/// The site survey's facts the lead page shows (surveys).
+class SurveyFacts {
+  const SurveyFacts({
+    required this.id,
+    required this.doneAt,
+    required this.photoCount,
+    required this.eligibility,
+    this.result,
+    this.recommendedKw,
+    this.panelCount,
+    this.shadowFreeSqft,
+    this.floors,
+    this.structure,
+    this.doneBy,
+    this.sanctionedKw,
+  });
+
+  factory SurveyFacts.fromMap(Map<String, dynamic> m) {
+    var count = 0;
+    for (final v in readMap(m['photos']).values) {
+      if (v is List) count += v.length;
+    }
+    final eligibility = <String, bool>{};
+    readMap(m['eligibility']).forEach((k, v) {
+      if (v is bool) eligibility[k] = v;
+    });
+    return SurveyFacts(
+      id: m['id'] as String,
+      doneAt: readMoment(m['done_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      photoCount: count,
+      eligibility: eligibility,
+      result: readText(m['result']),
+      recommendedKw: readNum(m['recommended_kw']),
+      panelCount: readInt(m['panel_count']),
+      shadowFreeSqft: readNum(m['shadow_free_sqft']),
+      floors: readInt(m['floors']),
+      structure: readText(m['structure']),
+      doneBy: readText(m['done_by']),
+      sanctionedKw: readNum(m['sanctioned_kw']),
+    );
+  }
+
+  final String id;
+  final DateTime doneAt;
+  final int photoCount;
+
+  /// `names_match` `own_name` `no_dues` `load_ok` `phase_ok` `domestic` `no_earlier_subsidy` and the rest.
+  final Map<String, bool> eligibility;
+
+  /// `feasible`, `feasible_with_fixes`, `not_feasible`.
+  final String? result;
+  final double? recommendedKw;
+  final int? panelCount;
+  final double? shadowFreeSqft;
+  final int? floors;
+  final String? structure;
+  final String? doneBy;
+  final double? sanctionedKw;
 }
 
 /// Someone in the team, with the role keys and rights the Leads screens look at.
@@ -750,7 +1087,10 @@ class StaffMember {
   final Set<String> rights;
 
   bool get isExecutive => rights.contains('leads.assigned');
-  bool get isTelecaller => rights.contains('leads.sales_team');
+  bool get isTelecaller => rights.contains('leads.new') || rights.contains('leads.sales_team');
+
+  /// The inventory manager (Pankaj): his steps include the DISCOM corrections.
+  bool get isInventory => roleKeys.contains('inventory');
   bool get isInstaller => rights.contains('site_checks.do');
   bool get worksLeads => rights.any(LeadRights.work.contains);
 }
@@ -761,13 +1101,23 @@ class LeadRights {
 
   final Set<String> rights;
 
-  static const work = {'leads.all', 'leads.assign', 'leads.assigned', 'leads.sales_team'};
+  static const work = {'leads.all', 'leads.assign', 'leads.assigned', 'leads.new', 'leads.sales_team'};
 
   bool get canWork => rights.any(work.contains);
   bool get canAssign => rights.contains('leads.assign');
   bool get seesAll => rights.contains('leads.all');
-  bool get followsTeam => rights.contains('team.follow') || rights.contains('leads.sales_team') || seesAll;
+  bool get followsTeam =>
+      rights.contains('leads.watch') || rights.contains('tasks.watch') || rights.contains('team.follow') || rights.contains('leads.sales_team') || seesAll;
   bool get onlySiteChecks => !canWork && rights.contains('site_checks.do');
+
+  /// Every new and unassigned lead comes to this person first (Anjali).
+  bool get takesNewLeads => rights.contains('leads.new') || rights.contains('leads.sales_team');
+
+  /// Reads the sales team's leads, read only (watch mode).
+  bool get watchesLeads => rights.contains('leads.watch') || rights.contains('leads.sales_team');
+
+  /// May open a Lost, Disqualified or Nurture lead again (lead_reopen).
+  bool get canReopen => rights.contains('leads.new') || canAssign || seesAll;
 }
 
 /// Everyone in the team, by id, for names and pickers.
@@ -801,7 +1151,41 @@ class CrmSettings {
     this.visitsPerSlot = 2,
     this.quoteDueTime = '19:00',
     this.followUpTime = '11:00',
+    this.whatsapp = const {},
+    this.quoteValidDays = 15,
+    this.minTalkSeconds = 20,
+    this.companyName = 'ST Green Energy',
+    this.cashPlan = const [35, 50, 15],
+    this.officeLat,
+    this.officeLng,
   });
+
+  /// Settings rows by key (`crm`, `company`, `operations`, `attendance`), as the settings table holds them.
+  factory CrmSettings.fromSettings(Map<String, Map<String, dynamic>> rows) {
+    final crm = rows['crm'] ?? const <String, dynamic>{};
+    final base = CrmSettings.fromMap(crm);
+    final calls = readMap(crm['calls']);
+    final templates = <String, String>{};
+    readMap(crm['whatsapp']).forEach((k, v) {
+      if (v is String && v.trim().isNotEmpty) templates[k] = v;
+    });
+    final company = readText(readMap(rows['company'])['name']);
+    final plan = readMap(rows['operations'])['cash_plan'];
+    final office = readMap(readMap(rows['attendance'])['office']);
+    return CrmSettings(
+      slots: base.slots,
+      visitsPerSlot: base.visitsPerSlot,
+      quoteDueTime: base.quoteDueTime,
+      followUpTime: base.followUpTime,
+      whatsapp: templates,
+      quoteValidDays: readInt(crm['quote_valid_days']) ?? 15,
+      minTalkSeconds: readInt(calls['min_talk_seconds']) ?? 20,
+      companyName: (company == null || company.trim().isEmpty) ? 'ST Green Energy' : company.trim(),
+      cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
+      officeLat: readNum(office['lat']),
+      officeLng: readNum(office['lng']),
+    );
+  }
 
   factory CrmSettings.fromMap(Map<String, dynamic> m) {
     final slots = <String, List<String>>{};
@@ -825,6 +1209,27 @@ class CrmSettings {
   final int visitsPerSlot;
   final String quoteDueTime;
   final String followUpTime;
+
+  /// The saved WhatsApp messages (Settings, crm.whatsapp): `intro` `bill_ask` `documents_list`
+  /// `visit_confirm` `quote_follow_up` `nurture` `referral_ask`, with {name} and the other keys.
+  final Map<String, String> whatsapp;
+  final int quoteValidDays;
+
+  /// A connected call shorter than this is a try (Settings, crm.calls.min_talk_seconds).
+  final int minTalkSeconds;
+
+  /// The company's name in messages (Settings, company).
+  final String companyName;
+
+  /// The own-funds payment plan in percent: at booking, before dispatch, after installation.
+  final List<int> cashPlan;
+
+  /// The office pin (Settings, attendance.office), for how far a customer is.
+  final double? officeLat;
+  final double? officeLng;
+
+  /// The follow-up time as hours and minutes ("11:00" is 11 and 0).
+  ({int hour, int minute}) get followUp => _clock(followUpTime);
 
   /// "10 to 1" for the morning slot.
   String slotHours(String slot) {
@@ -861,6 +1266,7 @@ class LeadPage {
     required this.help,
     required this.helperIds,
     required this.jobs,
+    this.surveys = const [],
   });
 
   final LeadRow lead;
@@ -874,8 +1280,28 @@ class LeadPage {
   final List<String> helperIds;
   final List<JobLink> jobs;
 
+  /// The site surveys, newest first.
+  final List<SurveyFacts> surveys;
+
   VisitBooking? get openVisit => firstOr(visits, (v) => v.isOpen || v.status == 'met');
   HelpRequest? get openHelp => firstOr(help, (h) => h.isOpen);
   List<RequirementLine> get activeLines => [for (final l in lines) if (l.active) l];
   List<TimelineLine> get calls => [for (final t in timeline) if (t.kind == 'call') t];
+
+  /// The newest survey, if there was one.
+  SurveyFacts? get survey => surveys.isEmpty ? null : surveys.first;
+
+  /// The next action: the lead's earliest open task (lead_list.next_task_id when the view gives it).
+  LeadTask? get nextTask {
+    final id = lead.nextTaskId;
+    if (id != null) {
+      final t = firstOr(tasks, (t) => t.id == id);
+      if (t != null) return t;
+    }
+    if (tasks.isEmpty) return null;
+    return ([...tasks]..sort((a, b) => a.dueAt.compareTo(b.dueAt))).first;
+  }
+
+  /// The quote the customer is deciding on: the newest sent (or booked) one.
+  QuoteRow? get latestQuote => firstOr(quotes, (q) => q.status == 'sent' || q.status == 'booked');
 }

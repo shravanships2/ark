@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/data/live.dart';
 import '../attendance/attendance_repository.dart';
+import '../people/people_repository.dart';
 import 'my_day_models.dart';
 import 'my_day_time.dart';
 
@@ -55,9 +57,10 @@ class MyDayRepository {
 
   final SupabaseClient _db;
 
-  /// The signed-in person's My Day (my_day), with the help requests, the helpers trying, the jobs and names.
-  Future<MyDayData> load() async {
-    final rows = await _db.rpc('my_day');
+  /// The signed-in person's My Day (my_day), with the help requests, the helpers trying, the jobs and names;
+  /// with [staffId], that person's day, for those who watch the sales team's tasks.
+  Future<MyDayData> load({String? staffId}) async {
+    final rows = await _db.rpc('my_day', params: staffId == null ? null : {'p_staff': staffId});
     final tasks = [for (final r in rows as List) DayTask.fromMap(Map<String, dynamic>.from(r as Map))];
     final helpIds = {for (final t in tasks) if (t.kind == 'help_request' && t.refId != null) t.refId!};
     final pausedLeads = {for (final t in tasks) if (t.paused && t.leadId != null) t.leadId!};
@@ -80,6 +83,12 @@ class MyDayRepository {
   Future<Map<String, String>> staffNames() async {
     final rows = await _db.from('staff').select('id, name');
     return {for (final r in rows) r['id'] as String: r['name'] as String};
+  }
+
+  /// The rights given to one person on their own (staff_rights), such as Watch the sales team's tasks.
+  Future<Set<String>> personRights(String staffId) async {
+    final rows = await _db.from('staff_rights').select('right_key').eq('staff_id', staffId);
+    return {for (final r in rows) if (r['right_key'] is String) r['right_key'] as String};
   }
 
   Future<Map<String, HelpAsk>> _helpById(Set<String> ids) async {
@@ -270,9 +279,9 @@ class MyDayRepository {
       'date_in_past': 'Pick a time that has not passed yet.',
       'date_required': 'Pick a new date and time.',
       'help_not_open': 'This help request is already closed.',
-      'next_step_required': 'Write what the customer said and set the next step.',
-      'next_step_in_past': 'The next step time has passed. Pick a later time.',
-      'lead_closed': 'The lead is closed: Lost, Not a fit or Won.',
+      'next_step_required': 'Write what the customer said and set the next action.',
+      'next_step_in_past': 'The time of the next action has passed. Pick a later time.',
+      'lead_closed': 'The lead is closed: Lost, Disqualified or Won.',
       'not_installer': 'That person is not in the installation team.',
       'job_not_active': 'The job is cancelled.',
     };
@@ -287,20 +296,139 @@ class MyDayRepository {
 
 final myDayRepositoryProvider = Provider<MyDayRepository>((ref) => MyDayRepository(Supabase.instance.client));
 
-/// The signed-in person's My Day. Home's summary and the My Day tab share it; both reload it after a change.
+/// The tables a day reads: its tasks and what their rows say (help requests, visits, checks, leads, jobs,
+/// names) and the notifications that come with them (a cover, a reminder).
+const Set<String> dayTables = {
+  'tasks',
+  'help_requests',
+  'survey_bookings',
+  'site_checks',
+  'call_records',
+  'notifications',
+  'leads',
+  'jobs',
+  'job_steps',
+  'staff',
+};
+
+/// Which changes reload a day: those on its own tasks, leads and jobs, and new ones for its person ([whose]).
+/// Before the day is loaded every change counts. Someone who watches the whole sales team hears about every
+/// task, and most of them are not on this day.
+bool Function(LiveChange) dayChangeFilter(MyDayData? Function() shown, String? Function() whose) => (c) {
+      final d = shown();
+      final who = whose();
+      if (d == null || who == null) return true;
+      bool onDay({String? lead, String? job}) =>
+          d.tasks.any((t) => (lead != null && t.leadId == lead) || (job != null && t.jobId == job));
+      return switch (c.table) {
+        'tasks' => d.tasks.any((t) => t.id == c['id']) || c['owner_id'] == who || c['cover_id'] == who,
+        'leads' => onDay(lead: c['id'] as String?),
+        'jobs' => onDay(job: c['id'] as String?),
+        'job_steps' => onDay(job: c['job_id'] as String?),
+        'help_requests' => c['to_staff'] == who || c['from_staff'] == who || onDay(lead: c['lead_id'] as String?),
+        'survey_bookings' || 'site_checks' => onDay(lead: c['lead_id'] as String?) || c['installer_id'] == who,
+        'call_records' => c['staff_id'] == who,
+        'notifications' => c['to_staff'] == who,
+        _ => true,
+      };
+    };
+
+/// The signed-in person's My Day. Home and the My Day tab share it. Live: a change on any phone or PC shows
+/// within a second (notes 11 and 14); pull to refresh sends a resync.
 final myDayProvider = FutureProvider<MyDayData>((ref) async {
+  MyDayData? shown;
+  String? me;
+  watchLive(ref, dayTables, where: dayChangeFilter(() => shown, () => me));
+  me = (await ref.watch(meProvider.future)).id;
+  final day = await ref.watch(myDayRepositoryProvider).load();
+  shown = day;
+  return day;
+});
+
+/// Someone else's day, read only, for those who watch the sales team's tasks (tasks.watch) or see every lead.
+final dayOfProvider = FutureProvider.autoDispose.family<MyDayData, String>((ref, staffId) async {
+  MyDayData? shown;
+  watchLive(ref, dayTables, where: dayChangeFilter(() => shown, () => staffId));
   await ref.watch(meProvider.future);
-  return ref.watch(myDayRepositoryProvider).load();
+  final day = await ref.watch(myDayRepositoryProvider).load(staffId: staffId);
+  shown = day;
+  return day;
+});
+
+/// The rights given to you as a person (staff_rights): Watch the sales team's leads and tasks.
+final myPersonRightsProvider = FutureProvider<Set<String>>((ref) async {
+  String? me;
+  watchLive(ref, {'staff_rights'}, where: (c) => me == null || c['staff_id'] == me);
+  me = (await ref.watch(meProvider.future)).id;
+  return ref.watch(myDayRepositoryProvider).personRights(me);
+});
+
+/// Your rights from your roles and those given to you as a person. A database without person rights gives
+/// the role rights only.
+final dayRightsProvider = FutureProvider<Set<String>>((ref) async {
+  final roles = await ref.watch(myRightsProvider.future);
+  Set<String> person = const {};
+  try {
+    person = await ref.watch(myPersonRightsProvider.future);
+  } catch (_) {
+    // the role rights are enough to show the day
+  }
+  return {...roles, ...person};
+});
+
+/// Whether these rights may open the sales team's days.
+bool watchesTeamTasks(Set<String> rights) => rights.contains('tasks.watch') || rights.contains('leads.all');
+
+/// A person whose day a watcher may open.
+class TeamMember {
+  const TeamMember({required this.id, required this.name, this.role});
+
+  final String id;
+  final String name;
+  final String? role;
+}
+
+/// The rights that make someone work leads, so their day can be watched: Build 14's two, and the old
+/// telecaller right while a database still has it.
+const Set<String> worksLeadsRights = {'leads.assigned', 'leads.new', 'leads.sales_team'};
+
+/// Everyone who works leads, but you, for "The sales team today" on a watcher's My Day.
+List<TeamMember> teamToWatch(List<Person> people, List<Role> roles, {required String me}) {
+  final byId = {for (final r in roles) r.id: r};
+  final out = <TeamMember>[];
+  for (final p in people) {
+    if (!p.active || p.id == me) continue;
+    final held = [for (final id in p.roleIds) if (byId[id] != null) byId[id]!];
+    if (!held.any((r) => r.rights.any(worksLeadsRights.contains))) continue;
+    out.add(TeamMember(id: p.id, name: p.name, role: p.roles.isEmpty ? null : p.roles.first));
+  }
+  out.sort((a, b) => a.name.compareTo(b.name));
+  return out;
+}
+
+final teamToWatchProvider = FutureProvider.autoDispose<List<TeamMember>>((ref) async {
+  final me = await ref.watch(meProvider.future);
+  final rights = await ref.watch(dayRightsProvider.future);
+  if (!watchesTeamTasks(rights)) return const [];
+  final people = await ref.watch(peopleProvider.future);
+  final roles = await ref.watch(rolesProvider.future);
+  return teamToWatch(people, roles, me: me.id);
 });
 
 final siteCheckProvider = FutureProvider.autoDispose.family<SiteCheckView, String>((ref, id) async {
+  watchLive(ref, {'site_checks'}, where: (c) => c['id'] == id);
   await ref.watch(meProvider.future);
   return ref.watch(myDayRepositoryProvider).siteCheck(id);
 });
 
 final helpRequestProvider = FutureProvider.autoDispose.family<HelpView, String>((ref, id) async {
+  String? lead;
+  watchLive(ref, {'help_requests', 'timeline'},
+      where: (c) => c.table == 'help_requests' ? c['id'] == id : (lead == null || c['lead_id'] == lead));
   await ref.watch(meProvider.future);
-  return ref.watch(myDayRepositoryProvider).helpRequest(id);
+  final view = await ref.watch(myDayRepositoryProvider).helpRequest(id);
+  lead = view.request.leadId;
+  return view;
 });
 
 final executivesProvider = FutureProvider.autoDispose<List<Executive>>((ref) async {

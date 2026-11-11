@@ -28,7 +28,7 @@ for job in $(curl -sS "$api/actions/runs/$run/jobs" | python3 -c "import sys, js
   id=${job%%:*}; rest=${job#*:}; name=${rest%%:*}; conclusion=${rest#*:}
   echo "== $name: $conclusion"
   curl -sS -L "$api/actions/jobs/$id/logs" | sed -E 's/^[0-9T:.-]+Z //' |
-    grep -E "error •|warning •|issues? found|No issues found|Error: |error: |Some tests failed|All tests passed|\[E\]|FAILED|Expected:|Actual:|Golden|golden|pushed shots" | grep -v "^\[36;1m" | head -120
+    grep -E "error •|warning •|issues? found|No issues found|Error: |error: |Some tests failed|All tests passed|\[E\]|FAILED|Expected:|Actual:|Golden|golden|pushed shots|What went wrong|Execution failed|Could not resolve|BUILD FAILED|Built build|error C[0-9]+|error MSB|LINK : |^e: " | grep -v "^\[36;1m" | head -120
 done
 # the screenshots: the branch shots/<branch> holds the pictures of this run
 shots="shots/${branch//\//-}"

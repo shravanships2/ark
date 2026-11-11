@@ -11,6 +11,7 @@ import 'jobs_format.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
 import 'jobs_words.dart';
+import 'step_sheets.dart';
 
 /// The job page. On the phone as the Job board draws it: the customer, the quick actions, the 9
 /// stages, the stage now with one line and its steps, money, the loan track, all stages, people,
@@ -100,8 +101,8 @@ class _PhoneJob extends StatelessWidget {
       children: [
         JobHeader(name: j.customerName, lines: jobLines(c)),
         ArkaQuickActions(children: [
-          ArkaQuickAction(icon: ArkaIcons.call, label: 'Call', onTap: phone == null ? null : () => copyNumber(context, phone, who: j.customerName)),
-          ArkaQuickAction(icon: ArkaIcons.whatsapp, label: 'WhatsApp', onTap: phone == null ? null : () => copyNumber(context, phone, who: j.customerName)),
+          ArkaQuickAction(icon: ArkaIcons.call, label: 'Call', onTap: phone == null ? null : () => dialOrCopy(context, phone, who: j.customerName)),
+          ArkaQuickAction(icon: ArkaIcons.whatsapp, label: 'WhatsApp', onTap: phone == null ? null : () => whatsappOrCopy(context, phone, who: j.customerName)),
           ArkaQuickAction(icon: ArkaIcons.badgeCheck, label: 'Tracking', onTap: () => copyWords(context, j.trackingCode, 'The page code is copied.')),
           ArkaQuickAction(icon: ArkaIcons.note, label: 'Add a note', onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.')))),
         ]),
@@ -190,8 +191,8 @@ class _WindowsJob extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              ArkaButton('Call', icon: ArkaIcons.call, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => copyNumber(context, phone, who: j.customerName)),
-              ArkaButton('WhatsApp', icon: ArkaIcons.whatsapp, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => copyNumber(context, phone, who: j.customerName)),
+              ArkaButton('Call', icon: ArkaIcons.call, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => dialOrCopy(context, phone, who: j.customerName)),
+              ArkaButton('WhatsApp', icon: ArkaIcons.whatsapp, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => whatsappOrCopy(context, phone, who: j.customerName)),
               ArkaButton('Add a note', icon: ArkaIcons.note, kind: ArkaButtonKind.tint, small: true, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.')))),
               ArkaButton('Customer page', small: true, onPressed: () => copyWords(context, j.trackingCode, 'The page code is copied.')),
               ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => showJobMenu(context, c)),
@@ -296,15 +297,17 @@ class _WinStages extends StatelessWidget {
         onTap: onJob ? () => context.push('/jobs/${c.job.id}/stage/${st.key}') : null,
       ));
       if (isNow) {
-        for (final s in steps) {
-          final open = s.isTodo && s.id == now.waiting?.id;
+        for (final s in [...steps, ...now.others]) {
+          final elsewhere = s.stage != c.job.stage;
+          final open = s.isTodo && (s.id == now.waiting?.id || elsewhere);
           final mine = c.canDoStep(s) && !c.locked(s);
+          final from = !elsewhere ? null : (c.names.position('job', s.stage) < here ? 'reopened, from ${c.names.numbered(s.stage)}' : 'from ${c.names.numbered(s.stage)}, can be done now');
           rows.add(WinStepRow(
             check: s.isDone ? ArkaCheckState.done : (open ? ArkaCheckState.part : ArkaCheckState.open),
             title: s.title,
-            line: stepLine(s: s, staff: c.staff, now: c.now, current: true, extra: c.locked(s) ? 'locked until the agreement is approved' : null),
+            line: stepLine(s: s, staff: c.staff, now: c.now, current: true, extra: c.locked(s) ? 'locked until the agreement is approved' : from),
             trailing: open && mine ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
-            onTap: () => context.push('/jobs/${c.job.id}/stage/${st.key}'),
+            onTap: () => showStepSheet(context, c, s),
           ));
         }
         if (c.canMoveOn && now.next != null) {

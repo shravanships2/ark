@@ -117,6 +117,61 @@ String wordFor(Map<String, String> words, String? key) {
 /// "1 day", "3 days".
 String dayCount(int n) => n == 1 ? '1 day' : '$n days';
 
+/// A label inside a sentence: "Receipt photo" reads "receipt photo"; "DCR certificate number" keeps
+/// its capitals.
+String lowerFirst(String words) {
+  if (words.length < 2) return words.toLowerCase();
+  final second = words[1];
+  final isWord = second == second.toLowerCase() && second != second.toUpperCase();
+  return isWord ? '${words[0].toLowerCase()}${words.substring(1)}' : words;
+}
+
+/// "a", "a and b", "a, b and c".
+String joinAnd(List<String> parts) {
+  if (parts.isEmpty) return '';
+  if (parts.length == 1) return parts.first;
+  return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+}
+
+// ------------------------------------------------------------------ amounts in words, the Indian way
+
+const _ones = [
+  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen',
+  'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen',
+];
+const _tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+String _below100(int n) => n < 20 ? _ones[n] : [_tens[n ~/ 10], if (n % 10 > 0) _ones[n % 10]].join(' ');
+
+String _below1000(int n) => [if (n >= 100) '${_ones[n ~/ 100]} Hundred', if (n % 100 > 0) _below100(n % 100)].join(' ');
+
+/// A whole number in Indian words, with lakh and crore: 1,20,500 is "One Lakh Twenty Thousand Five
+/// Hundred"; 1,50,00,000 is "One Crore Fifty Lakh".
+String indianWords(int n) {
+  if (n < 0) return 'Minus ${indianWords(-n)}';
+  if (n == 0) return 'Zero';
+  final crore = n ~/ 10000000;
+  final lakh = (n ~/ 100000) % 100;
+  final thousand = (n ~/ 1000) % 100;
+  final rest = n % 1000;
+  return [
+    if (crore > 0) '${indianWords(crore)} Crore',
+    if (lakh > 0) '${_below100(lakh)} Lakh',
+    if (thousand > 0) '${_below100(thousand)} Thousand',
+    if (rest > 0) _below1000(rest),
+  ].join(' ');
+}
+
+/// An amount as a receipt writes it: "Rupees Fifty Four Thousand Five Hundred only"; paise after
+/// "and" ("Rupees Twelve and Fifty Paise only").
+String rupeesInWords(num amount) {
+  final paiseTotal = (amount.abs() * 100).round();
+  final rupees = paiseTotal ~/ 100;
+  final paise = paiseTotal % 100;
+  final words = 'Rupees ${indianWords(rupees)}';
+  return paise == 0 ? '$words only' : '$words and ${_below100(paise)} Paise only';
+}
+
 /// The first word of a name: Kavita.
 String firstName(String name) {
   final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
@@ -230,10 +285,27 @@ const bankFolderKinds = {
   'satisfaction_letter',
 };
 
-const modeWords = {'cash': 'Cash', 'cheque': 'Cheque', 'upi': 'UPI', 'bank_transfer': 'Bank transfer'};
+const modeWords = {'cash': 'Cash', 'cheque': 'Cheque', 'demand_draft': 'Demand draft', 'upi': 'UPI', 'bank_transfer': 'Bank transfer'};
 
-/// "in cash", "by cheque", "by UPI", "by bank transfer".
+/// "in cash", "by cheque", "by demand draft", "by UPI", "by bank transfer".
 String modeIn(String mode) => mode == 'cash' ? 'in cash' : 'by ${mode == 'upi' ? 'UPI' : wordFor(modeWords, mode).toLowerCase()}';
+
+/// What a receipt is for (collections.kind).
+const receiptKindWords = {
+  'booking': 'Booking amount',
+  'advance': 'Advance',
+  'margin': 'Margin money',
+  'loan_disbursement': 'Loan disbursement',
+  'milestone': 'Milestone payment',
+  'variation': 'Variation',
+  'refund': 'Refund',
+};
+
+/// The types a person picks when recording a receipt, in this order.
+const receiptKinds = ['booking', 'advance', 'margin', 'loan_disbursement', 'milestone', 'variation'];
+
+/// Who paid (collections.payer).
+const payerWords = {'customer': 'Customer', 'bank': 'Bank', 'other': 'Someone else'};
 
 const ticketKindWords = {
   'complaint': 'Complaint',

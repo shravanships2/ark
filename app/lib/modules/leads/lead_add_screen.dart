@@ -2,269 +2,392 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
+import '../../core/clock.dart';
+import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
-import '../people/people_repository.dart';
-import 'lead_widgets.dart';
-import 'leads_models.dart';
-import 'leads_repository.dart';
-import 'leads_words.dart';
+import 'lead_add_widgets.dart';
+import 'leads_queue_models.dart';
+import 'leads_queue_repository.dart';
+import 'leads_queue_widgets.dart';
+import 'leads_queue_words.dart';
 
-/// Add a lead (Quick add): name, phone and area in about 10 seconds, where it came from, and anything
-/// already known. Saving calls lead_create, which makes the first call (due in 5 minutes of office time)
-/// and refuses a number that already has an open or Later lead; then the new lead's page opens.
+/// Add a lead (AddLead board; docs/build-14.md, 5.2), in about ten seconds: the number first. At the tenth
+/// digit lead_find_by_phone runs, and a number we know shows its lead at the top with what can be done:
+/// Open the lead (when the person may), Add this enquiry (an open or Nurture lead, so a household is
+/// never counted twice), Reopen (Nurture, Lost or Disqualified, for the telecaller and those who give
+/// leads). Then the name, the area and where it came from (Referral asks who referred). Every new lead
+/// lands with the telecaller (note 21): someone who cannot open it is told so and stays here.
 class AddLeadScreen extends ConsumerStatefulWidget {
-  const AddLeadScreen({super.key});
+  const AddLeadScreen({super.key, this.phone});
+
+  /// A number to start with (a call from a number Arka does not know); else the route's ?phone=.
+  final String? phone;
 
   @override
   ConsumerState<AddLeadScreen> createState() => _AddLeadScreenState();
 }
 
+/// What the page says once it is done and the person cannot open the lead.
+class _Done {
+  const _Done(this.strong, this.text);
+
+  final String strong;
+  final String text;
+}
+
 class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
-  final _form = GlobalKey<FormState>();
+  final _number = TextEditingController();
+  final _numberFocus = FocusNode();
   final _name = TextEditingController();
-  final _phone = TextEditingController();
   final _area = TextEditingController();
-  final _address = TextEditingController();
-  final _bill = TextEditingController();
-  final _units = TextEditingController();
-  final _wants = TextEditingController();
   final _referrer = TextEditingController();
-  final _campaign = TextEditingController();
-  final _secondName = TextEditingController();
-  final _secondPhone = TextEditingController();
-  String _source = 'call';
-  bool? _ownHouse;
-  String? _discom;
-  String _payWay = 'not_asked';
-  String? _owner;
-  bool _more = false;
+  String? _source;
   bool _busy = false;
+  bool _readRoute = false;
   String? _error;
-  String? _duplicateId;
+  _Done? _done;
+
+  @override
+  void initState() {
+    super.initState();
+    final start = widget.phone;
+    if (start != null) _setNumber(start);
+    _numberFocus.addListener(_focusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_readRoute || widget.phone != null) return;
+    _readRoute = true;
+    try {
+      final typed = GoRouterState.of(context).uri.queryParameters['phone'];
+      if (typed != null && typed.isNotEmpty) _setNumber(typed);
+    } catch (_) {
+      // not opened through the router
+    }
+  }
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _area, _address, _bill, _units, _wants, _referrer, _campaign, _secondName, _secondPhone]) {
+    _numberFocus.removeListener(_focusChanged);
+    _numberFocus.dispose();
+    for (final c in [_number, _name, _area, _referrer]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  String? _text(TextEditingController c) {
-    final t = c.text.trim();
-    return t.isEmpty ? null : t;
+  void _focusChanged() {
+    if (mounted) setState(() {});
   }
 
-  Future<void> _save(String? meId) async {
-    if (_busy) return;
+  void _setNumber(String typed) {
+    final d = phoneDigits(typed);
+    _number.value = TextEditingValue(text: spacedDigits(d), selection: TextSelection.collapsed(offset: spacedDigits(d).length));
+  }
+
+  String get _digits => phoneDigits(_number.text);
+
+  void _changeNumber() {
     setState(() {
+      _number.clear();
       _error = null;
-      _duplicateId = null;
     });
-    if (!(_form.currentState?.validate() ?? false)) return;
-    // Taken before any wait: the screen may change while the server works.
-    final repo = ref.read(leadsRepositoryProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
-    final router = GoRouter.of(context);
-    final bill = numberFrom(_bill.text);
-    final units = numberFrom(_units.text);
-    final secondPhone = cleanPhone(_secondPhone.text);
-    final details = <String, dynamic>{
-      if (_text(_address) != null) 'address': _text(_address),
-      if (_ownHouse != null) 'own_house': _ownHouse,
-      if (bill != null) 'monthly_bill': bill,
-      if (units != null) 'monthly_units': units.round(),
-      if (_discom != null) 'discom': _discom,
-      if (_payWay != 'not_asked') 'pay_way': _payWay,
-      if (_text(_wants) != null) 'wants': _text(_wants),
-      if (_text(_secondName) != null) 'second_contact_name': _text(_secondName),
-      if (secondPhone != null) 'second_contact_phone': secondPhone,
-      if (_source == 'referral' && _text(_referrer) != null) 'referrer_name': _text(_referrer),
-      if (_text(_campaign) != null) 'campaign': _text(_campaign),
-    };
-    setState(() => _busy = true);
+    _numberFocus.requestFocus();
+  }
+
+  void _reset() {
+    setState(() {
+      for (final c in [_number, _name, _area, _referrer]) {
+        c.clear();
+      }
+      _source = null;
+      _error = null;
+      _done = null;
+    });
+    _numberFocus.requestFocus();
+  }
+
+  /// Who a new lead goes to first: the one telecaller, or the telecaller of the lead just made.
+  String _telecaller(List<QueueStaff> staff, {String? id}) {
+    if (id != null) {
+      for (final p in staff) {
+        if (p.id == id) return p.name;
+      }
+    }
+    final telecallers = [
+      for (final p in staff)
+        if (p.active && p.isTelecaller) p.name,
+    ];
+    return telecallers.length == 1 ? telecallers.first : 'the telecaller';
+  }
+
+  Map<String, dynamic> _details() => {
+        if (_source == 'referral' && _referrer.text.trim().isNotEmpty) 'referrer_name': _referrer.text.trim(),
+      };
+
+  Future<void> _save(QueueRights rights, String? meId, List<QueueStaff> staff) async {
+    if (_busy) return;
+    final digits = _digits;
+    final source = _source;
+    if (!isMobile(digits) || source == null || _name.text.trim().isEmpty) return;
+    final repo = ref.read(leadsQueueRepositoryProvider);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final lead = await repo.create(
         name: _name.text.trim(),
-        phone: cleanPhone(_phone.text) ?? _phone.text,
-        area: _text(_area),
-        source: _source,
-        details: details,
-        owner: _owner == null || _owner == meId ? null : _owner,
+        phone: digits,
+        area: _area.text.trim().isEmpty ? null : _area.text.trim(),
+        source: source,
+        details: _details(),
       );
-      container.invalidate(leadListProvider);
-      router.go('/leads/${lead.id}');
+      if (!mounted) return;
+      if (canOpenNewLead(rights: rights, meId: meId, ownerId: lead.ownerId, telecallerId: lead.telecallerId)) {
+        context.go('/leads/${lead.id}');
+        return;
+      }
+      setState(() {
+        _busy = false;
+        _done = _Done('Added.', 'It goes to ${_telecaller(staff, id: lead.telecallerId)} first, who gives it to an executive.');
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = LeadsRepository.explain(e);
-        _duplicateId = LeadsRepository.duplicateLeadId(e);
+        _busy = false;
+        _error = LeadsQueueRepository.explain(e);
       });
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (LeadsQueueRepository.duplicateLeadId(e) != null) ref.invalidate(phoneMatchesProvider(digits));
     }
+  }
+
+  Future<void> _choose(DuplicateChoice c, PhoneMatch m, QueueRights rights, List<QueueStaff> staff) async {
+    switch (c) {
+      case DuplicateChoice.openLead:
+        context.go('/leads/${m.leadId}');
+      case DuplicateChoice.addEnquiry:
+        final choice = await showEnquirySheet(context, match: m, source: _source, referrer: _referrer.text.trim().isEmpty ? null : _referrer.text.trim());
+        if (choice == null || !mounted) return;
+        await _run(() => ref.read(leadsQueueRepositoryProvider).addEnquiry(m.leadId, source: choice.source, details: choice.details, note: choice.note), () {
+          if (m.canOpen) {
+            context.go('/leads/${m.leadId}');
+            return null;
+          }
+          final who = m.workerName;
+          return _Done('Enquiry added.', who == null ? 'It joins ${m.name}\'s lead.' : 'It joins ${m.name}\'s lead, and $who gets a call back.');
+        });
+      case DuplicateChoice.reopen:
+        final telecaller = _telecaller(staff);
+        final reason = await showReopenSheet(context, match: m, telecaller: telecaller);
+        if (reason == null || !mounted) return;
+        await _run(() => ref.read(leadsQueueRepositoryProvider).reopen(m.leadId, reason: reason, source: _source), () {
+          // a reopened lead has no owner: its telecaller and those who see every lead work it
+          if (rights.takesNew || rights.seesAll) {
+            context.go('/leads/${m.leadId}');
+            return null;
+          }
+          return _Done('Reopened.', '${m.name} goes to $telecaller for a first call.');
+        });
+    }
+  }
+
+  /// Runs a change; then [after] navigates (null) or says what happened.
+  Future<void> _run(Future<void> Function() change, _Done? Function() after) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await change();
+      if (!mounted) return;
+      final done = after();
+      setState(() {
+        _busy = false;
+        if (done != null) _done = done;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = LeadsQueueRepository.explain(e);
+      });
+    }
+  }
+
+  Future<void> _pickSource() async {
+    final picked = await showSourcePicker(context, current: _source);
+    if (picked == null || !mounted) return;
+    setState(() => _source = picked);
   }
 
   @override
   Widget build(BuildContext context) {
-    final rights = LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{});
+    final now = ref.watch(clockProvider)();
+    final rightsAsync = ref.watch(queueRightsProvider);
+    final rights = rightsAsync.valueOrNull ?? const QueueRights({});
     final me = ref.watch(meProvider).valueOrNull;
-    final staff = ref.watch(leadStaffProvider).valueOrNull;
-    final others = [
-      for (final p in staff?.leadWorkers ?? const <StaffMember>[])
-        if (p.id != me?.id) p,
+    final staff = ref.watch(queueStaffProvider).valueOrNull ?? const <QueueStaff>[];
+    final digits = _digits;
+    final valid = isMobile(digits);
+    final lookup = valid ? ref.watch(phoneMatchesProvider(digits)) : null;
+    final matches = lookup?.valueOrNull ?? const <PhoneMatch>[];
+    final choices = matches.isEmpty ? null : duplicateChoices(matches.first, rights);
+    final blocked = choices?.blocksNewLead ?? false;
+    final checking = lookup != null && lookup.isLoading && !lookup.hasValue;
+    final referral = _source == 'referral';
+    final canSave = !_busy &&
+        _done == null &&
+        rights.canAdd &&
+        valid &&
+        !blocked &&
+        !checking &&
+        _name.text.trim().isNotEmpty &&
+        _source != null &&
+        (!referral || _referrer.text.trim().isNotEmpty);
+    final wide = ArkaFrame.isWide(context);
+    final back = rights.queueView || !rightsAsync.hasValue ? 'Leads' : 'My leads';
+
+    final pieces = <Widget>[
+      if (rightsAsync.hasValue && !rights.canAdd)
+        const ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: 'Your role does not add leads. Ask the telecaller to add it.', margin: EdgeInsets.fromLTRB(16, 8, 16, 0)),
+      const ArkaLabel('Mobile number'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: NumberField(
+          controller: _number,
+          focusNode: _numberFocus,
+          autofocus: _done == null,
+          onChanged: (_) => setState(() => _error = null),
+          trailing: matches.isEmpty || _done != null
+              ? null
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _changeNumber,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: Text('Change the number', style: ArkaType.sub.copyWith(fontSize: 15, color: ArkaColors.tint, fontWeight: FontWeight.w500)),
+                  ),
+                ),
+        ),
+      ),
+      if (digits.length == 10 && !valid)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('A mobile number starts with 6, 7, 8 or 9.', style: ArkaType.subRed),
+        ),
+      if (lookup != null && lookup.hasError && !lookup.hasValue)
+        ArkaNote(
+          icon: ArkaIcons.offline,
+          kind: ArkaNoteKind.gold,
+          text: 'This number could not be checked: ${LeadsQueueRepository.explain(lookup.error!)} Saving checks it again.',
+        ),
+      if (_done != null) ...[
+        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: _done!.strong, text: _done!.text),
+        const ArkaGap(14),
+        ArkaActions(columns: 2, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+          ArkaButton('Add another', kind: ArkaButtonKind.white, block: true, onPressed: _reset),
+          ArkaButton('Back to $back', block: true, onPressed: () => context.go('/leads')),
+        ]),
+      ] else ...[
+        if (choices != null) ...[
+          DuplicateCard(
+            matches: matches,
+            choices: choices,
+            now: now,
+            busy: _busy,
+            telecaller: _telecaller(staff),
+            onChoice: (c) => _choose(c, matches.first, rights, staff),
+            onOpenOther: (o) => context.go('/leads/${o.leadId}'),
+          ),
+          const ArkaCaption('A second enquiry joins the same lead with its own source, so a household is never counted twice. A lead in Nurture or Lost reopens from here.'),
+        ],
+        _form(blocked),
+        if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!),
+      ],
     ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Add a lead')),
-      body: Form(
-        key: _form,
-        child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-          FormWidth(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (!rights.canWork && ref.watch(myRightsProvider).hasValue)
-                const Note(icon: Icons.info_outline, text: 'Your role does not add leads. Ask Anjali or Shravan.', gold: true),
-              const SectionLabel('Contact'),
-              FormBox(
-                controller: _name,
-                label: 'Name',
-                autofocus: true,
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter the name.' : null,
-              ),
-              FormBox(
-                controller: _phone,
-                label: 'Mobile number',
-                keyboard: TextInputType.phone,
-                validator: (v) => cleanPhone(v ?? '') == null ? 'Enter a 10-digit mobile number.' : null,
-              ),
-              FormBox(controller: _area, label: 'Area', hint: 'Kamla Nagar, Sikandra, Dayal Bagh'),
-              const SectionLabel('Where it came from'),
-              OneOf<String>(
-                options: LeadWords.sources,
-                value: _source,
-                onChanged: (v) => setState(() => _source = v ?? _source),
-              ),
-              if (_source == 'referral') ...[
-                const SizedBox(height: 12),
-                FormBox(controller: _referrer, label: 'Who referred them'),
-              ],
-              if (_source == 'website' || _source == 'meta_form' || _source == 'whatsapp') ...[
-                const SizedBox(height: 12),
-                FormBox(controller: _campaign, label: 'Campaign or ad, if known'),
-              ],
-              if (rights.canAssign && me != null && staff != null) ...[
-                const SectionLabel('Who works it'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DropdownButtonFormField<String>(
-                    value: _owner ?? me.id,
-                    items: [
-                      DropdownMenuItem(value: me.id, child: const Text('You')),
-                      for (final p in others) DropdownMenuItem(value: p.id, child: Text(p.name)),
-                    ],
-                    onChanged: (v) => setState(() => _owner = v),
-                  ),
-                ),
-                const Caption('The first call goes to whoever works it. They get a push now.'),
-              ],
-              if (!_more)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _more = true),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('What you already know: bill, own house, DISCOM, how they pay'),
-                    ),
-                  ),
-                ),
-              if (_more) ...[
-                const SectionLabel('What you know so far'),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text('Own house or rented?', style: TextStyle(fontSize: 14, color: ArkaColors.ink2)),
-                ),
-                OneOf<bool>(
-                  options: const {true: 'Own house', false: 'Rented'},
-                  value: _ownHouse,
-                  canClear: true,
-                  onChanged: (v) => setState(() => _ownHouse = v),
-                ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: FormBox(
-                      controller: _bill,
-                      label: 'Monthly bill',
-                      keyboard: TextInputType.number,
-                      suffix: '₹',
-                      validator: (v) => (v ?? '').trim().isNotEmpty && numberFrom(v!) == null ? 'Rupees, in figures' : null,
-                    ),
-                  ),
-                  Expanded(
-                    child: FormBox(
-                      controller: _units,
-                      label: 'Or units a month',
-                      keyboard: TextInputType.number,
-                      validator: (v) => (v ?? '').trim().isNotEmpty && numberFrom(v!) == null ? 'Units, in figures' : null,
-                    ),
-                  ),
-                ]),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: Text('DISCOM', style: TextStyle(fontSize: 14, color: ArkaColors.ink2)),
-                ),
-                OneOf<String>(
-                  options: {for (final d in LeadWords.discoms) d: d},
-                  value: _discom,
-                  canClear: true,
-                  onChanged: (v) => setState(() => _discom = v),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
-                  child: Text('How will they pay?', style: TextStyle(fontSize: 14, color: ArkaColors.ink2)),
-                ),
-                OneOf<String>(
-                  options: LeadWords.payWays,
-                  value: _payWay,
-                  onChanged: (v) => setState(() => _payWay = v ?? 'not_asked'),
-                ),
-                const SizedBox(height: 14),
-                FormBox(controller: _address, label: 'Address', lines: 2),
-                FormBox(controller: _wants, label: 'What they want, if they know', hint: 'A size, a quote before the survey, backup for power cuts', lines: 2),
-                Row(children: [
-                  Expanded(child: FormBox(controller: _secondName, label: 'Second contact')),
-                  Expanded(
-                    child: FormBox(
-                      controller: _secondPhone,
-                      label: 'Their number',
-                      keyboard: TextInputType.phone,
-                      validator: (v) => (v ?? '').trim().isNotEmpty && cleanPhone(v!) == null ? '10-digit mobile' : null,
-                    ),
-                  ),
-                ]),
-              ],
-              if (_error != null) Note(icon: Icons.info_outline, text: _error!, gold: true),
-              if (_duplicateId != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(onPressed: () => context.go('/leads/$_duplicateId'), child: const Text('Open that lead')),
-                  ),
-                ),
-            ]),
+
+    final save = ArkaButton(_busy ? 'Saving' : 'Save the new lead', block: true, onPressed: canSave ? () => _save(rights, me?.id, staff) : null);
+
+    if (wide) {
+      return PlainFields(
+        child: ArkaWinPage(children: [
+          ArkaCrumb(first: back, firstPath: '/leads', name: 'New lead'),
+          const ArkaTop(title: 'New lead', sub: 'The number first: a number we know shows its lead, so a household is never counted twice'),
+          Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ...pieces,
+                if (_done == null) Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 0), child: save),
+              ]),
+            ),
           ),
         ]),
+      );
+    }
+    return PlainFields(child: _phonePage(back, pieces, save));
+  }
+
+  Widget _phonePage(String back, List<Widget> pieces, Widget save) {
+    return Scaffold(
+      backgroundColor: ArkaColors.bg,
+      appBar: ArkaNavBar(
+        title: 'New lead',
+        back: back,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/leads');
+          }
+        },
       ),
-      bottomNavigationBar: ActionBar(
-        label: 'Save the lead',
-        busy: _busy,
-        onPressed: rights.canWork ? () => _save(me?.id) : null,
-        note: 'Saving makes the first call, due in 5 minutes of office time.',
-      ),
+      body: Column(children: [
+        Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 24), children: pieces)),
+        if (_done == null) AddFooter(child: save),
+      ]),
     );
+  }
+
+  /// Name, area and where it came from; faded and still while the number belongs to a lead that takes
+  /// this enquiry (as the board draws it).
+  Widget _form(bool blocked) {
+    const chevron = ArkaChevron();
+    final referral = _source == 'referral';
+    final fields = blocked
+        ? [
+            ArkaField(label: 'Name', value: _name.text.trim(), placeholder: 'Customer\'s name', trailing: chevron),
+            ArkaField(label: 'Area', value: _area.text.trim(), placeholder: 'Area or colony', trailing: chevron),
+            ArkaField(label: 'Came from', value: _source == null ? null : sourceWords(_source!), placeholder: 'Pick the source', trailing: chevron),
+          ]
+        : [
+            ArkaField(
+              label: 'Name',
+              child: ArkaFieldText(controller: _name, hint: 'Customer\'s name', textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {})),
+            ),
+            ArkaField(
+              label: 'Area',
+              child: ArkaFieldText(controller: _area, hint: 'Area or colony', textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {})),
+            ),
+            ArkaField(
+              label: 'Came from',
+              value: _source == null ? null : sourceWords(_source!),
+              placeholder: 'Pick the source',
+              trailing: chevron,
+              onTap: _pickSource,
+            ),
+            if (referral)
+              ArkaField(
+                label: 'Who referred them',
+                child: ArkaFieldText(controller: _referrer, hint: 'Their name, a customer or a neighbour', textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {})),
+              ),
+          ];
+    final form = ArkaForm(margin: const EdgeInsets.fromLTRB(16, 14, 16, 0), children: fields);
+    if (!blocked) return form;
+    return IgnorePointer(child: Opacity(opacity: 0.45, child: form));
   }
 }

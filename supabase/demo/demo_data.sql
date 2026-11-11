@@ -1,8 +1,10 @@
 -- Arka demo data, for the TEST database only. Never run it on the live database.
 -- 30 invented leads across every stage, 10 of them won and running as jobs across the stages after
 -- booking, with timelines, tasks due yesterday, today and tomorrow, payments and cheques, documents,
--- technical site checks, a help request and two service tickets. Names, numbers and addresses are made up;
--- phone numbers are 98370100xx (never the test logins 9000000001 to 9000000003).
+-- technical site checks, a help request and two service tickets; and (Build 14) leads waiting with the
+-- telecaller, the follow-up cadences, quotes with their valid-until day, calls from the phone's call log (a
+-- conversation waiting for its outcome, unanswered tries, a missed call) and a repeat enquiry. Names, numbers
+-- and addresses are made up; phone numbers are 98370100xx (never the test logins 9000000001 to 9000000003).
 -- Everything is made through the same functions the app calls, at times relative to now (Asia/Kolkata),
 -- so the data obeys every rule. Safe to run again: it first deletes what an earlier run made (each demo
 -- lead carries form_answers.demo = true), with the jobs, customers and pushes that hang off it.
@@ -83,11 +85,11 @@ begin
     ( 8, 'Anita Singhal',           'Sanjay Place',   'Torrent Power', 2, 2100, 'anjali', 'contacted',           'not_decided', 'referral', 3),
     ( 9, 'Vijay Pal Singh',         'Khandari',       'Torrent Power', 5, 4800, 'aryan',  'survey_booked',       'own_funds',   'website',  3),
     (10, 'Rekha Bansal',            'Bodla',          'Torrent Power', 3, 2900, 'gaurav', 'survey_booked',       'bank_loan',   'call',     4),
-    (11, 'Satish Kushwaha',         'Etmadpur',       'DVVNL',         4, 3600, 'aryan',  'survey_booked',       'own_funds',   'camp',     5),
+    (11, 'Satish Kushwaha',         'Etmadpur',       'DVVNL',         4, 3600, 'anjali', 'survey_booked',       'own_funds',   'camp',     5),
     (12, 'Manoj Tiwari',            'Kamla Nagar',    'Torrent Power', 5, 5100, 'gaurav', 'survey_done',         'own_funds',   'website',  6),
     (13, 'Pooja Mittal',            'Dayal Bagh',     'Torrent Power', 3, 3000, 'aryan',  'survey_done',         'bank_loan',   'whatsapp', 7),
     (14, 'Harish Chandra Pandey',   'Kheragarh',      'DVVNL',         8, 7400, 'gaurav', 'survey_done',         'own_funds',   'call',     8),
-    (15, 'Ritu Agrawal',            'Sikandra',       'Torrent Power', 4, 3800, 'aryan',  'quote_sent',          'own_funds',   'website',  10),
+    (15, 'Ritu Agrawal',            'Sikandra',       'Torrent Power', 4, 3800, 'aryan',  'quote_sent',          'own_funds',   'website',  7),
     (16, 'Ashok Kumar Rathore',     'Shahganj',       'Torrent Power', 10, 9800, 'gaurav', 'quote_sent',         'own_funds',   'referral', 12),
     (17, 'Geeta Devi Sharma',       'Fatehabad Road', 'DVVNL',         3, 2700, 'aryan',  'quote_sent',          'bank_loan',   'call',     9),
     (18, 'Naresh Goel',             'Tajganj',        'Torrent Power', 3, 2400, 'gaurav', 'lost',                'own_funds',   'website',  14),
@@ -112,7 +114,8 @@ begin
     v_next := case r.n % 3 when 0 then private.local_at(d0 - 1, '16:00') when 1 then private.local_at(d0, '15:30')
                            else private.local_at(d0 + 1, '11:00') end;
 
-    -- it comes in, and Anjali gives it to the executive
+    -- it comes in, and Anjali gives it to the executive; Anjali's own stay with her as the telecaller, with no
+    -- owner yet (Build 14, note 21)
     t := case when r.age = 0 then now() - make_interval(mins => 20 + r.n * 25) else private.local_at(d0 - r.age, '10:00') + make_interval(mins => r.n * 7) end;
     l := private.lead_create(anjali, t, r.name, '98370100' || lpad(r.n::text, 2, '0'), r.area, r.source,
            jsonb_build_object('monthly_bill', r.bill, 'discom', r.discom, 'own_house', r.goal <> 'not_a_fit',
@@ -122,7 +125,7 @@ begin
              'referrer_name', case when r.source = 'referral' then 'Vikram Malhotra (customer)' end,
              'second_contact_name', case when r.n in (5, 15, 21, 26) then 'Son, ' || split_part(r.name, ' ', 1) end,
              'second_contact_phone', case when r.n in (5, 15, 21, 26) then '98370200' || lpad(r.n::text, 2, '0') end),
-           v_owner);
+           case when r.who = 'anjali' then null else v_owner end);
     continue when v_rank = 1 and r.n <> 4;
     if r.n = 4 then   -- a new lead tried once with no answer, the retry already late
       perform private.lead_log_call(v_owner, t + interval '10 minutes', l.id, 'no_answer', 'WhatsApp intro sent', array['not_answering'],
@@ -130,10 +133,11 @@ begin
       continue;
     end if;
 
-    -- a visit already on the board when the executive first calls (from survey booked on)
+    -- a visit already on the board when the executive first calls (from survey booked on): the executive books
+    -- his own; Anjali books Satish Kushwaha's, still hers, with the executive not picked yet
     if v_rank >= 3 then
       k := case r.n % 3 when 0 then 'afternoon' when 1 then 'morning' else 'evening' end;
-      b := private.survey_book(anjali, t + interval '15 minutes', l.id,
+      b := private.survey_book(v_owner, t + interval '15 minutes', l.id,
              case when v_rank = 3 then d0 + (r.n - 9) else (d0 - r.age) + 2 end, k,
              case when r.n % 2 = 0 then private.slot_start(k) + interval '90 minutes' end,
              case when r.n = 11 then null else v_owner end);   -- Satish Kushwaha: booked, executive not picked yet
@@ -215,18 +219,16 @@ begin
                     else round(r.kw * 57000, -3) end;
     v_bank  := case when r.pay = 'bank_loan' then case r.kw when 3 then 179000 when 5 then 270000 else 300000 end end;
     q := private.quote_add(v_owner, b.visit_at + interval '2 days 4 hours', l.id, v_line, jsonb_build_object(
-           'quote_no', 'Q-2026-' || (200 + r.n), 'system_kw', ceil(r.kw * 1000 / 540) * 0.54,
+           'quote_no', case when r.n = 15 then 'R-118' else 'Q-2026-' || (200 + r.n) end, 'system_kw', ceil(r.kw * 1000 / 540) * 0.54,
            'kit', ceil(r.kw * 1000 / 540) || ' x 540 W TopCon, ' || r.kw || ' kW inverter, GI structure', 'price', v_price,
            'discount', case when r.n % 4 = 0 then 2000 else 0 end, 'net_cost', v_price - 78000,
            'link_url', 'https://quotes.stgreenenergy.in/demo/' || r.n));
-    if v_rank = 5 then   -- the follow-up after the quote, and the next step
+    if v_rank = 5 then   -- the follow-up after the quote (the proposal cadence), and the next step
+      continue when r.n = 15;   -- Ritu Agrawal's follow-up is today's, from the call log (after the loop)
       v_task := (select id from public.tasks where lead_id = l.id and kind = 'follow_up' and status = 'open' order by due_at limit 1);
       perform private.lead_log_call(v_owner, b.visit_at + interval '3 days 30 minutes', l.id, 'talked',
                 case r.n when 16 then 'Wants to see a running system nearby' else 'Thinking it over with the family' end,
                 case r.n when 16 then array['replied_whatsapp'] when 17 then array['price'] else '{}'::text[] end, v_next, v_task);
-      if r.n = 15 then
-        perform private.lead_add_note(v_owner, b.visit_at + interval '3 days 40 minutes', l.id, 'Sent the EMI sheet on WhatsApp', array['replied_whatsapp']);
-      end if;
       continue;
     end if;
 
@@ -327,7 +329,7 @@ begin
     if r.n = 28 then   -- Solar ON: the last 15% is to be collected this evening, and a complaint is open
       perform private.payment_schedule(v_owner, now() - interval '1 hour', (select id from public.payment_steps where job_id = j.id and kind = 'after_installation'),
                 greatest(private.local_at(d0, '18:00'), now() + interval '1 hour'));
-      perform private.ticket_open(anjali, now() - interval '20 hours', j.id, 'complaint', 'Generation looks low since the weekend', 'low_generation', 'call');
+      perform private.ticket_open(v_owner, now() - interval '20 hours', j.id, 'complaint', 'Generation looks low since the weekend', 'low_generation', 'call');
     elsif r.n = 30 then
       perform private.ticket_open(pankaj, now() - interval '2 days', j.id, 'amc_visit', 'First AMC visit: cleaning and inverter check', null,
                 'schedule', null, private.local_at(d0 + 1, '11:00'));
@@ -337,6 +339,50 @@ begin
   -- Ask Anjali to help: Kavita Verma has not answered Aryan for two days
   perform private.help_ask(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
             'No answer for two days, 4 tries', array['try_office_number']);
+
+  -- Build 14: the phone's call log and the queues (only the numbers of leads reach the database, never
+  -- what was said).
+  -- Ritu Agrawal: quote R-118 went three days ago and holds for 15 days. Today Aryan's phone tried her twice
+  -- from the dialpad (no answer: two folded tries on his follow-up), then she picked up his call from Arka for
+  -- six minutes. He logs it from the call: she decides with her husband in three days and worries about the
+  -- subsidy; the next action is the cadence's, follow-up 2 of 4 after the quote, on her decision day.
+  select * into l from public.leads where phones[1] = '9837010015' and form_answers->>'demo' = 'true';
+  v_task := (select id from public.tasks where lead_id = l.id and status = 'open' and cadence = 'proposal' order by due_at limit 1);
+  t := case when now() >= private.local_at(d0, '12:00') then private.local_at(d0, '10:05') else now() - interval '115 minutes' end;
+  perform private.calls_sync(aryan, t + interval '102 minutes', jsonb_build_array(
+            jsonb_build_object('device_id', 'demo-' || l.id || '-1', 'phone', l.phones[1], 'direction', 'outgoing', 'started_at', t,
+                               'seconds', 0, 'sim', 'SIM 1', 'from_arka', false),
+            jsonb_build_object('device_id', 'demo-' || l.id || '-2', 'phone', l.phones[1], 'direction', 'outgoing',
+                               'started_at', t + interval '45 minutes', 'seconds', 0, 'sim', 'SIM 1', 'from_arka', false),
+            jsonb_build_object('device_id', 'demo-' || l.id || '-3', 'phone', l.phones[1], 'direction', 'outgoing',
+                               'started_at', t + interval '95 minutes', 'seconds', 362, 'sim', 'SIM 1', 'from_arka', true,
+                               'lead_id', l.id, 'task_id', v_task)));
+  perform private.lead_log(aryan, t + interval '104 minutes', l.id, 'call', 'talked',
+            'Liked the quote; wants to see the subsidy papers before she decides with her husband', '{}',
+            jsonb_build_object('answers', jsonb_build_object('decides_by', d0 + 3, 'decider', 'Husband and wife',
+                               'worry', 'Whether the subsidy really reaches her bank account')),
+            jsonb_build_object('type', 'call', 'at', private.follow_up_on(d0 + 3), 'proposed', true),
+            v_task, (select id from public.call_records where staff_id = aryan and device_id = 'demo-' || l.id || '-3'));
+  perform private.lead_log(aryan, t + interval '110 minutes', l.id, 'whatsapp', null, 'Sent the quote again and the documents list',
+            '{}', jsonb_build_object('sent', jsonb_build_array('quote', 'documents_list')));
+
+  -- Geeta Devi Sharma: Aryan spoke to her for four minutes from the dialpad and has not given the outcome
+  -- yet: it waits on his Calls to log, and in Needs attention after half an hour.
+  select * into l from public.leads where phones[1] = '9837010017' and form_answers->>'demo' = 'true';
+  perform private.calls_sync(aryan, now(), jsonb_build_array(jsonb_build_object('device_id', 'demo-' || l.id || '-1',
+            'phone', l.phones[1], 'direction', 'outgoing', 'started_at', now() - interval '44 minutes', 'seconds', 248,
+            'sim', 'SIM 1', 'from_arka', false)));
+
+  -- Ashok Kumar Rathore called Gaurav and nobody picked up: a missed call line, a call back on Gaurav's day
+  -- and a missed_call push.
+  select * into l from public.leads where phones[1] = '9837010016' and form_answers->>'demo' = 'true';
+  perform private.calls_sync(gaurav, now(), jsonb_build_array(jsonb_build_object('device_id', 'demo-' || l.id || '-1',
+            'phone', l.phones[1], 'direction', 'missed', 'started_at', now() - interval '55 minutes', 'seconds', 0,
+            'sim', 'SIM 1', 'from_arka', false)));
+
+  -- Sunita Chauhan asked again on WhatsApp: the repeat enquiry joins her lead, and Gaurav is told.
+  select * into l from public.leads where phones[1] = '9837010002' and form_answers->>'demo' = 'true';
+  perform private.lead_add_enquiry(anjali, now() - interval '15 minutes', l.id, 'whatsapp', '{}'::jsonb, 'Asked again about the subsidy');
 end
 $demo$;
 
@@ -346,3 +392,90 @@ select (select count(*) from public.leads where form_answers->>'demo' = 'true') 
        (select count(*) from public.tasks t join public.leads l on l.id = t.lead_id where l.form_answers->>'demo' = 'true' and t.status = 'open') as open_lead_tasks,
        (select count(*) from public.service_tickets k join public.jobs j on j.id = k.job_id join public.leads l on l.id = j.lead_id
          where l.form_answers->>'demo' = 'true') as service_tickets;
+
+-- Build 14: jobs and money
+-- Step proof and the receipts ledger on the demo jobs (contract 4.3), made with the same functions:
+--   * Brijesh Kumar Singh (Registration): the survey found the load short, so Won added the Load enhancement;
+--     Pankaj has done it at the Torrent office from booking on, with the application number, the fee receipt,
+--     the new sanctioned load and the new bill.
+--   * Seema Khandelwal (Net meter): the estimate paid with its receipt photo, number, amount and date; the
+--     bank's first loan disbursement came in and is verified.
+--   * Ramesh Chandra Saxena (Booking): an advance by UPI, and a cash receipt entered twice, reversed.
+--   * Rajendra Prasad Bhatt (Payment): the margin money by UPI, waiting for verification.
+--   * Kamlesh Yadav (Installation): a variation, a raised structure the customer agreed to, due now.
+--   * Vikram Malhotra (Service): the last payment sent twice, waiting as credit for a refund.
+-- Every Won made a booking receipt for its booking amount, and Seema Khandelwal's margin money is a margin
+-- receipt (section 2). Photos point at job-files paths; the files themselves are not in the demo.
+do $demo$
+declare
+  pankaj uuid := (select id from public.staff where name = 'Pankaj' and active);
+  aryan  uuid := (select id from public.staff where name = 'Aryan' and active);
+  gaurav uuid := (select id from public.staff where name = 'Gaurav' and active);
+  ceo    uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  d0     date := private.local_day(now());
+  j      public.jobs%rowtype;
+  s      public.job_steps%rowtype;
+  ps     public.payment_steps%rowtype;
+  c      public.collections%rowtype;
+begin
+  -- 1. Brijesh Kumar Singh: the load enhancement with its proof
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010023' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'load_enhancement' and status = 'todo';
+  if found then
+    perform private.job_step_done(pankaj, now() - interval '5 hours', s.id, null, 'New load approved at the Torrent office', null,
+      jsonb_build_object('application_no', 'TP/LE/2026/30723',
+        'fee_receipt', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/fee_receipt-1.jpg',
+                                                            'at', now() - interval '9 days', 'lat', 27.1967, 'lng', 78.0079)),
+        'new_load_kw', 5,
+        'new_bill', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/new_bill-1.jpg',
+                                                         'at', now() - interval '6 hours', 'lat', 27.2160, 'lng', 77.9500))));
+  end if;
+
+  -- 2. Seema Khandelwal: the estimate paid with its proof, and the bank's first disbursement
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010027' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'estimate_paid' and status = 'todo';
+  if found then
+    perform private.job_step_done(pankaj, now() - interval '3 hours', s.id, null, null, null,
+      jsonb_build_object('receipt_photo', jsonb_build_array(jsonb_build_object('path', j.id || '/steps/' || s.id || '/receipt_photo-1.jpg',
+                                                                               'at', now() - interval '1 day', 'lat', 27.1967, 'lng', 78.0079)),
+        'estimate_no', 'EST/TP/26/1127', 'amount', 2950, 'paid_on', (d0 - 1)::text));
+  end if;
+  select * into ps from public.payment_steps where job_id = j.id and kind = 'bank_first';
+  if found and ps.amount_paid < ps.amount_due then
+    c := private.receipt_record(ceo, now() - interval '2 hours', j.id, ps.amount_due - ps.amount_paid, 'bank_transfer', 'loan_disbursement',
+           'bank', jsonb_build_object('reference', 'UTR SBIN226110027', 'payer_name', 'SBI Khandari'), ps.id);
+    perform private.collection_verify(ceo, now() - interval '1 hour', c.id);
+  end if;
+
+  -- 3. Ramesh Chandra Saxena: an advance, and a receipt entered twice, reversed with the reason
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010021' and l.form_answers->>'demo' = 'true';
+  perform private.receipt_record(aryan, now() - interval '3 hours', j.id, 20000, 'upi', 'advance', 'customer',
+            jsonb_build_object('reference', 'UPI 602177881201', 'payer_name', 'Ramesh Chandra Saxena'), null);
+  c := private.receipt_record(aryan, now() - interval '150 minutes', j.id, 20000, 'cash', 'advance', 'customer',
+         jsonb_build_object('receipt_path', j.id || '/money/receipt-' || to_char(now(), 'YYYYMMDD') || '.jpg', 'note', 'The advance'), null);
+  perform private.receipt_reverse(ceo, now() - interval '2 hours', c.id, 'Entered twice: the advance came by UPI, not in cash');
+
+  -- 4. Rajendra Prasad Bhatt: the margin money by UPI, not verified yet
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010025' and l.form_answers->>'demo' = 'true';
+  select * into ps from public.payment_steps where job_id = j.id and kind = 'balance';
+  if found and ps.amount_paid < ps.amount_due then
+    perform private.receipt_record(aryan, now() - interval '4 hours', j.id, ps.amount_due - ps.amount_paid, 'upi', 'margin', 'customer',
+              jsonb_build_object('reference', 'UPI 602588120044'), ps.id);
+  end if;
+
+  -- 5. Kamlesh Yadav: a raised structure over the water tank, agreed at installation
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010026' and l.form_answers->>'demo' = 'true';
+  perform private.payment_variation_add(ceo, now() - interval '1 day', j.id, 12000, 'Raised structure 8x10 over the water tank', 'installation');
+
+  -- 6. Vikram Malhotra: the last payment sent twice, a credit to refund
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010030' and l.form_answers->>'demo' = 'true';
+  perform private.receipt_record(gaurav, now() - interval '2 days', j.id, 2500, 'upi', 'advance', 'customer',
+            jsonb_build_object('reference', 'UPI 603011229001', 'note', 'Sent twice by mistake'), null);
+end
+$demo$;

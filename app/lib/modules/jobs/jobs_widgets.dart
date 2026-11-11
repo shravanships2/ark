@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/contact.dart';
 import '../../core/ui/arka_ui.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
@@ -736,7 +737,20 @@ class ProblemNote extends StatelessWidget {
   }
 }
 
-/// A phone number: the Call button copies it until the phone-call package arrives, and says so.
+/// Calls the customer: the phone's dialer with the number typed in (nothing is dialled until the
+/// green button there); where there is no dialer (a PC) the number is copied instead.
+Future<void> dialOrCopy(BuildContext context, String phone, {String? who}) async {
+  final opened = await openDialer(phone);
+  if (!opened && context.mounted) await copyNumber(context, phone, who: who);
+}
+
+/// WhatsApp on the customer's chat; where WhatsApp cannot open, the number is copied instead.
+Future<void> whatsappOrCopy(BuildContext context, String phone, {String? who}) async {
+  final opened = await openWhatsApp(phone);
+  if (!opened && context.mounted) await copyNumber(context, phone, who: who);
+}
+
+/// A phone number copied, for a device that cannot dial it.
 Future<void> copyNumber(BuildContext context, String phone, {String? who}) async {
   final messenger = ScaffoldMessenger.of(context);
   await Clipboard.setData(ClipboardData(text: phone));
@@ -807,6 +821,9 @@ ArkaTag paymentTag(PaymentStep p, {required DateTime now, required bool small, D
 /// Where a collection is, as a tag: cash, UPI and bank money are collected then verified; a cheque is
 /// with the executive, at the office, deposited, then cleared or bounced.
 ArkaTag collectionTag(Collection col, String holder, {bool small = true}) {
+  if (col.isReversal) return ArkaTag('Reversal', status: ArkaStatus.wait, small: small);
+  if (col.isReversed) return ArkaTag('Reversed', status: ArkaStatus.late, small: small);
+  if (col.isRefund) return ArkaTag('Refund', status: ArkaStatus.out, small: small);
   final (String words, ArkaStatus status) = switch (col.state) {
     'collected' => ('To verify', ArkaStatus.cust),
     'verified' => ('Verified', ArkaStatus.ok),

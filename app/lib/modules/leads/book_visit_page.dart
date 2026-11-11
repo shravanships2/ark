@@ -16,7 +16,7 @@ import 'leads_words.dart';
 
 /// Book a visit, or move the open one: the day, the slot, the exact time if the customer gave one, and the
 /// executive, with who is busy when. Those who assign book for anyone (or pick the executive later); an
-/// executive books and moves only his own. More than the comfortable number in a slot stays pencilled
+/// executive books and moves only his own. More than the comfortable number in a slot stays Tentative
 /// until the executive accepts it. Calls survey_book, survey_move or survey_cancel. Returns true when done.
 class BookVisitPage extends ConsumerStatefulWidget {
   const BookVisitPage({super.key, required this.page, this.booking});
@@ -135,7 +135,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
       final words = b.executiveId == null
           ? 'Visit ${_moving ? 'moved to' : 'booked for'} $when. Pick the executive${b.assignBy == null ? '' : ' by ${OfficeTime.dayAndTime(b.assignBy!)}'}.'
           : b.status == 'pencilled'
-              ? 'Pencilled in with $who for $when. ${b.overCap ? '$who accepts it on his phone.' : 'Confirm it with him.'}'
+              ? 'Tentative: held for $who on $when, not confirmed yet. ${b.overCap ? '$who accepts it on his phone.' : 'Confirm it with him.'}'
               : 'Visit with $who, $when.';
       messenger.showSnackBar(SnackBar(content: Text(words)));
     } catch (e) {
@@ -285,7 +285,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
                   ),
                 ),
             ],
-            const Caption('The visit message to the customer comes with WhatsApp in a later sprint. Tell them the name and the time on the call.'),
+            const Caption('After booking, Arka offers the documents list on WhatsApp, so the customer has them ready by the visit.'),
             if (_error != null) Note(icon: Icons.info_outline, text: _error!, gold: true),
           ]),
         ),
@@ -296,7 +296,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
             : (_exec == null ? 'Book, pick the executive later' : 'Confirm with $chosenName'),
         busy: _busy,
         onPressed: () => _save(confirm: true, staff: staff),
-        secondary: !_moving && _exec != null ? QuietButton(label: 'Pencil in', onPressed: _busy ? null : () => _save(confirm: false, staff: staff)) : null,
+        secondary: !_moving && _exec != null ? QuietButton(label: 'Keep it tentative', onPressed: _busy ? null : () => _save(confirm: false, staff: staff)) : null,
       ),
     );
   }
@@ -359,7 +359,7 @@ class _ExecRow extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 3),
                     child: SubLine(
                       '${OfficeTime.clock(OfficeTime.wall(v.visitAt))}  ${v.leadName ?? 'A visit'}${(v.area ?? '').isNotEmpty ? ', ${v.area}' : ''}'
-                      '${v.status == 'pencilled' ? ', pencilled' : ''}',
+                      '${v.status == 'pencilled' ? ', tentative' : ''}',
                       color: ArkaColors.ink,
                     ),
                   ),

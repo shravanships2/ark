@@ -4,21 +4,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/tokens.dart';
-import '../../core/widgets/grouped.dart';
+import '../../core/clock.dart';
+import '../../core/data/live.dart';
+import '../../core/ui/arka_ui.dart';
+import '../attendance/attendance_repository.dart';
+import '../calls/call_tracker.dart';
+import '../calls/calls_models.dart';
+import '../calls/calls_repository.dart';
+import '../calls/calls_widgets.dart';
+import '../people/people_photo.dart';
 import 'my_day_models.dart';
 import 'my_day_repository.dart';
 import 'my_day_rows.dart';
 import 'my_day_sections.dart';
 import 'my_day_time.dart';
-import 'my_day_widgets.dart';
 import 'task_done_sheet.dart';
 
-/// My Day: everything the signed-in person has to do, in time order, for every role. Help requests first,
-/// then late items, now, later today, tomorrow, the calls waiting while a helper tries, and what was done
-/// today. Tapping a task opens its lead, its job, its technical check or the help request.
+/// My Day (the MyDay and MyDayExec boards): everything the signed-in person has to do, in time order, for
+/// every role. The calls waiting for their outcome first, then help requests, late items, today, the tasks
+/// covered for someone on leave, tomorrow, the calls waiting while a helper tries, and what was done today.
+/// Live: a change on any phone or PC shows by itself (notes 11 and 14); the minute tick only moves the times.
+/// With [staffId] it is that person's day, read only, for those who watch the sales team's tasks.
 class MyDayScreen extends ConsumerStatefulWidget {
-  const MyDayScreen({super.key});
+  const MyDayScreen({super.key, this.staffId, this.name});
+
+  /// Someone else's day; null for your own.
+  final String? staffId;
+  final String? name;
 
   @override
   ConsumerState<MyDayScreen> createState() => _MyDayScreenState();
@@ -26,19 +38,16 @@ class MyDayScreen extends ConsumerStatefulWidget {
 
 class _MyDayScreenState extends ConsumerState<MyDayScreen> {
   Timer? _tick;
-  int _ticks = 0;
-  DateTime _now = DateTime.now();
   String? _filter;
+
+  bool get _watched => widget.staffId != null;
 
   @override
   void initState() {
     super.initState();
-    // Every minute the sections are worked out again (a task turns late on time); every five the list reloads.
+    // the sections are worked out again every minute, so a task turns late on time; the list itself is live
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!mounted) return;
-      setState(() => _now = DateTime.now());
-      _ticks++;
-      if (_ticks % 5 == 0) ref.invalidate(myDayProvider);
+      if (mounted) setState(() {});
     });
   }
 
@@ -48,176 +57,352 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     super.dispose();
   }
 
+  AsyncValue<MyDayData> _day() => _watched ? ref.watch(dayOfProvider(widget.staffId!)) : ref.watch(myDayProvider);
+
+  /// Pull to refresh and Refresh: every live screen reloads (a resync), and this one is waited for.
   Future<void> _refresh() async {
-    ref.invalidate(myDayProvider);
+    ref.read(liveHubProvider).resync();
+    await Future<void>.delayed(const Duration(milliseconds: 450));
     try {
-      await ref.read(myDayProvider.future);
+      if (_watched) {
+        await ref.read(dayOfProvider(widget.staffId!).future);
+      } else {
+        await ref.read(myDayProvider.future);
+      }
     } catch (_) {
       // the list shows the error itself
     }
-    if (mounted) setState(() => _now = DateTime.now());
   }
 
-  /// Opens a task's page; My Day reloads when the person comes back, since the work happened there.
-  Future<void> _open(String route) async {
-    await context.push(route);
-    if (!mounted) return;
-    ref.invalidate(myDayProvider);
-    setState(() => _now = DateTime.now());
+  void _open(String route) => context.push(route);
+
+  Future<void> _call(DayTask t, String phone) async {
+    final tracker = ref.read(callTrackerProvider);
+    final ok = await tracker.dial(phone: phone, leadId: t.leadId!, taskId: t.id);
+    if (!ok && mounted) _open('/leads/${t.leadId}');
   }
+
+  String get _title => _watched ? (widget.name == null ? 'Their day' : "${widget.name}'s day") : 'My Day';
 
   @override
   Widget build(BuildContext context) {
-    final day = ref.watch(myDayProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Day'),
-        actions: [IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _refresh)],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: day.when(
-          loading: () => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: const [ListMessage(icon: Icons.checklist_rounded, text: 'Looking at your day')],
-          ),
-          error: (e, _) => ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              Note(icon: Icons.wifi_off_rounded, text: 'My Day could not load. ${MyDayRepository.explain(e)}', gold: true),
-            ],
-          ),
-          data: _list,
-        ),
-      ),
+    final now = ref.watch(clockProvider)();
+    final day = _day();
+    final wide = ArkaFrame.isWide(context);
+    final calls = _watched ? const <CallToLog>[] : (ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[]);
+    final team = _watched ? const <TeamMember>[] : (ref.watch(teamToWatchProvider).valueOrNull ?? const <TeamMember>[]);
+    final tracker = ref.watch(callTrackerProvider);
+    final phones = !_watched && tracker.canDial ? ref.watch(leadPhoneByLeadProvider) : const <String, String>{};
+    final me = ref.watch(meProvider).valueOrNull;
+
+    return day.when(
+      loading: () => _frame(wide, now, me?.id, me?.name, [_message(wide, ArkaIcons.myDay, 'Looking at the day')]),
+      error: (e, _) => _frame(wide, now, me?.id, me?.name, [
+        ArkaNote(icon: ArkaIcons.offline, kind: ArkaNoteKind.gold, text: 'My Day could not load. ${MyDayRepository.explain(e)}'),
+      ]),
+      data: (d) {
+        final view = _DayView.of(d, now, filter: _filter, calls: calls);
+        if (view.filter != _filter && _filter != null) {
+          // a filter with nothing left falls back to All
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _filter = null);
+          });
+        }
+        return wide
+            ? _windows(d, view, now, calls: calls, team: team)
+            : _phone(d, view, now, me: me?.id, myName: me?.name, calls: calls, team: team, phones: phones);
+      },
     );
   }
 
-  Widget _list(MyDayData d) {
-    final now = _now;
-    final filters = filterCounts(d.tasks, now);
-    // A filter that has nothing left falls back to All.
-    final filter = filters.any((f) => f.$1 == _filter) ? _filter : null;
-    final groups = groupDay(d.tasks, now, filter: filter);
-    final counts = countDay(d.tasks, now);
-    return WideList(
+  Widget _frame(bool wide, DateTime now, String? meId, String? myName, List<Widget> children) {
+    if (wide) {
+      return ArkaWinPage(onRefresh: _refresh, children: [
+        if (_watched) const ArkaCrumb(first: 'My Day', firstPath: '/my-day', name: 'The sales team'),
+        ArkaTop(title: _title, sub: OfficeTime.longDate(now)),
+        ...children,
+      ]);
+    }
+    return ArkaPage(
+      onRefresh: _refresh,
+      navBar: _watched ? ArkaNavBar(title: _title, back: 'My Day') : null,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Text(OfficeTime.longDate(now).toUpperCase(),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ArkaColors.ink2, letterSpacing: 0.4)),
-        ),
-        _Summary(counts: counts),
-        if (filters.length > 1) ...[
-          const SizedBox(height: 14),
-          Seg<String?>(
-            items: [
-              (null, 'All', counts.toDo),
-              for (final (g, n) in filters) (g, groupWords[g] ?? humanize(g), n),
-            ],
-            selected: filter,
-            onSelect: (v) => setState(() => _filter = v),
-          ),
-        ],
-        if (groups.isEmpty)
-          ListMessage(
-            icon: Icons.wb_sunny_outlined,
-            text: filter == null
-                ? 'Nothing on your day. A task shows here as soon as it is yours.'
-                : 'Nothing in ${groupWords[filter] ?? filter} today.',
-          ),
-        for (final g in groups) ...[
-          DayLabel(_label(g, d), count: g.tasks.length, color: _labelColor(g.section)),
-          Group(children: [for (final t in g.tasks) _row(t, g.section, d, now)]),
-        ],
-        if (groups.isNotEmpty)
-          const Caption('Late first, then in time order. When two fall at the same time, the stronger lead comes first.'),
+        if (!_watched) _largeTitle(now, meId, myName),
+        ...children,
       ],
     );
   }
 
-  String _label(DayGroup g, MyDayData d) {
-    if (g.section != DaySection.trying) return sectionWords[g.section]!;
-    final helpers = {for (final t in g.tasks) d.trying[t.leadId]?.toStaff};
-    final only = helpers.length == 1 ? helpers.first : null;
-    final name = only == null ? null : d.names[only];
-    return name == null ? 'Help asked, your calls wait' : '$name is trying';
+  Widget _largeTitle(DateTime now, String? meId, String? myName) => ArkaLargeTitle(
+        eyebrow: OfficeTime.longDate(now),
+        title: 'My Day',
+        trailing: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.go('/more'),
+          child: Semantics(button: true, label: 'My profile', child: PersonAvatar(staffId: meId, name: myName ?? '', me: true)),
+        ),
+      );
+
+  Widget _message(bool wide, IconData icon, String text) {
+    final cell = ArkaCell(leading: ArkaTile(icon: icon, color: ArkaTileColor.softGray), title: text, dense: true);
+    return wide ? ArkaWinCard(children: [cell]) : ArkaGroup(children: [cell]);
   }
 
-  Color _labelColor(DaySection s) => switch (s) {
-        DaySection.help => ArkaColors.out,
-        DaySection.late => ArkaColors.late,
-        _ => ArkaColors.ink2,
-      };
+  // ------------------------------------------------------------ phone
 
-  Widget _row(DayTask t, DaySection section, MyDayData d, DateTime now) {
-    final route = routeFor(t);
-    final VoidCallback? onTap = route == null ? null : () => _open(route);
-    if (section == DaySection.help) {
-      final ask = t.refId == null ? null : d.help[t.refId];
-      return HelpRow(task: t, now: now, request: ask, fromName: ask == null ? null : d.names[ask.fromStaff], onTap: onTap);
-    }
-    if (section == DaySection.trying) {
-      final ask = d.trying[t.leadId];
-      return TryingRow(task: t, now: now, request: ask, helperName: ask == null ? null : d.names[ask.toStaff], onTap: onTap);
-    }
-    return TaskRow(
-      task: t,
-      section: section,
-      now: now,
-      job: t.jobId == null ? null : d.jobs[t.jobId],
-      ownerName: t.ownerId == null ? null : d.names[t.ownerId],
-      onTap: onTap,
-      onDone: canMarkDone(t) ? () => showDoneSheet(context, t) : null,
+  Widget _phone(
+    MyDayData d,
+    _DayView v,
+    DateTime now, {
+    String? me,
+    String? myName,
+    required List<CallToLog> calls,
+    required List<TeamMember> team,
+    required Map<String, String> phones,
+  }) {
+    return ArkaPage(
+      onRefresh: _refresh,
+      navBar: _watched ? ArkaNavBar(title: _title, back: 'My Day') : null,
+      children: [
+        if (!_watched) _largeTitle(now, me, myName) else const ArkaGap(8),
+        _SummaryCard(view: v),
+        if (v.filters.length > 1) ...[
+          const ArkaGap(14),
+          _filters(v),
+        ],
+        if (calls.isNotEmpty) ...[
+          const ArkaGap(14),
+          ArkaGroup(children: [CallsToLogCell(calls: calls, onTap: () => _open('/calls/to-log'))]),
+        ],
+        if (v.groups.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: _message(false, ArkaIcons.myDay, _emptyWords(v)),
+          ),
+        for (final g in v.groups) ...[
+          ArkaLabel(groupLabel(g, names: d.names, helper: _helper(g, d)), color: _labelColor(g.section), trailing: _count(g)),
+          ArkaGroup(inset: ArkaInset.none, children: [for (final t in g.tasks) _row(t, g, d, now, phones: phones)]),
+        ],
+        if (team.isNotEmpty) ...[
+          const ArkaLabel('The sales team today'),
+          ArkaGroup(inset: ArkaInset.avatar, children: [
+            for (final p in team)
+              ArkaCell(
+                leading: PersonAvatar(staffId: p.id, name: p.name),
+                title: p.name,
+                subtitle: [if (p.role != null) p.role!, 'their tasks from leads and jobs'].join(' · '),
+                chevron: true,
+                onTap: () => _open('/my-day/of/${p.id}?name=${Uri.encodeQueryComponent(p.name)}'),
+              ),
+          ]),
+        ],
+        if (v.groups.isNotEmpty) ArkaCaption(_caption),
+      ],
     );
   }
+
+  String get _caption => _watched
+      ? 'Read only. A lead opens in watch mode; a job task opens only with a Jobs right.'
+      : 'Late first, then today in time order; when two fall at the same time, the stronger lead comes first. '
+          'Every call ends with what happened and the next action, so nothing slides.';
+
+  String _emptyWords(_DayView v) => v.filter == null
+      ? (_watched ? 'Nothing on this day.' : 'Nothing on your day. A task shows here as soon as it is yours.')
+      : 'Nothing in ${groupWords[v.filter] ?? v.filter} today.';
+
+  Widget _filters(_DayView v, {bool compact = false}) => ArkaSegmented<String?>(
+        compact: compact,
+        items: [
+          ArkaSegment<String?>(null, 'All', count: v.counts.toDo),
+          for (final (g, n) in v.filters) ArkaSegment<String?>(g, groupWords[g] ?? humanize(g), count: n > 0 ? n : null),
+        ],
+        selected: v.filter,
+        onSelect: (f) => setState(() => _filter = f),
+      );
+
+  Widget _count(DayGroup g) => Text('${g.tasks.length}', style: ArkaType.label.copyWith(color: _labelColor(g.section)));
+
+  Color? _labelColor(DaySection s) => switch (s) {
+        DaySection.help => ArkaColors.out,
+        DaySection.late => ArkaColors.late,
+        _ => null,
+      };
+
+  String? _helper(DayGroup g, MyDayData d) {
+    if (g.section != DaySection.trying) return null;
+    final helpers = {for (final t in g.tasks) d.trying[t.leadId]?.toStaff};
+    final only = helpers.length == 1 ? helpers.first : null;
+    return only == null ? null : d.names[only];
+  }
+
+  Widget _row(DayTask t, DayGroup g, MyDayData d, DateTime now, {required Map<String, String> phones, bool wide = false}) {
+    final padding = wide ? const EdgeInsets.symmetric(vertical: 11) : const EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+    final route = routeFor(t);
+    final VoidCallback? onTap = route == null ? null : () => _open(route);
+    final job = t.jobId == null ? null : d.jobs[t.jobId];
+    if (!t.canOpen) {
+      return DayOneLineRow(task: t, now: now, ownerName: d.names[t.ownerId], jobNo: t.jobNo ?? job?.jobNo, padding: padding);
+    }
+    if (g.section == DaySection.help) {
+      final ask = t.refId == null ? null : d.help[t.refId];
+      return HelpRow(
+        task: t,
+        now: now,
+        request: ask,
+        fromName: ask == null ? null : d.names[ask.fromStaff],
+        fromId: ask?.fromStaff,
+        onTap: onTap,
+        padding: padding,
+      );
+    }
+    if (g.section == DaySection.trying) {
+      final ask = d.trying[t.leadId];
+      return TryingRow(
+        task: t,
+        now: now,
+        request: ask,
+        helperName: ask == null ? null : d.names[ask.toStaff],
+        helperId: ask?.toStaff,
+        onTap: onTap,
+        padding: padding,
+      );
+    }
+    final phone = t.leadId == null ? null : phones[t.leadId];
+    return DayTaskRow(
+      task: t,
+      section: g.section,
+      now: now,
+      job: job,
+      ownerName: t.ownerId == null ? null : d.names[t.ownerId],
+      onTap: onTap,
+      onDone: !_watched && canMarkDone(t) ? () => showDoneSheet(context, t) : null,
+      onCall: !_watched && phone != null && offersCall(t) ? () => _call(t, phone) : null,
+      padding: padding,
+    );
+  }
+
+  // ------------------------------------------------------------ Windows
+
+  Widget _windows(MyDayData d, _DayView v, DateTime now, {required List<CallToLog> calls, required List<TeamMember> team}) {
+    final c = v.counts;
+    final sub = [
+      OfficeTime.longDate(now),
+      c.toDo == 0 ? 'nothing left for today' : '${c.toDo} to do',
+      if (c.late > 0) '${c.late} late',
+      if (c.done > 0) '${c.done} done',
+    ].join(' · ');
+    final cards = <Widget>[
+      for (final g in v.groups)
+        ArkaWinCard(
+          title: groupLabel(g, names: d.names, helper: _helper(g, d)),
+          trailing: Text('${g.tasks.length}', style: ArkaType.small.copyWith(color: _labelColor(g.section))),
+          children: [ArkaRows(children: [for (final t in g.tasks) _row(t, g, d, now, phones: const {}, wide: true)])],
+        ),
+      if (v.groups.isEmpty) _message(true, ArkaIcons.myDay, _emptyWords(v)),
+    ];
+    final side = <Widget>[
+      _SummaryCard(view: v, wide: true),
+      if (calls.isNotEmpty)
+        ArkaWinCard(
+          title: 'Calls to log',
+          trailing: Text(calls.length == 1 ? '1 call' : '${calls.length} calls', style: ArkaType.small),
+          children: [
+            ArkaRows(children: [
+              for (final call in calls)
+                CallToLogRow(call: call, now: now, onAdd: () => _open(call.route), padding: const EdgeInsets.symmetric(vertical: 11)),
+            ]),
+          ],
+        ),
+      if (team.isNotEmpty)
+        ArkaWinCard(
+          title: 'The sales team today',
+          children: [
+            ArkaRows(children: [
+              for (final p in team)
+                ArkaRow(
+                  leading: PersonAvatar(staffId: p.id, name: p.name, size: ArkaAvatarSize.sm),
+                  title: p.name,
+                  subtitle: p.role,
+                  trailing: const ArkaChevron(),
+                  onTap: () => _open('/my-day/of/${p.id}?name=${Uri.encodeQueryComponent(p.name)}'),
+                ),
+            ]),
+          ],
+        ),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(_caption, style: ArkaType.tiny)),
+    ];
+    return ArkaWinPage(onRefresh: _refresh, children: [
+      if (_watched) const ArkaCrumb(first: 'My Day', firstPath: '/my-day', name: 'The sales team'),
+      ArkaTop(title: _title, sub: sub, actions: [
+        if (v.filters.length > 1) _filters(v, compact: true),
+        ArkaButton('Refresh', icon: ArkaIcons.refresh, kind: ArkaButtonKind.tint, small: true, onPressed: _refresh),
+      ]),
+      ArkaWinColumns(flex: const [3, 2], children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced(cards)),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced(side)),
+      ]),
+    ]);
+  }
+
+  List<Widget> _spaced(List<Widget> items) => [
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 16), items[i]],
+      ];
 }
 
-/// The day in one card: how many left, how many done, by section, and a bar.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.counts});
+/// What one look at the day shows: the groups as the boards draw them, the counts and the filters.
+class _DayView {
+  const _DayView({required this.groups, required this.counts, required this.filters, required this.filter, required this.calls, required this.breakdown});
 
+  factory _DayView.of(MyDayData d, DateTime now, {String? filter, List<CallToLog> calls = const []}) {
+    final filters = filterCounts(d.tasks, now);
+    final f = filters.any((x) => x.$1 == filter) ? filter : null;
+    return _DayView(
+      groups: boardGroups(groupDay(d.tasks, now, filter: f)),
+      counts: countDay(d.tasks, now),
+      filters: filters,
+      filter: f,
+      calls: calls.length,
+      breakdown: breakdownWords(filters),
+    );
+  }
+
+  final List<DayGroup> groups;
   final DayCounts counts;
+  final List<(String, int)> filters;
+  final String? filter;
+  final int calls;
+  final List<String> breakdown;
+}
+
+/// The day in one card, as the boards draw it: how many to do, how many done, what they are and a bar.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.view, this.wide = false});
+
+  final _DayView view;
+  final bool wide;
+
+  static final TextStyle _big = ArkaType.largeTitle.copyWith(fontSize: 28, height: 32 / 28, letterSpacing: -0.84);
 
   @override
   Widget build(BuildContext context) {
-    final c = counts;
-    String n(int count, String one, String many) => '$count ${count == 1 ? one : many}';
+    final c = view.counts;
+    final help = c.of(DaySection.help);
     final parts = [
-      if (c.of(DaySection.help) > 0) n(c.of(DaySection.help), 'help request', 'help requests'),
+      ...view.breakdown,
       if (c.late > 0) '${c.late} late',
-      if (c.of(DaySection.now) > 0) '${c.of(DaySection.now)} now',
-      if (c.of(DaySection.later) > 0) '${c.of(DaySection.later)} later today',
-      if (c.of(DaySection.tomorrow) > 0) '${c.of(DaySection.tomorrow)} tomorrow',
-      if (c.of(DaySection.trying) > 0) n(c.of(DaySection.trying), 'call waiting for a helper', 'calls waiting for a helper'),
+      if (view.calls > 0) callsToLogWords(view.calls),
+      if (help > 0) help == 1 ? '1 help request' : '$help help requests',
+      if (c.toDo == 0 && c.of(DaySection.tomorrow) > 0) '${c.of(DaySection.tomorrow)} tomorrow',
     ];
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Text(c.toDo == 0 ? 'Nothing left for today' : '${c.toDo} to do',
-                style: const TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.8, color: ArkaColors.ink)),
-          ),
-          if (c.done > 0)
-            Text('${c.done} done today', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ArkaColors.ok)),
-        ]),
-        if (parts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(parts.join(' · '), style: const TextStyle(fontSize: 13, color: ArkaColors.ink2)),
-          ),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: c.progress,
-            minHeight: 6,
-            backgroundColor: const Color(0xFFE5E5EA),
-            color: ArkaColors.tint,
-          ),
-        ),
+    final body = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        Expanded(child: Text(c.toDo == 0 ? 'Nothing left for today' : '${c.toDo} to do', style: c.toDo == 0 ? ArkaType.titleBold : _big)),
+        if (c.done > 0) Text(c.done == 1 ? '1 done' : '${c.done} done', style: ArkaType.subGreen),
       ]),
-    );
+      if (parts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(parts.join(' · '), style: ArkaType.sub)),
+      Padding(padding: const EdgeInsets.only(top: 12), child: ArkaProgress(value: c.progress)),
+    ]);
+    if (wide) return ArkaWinCard(children: [body]);
+    return ArkaCard(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), child: body);
   }
 }
