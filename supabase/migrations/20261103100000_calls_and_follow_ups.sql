@@ -565,6 +565,35 @@ begin
   return t;
 end $$;
 
+-- A technical check moves with the installer's new time and reason, or by whoever works the lead (as before;
+-- the person who asked for it no longer moves it once the lead is not theirs to work).
+create or replace function private.site_check_move(p_by uuid, p_at timestamptz, p_check uuid, p_check_at timestamptz,
+  p_reason text default null) returns public.site_checks
+language plpgsql security definer set search_path = public as $$
+declare
+  c     public.site_checks%rowtype;
+  v_old timestamptz;
+begin
+  select * into c from public.site_checks where id = p_check for update;
+  if not found then raise exception 'not_found'; end if;
+  perform private.need(c.status = 'asked', 'check_not_open');
+  perform private.need(p_by = c.installer_id or private.lead_access(p_by, c.lead_id) = 'full', 'not_allowed');
+  perform private.need(p_by <> c.installer_id or length(btrim(coalesce(p_reason, ''))) > 0, 'reason_required');
+  perform private.need(p_check_at > p_at, 'date_in_past');
+  v_old := c.check_at;
+  update public.site_checks set check_at = p_check_at where id = c.id returning * into c;
+  update public.tasks set due_at = p_check_at where ref_id = c.id and status = 'open';
+  perform private.log_event(p_by, p_at, 'site_check', 'Technical check moved to '
+            || to_char(p_check_at at time zone private.att_tz(private.att_settings()), 'Dy FMDD Mon, FMHH12:MI am')
+            || ' by ' || private.staff_name(p_by), p_lead => c.lead_id, p_note => p_reason, p_ref_table => 'site_checks',
+            p_ref_id => c.id, p_detail => jsonb_build_object('from', v_old, 'to', p_check_at));
+  perform private.notify(p_by, case when p_by = c.installer_id then c.asked_by else c.installer_id end, 'site_check_moved',
+            'Technical check moved: ' || (select name from public.leads where id = c.lead_id),
+            to_char(p_check_at at time zone private.att_tz(private.att_settings()), 'Dy FMDD Mon, FMHH12:MI am')
+            || coalesce('. ' || nullif(btrim(p_reason), ''), ''), 'site_checks', c.id);
+  return c;
+end $$;
+
 -- ============================================================ 7. what the cadence proposes next
 -- One proposal: the next action's type, time, owner and cadence step, with its label and why.
 create or replace function private.proposal(p_type text, p_at timestamptz, p_owner uuid, p_cadence text, p_step int, p_of int,
@@ -654,7 +683,7 @@ begin
       end if;
       v_at := private.contact_time(p_lead, private.follow_up_on(l.revive_on), p_at, 'call', true, v_log);
       return private.proposal('call', v_at, v_owner, 'nurture', 2, 2, 'Nurture: call 2 of 2',
-               case when v_log then v_try else 'The call on the Nurture date' end || ' ' || private.when_words(v_at, p_at)
+               case when v_log then v_try else 'The Nurture call' end || ' ' || private.when_words(v_at, p_at)
                || ', in office hours');
     end if;
     v_status := 'open';
@@ -1668,7 +1697,7 @@ begin
               and not exists (select 1 from public.tasks t where t.ref_table = 'quotes' and t.ref_id = x.id) loop
     update public.tasks set status = 'cancelled', outcome = 'Quote expired', done_at = p_at
      where lead_id = q.lead_id and status = 'open' and cadence = 'proposal';
-    v_title := 'Re-quote: ' || coalesce(q.quote_no, 'Quote ' || q.version) || ' expired on ' || private.day_words(q.valid_until);
+    v_title := 'Re-quote: ' || coalesce(q.quote_no, 'Quote ' || q.version) || ' expired on ' || to_char(q.valid_until, 'FMDD Mon');
     v_task := (select id from public.tasks where lead_id = q.lead_id and kind = 'quote' and status = 'open' order by due_at limit 1);
     if v_task is not null then
       update public.tasks set title = v_title, ref_table = 'quotes', ref_id = q.id where id = v_task;
@@ -1813,6 +1842,8 @@ begin
   if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
     insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
     values ('lead-files', 'lead-files', false, 5242880, array['image/jpeg']) on conflict (id) do nothing;
+    -- lead_set_bill confirms the photo exists; this lets the server's own role look, whatever its row-security settings
+    create policy lead_files_server_check on storage.objects for select to postgres using (bucket_id = 'lead-files');
     create policy lead_files_read on storage.objects for select to authenticated using (
       bucket_id = 'lead-files' and case
         when coalesce((storage.foldername(name))[1], '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then false
