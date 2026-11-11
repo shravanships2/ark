@@ -30,11 +30,13 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      # Pinned: "latest" moved to CLI 3 on its own (Nov 2026), where db push targets a local stack unless
+      # told --remote. Move the pin on purpose, after reading the CLI's changes.
       - uses: supabase/setup-cli@v3
-        with: { version: latest }
+        with: { version: 3.1.0 }
       # the CLI reads SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD from the environment above
       - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
-      - run: supabase db push
+      - run: supabase db push --remote
       - run: supabase functions deploy staff-admin --project-ref "${{ vars.SUPABASE_PROJECT_REF }}" --no-verify-jwt
       # Staff never sign up: Shravan makes every login. This keeps public sign-ups off even if the
       # switch in the dashboard is missed or turned back on.
