@@ -152,6 +152,27 @@ revoke all on public.call_records, public.enquiries from anon, authenticated;
 grant select on public.call_records, public.enquiries to authenticated;
 
 -- ============================================================ 5. helpers: kinds, words, office time
+-- A time or a date sent by the app, or null when it is not one (the caller answers invalid_value).
+create or replace function private.as_moment(p text) returns timestamptz
+language plpgsql stable as $$
+declare v timestamptz;
+begin
+  v := p::timestamptz;
+  return case when isfinite(v) then v end;
+exception when others then
+  return null;
+end $$;
+
+create or replace function private.as_date(p text) returns date
+language plpgsql stable as $$
+declare v date;
+begin
+  v := p::date;
+  return case when isfinite(v) then v end;
+exception when others then
+  return null;
+end $$;
+
 -- What a lead task is about, from its kind.
 create or replace function private.task_action(p_kind text) returns text
 language sql immutable as $$
@@ -891,13 +912,13 @@ begin
     perform private.need(v_note is not null or cardinality(v_tags) > 0 or jsonb_array_length(coalesce(v_sent, '[]')) > 0
                          or jsonb_array_length(coalesce(v_got, '[]')) > 0, 'note_required');
   end if;
-  if jsonb_typeof(d->'met_by') = 'string' then
-    v_metby := (d->>'met_by')::uuid;
+  if jsonb_typeof(d->'met_by') <> 'null' then
+    v_metby := case when jsonb_typeof(d->'met_by') = 'string' then private.as_uuid(d->>'met_by') end;
     perform private.need(exists (select 1 from public.staff where id = v_metby), 'invalid_value');
   end if;
   -- when it happened: a line logged later sits where it happened, up to 7 days back
-  if jsonb_typeof(d->'at') = 'string' then
-    v_given := (d->>'at')::timestamptz;
+  if jsonb_typeof(d->'at') <> 'null' then
+    v_given := case when jsonb_typeof(d->'at') = 'string' then private.as_moment(d->>'at') end;
     perform private.need(v_given <= p_at + interval '5 minutes' and v_given >= p_at - interval '7 days', 'invalid_value');
     v_at := least(v_given, p_at);
   end if;
@@ -947,10 +968,13 @@ begin
     if v_type = 'site_visit' then raise exception 'use_its_action'; end if;
     if v_close is not null then
       perform private.need(v_close in ('nurture', 'lost', 'disqualified') and v_type is null, 'invalid_value');
+      perform private.need(v_close <> 'nurture' or private.as_date(p_next->>'until') > private.local_day(p_at), 'date_required');
+      perform private.need(v_close = 'nurture' or length(btrim(coalesce(p_next->>'reason', ''))) > 0, 'reason_required');
     else
       perform private.need(v_type in ('call', 'whatsapp', 'office_meeting', 'quote'), 'invalid_value');
       perform private.need(jsonb_typeof(p_next->'at') = 'string', 'due_required');
-      v_next_at := (p_next->>'at')::timestamptz;
+      v_next_at := private.as_moment(p_next->>'at');
+      perform private.need(v_next_at is not null, 'invalid_value');
       perform private.need(v_next_at > p_at, 'next_step_in_past');
       perform private.need(coalesce(p_next->>'proposed', 'false') = 'true' or nullif(btrim(p_next->>'reason'), '') is not null,
                            'reason_required');
@@ -960,7 +984,8 @@ begin
                                       case when exists (select 1 from public.tasks x where x.lead_id = p_lead and x.kind = 'quote' and x.status = 'open')
                                            then null else private.next_step_owner(p_by, p_lead) end)
                         else private.next_step_owner(p_by, p_lead) end;
-      v_owner := case when jsonb_typeof(p_next->'owner') = 'string' then (p_next->>'owner')::uuid else v_default end;
+      v_owner := case when jsonb_typeof(p_next->'owner') = 'string' then private.as_uuid(p_next->>'owner') else v_default end;
+      perform private.need(jsonb_typeof(p_next->'owner') is distinct from 'string' or v_owner is not null, 'invalid_value');
       perform private.need(v_owner is not distinct from v_default or v_owner = p_by or private.can(p_by, 'leads.assign'), 'not_allowed');
       perform private.need(v_owner is null or exists (select 1 from public.staff where id = v_owner and active), 'not_staff');
     end if;
@@ -1040,7 +1065,7 @@ begin
 
   -- the next action
   if v_close = 'nurture' then
-    perform private.lead_mark_later(p_by, p_at, p_lead, (p_next->>'until')::date, p_next->>'reason');
+    perform private.lead_mark_later(p_by, p_at, p_lead, private.as_date(p_next->>'until'), p_next->>'reason');
   elsif v_close = 'lost' then
     perform private.lead_mark_lost(p_by, p_at, p_lead, p_next->>'reason', nullif(btrim(p_next->>'note'), ''));
   elsif v_close = 'disqualified' then
@@ -1206,6 +1231,8 @@ begin
   perform private.need(p_source in ('website', 'ivr', 'whatsapp', 'call', 'walk_in', 'camp', 'referral', 'meta_form', 'indiamart',
                                     'justdial', 'list', 'old_crm', 'other'), 'invalid_value');
   perform private.need(jsonb_typeof(d) = 'object', 'invalid_value');
+  perform private.need(private.as_uuid(d->>'referrer_customer_id') is null
+                       or exists (select 1 from public.customers where id = private.as_uuid(d->>'referrer_customer_id')), 'invalid_value');
   insert into public.enquiries (lead_id, source, campaign, ad, utm, referrer_customer_id, referrer_name, form_answers, note,
                                 created_by, created_at)
   values (p_lead, p_source, nullif(btrim(d->>'campaign'), ''), nullif(btrim(d->>'ad'), ''),
@@ -1347,9 +1374,10 @@ begin
   for e in select x from jsonb_array_elements(p_calls) x loop
     perform private.need(jsonb_typeof(e) = 'object' and nullif(btrim(e->>'device_id'), '') is not null
                          and e->>'direction' in ('outgoing', 'incoming', 'missed', 'rejected')
-                         and jsonb_typeof(e->'started_at') = 'string', 'invalid_value');
+                         and jsonb_typeof(e->'started_at') = 'string' and private.as_moment(e->>'started_at') is not null
+                         and coalesce(jsonb_typeof(e->'seconds'), 'null') in ('number', 'null'), 'invalid_value');
   end loop;
-  for e in select x from jsonb_array_elements(p_calls) x order by (x->>'started_at')::timestamptz, x->>'device_id' loop
+  for e in select x from jsonb_array_elements(p_calls) x order by private.as_moment(x->>'started_at'), x->>'device_id' loop
     select * into cr from public.call_records where staff_id = p_by and device_id = btrim(e->>'device_id');
     if found then
       v_out := v_out || jsonb_build_array(private.call_json(cr.id));
@@ -1357,9 +1385,9 @@ begin
     end if;
     v_phone := right(regexp_replace(coalesce(e->>'phone', ''), '\D', '', 'g'), 10);
     v_dir := e->>'direction';
-    v_start := (e->>'started_at')::timestamptz;
-    v_secs := greatest(0, coalesce(round((e->>'seconds')::numeric)::int, 0));
-    v_arka := coalesce((e->>'from_arka')::boolean, false);
+    v_start := private.as_moment(e->>'started_at');
+    v_secs := least(86400, greatest(0, coalesce(round((e->>'seconds')::numeric)::int, 0)));
+    v_arka := coalesce(e->'from_arka' = 'true'::jsonb, false);
     -- the lead or the customer's job of the number: the person sees it, and the number is its own
     v_lead := null; v_job := null; v_task := null;
     if length(v_phone) = 10 then

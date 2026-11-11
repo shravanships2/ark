@@ -1744,6 +1744,12 @@ ok('the next action as a quote (the one quote task is reused) or an office meeti
   && (await openTask(LG, 'meeting'))?.title === 'Office meeting: Log Lead' && (await openTask(LG, 'meeting')).action === 'office_meeting');
 ok('a visit is booked first with survey_book: use_its_action', /use_its_action/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', $2::jsonb)`,
   [LG.id, JSON.stringify({ type: 'site_visit', at: await inDay(1), proposed: true })])));
+ok('what the app sends is checked: a time, a person, a Nurture date', /invalid_value/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', '{"type": "call", "at": "next week", "proposed": true}')`, [LG.id]))
+  && /invalid_value/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', '{"type": "call", "at": "infinity", "proposed": true}')`, [LG.id]))
+  && /invalid_value/.test(await err('Aryan', `select public.lead_log($1, 'site_visit', null, 'x', '{}', '{"met_by": "Aryan"}')`, [LG.id]))
+  && /invalid_value/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', $2::jsonb)`, [LG.id, JSON.stringify({ type: 'call', at: await inDay(1), proposed: true, owner: 'Gaurav' })]))
+  && /date_required/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', '{"close": "nurture", "reason": "Later"}')`, [LG.id]))
+  && /reason_required/.test(await err('Aryan', `select public.lead_log($1, 'note', null, 'x', '{}', '{}', '{"close": "lost"}')`, [LG.id])));
 const LG2 = await Lx('Rented Lead', '9811170202', 'Aryan');
 ok('an open lead is left with an open task: next_step_required', /next_step_required/.test(await err('Aryan', `select public.lead_log($1, 'call', 'no_answer', null, '{}', '{}', null, $2)`,
   [LG2.id, (await openTask(LG2, 'first_call')).id])) && (await openTask(LG2, 'first_call')) !== undefined);
@@ -1936,7 +1942,9 @@ const cr4 = await syncAt('Aryan', IST('2026-11-25', '14:05'), [{ device_id: 'cs-
 ok('a won customer\'s number: the call carries the job and the won lead', cr4[0].status === 'to_log' && cr4[0].lead_id === L1.id
   && (await one(`select job_id from public.call_records where device_id = 'cs-i'`)).job_id === J1.id, JSON.stringify(cr4));
 ok('the input is checked: invalid_value', /invalid_value/.test(await err('Aryan', `select public.calls_sync('[{"phone": "9811170301"}]')`))
-  && /invalid_value/.test(await err('Aryan', `select public.calls_sync('{}')`)));
+  && /invalid_value/.test(await err('Aryan', `select public.calls_sync('{}')`))
+  && /invalid_value/.test(await err('Aryan', `select public.calls_sync('[{"device_id": "x", "direction": "outgoing", "started_at": "not a time"}]')`))
+  && /invalid_value/.test(await err('Aryan', `select public.calls_sync('[{"device_id": "x", "direction": "outgoing", "started_at": "2026-11-25T10:00:00Z", "seconds": "long"}]')`)));
 const phones = await asAll('Aryan', `select * from public.my_lead_phones()`);
 const cs1Phone = phones.find(p => p.phone === '9811170301');
 ok('the numbers his phone may match: his leads (with the caller card) and his customers; never another executive\'s', cs1Phone?.lead_id === CS1.id
