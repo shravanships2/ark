@@ -56,6 +56,14 @@
     } else await A.showHome();
     takeShared();
     console.log('ROOFAPP ready ' + JSON.stringify(A.state.version || {}));
+    // "drawn": the screen is up (for a plan, the 3D view has drawn a few times); the emulator check waits for it
+    let tries = 0;
+    const drawn = () => {
+      if (A.state.screen !== 'edit' || !RP.scene.ok || RP.scene.frames() >= 2 || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
+      RP.scene.request();
+      setTimeout(drawn, 150);
+    };
+    setTimeout(drawn, 300);
   }
   boot().catch((e) => console.log('ROOFAPP failed ' + (e && e.stack || e)));
   root.addEventListener('error', (e) => console.log('ROOFAPP error ' + e.message + ' ' + (e.filename || '') + ':' + (e.lineno || '')));

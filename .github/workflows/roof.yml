@@ -1,5 +1,5 @@
-# The Roof Planner phone app (the folder roof/). Tests the roof engine, builds the Android app (APK)
-# and puts it on the Releases page as "Roof Planner (phone): latest test build". Then it opens the
+# The Roof Planner phone app (the folder roof/). Tests the roof engine and the app's screens, builds
+# the Android app (APK) and puts it on the Releases page as "Roof Planner (phone): latest test build". Then it opens the
 # app on an emulator and pushes pictures of its screens to the branch shots/roof.
 # Arka (the folder app/) has its own builds; this one never touches them.
 name: Roof Planner
@@ -24,6 +24,21 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node --test roof/test/*.test.js
+
+  # The finger tests: the app's pages in a phone-size Chrome, touched the way a finger does
+  # (tap, drag, pinch), and what ends up in the plan checked.
+  fingers:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: A browser to test in
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.0
+          npx playwright install --with-deps chromium
+      - run: node roof/test/ui/fingers.cjs
 
   android:
     needs: test
@@ -65,7 +80,7 @@ jobs:
 
   # Puts the app on the repository's Releases page. Release files do not expire.
   release:
-    needs: android
+    needs: [android, fingers]
     runs-on: ubuntu-latest
     permissions:
       contents: write

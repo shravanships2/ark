@@ -5,44 +5,64 @@
 set -uo pipefail
 apk="$1"; out="$2"
 pkg=in.stgreenenergy.roofplanner
+here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out"
+: > "$out/app-messages.txt"
 
-adb install -r "$apk" || { echo "install failed"; exit 1; }
-adb shell pm grant "$pkg" android.permission.CAMERA || true
-adb logcat -c || true
+# adb reads from the keyboard unless told not to; inside a loop that would swallow the list of screens
+sh() { adb shell "$@" < /dev/null; }
+messages() { adb logcat -d -v brief RoofPlanner:V AndroidRuntime:E '*:S' < /dev/null 2>/dev/null; }
 
-# shot <name> <page> [seconds to wait]: opens the page fresh and takes the picture
+adb install -r "$apk" < /dev/null || { echo "install failed"; exit 1; }
+sh pm grant "$pkg" android.permission.CAMERA || true
+# a phone that has just started still shuffles its home screen; let it settle
+sleep 15
+sh input keyevent 3
+sleep 2
+
+# shot <name> <page> [seconds to wait after the page says it is drawn]
 shot() {
-  adb shell am force-stop "$pkg"
-  adb shell "am start -W -n $pkg/.MainActivity --es path '$2'" >/dev/null
-  sleep "${3:-10}"
-  adb exec-out screencap -p > "$out/$1.png"
+  messages >> "$out/app-messages.txt"
+  adb logcat -c < /dev/null || true
+  sh am force-stop "$pkg"
+  sh "am start -W -n $pkg/.MainActivity --es path '$2'" > /dev/null
+  # the page says when it is on the screen (3D is slow on an emulator, which has no graphics chip)
+  for _ in $(seq 1 90); do
+    messages | grep -qE 'ROOFAPP drawn|SELFTEST' && break
+    sleep 1
+  done
+  sleep "${3:-3}"
+  # in front? A phone settling after its start can push the home screen over the app once
+  if ! sh dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | grep -q "$pkg"; then
+    sh "am start -n $pkg/.MainActivity" > /dev/null
+    sleep 5
+  fi
+  adb exec-out screencap -p < /dev/null > "$out/$1.png"
   echo "picture $1"
 }
 
-shot 01-check 'selftest.html?auto=1' 20
-if [ -f "$(dirname "$0")/screens.txt" ]; then
-  # one screen per line: name, page, seconds
-  while read -r name page wait; do
-    [ -z "${name:-}" ] && continue
-    case "$name" in \#*) continue ;; esac
-    shot "$name" "$page" "${wait:-10}"
-  done < "$(dirname "$0")/screens.txt"
-fi
+shot 01-check 'selftest.html?auto=1' 3
+# one screen per line: name, page, seconds
+while read -r name page wait; do
+  [ -z "${name:-}" ] && continue
+  case "$name" in \#*) continue ;; esac
+  shot "$name" "$page" "${wait:-3}"
+done < "$here/screens.txt"
 
 # the phone's Back button, on the last screen (the check list is open): first it closes the sheet,
 # then it leaves the plan for the list of plans
-adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > "$out/12-back-closes-the-sheet.png"
-adb shell input keyevent 4; sleep 6; adb exec-out screencap -p > "$out/13-back-leaves-the-plan.png"
-# a finger turning the 3D view
-shot 14-before-turn 'index.html?demo=1' 15
-adb shell input swipe 300 1100 800 1250 400; sleep 5; adb exec-out screencap -p > "$out/15-after-turn.png"
+sh input keyevent 4; sleep 4; adb exec-out screencap -p < /dev/null > "$out/12-back-closes-the-sheet.png"
+sh input keyevent 4; sleep 6; adb exec-out screencap -p < /dev/null > "$out/13-back-leaves-the-plan.png"
+# a finger turning the 3D view, then a tap on the Top button
+shot 14-before-turn 'index.html?demo=1' 3
+sh input swipe 300 1100 800 1250 400; sleep 6; adb exec-out screencap -p < /dev/null > "$out/15-after-turn.png"
 
-adb logcat -d -v brief RoofPlanner:V AndroidRuntime:E '*:S' > "$out/app-messages.txt" || true
+messages >> "$out/app-messages.txt"
 echo "== the app's own check"
-grep -o 'SELFTEST.*' "$out/app-messages.txt" | head -5 || true
+grep -o 'SELFTEST.*' "$out/app-messages.txt" | head -3 | cut -c1-1200 || true
 echo "== errors"
 grep -iE 'AndroidRuntime|Uncaught|TypeError|ReferenceError|SyntaxError|ROOFAPP (error|failed|rejection)|evaluate failed' "$out/app-messages.txt" | head -40 || true
-echo "== starts"
+echo "== starts and screens drawn"
 grep -c 'ROOFAPP ready' "$out/app-messages.txt" || true
+grep -c 'ROOFAPP drawn' "$out/app-messages.txt" || true
 ls -la "$out"

@@ -193,7 +193,8 @@
       if (!b.block || b.id === id || under(b)) continue;
       if (G.inPoly(b.poly, mx, my) && (!best || b.z1 > best.z1)) best = b;
     }
-    return best ? { id: best.id, z: best.z1, hbox: { ox: best.x, oy: best.y }, label: best.label } : { id: 'main', z: 0, hbox: { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry }, label: 'the roof' };
+    return best ? { id: best.id, z: best.z1, hbox: { ox: best.x, oy: best.y }, label: best.label, rect: [best.x, best.y, best.x + best.l, best.y + best.w] }
+      : { id: 'main', z: 0, hbox: { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry }, label: 'the roof', rect: G.bbox(sc.shape.poly) };
   }
   E.hostBox = function (sc, id) {
     const b = id && id !== 'main' ? sc.obstacles.find((x) => x.id === id) : null;
@@ -229,8 +230,9 @@
         const o = p.obstacles.find((x) => x.id === sel.id);
         if (!o) return;
         const t = typeOf(o);
-        if (what === 'size' && !t.pots) { o.l = R(nb.l); if (!t.round) o.w = R(nb.w); o.typical = false; }
-        if (what === 'height' && !t.cut) { o.h = R(nb.h); o.typical = false; }
+        // stretched by eye: the size stays "not measured" until a number is typed or measured
+        if (what === 'size' && !t.pots) { o.l = R(nb.l); if (!t.round) o.w = R(nb.w); }
+        if (what === 'height' && !t.cut) o.h = R(nb.h);
         const host = t.cut ? { id: o.on || 'main', hbox: E.hostBox(sc, o.on) } : hostUnder(nb, o.id, sc);
         o.on = host.id;
         const at = M.localOn(host.hbox, o, nb.x, nb.y, nb.l, nb.w);
@@ -326,6 +328,10 @@
       }
       nb.z0 = host.z;
       drag.z = host.z;
+      // all of it on the roof it stands on (in the middle when it is too big for it)
+      const hr = host.rect;
+      nb.x = nb.l <= hr[2] - hr[0] ? Math.max(hr[0], Math.min(hr[2] - nb.l, nb.x)) : (hr[0] + hr[2] - nb.l) / 2;
+      nb.y = nb.w <= hr[3] - hr[1] ? Math.max(hr[1], Math.min(hr[3] - nb.w, nb.y)) : (hr[1] + hr[3] - nb.w) / 2;
       const at = M.localOn(host.hbox, o, nb.x, nb.y, nb.l, nb.w), wd = M.posWords(host.hbox.walls ? host.hbox : null, o);
       say((host.id === 'main' ? '' : 'On the ' + host.label.replace(/^\d+\. /, '').toLowerCase() + ' · ') + fmt(Math.max(0, at[0])) + ' ' + wd.x + ' · ' + fmt(Math.max(0, at[1])) + ' ' + wd.y);
     } else if (!isOb) {

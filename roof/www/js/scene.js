@@ -14,7 +14,7 @@
   let T, renderer, scene, world, sunLight, hemi, sunMesh, pathGroup, picGroup, el;
   let camP, camO, ctlP, ctlO, camera, controls, mode = '3d';
   let H0 = 20, cx = 0, cz = 0, maxDim = 40, sc = null, res = null, buildKey = '', planId = '';
-  let rafId = 0, dirty = true, frameCb = null, cur = null;
+  let rafId = 0, dirty = true, frameCb = null, cur = null, frames = 0;
   let baseG, solarG, panelMesh = null, freeMesh = null, freeIds = [], scoreMesh = null, showScore = false, showFree = false;
   const groups = new Map(); // 'ob:<id>' or 'ar:<id>' -> { group, box, deps, kind }
   const texCache = {};
@@ -128,6 +128,7 @@
     if (dirty || moved || gliding) {
       renderer.render(scene, camera);
       dirty = false;
+      frames++;
       if (frameCb) frameCb();
     }
     if (moved || gliding) request();
@@ -725,7 +726,9 @@
     });
     const pick = cands[1].block < cands[0].block ? cands[1] : cands[0];
     // far enough to see the whole house on a tall phone screen
-    const vf = (camP.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * camP.aspect);
+    // the shape of the view as it is laid out now (the tray under it may just have changed)
+    const aspect = Math.max(0.2, el.clientWidth / Math.max(10, el.clientHeight));
+    const vf = (camP.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
     // our own house fills the width; the neighbours are a pinch away
     const own = wide ? Math.max(maxDim * 1.15, Math.hypot(sc.a, sc.b)) : Math.hypot(sc.a + 2 * (sc.pt || 0), sc.b + 2 * (sc.pt || 0));
     const dist = Math.max((own * 0.56 + 3) / Math.tan(hf / 2), (own * 0.4 + H0 * 0.5 + 6) / Math.tan(vf / 2));
@@ -1055,7 +1058,7 @@
   Object.assign(V, {
     init, update, setTime, setMode, getMode: () => mode, resetView, request, setScore, setMotion, setControls, setPicture, movePicture, setPictureOver,
     pick, rayToLevel, toScreen, upScale, morph, moveSolar, select, boxOf, inView, snapshot, scoreColor, info, glideTo, setBlank,
-    centre: () => [cx, cz], hasPicture: () => !!picMesh,
+    centre: () => [cx, cz], hasPicture: () => !!picMesh, frames: () => frames,
     onFrame: (cb) => { frameCb = cb; }, doubleTap: true,
     rebuild: () => { buildKey = ''; },
   });

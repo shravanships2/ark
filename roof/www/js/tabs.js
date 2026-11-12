@@ -172,7 +172,7 @@
     const measure = (key, title) => ({ extra: { label: 'Measure with the phone', icon: 'camera', run: () => TL.height({ kind: 'on', title, onDone: (v) => set((q) => { q[key] = R(v); q.typical = false; }) }) } });
     const where = ob ? (ob.host === 'main' ? 'On the roof' : 'On the ' + ob.hostLabel.replace(/^\d+\. /, '')) : '';
     tray.append(h('div', { class: 'selhead' },
-      h('div', { class: 'm' }, h('b', { text: t.label }), h('span', { text: where + (o.typical ? ' · typical size, measure it' : '') })),
+      h('div', { class: 'm' }, h('b', { text: t.label }), h('span', { text: where + (o.typical ? ' · size not measured yet' : '') })),
       t.round || t.cut ? null : h('button', { class: 'cb gray', 'aria-label': 'Turn', html: icon('rotate', 19), onclick: () => turnThing(o) }),
       h('button', { class: 'cb gray', 'aria-label': 'Copy', html: icon('copy', 19), onclick: () => copyThing(o) }),
       h('button', { class: 'cb gray', 'aria-label': 'Delete', html: icon('trash', 19), onclick: () => deleteThing(o) })));

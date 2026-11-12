@@ -139,8 +139,8 @@
     SC.setMode('3d');
     await A.loadPicture();
     A.evaluate();
-    SC.resetView();
     A.render();
+    SC.resetView();
     if (opts && opts.fresh) toast('Start with the roof: its size, its height and which way the house faces.', 5000);
     if (A.pendingPic) A.offerPicture(A.pendingPic);
   };
