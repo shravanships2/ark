@@ -327,13 +327,80 @@ async function rest(T) {
   ok('a new plan starts with a roof to shape', pl.site.customer === 'Test customer' && pl.roof.walls.length === 4 && pl.roof.walls.every((w) => w.m === false) && pl.roof.floors === 1);
 }
 
+/* The sheets: customer, settings, structure, size, direction, height, the picture's own sheet, the plan menu. */
+async function sheets(T) {
+  const { p, plan, press, wait } = T;
+  await T.open('demo=1&tab=roof');
+  await p.locator('#btnTitle').click(); await wait(400);
+  await p.locator('.sheet input').first().fill('Mr Anil Gupta');
+  await p.locator('.sheet .chip', { hasText: 'Mathura' }).click();
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(500);
+  let pl = await plan();
+  ok('the customer sheet saves the name and the city', pl.site.customer === 'Mr Anil Gupta' && pl.site.city === 'Mathura' && Math.abs(pl.site.lat - 27.49) < 0.01, pl.site);
+  await p.locator('.cd', { hasText: 'Height' }).click(); await wait(400);
+  await p.locator('.kp-pre .chip', { hasText: '3 floors' }).click(); await wait(500);
+  ok('the height can be picked by floors', (await plan()).roof.floors === 3);
+  await p.locator('.cd', { hasText: 'Parapet' }).click(); await wait(400);
+  await press(['3', "ft '", '6']);
+  ok('the parapet typed 3 ft 6 in', (await plan()).roof.parapet === 3.5);
+  await p.locator('.cd', { hasText: 'Faces' }).click(); await wait(400);
+  await p.locator('.sheet .dirs .chip', { hasText: /^SE$/ }).click(); await wait(500);
+  ok('the direction can be picked: south east is 135 degrees', (await plan()).roof.aFaces === 135);
+  await p.locator('#btnUndo').click(); await wait(500);
+  ok('Undo brings the direction back', (await plan()).roof.aFaces === 350);
+  await p.locator('.cd', { hasText: 'Size' }).click(); await wait(400);
+  await press(['4', '2']); await wait(300);
+  await press(['3', '0', "ft '", '6']);
+  pl = await plan();
+  ok('the size pads set a 42 ft by 30 ft 6 in rectangle', pl.roof.walls.map((w) => w.len).join() === '42,30.5,42,30.5', pl.roof.walls.map((w) => w.len));
+  await T.tab('Solar');
+  await p.locator('.cd', { hasText: 'Structure' }).click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: "8' and 10'" }).click(); await wait(600);
+  pl = await plan();
+  ok('the structure can be raised 8 by 10 ft', pl.panels.front === 8 && pl.panels.back === 10 && pl.panels.mount === 'elevated', [pl.panels.front, pl.panels.back]);
+  await p.locator('.cd', { hasText: 'Rows' }).click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Single row' }).click(); await wait(600);
+  ok('single rows', (await plan()).panels.high === 1);
+  await p.locator('.row .chip').last().click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Type the number of panels' }).click(); await wait(400);
+  await press(['1', '2']);
+  ok('the size typed as 12 panels', (await plan()).panels.targetPanels === 12 && (await T.st()).count === 12, (await T.st()).count);
+  await p.locator('.cd', { hasText: 'Panel' }).first().click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: '620 W' }).click(); await wait(600);
+  pl = await plan();
+  ok('a 620 W panel has its own size', pl.panels.watt === 620 && pl.panels.lenMm === 2382);
+  // settings: the name and the eye height
+  await p.locator('#btnMore').click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Settings' }).click(); await wait(500);
+  await p.locator('.sheet input').first().fill('Ravi');
+  await p.locator('.sheet .kv').click(); await wait(400);
+  await press(['5', "ft '", '3']);
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(500);
+  ok('settings keep the name and the eye height', await p.evaluate(() => RP.app.S.executive === 'Ravi' && Math.abs(RP.app.S.eyeHeight - 5.25) < 1e-9));
+  // the picture's own sheet: hide, show, remove
+  await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').fillRect(0, 0, 600, 800); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8)); await RP.tabs.addPicture(b); RP.edit.endTrace(); });
+  await wait(600);
+  await T.tab('Roof');
+  ok('the picture button shows when a picture is there', await p.locator('#btnPic').isVisible());
+  await p.locator('.cd', { hasText: 'Picture' }).click(); await wait(400);
+  await p.locator('.sheet .bt', { hasText: 'Remove the picture' }).click(); await wait(600);
+  ok('the picture can be removed', (await plan()).picture == null && !(await p.locator('#btnPic').isVisible()));
+  // the plan menu: a copy, then delete
+  await p.locator('#btnMore').click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Make a copy of this plan' }).click(); await wait(600);
+  await p.locator('#btnMore').click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Delete this plan' }).click(); await wait(500);
+  await p.locator('.sheet .bt', { hasText: 'Delete' }).click(); await wait(900);
+  ok('a copy stays in the list when the plan is deleted', (await p.locator('.plan').count()) === 1 && /copy/.test(await p.locator('.plan .t').first().textContent()), await p.locator('.plan').count());
+}
+
 (async () => {
   const root = path.join(__dirname, '..', '..', '..');
   const server = spawn(process.execPath, [path.join(root, 'roof', 'tools', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 700));
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
   try {
-    for (const part of [blocks, solarAndRoof, picture, tools, rest]) await session(browser, part);
+    for (const part of [blocks, solarAndRoof, picture, tools, sheets, rest]) await session(browser, part);
   } finally {
     await browser.close();
     server.kill();
