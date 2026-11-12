@@ -154,7 +154,11 @@
     const cam = row('camera', 'Camera (height tool)');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This phone does not offer the camera to the app');
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      // a phone that never answers must not hold the check up
+      const stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }),
+        new Promise((_, no) => setTimeout(() => no(new Error('The camera did not answer')), 9000)),
+      ]);
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.srcObject = stream;
       cam.add(v);

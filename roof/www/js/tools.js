@@ -56,6 +56,7 @@
     const st = { aim: null, base: null, top: null, dist: far && A.num(opts.distance) && opts.distance > 0 ? opts.distance : null, typed: false, cam: false, sensor: false, buf: [] };
     const video = h('video', { playsinline: true, autoplay: true });
     video.muted = true;
+    video.hidden = true; // shown once the camera gives a picture; without a camera the screen stays plain dark
     const ang = h('div', { class: 'ang num', text: '' });
     T.el.insertBefore(h('div', { class: 'shade' }), T.el.firstChild);
     T.el.insertBefore(video, T.el.firstChild);
@@ -66,7 +67,7 @@
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
       navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then((s) => {
         if (open !== T) { s.getTracks().forEach((t) => t.stop()); return; }
-        stream = s; video.srcObject = s; st.cam = true;
+        stream = s; video.srcObject = s; video.hidden = false; st.cam = true;
         video.play().catch(() => {});
         draw();
       }).catch(() => { st.cam = false; draw(); });
