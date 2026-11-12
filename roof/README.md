@@ -35,6 +35,15 @@ Every push to the branch `roof-planner` (and later `main`) that changes `roof/` 
 3. the release **Roof Planner (phone): latest test build** on the Releases page, holding `roof-planner-android.apk`,
 4. the app opened on an emulator, with pictures of its screens pushed to the branch `shots/roof`.
 
+To take the emulator pictures again without building: Actions, Roof Planner, Run workflow, branch
+`roof-planner`, only: `emulator`. It opens the app of the latest test build.
+
+The emulator runs plain Android, without Google Play services, on purpose. With Play services, a
+slow emulator (it has no graphics chip) makes Play services stop answering; Android then closes it
+and every app that holds one of its fonts, and the app's page does. That closed the app twice a run
+and put the wrong screen on two pictures. Nothing in the app was at fault, and the app keeps every
+change saved, so on a phone such a close loses nothing.
+
 Keys and passwords never go into the code. App text is plain English, short, with no em or en dashes.
 
 ## Trying it on a PC
