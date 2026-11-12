@@ -244,8 +244,10 @@
     A.change((p) => {
       const q = p.obstacles.find((x) => x.id === o.id);
       if (typeOf(q).pots) q.turned = !q.turned; else { const l = q.l; q.l = q.w; q.w = l; }
-      const at = M.localOn(hb, q, mx - ob.w / 2, my - ob.l / 2, ob.w, ob.l);
-      q.x = R(Math.max(0, at[0])); q.y = R(Math.max(0, at[1]));
+      // turned about its middle, and kept on the roof it stands on
+      const g = E.keepIn(E.hostRect(sc, ob.host), mx - ob.w / 2, my - ob.l / 2, ob.w, ob.l);
+      const at = M.localOn(hb, q, g[0], g[1], ob.w, ob.l);
+      q.x = R(at[0]); q.y = R(at[1]);
     });
   }
   function copyThing(o) {
@@ -255,7 +257,8 @@
     c.id = PL.uid('o');
     const hb = E.hostBox(sc, ob.host), bb = G.bbox(sc.shape.poly);
     const right = ob.x + 2 * ob.l + 1 <= bb[2];
-    const at = M.localOn(hb, c, right ? ob.x + ob.l + 1 : ob.x, right ? ob.y : ob.y + ob.w + 1, ob.l, ob.w);
+    const g = E.keepIn(E.hostRect(sc, ob.host), right ? ob.x + ob.l + 1 : ob.x, right ? ob.y : ob.y + ob.w + 1, ob.l, ob.w);
+    const at = M.localOn(hb, c, g[0], g[1], ob.l, ob.w);
     c.x = R(at[0]); c.y = R(at[1]);
     A.change((p) => { p.obstacles.push(c); });
     A.select({ kind: 'ob', id: c.id });

@@ -196,6 +196,14 @@
     return best ? { id: best.id, z: best.z1, hbox: { ox: best.x, oy: best.y }, label: best.label, rect: [best.x, best.y, best.x + best.l, best.y + best.w] }
       : { id: 'main', z: 0, hbox: { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry }, label: 'the roof', rect: G.bbox(sc.shape.poly) };
   }
+  /* The box of the roof with that id (the main roof, or a room): what stands on it stays inside. */
+  E.hostRect = function (sc, id) {
+    const b = id && id !== 'main' ? sc.obstacles.find((x) => x.id === id) : null;
+    return b ? [b.x, b.y, b.x + b.l, b.y + b.w] : G.bbox(sc.shape.poly);
+  };
+  E.keepIn = function (r, x, y, l, w) {
+    return [l <= r[2] - r[0] ? Math.max(r[0], Math.min(r[2] - l, x)) : (r[0] + r[2] - l) / 2, w <= r[3] - r[1] ? Math.max(r[1], Math.min(r[3] - w, y)) : (r[1] + r[3] - w) / 2];
+  };
   E.hostBox = function (sc, id) {
     const b = id && id !== 'main' ? sc.obstacles.find((x) => x.id === id) : null;
     return b ? { ox: b.x, oy: b.y } : { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry };

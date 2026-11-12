@@ -29,7 +29,9 @@ jobs:
   # (tap, drag, pinch), and what ends up in the plan checked.
   fingers:
     needs: test
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04: the test browser (Playwright 1.56) does not install on the newest Ubuntu yet.
+    # Move to ubuntu-latest when Playwright is upgraded.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
