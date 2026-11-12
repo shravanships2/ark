@@ -141,7 +141,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # plain Android, without Google Play services: on a slow emulator Play services stops
+          # answering, Android closes it, and with it every app that holds one of its fonts (ours too)
+          target: default
           profile: pixel_6
           ram-size: 4096M     # the phone's own screens stop answering with less, on a machine with no graphics chip
           heap-size: 512M
