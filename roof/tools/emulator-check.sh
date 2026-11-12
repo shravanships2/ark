@@ -14,10 +14,18 @@ mkdir -p "$out"
 sh() { adb shell "$@" < /dev/null; }
 messages() { adb logcat -d -v brief RoofPlanner:V AndroidRuntime:E '*:S' < /dev/null 2>/dev/null; }
 # what the phone itself says went wrong with the app, if anything (a crash, a process closed)
-trouble() { adb logcat -d -v brief '*:W' < /dev/null 2>/dev/null | grep -iE "roofplanner|Fatal signal|DEBUG   |lowmemorykiller|chromium.*(crash|gone|fatal)|RenderProcess" | grep -viE "RoofPlanner\(|avc: |Choreographer|hiddenapi" | tail -25; }
+trouble() {
+  adb logcat -d -v brief '*:W' < /dev/null 2>/dev/null | grep -iE "roofplanner|Fatal signal|DEBUG   |lowmemorykiller|chromium.*(crash|gone|fatal)|RenderProcess" | grep -viE "RoofPlanner\(|avc: |Choreographer|hiddenapi|InputManager-JNI|inset control|dispatchAppVisibility" | tail -20
+  # why the phone closed an app, when it did (short of memory, not answering, a fault)
+  adb logcat -d -v brief ActivityManager:I lmkd:I lowmemorykiller:I libc:F DEBUG:F '*:S' < /dev/null 2>/dev/null | grep -iE "Killing|kill .*roofplanner|lmkd|Fatal signal|ANR in|backtrace|#0[0-9] pc" | grep -v "stop in.stgreenenergy" | tail -14
+  echo "alive: $(sh pidof "$pkg" | tr -d '\r') | $(sh cat /proc/meminfo | grep -E 'MemAvailable' | tr -s ' ')"
+}
 
 adb install -r "$apk" < /dev/null || { echo "install failed"; exit 1; }
 sh pm grant "$pkg" android.permission.CAMERA || true
+# the phone's own "not responding" boxes would cover the pictures (an emulator with no graphics
+# chip is slow enough to raise them for its own screens); keep them off
+sh settings put global hide_error_dialogs 1 || true
 # a phone that has just started still shuffles its home screen; let it settle
 sleep 15
 sh input keyevent 3

@@ -8,6 +8,11 @@ on:
     branches: [roof-planner, main]
     paths: ['roof/**', '.github/workflows/roof.yml']
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Empty: a full build. "emulator": only open the latest test build on the emulator and take its pictures again'
+        required: false
+        default: ''
 
 concurrency:   # a newer push replaces an older build
   group: roof-${{ github.ref }}
@@ -18,6 +23,7 @@ env:
 
 jobs:
   test:
+    if: github.event.inputs.only != 'emulator'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -108,6 +114,8 @@ jobs:
   # looked at without a phone in hand. It does not hold up the release.
   emulator:
     needs: android
+    # after a build; or by itself (Run workflow, only: emulator) on the app of the latest test build
+    if: always() && (needs.android.result == 'success' || github.event.inputs.only == 'emulator')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -115,7 +123,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: github.event.inputs.only != 'emulator'
         with: { name: roof-android, path: dist }
+      - name: Or the app of the latest test build
+        if: github.event.inputs.only == 'emulator'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download roof-test-latest -p roof-planner-android.apk -D dist
       - name: Let the emulator use the build machine's speed-up
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -128,6 +143,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M     # the phone's own screens stop answering with less, on a machine with no graphics chip
+          heap-size: 512M
+          cores: 3
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
           script: bash roof/tools/emulator-check.sh dist/roof-planner-android.apk shots
