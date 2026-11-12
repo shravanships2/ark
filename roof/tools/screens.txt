@@ -1,0 +1,12 @@
+# The screens the emulator check opens, one a line: name, page, seconds to wait.
+# The page is opened inside the app; "demo=1" loads the sample house.
+02-plans index.html 8
+03-roof index.html?demo=1 15
+04-things index.html?demo=1&tab=things&sel=ob%3Ao1 15
+05-around-top index.html?demo=1&tab=around&view=top&sel=ar%3An1 15
+06-solar-panels index.html?demo=1&tab=solar&solar=panels 15
+07-show index.html?demo=1&tab=show&time=15 15
+08-height-tool index.html?demo=1&tab=things&sel=ob%3Ao2&tool=height 14
+09-compass-tool index.html?demo=1&tab=roof&tool=compass 12
+10-draw-roof index.html?demo=1&tab=roof&trace=1 12
+11-check-list index.html?demo=1&tab=show&sheet=issues 14

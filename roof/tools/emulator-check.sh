@@ -30,9 +30,19 @@ if [ -f "$(dirname "$0")/screens.txt" ]; then
   done < "$(dirname "$0")/screens.txt"
 fi
 
+# the phone's Back button, on the last screen (the check list is open): first it closes the sheet,
+# then it leaves the plan for the list of plans
+adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > "$out/12-back-closes-the-sheet.png"
+adb shell input keyevent 4; sleep 6; adb exec-out screencap -p > "$out/13-back-leaves-the-plan.png"
+# a finger turning the 3D view
+shot 14-before-turn 'index.html?demo=1' 15
+adb shell input swipe 300 1100 800 1250 400; sleep 5; adb exec-out screencap -p > "$out/15-after-turn.png"
+
 adb logcat -d -v brief RoofPlanner:V AndroidRuntime:E '*:S' > "$out/app-messages.txt" || true
 echo "== the app's own check"
 grep -o 'SELFTEST.*' "$out/app-messages.txt" | head -5 || true
 echo "== errors"
-grep -iE 'AndroidRuntime|Uncaught|TypeError|ReferenceError|SyntaxError' "$out/app-messages.txt" | head -40 || true
+grep -iE 'AndroidRuntime|Uncaught|TypeError|ReferenceError|SyntaxError|ROOFAPP (error|failed|rejection)|evaluate failed' "$out/app-messages.txt" | head -40 || true
+echo "== starts"
+grep -c 'ROOFAPP ready' "$out/app-messages.txt" || true
 ls -la "$out"
