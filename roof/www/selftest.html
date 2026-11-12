@@ -1,0 +1,179 @@
+<!doctype html>
+<!-- ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Check this phone</title>
+<link rel="stylesheet" href="css/base.css">
+<style>
+  body{padding:calc(14px + var(--safe-t)) 0 30px;overflow:auto;height:auto;min-height:100%}
+  .hd{padding:6px 20px 14px}
+  .hd p{color:var(--ink2);font-size:14px;line-height:20px;margin-top:4px}
+  .c{min-height:52px}
+  .c .ck{width:24px;height:24px}
+  .c .ck.bad{background:var(--latebg);border-color:var(--late);color:var(--late)}
+  canvas{width:72px;height:54px;border-radius:10px;background:#DDE3EA;flex-shrink:0}
+  video{width:72px;height:54px;border-radius:10px;background:#111;object-fit:cover;flex-shrink:0}
+  .foot{padding:16px}
+</style>
+</head>
+<body>
+<div class="hd">
+  <div class="ey">Roof Planner</div>
+  <h1>Check this phone</h1>
+  <p>What the app needs from the phone, tested one by one. A cross here explains a tool that does not work.</p>
+</div>
+<div class="g" id="list"></div>
+<p class="cap" id="about"></p>
+<div class="foot"><a class="bt tn bl" href="index.html">Back to the app</a></div>
+
+<script src="js/vendor/vendor.js"></script>
+<script src="js/engine/geom.js"></script>
+<script src="js/engine/sun.js"></script>
+<script src="js/engine/units.js"></script>
+<script src="js/engine/plan.js"></script>
+<script src="js/engine/model.js"></script>
+<script src="js/engine/shade.js"></script>
+<script src="js/engine/planner.js"></script>
+<script>
+(function () {
+  const list = document.getElementById('list');
+  const out = {};
+  const tick = '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" stroke-width="3.2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const cross = '<svg class="ic" width="13" height="13" viewBox="0 0 24 24" stroke-width="3.2"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function row(key, title) {
+    const el = document.createElement('div');
+    el.className = 'c';
+    el.innerHTML = '<span class="ck"></span><div class="m"><div class="t">' + title + '</div><div class="s">Checking</div></div>';
+    list.appendChild(el);
+    return {
+      el,
+      set(ok, text) {
+        out[key] = { ok: !!ok, text: String(text) };
+        el.querySelector('.ck').className = 'ck ' + (ok ? 'on' : 'bad');
+        el.querySelector('.ck').innerHTML = ok ? tick : cross;
+        el.querySelector('.s').textContent = text;
+      },
+      add(node) { el.appendChild(node); }
+    };
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function run() {
+    // 1. the screen
+    const scr = row('screen', 'Screen');
+    scr.set(true, innerWidth + ' × ' + innerHeight + ' points, sharpness ' + devicePixelRatio);
+
+    // 2. the app's own part of the phone
+    const nat = row('phone', 'Phone app');
+    try {
+      if (window.RoofNative) nat.set(true, 'Version ' + RoofNative.version() + (RoofNative.hasCamera() ? ', has a camera' : ', no camera'));
+      else nat.set(false, 'Opened in a browser, not inside the phone app');
+    } catch (e) { nat.set(false, e.message); }
+
+    // 3. the type
+    const fnt = row('font', 'Inter type');
+    try {
+      await document.fonts.load('600 16px Inter');
+      await document.fonts.ready;
+      fnt.set(document.fonts.check('600 16px Inter'), document.fonts.check('600 16px Inter') ? 'Loaded' : 'Not loaded, the phone type is used');
+    } catch (e) { fnt.set(false, e.message); }
+
+    // 4. the roof engine
+    const eng = row('engine', 'Roof engine');
+    try {
+      const plan = RP.plan.samplePlan();
+      const t0 = performance.now();
+      const res = RP.planner.evaluate(plan, RP.plan.DEFAULT_SETTINGS, {});
+      eng.set(res.count > 0, res.count + ' panels, ' + res.kwp.toFixed(2) + ' kW on the sample roof in ' + Math.round(performance.now() - t0) + ' ms');
+    } catch (e) { eng.set(false, e.message); }
+
+    // 5. 3D drawing
+    const gl = row('3d', '3D drawing');
+    try {
+      const cv = document.createElement('canvas');
+      gl.add(cv);
+      const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+      r.setPixelRatio(Math.min(devicePixelRatio, 2));
+      r.setSize(72, 54, false);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdfe6ee);
+      const cam = new THREE.PerspectiveCamera(40, 72 / 54, 0.1, 100);
+      cam.position.set(3, 2.6, 4); cam.lookAt(0, 0, 0);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.2));
+      const sunL = new THREE.DirectionalLight(0xffffff, 2); sunL.position.set(3, 5, 2); scene.add(sunL);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 2), new THREE.MeshStandardMaterial({ color: 0x2e7d32 }));
+      scene.add(box);
+      let frames = 0; const t0 = performance.now();
+      await new Promise((done) => { (function f() { box.rotation.y += 0.05; r.render(scene, cam); if (++frames < 40) requestAnimationFrame(f); else done(); })(); });
+      const fps = Math.round(frames / ((performance.now() - t0) / 1000));
+      const g = r.getContext(); const px = new Uint8Array(4);
+      g.readPixels(Math.floor(g.drawingBufferWidth / 2), Math.floor(g.drawingBufferHeight / 2), 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+      const dbg = g.getExtension('WEBGL_debug_renderer_info');
+      const name = dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER);
+      gl.set(px[1] > px[0] && px[1] > px[2], fps + ' pictures a second. ' + String(name).slice(0, 60));
+    } catch (e) { gl.set(false, 'Not available: ' + e.message); }
+
+    // 6. saving on the phone
+    const db = row('storage', 'Saving plans on the phone');
+    try {
+      const val = await new Promise((res, rej) => {
+        const rq = indexedDB.open('roof-selftest', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+        rq.onerror = () => rej(rq.error);
+        rq.onsuccess = () => {
+          const d = rq.result, tx = d.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put({ at: Date.now(), blob: new Blob(['x']) }, 'k');
+          tx.oncomplete = () => { const g2 = d.transaction('kv').objectStore('kv').get('k'); g2.onsuccess = () => { d.close(); res(g2.result); }; g2.onerror = () => rej(g2.error); };
+          tx.onerror = () => rej(tx.error);
+        };
+      });
+      let persisted = false;
+      try { persisted = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; } catch (e) { /* older phones */ }
+      db.set(val && val.blob instanceof Blob, 'Works' + (persisted ? ', kept safe by the phone' : ''));
+    } catch (e) { db.set(false, e && e.message ? e.message : 'Not available'); }
+
+    // 7. the tilt sensor (the height tool) and the compass
+    const tilt = row('tilt', 'Tilt sensor (height tool)');
+    const comp = row('compass', 'Compass (which way the roof faces)');
+    let gotTilt = null, gotAbs = null;
+    const onO = (e) => { if (e.beta != null) gotTilt = e; };
+    const onA = (e) => { if (e.alpha != null) gotAbs = e; };
+    window.addEventListener('deviceorientation', onO);
+    window.addEventListener('deviceorientationabsolute', onA);
+    await wait(1800);
+    window.removeEventListener('deviceorientation', onO);
+    window.removeEventListener('deviceorientationabsolute', onA);
+    tilt.set(!!gotTilt, gotTilt ? 'Works. Phone tilt now ' + Math.round(gotTilt.beta) + '°' : 'No reading. Heights can still be typed from a tape');
+    comp.set(!!gotAbs, gotAbs ? 'Works. Reading now ' + Math.round((360 - gotAbs.alpha) % 360) + '°' : 'No reading. The direction can still be picked by hand');
+
+    // 8. the camera
+    const cam = row('camera', 'Camera (height tool)');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This phone does not offer the camera to the app');
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.srcObject = stream;
+      cam.add(v);
+      await v.play().catch(() => {});
+      await wait(900);
+      const s = stream.getVideoTracks()[0].getSettings();
+      cam.set(v.videoWidth > 0, v.videoWidth > 0 ? 'Works, ' + (s.width || v.videoWidth) + ' × ' + (s.height || v.videoHeight) : 'Opened but shows nothing');
+      setTimeout(() => stream.getTracks().forEach((t) => t.stop()), 4000);
+    } catch (e) { cam.set(false, (e && e.name === 'NotAllowedError' ? 'Not allowed. Allow the camera for Roof Planner in the phone settings' : (e && e.message) || 'Not available') + '. Heights can still be typed from a tape'); }
+
+    try {
+      const v = await (await fetch('version.json')).json();
+      document.getElementById('about').textContent = 'Roof Planner ' + v.version + (v.build ? ', build ' + v.build : '') + (v.commit ? ' (' + v.commit + ')' : '') + '. ' + navigator.userAgent.replace(/^.*?(Android [^;)]+).*?(Chrome\/[\d.]+).*$/, '$1, $2');
+      out.version = v;
+    } catch (e) { document.getElementById('about').textContent = navigator.userAgent; }
+    out.ua = navigator.userAgent;
+    console.log('SELFTEST ' + JSON.stringify(out));
+    window.SELFTEST = out;
+  }
+  run().catch((e) => { console.log('SELFTEST failed ' + (e && e.stack || e)); });
+})();
+</script>
+</body>
+</html>

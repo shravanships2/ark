@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The build machine gives the build number and the version people see; a build on a PC gets 1 and 4.0.0.
+def buildNumber = (System.getenv('ROOF_BUILD') ?: '1') as Integer
+def versionLabel = System.getenv('ROOF_VERSION') ?: '4.0.0'
+// The ST Green signing key, when the build machine provides it (the same repository secrets Arka uses).
+def keystorePath = System.getenv('ARKA_KEYSTORE')
+
+android {
+    namespace 'in.stgreenenergy.roofplanner'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'in.stgreenenergy.roofplanner'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNumber
+        versionName versionLabel
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            stgreen {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ARKA_KEY_PASSWORD')
+                keyAlias 'arka'
+                keyPassword System.getenv('ARKA_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // without the ST Green key the build is signed with a temporary key, so it still installs
+            signingConfig keystorePath ? signingConfigs.stgreen : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // the app's pages: roof/tools/build.mjs puts them in roof/build/assets/www
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../build/assets']
+        }
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+// No libraries: the app is one small activity and a file provider, written against Android itself.
