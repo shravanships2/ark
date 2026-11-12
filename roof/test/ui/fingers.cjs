@@ -125,6 +125,21 @@ async function solarAndRoof(T) {
     const z = sl.corners.reduce((a, c) => a + c[2], 0) / 4, s = RP.scene.toScreen(sl.center[0] + u[0] * du, sl.center[1] + u[1] * du, z + 0.3);
     return [r.left + s[0], r.top + s[1]];
   }, [pick, du || 0]);
+  // a thing under the panels can still be picked on the Things tab
+  await p.evaluate(() => { const sl = RP.app.state.res.selected[4], f = RP.geom.bbox(sl.foot); RP.app.change((pl) => { pl.obstacles.push({ id: 'low', type: 'other', on: 'main', x: Math.round(f[0] + 1), y: Math.round(f[1] + 1), l: 2, w: 2, h: 1.5 }); pl.layout = { mode: 'manual', selected: Array.from(RP.app.state.res.selectedIds), sig: RP.app.state.res.scene.sig, shift: {} }; }); });
+  await wait(500);
+  const lowOk = await p.evaluate(() => RP.app.state.res.selected.some((s) => { const f = RP.geom.bbox(s.foot), b = RP.scene.boxOf('ob:low'); return b && b.x + 1 > f[0] && b.x + 1 < f[2] && b.y + 1 > f[1] && b.y + 1 < f[3]; }));
+  if (lowOk) {
+    await T.tab('Things');
+    await p.locator('#modeTop').click(); await wait(500);
+    await tap(...(await topOf('ob:low')));
+    ok('a thing under the panels is picked through them', ((await st()).sel || {}).id === 'low', (await st()).sel);
+    await p.locator('#mode3d').click(); await wait(300);
+    await tap(...(await at(-6, 14, -20)));
+    await T.tab('Solar');
+  } else ok('a thing under the panels is picked through them (the panels moved off it, not checked)', true);
+  await p.evaluate(() => RP.app.change((pl) => { pl.obstacles = pl.obstacles.filter((o) => o.id !== 'low'); pl.layout = { mode: 'auto', selected: [], sig: '', shift: {} }; }));
+  await wait(500);
   await p.locator('.seg button', { hasText: 'Panels' }).click(); await wait(600);
   const c0 = (await st()).count;
   const xy = await slotAt('first');
@@ -242,6 +257,15 @@ async function tools(T) {
   await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);
   // eyes 5 ft up, the bottom 24 degrees down: 11 ft 3 in away; the top 3 degrees up: 5 ft 7 in high
   ok('a height from two aims: 5 ft 7 in', (await p.locator('.tool .big').textContent()) === '5\' 7"', await p.locator('.tool .big').textContent());
+  // a tank up on a room, 10 ft away: bottom 10 degrees down, top 20 degrees up: 10 x (0.364 + 0.176) = 5 ft 5 in
+  await p.locator('.tool .bt', { hasText: 'Again' }).click(); await wait(200);
+  await p.locator('.tool .chip', { hasText: 'I know the distance' }).click(); await wait(400);
+  await T.press(['1', '0']);
+  await tilt(80, 0); await wait(250);
+  await p.locator('.tool .bt', { hasText: 'Set the bottom' }).click(); await wait(250);
+  await tilt(110, 0); await wait(250);
+  await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);
+  ok('a height from a typed distance and two aims: 5 ft 5 in', (await p.locator('.tool .big').textContent()) === '5\' 5"', await p.locator('.tool .big').textContent());
   await T.open('demo=1&tab=around&sel=ar%3An1&tool=far');
   await tilt(130, 0); await wait(250);
   await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);

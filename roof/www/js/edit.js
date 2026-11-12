@@ -264,6 +264,16 @@
   };
 
   /* ---------- fingers on the view ---------- */
+  /* The thing under a finger. A tank or pots under the panels can still be picked: where the
+     finger lands on the solar and a thing stands under it, the thing is meant. */
+  function pickThing(x, y) {
+    const hit = SC.pick(x, y);
+    if (hit && (hit.kind === 'panel' || hit.kind === 'structure' || hit.kind === 'slot')) {
+      const under = SC.pick(x, y, 'solar');
+      if (under && (under.kind === 'ob' || under.kind === 'ar')) return under;
+    }
+    return hit;
+  }
   const ptrs = new Map();
   let tap = null;
   function onDown(e) {
@@ -272,7 +282,7 @@
     if (ptrs.size > 1) { tap = null; cancelDrag(); return; }
     tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
     if (state.trace || !state.res) return;
-    const hit = SC.pick(e.clientX, e.clientY);
+    const hit = state.tab === 'solar' ? SC.pick(e.clientX, e.clientY) : pickThing(e.clientX, e.clientY);
     if (!hit) return;
     const sel = state.sel;
     if (state.tab === 'solar' && state.solarMode === 'move' && (hit.kind === 'panel' || hit.kind === 'structure') && state.res.count) startSolar(e, hit);
@@ -378,7 +388,7 @@
 
   function onTap(x, y) {
     if (state.trace) { traceTap(x, y); return; }
-    const hit = SC.pick(x, y);
+    const hit = state.tab === 'solar' ? SC.pick(x, y) : pickThing(x, y);
     if (state.tab === 'solar') {
       if (state.solarMode === 'panels' && hit && (hit.kind === 'panel' || hit.kind === 'slot')) toggleSlot(hit.id);
       else if (state.solarMode === 'easy' && hit && hit.kind === 'panel') toast('Easy places the panels by itself. Choose Move or Panels to place them by hand.');

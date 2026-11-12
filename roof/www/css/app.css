@@ -104,9 +104,10 @@ body{overflow:hidden;position:fixed;top:0;right:0;bottom:0;left:0}
 .tabs button.on{color:var(--tint);font-weight:600}
 
 /* ===== sheets, the number pad, messages ===== */
-.scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.34);opacity:0;transition:opacity .18s;z-index:40}
+.scrim{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.34);opacity:0;transition:opacity .18s;z-index:70}
 .scrim.in{opacity:1}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 0 calc(16px + var(--safe-b));box-shadow:0 -10px 30px rgba(0,0,0,.14);transform:translateY(102%);transition:transform .2s ease-out;max-height:90%;display:flex;flex-direction:column}
+/* above the full screen tools too: the number pad opens from inside the height tool */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:71;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 0 calc(16px + var(--safe-b));box-shadow:0 -10px 30px rgba(0,0,0,.14);transform:translateY(102%);transition:transform .2s ease-out;max-height:90%;display:flex;flex-direction:column}
 .sheet.in{transform:none}
 .sheet.tall{height:90%}
 .grab{width:36px;height:5px;border-radius:3px;background:#C7C7CC;margin:0 auto 10px;flex-shrink:0}
@@ -133,7 +134,7 @@ body{overflow:hidden;position:fixed;top:0;right:0;bottom:0;left:0}
 .kp-k.go{grid-column:span 2;background:var(--tint);color:#FFFFFF;font-size:18px}
 .kp-k.go:active{background:var(--tintd)}
 .kp-k.off{visibility:hidden}
-.toast{position:fixed;left:50%;top:calc(64px + var(--safe-t));transform:translate(-50%,-12px);width:max-content;max-width:88%;background:rgba(28,28,30,.92);color:#FFFFFF;border-radius:14px;padding:10px 14px;font-size:14px;line-height:19px;font-weight:500;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60}
+.toast{position:fixed;left:50%;top:calc(64px + var(--safe-t));transform:translate(-50%,-12px);width:max-content;max-width:88%;background:rgba(28,28,30,.92);color:#FFFFFF;border-radius:14px;padding:10px 14px;font-size:14px;line-height:19px;font-weight:500;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:80}
 .toast.in{opacity:1;transform:translate(-50%,0)}
 .field{margin:0 16px 10px}
 .field label{display:block;font-size:12.5px;line-height:16px;font-weight:500;color:var(--ink2);padding:0 4px 5px}

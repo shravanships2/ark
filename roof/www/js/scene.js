@@ -925,8 +925,10 @@
      kind: 'ob', 'ar', 'panel', 'slot', 'structure', 'roof', 'parapet', 'house', 'ground'. */
   function pick(x, y, skipKey) {
     // skipKey: a thing being dragged (and what stands on it) is looked through
+    // 'solar': the panels and their structure are looked through (to pick a thing under them)
     let skip = null;
-    const se = skipKey ? groups.get(skipKey) : null;
+    const se = skipKey && skipKey !== 'solar' ? groups.get(skipKey) : null;
+    if (skipKey === 'solar' && solarG) skip = new Set([solarG]);
     if (se) { skip = new Set([se.group]); for (const k of se.deps) { const d = groups.get(k); if (d) skip.add(d.group); } }
     const h = hitAt(x, y, skip);
     if (!h) return null;

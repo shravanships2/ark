@@ -89,17 +89,22 @@
     T.onStop(() => clearTimeout(noSensor));
 
     const eye = () => A.S.eyeHeight;
+    /* A thing's own height from two aims, its bottom and its top: distance times the difference
+       of the two slopes. The distance is typed, or worked out from the eye height when the bottom
+       is on the floor the person stands on. A neighbour's top above our floor: one aim and the
+       typed distance, plus the eye height. */
     function result() {
       if (st.top == null) return null;
       const tt = Math.tan(rad(st.top));
-      if (far || st.typed) return st.dist != null ? { value: eye() + st.dist * tt, dist: st.dist } : null;
+      if (far) return st.dist != null ? { value: eye() + st.dist * tt, dist: st.dist } : null;
       if (st.base == null) return null;
-      const d = eye() / Math.tan(rad(-st.base));
-      return { value: eye() + d * tt, dist: d };
+      const tb = Math.tan(rad(st.base));
+      const d = st.typed ? st.dist : eye() / -tb;
+      return { value: d * (tt - tb), dist: d };
     }
     const btn = (cls, text, fn) => h('button', { class: 'bt ' + cls, text, onclick: fn });
     const chip = (text, fn) => h('button', { class: 'chip', text, onclick: fn });
-    const typeDist = () => keypad({ kind: 'len', title: 'How far is it from you?', sub: 'On the level, from where you stand to it.', value: st.dist, min: 1, max: 500, onDone: (v) => { st.dist = v; st.typed = true; st.base = null; draw(); } });
+    const typeDist = () => keypad({ kind: 'len', title: 'How far is it from you?', sub: 'On the level, from where you stand to it.', value: st.dist, min: 1, max: 500, onDone: (v) => { st.dist = v; st.typed = true; st.base = st.top = null; draw(); } });
     const typeEye = () => keypad({ kind: 'len', title: 'Height of your eyes', sub: 'From the floor you stand on to the phone held at eye level.', value: eye(), min: 2, max: 8, onDone: (v) => { A.S.eyeHeight = v; A.saveSettings(); draw(); } });
 
     function draw() {
@@ -118,23 +123,23 @@
           h('div', { class: 'acts' }, btn('gh', 'Again', () => { st.base = st.top = null; draw(); }), btn('f', 'Use ' + fmt(v), () => { T.close(); opts.onDone(v); })));
         return;
       }
-      if (r) { b.append(h('div', { class: 'step', text: 'That does not work out' }), h('div', { class: 'sub', text: 'The top came out below the floor. Aim again.' }), line, h('div', { class: 'acts' }, btn('f one', 'Again', () => { st.base = st.top = null; draw(); }))); return; }
+      if (r) { b.append(h('div', { class: 'step', text: 'That does not work out' }), h('div', { class: 'sub', text: far ? 'The top came out below the floor. Aim again.' : 'The top came out below the bottom. Aim again.' }), line, h('div', { class: 'acts' }, btn('f one', 'Again', () => { st.base = st.top = null; draw(); }))); return; }
       if (far && st.dist == null) {
         b.append(h('div', { class: 'step', text: 'First, how far is it?' }), h('div', { class: 'sub', text: 'Stand at the edge of the roof nearest to it. The distance on the level from you to it, from a tape or by eye.' }), line, h('div', { class: 'acts' }, btn('f one', 'Type the distance', typeDist)));
         return;
       }
-      const needBase = !far && !st.typed && st.base == null;
+      const needBase = !far && st.base == null;
       const set = () => {
         if (st.aim == null) return;
         if (needBase) {
-          if (st.aim > -2) { b.querySelector('.sub').textContent = 'Point lower: the bottom must be below your eyes. Stand a little back and hold the phone upright.'; return; }
+          if (!st.typed && st.aim > -2) { b.querySelector('.sub').textContent = 'Point lower: the bottom must be below your eyes. Stand a little back and hold the phone upright.'; return; }
           st.base = st.aim;
         } else st.top = st.aim;
         draw();
       };
       b.append(
         h('div', { class: 'step', text: needBase ? 'Aim ' + sight + ' at its BOTTOM' : 'Aim ' + sight + ' at its TOP' }),
-        h('div', { class: 'sub', text: needBase ? 'Where it meets the floor you stand on. Hold the phone at eye level, then press.' : st.cam ? 'Keep standing in the same place. Hold steady, then press.' : 'Look along the long edge of the phone like a sight, then press.' }),
+        h('div', { class: 'sub', text: needBase ? (st.typed ? 'The lowest point of the thing itself, also when it stands up on a room. Hold steady, then press.' : 'Where it meets the floor you stand on. Hold the phone at eye level, then press. For a thing up on a room, type the distance first.') : st.cam ? 'Keep standing in the same place. Hold steady, then press.' : 'Look along the long edge of the phone like a sight, then press.' }),
         line, h('div', { class: 'acts' }, btn('f one', needBase ? 'Set the bottom' : 'Set the top', set)));
     }
     draw();
