@@ -8,10 +8,13 @@ pkg=in.stgreenenergy.roofplanner
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$out"
 : > "$out/app-messages.txt"
+: > "$out/phone-log.txt"
 
 # adb reads from the keyboard unless told not to; inside a loop that would swallow the list of screens
 sh() { adb shell "$@" < /dev/null; }
 messages() { adb logcat -d -v brief RoofPlanner:V AndroidRuntime:E '*:S' < /dev/null 2>/dev/null; }
+# what the phone itself says went wrong with the app, if anything (a crash, a process closed)
+trouble() { adb logcat -d -v brief '*:W' < /dev/null 2>/dev/null | grep -iE "roofplanner|Fatal signal|DEBUG   |lowmemorykiller|chromium.*(crash|gone|fatal)|RenderProcess" | grep -viE "RoofPlanner\(|avc: |Choreographer|hiddenapi" | tail -25; }
 
 adb install -r "$apk" < /dev/null || { echo "install failed"; exit 1; }
 sh pm grant "$pkg" android.permission.CAMERA || true
@@ -32,6 +35,7 @@ shot() {
     sleep 1
   done
   sleep "${3:-3}"
+  { echo "== $1"; trouble; } >> "$out/phone-log.txt"
   # in front? A phone settling after its start can push the home screen over the app once
   if ! sh dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | grep -q "$pkg"; then
     sh "am start -n $pkg/.MainActivity" > /dev/null

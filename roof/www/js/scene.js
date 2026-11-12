@@ -118,10 +118,19 @@
 
   function request() {
     dirty = true;
-    if (!rafId) rafId = requestAnimationFrame(loop);
+    if (!rafId && !paused) rafId = requestAnimationFrame(loop);
+  }
+  /* While a full screen tool with the camera is open the 3D view rests: nothing is drawn and the
+     picture is put away, so the camera has the phone's graphics to itself. */
+  let paused = false;
+  function setPaused(on) {
+    paused = !!on;
+    renderer.domElement.style.visibility = paused ? 'hidden' : '';
+    if (!paused) request();
   }
   function loop() {
     rafId = 0;
+    if (paused) return;
     const gliding = step();
     let moved = controls.update();
     if (mode === '3d') { if (clearView()) moved = true; if (keepAbove()) moved = true; }
@@ -1057,7 +1066,7 @@
   const info = () => ({ mode, H0, cx, cz, maxDim, groups: Array.from(groups.keys()), calls: renderer ? renderer.info.render.calls : 0, pos: camera.position.toArray(), target: controls.target.toArray() });
   Object.assign(V, {
     init, update, setTime, setMode, getMode: () => mode, resetView, request, setScore, setMotion, setControls, setPicture, movePicture, setPictureOver,
-    pick, rayToLevel, toScreen, upScale, morph, moveSolar, select, boxOf, inView, snapshot, scoreColor, info, glideTo, setBlank,
+    pick, rayToLevel, toScreen, upScale, morph, moveSolar, select, boxOf, inView, snapshot, setPaused, scoreColor, info, glideTo, setBlank,
     centre: () => [cx, cz], hasPicture: () => !!picMesh, frames: () => frames,
     onFrame: (cb) => { frameCb = cb; }, doubleTap: true,
     rebuild: () => { buildKey = ''; },

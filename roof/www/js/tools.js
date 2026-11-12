@@ -36,12 +36,14 @@
         for (const fn of stops) { try { fn(); } catch (e) { /* already stopped */ } }
         awake(false);
         el.remove();
+        if (RP.scene.ok) RP.scene.setPaused(false);
       },
     };
     if (open) open.close();
     open = api;
     document.body.appendChild(el);
     awake(true);
+    if (RP.scene.ok) RP.scene.setPaused(true);
     return api;
   }
 
@@ -164,6 +166,8 @@
       read.textContent = Math.round(head) % 360 + '°';
       word.textContent = RP.sun.compass(head);
       rose.style.transform = 'rotate(' + -head + 'deg)';
+      const late = T.bot.querySelector('.sub');
+      if (late) late.remove();
       use.disabled = false;
       use.textContent = 'Use ' + (Math.round(head) % 360) + '° ' + RP.sun.compass(head);
     };

@@ -501,6 +501,40 @@
     return 'Namaste' + (name ? ' ' + name + ' ji' : '') + '. Your rooftop solar plan' + (res.count ? ': ' + res.count + ' panels, ' + res.kwp.toFixed(2) + ' kWp, about ' + U.fmtNum(Math.round(res.units / 10) * 10) + ' units a year (estimate).' : '.') +
       (p.verify && p.verify.done ? '' : ' This is a preview. It is final after our visit to your roof.') + '\n' + (co.name || 'ST Green Energy') + (co.phones ? ' · ' + co.phones : '');
   }
+  /* For the Windows app and the 3D page, which know a neighbour or a tree only along a wall: each
+     one placed by hand also gets its nearest description of that kind (the wall, the gap, the
+     place along it, floors or height). The phone itself keeps the exact place. */
+  TB.portable = function (plan) {
+    const p = PL.clone(plan), sc = state.res.scene, fh = A.S.floorHeight || 10, pt = sc.pt || 0;
+    delete p.picture; // the picture stays on this phone
+    const walls = (sc.shape && sc.shape.walls) || [], rf = num(p.roof.floors) ? p.roof.floors : 1;
+    const np = A.S.neighbourParapet == null ? 3 : A.S.neighbourParapet;
+    for (const n of p.around) {
+      if (!n.free) continue;
+      const tree = n.kind === 'tree';
+      const bx = tree ? [n.x - n.dia / 2, n.y - n.dia / 2, n.x + n.dia / 2, n.y + n.dia / 2] : [n.x, n.y, n.x + n.l, n.y + n.w];
+      const mid = [(bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2];
+      let best = null;
+      for (const w of walls) {
+        // the box as this wall sees it: how far out it starts, and where along the wall it runs
+        const outs = [], alongs = [];
+        for (const c of [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]]) {
+          outs.push((c[0] - w.p0[0]) * w.n[0] + (c[1] - w.p0[1]) * w.n[1]);
+          alongs.push((c[0] - w.p0[0]) * w.t[0] + (c[1] - w.p0[1]) * w.t[1]);
+        }
+        const out = Math.min(...outs) - pt, a0 = Math.min(...alongs), a1 = Math.max(...alongs);
+        if (out < -1) continue; // not on this wall's side
+        const score = out + 2 * Math.max(0, a0 - w.len, -a1); // near, and not past the ends of the wall
+        if (!best || score < best.score) best = { score, w, out: Math.max(0, out), a0, a1, mo: (mid[0] - w.p0[0]) * w.n[0] + (mid[1] - w.p0[1]) * w.n[1] - pt, ma: (mid[0] - w.p0[0]) * w.t[0] + (mid[1] - w.p0[1]) * w.t[1] };
+      }
+      if (!best) continue;
+      n.wall = best.w.i;
+      if (tree) { n.gap = R(Math.max(0, best.mo)); n.along = R(best.ma); }
+      else { n.gap = R(best.out); n.along = R(best.a0); n.len = R(best.a1 - best.a0); }
+      if (num(n.topAbove)) { if (tree) n.height = R(n.topAbove + rf * fh); else n.floors = Math.round((rf + (n.topAbove - np) / fh) * 100) / 100; }
+    }
+    return p;
+  };
   const fileName = (ext) => 'Roof plan' + (state.plan.site.customer ? ' - ' + state.plan.site.customer.replace(/[^\w ]+/g, '').trim() : '') + ext;
   function shareSheet() {
     const p = state.plan, res = state.res;
@@ -515,10 +549,10 @@
       onPick: async (v) => {
         if (v === 'pic') { const url = SC.snapshot(1440, 1440); if (url) A.shareFile(fileName('.png'), 'image/png', url, caption()); }
         else if (v === 'text') A.shareText(caption());
-        else if (v === 'file') A.shareFile(fileName('.json'), 'application/json', JSON.stringify({ app: 'ST Green Roof Planner', made: new Date().toISOString(), plans: [p] }), '');
+        else if (v === 'file') A.shareFile(fileName('.json'), 'application/json', JSON.stringify({ app: 'ST Green Roof Planner', made: new Date().toISOString(), plans: [TB.portable(p)] }), '');
         else {
           if (!A.S.linkBase) { toast('Type the address of the 3D page in Settings first.'); TB.settings(); return; }
-          const packed = await RP.link.encode(RP.link.payload(p, res, A.S));
+          const packed = await RP.link.encode(RP.link.payload(TB.portable(p), res, A.S));
           A.shareText(caption() + '\nYour roof in 3D: ' + RP.link.build(A.S.linkBase, packed));
         }
       },
@@ -607,6 +641,7 @@
         for (const raw of plans) {
           const p = PL.upgrade(raw, A.S);
           for (const k of ['verify', 'phone']) if (raw[k] != null) p[k] = raw[k];
+          delete p.picture; // a picture is kept on the phone it was added on
           if (have.has(p.id)) p.id = p.id + '-' + Math.random().toString(36).slice(2, 5);
           await ST.savePlan(p);
         }

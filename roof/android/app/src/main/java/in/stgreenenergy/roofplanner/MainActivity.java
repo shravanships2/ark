@@ -15,10 +15,12 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
 import android.util.Log;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -26,6 +28,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -61,6 +64,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        buildWeb();
+        takeIntent(getIntent());
+        // a check run can open a page by name: adb shell am start ... --es path "index.html?demo=1"
+        String path = getIntent() != null ? getIntent().getStringExtra("path") : null;
+        if (path == null || !path.matches("[A-Za-z0-9_.?=&%-]+")) path = "index.html";
+        web.loadUrl(BASE + "www/" + path);
+    }
+
+    /* The screen that shows the pages. Made again if the phone ever closes the page's own process. */
+    private void buildWeb() {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(242, 242, 247));
         setContentView(web);
@@ -94,6 +107,16 @@ public class MainActivity extends Activity {
                 Uri u = request.getUrl();
                 if (u != null && HOST.equals(u.getHost())) return false;
                 if (u != null) openExternal(u.toString());
+                return true;
+            }
+
+            // The page runs in a process of its own. If the phone closes it (short of memory) or it
+            // stops, the app does not go down with it: the page is started again. Plans are saved
+            // on every change, so nothing is lost. (Android 8 and later call this.)
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.e(TAG, "the page's process is gone; starting the page again");
+                restartWeb();
                 return true;
             }
         });
@@ -135,11 +158,20 @@ public class MainActivity extends Activity {
             }
         });
 
-        takeIntent(getIntent());
-        // a check run can open a page by name: adb shell am start ... --es path "index.html?selftest=1"
-        String path = getIntent() != null ? getIntent().getStringExtra("path") : null;
-        if (path == null || !path.matches("[A-Za-z0-9_.?=&%-]+")) path = "index.html";
-        web.loadUrl(BASE + "www/" + path);
+    }
+
+    private void restartWeb() {
+        if (web != null) {
+            ViewGroup parent = (ViewGroup) web.getParent();
+            if (parent != null) parent.removeView(web);
+            web.destroy();
+            web = null;
+        }
+        fileCallback = null;
+        pendingPermission = null;
+        buildWeb();
+        web.loadUrl(BASE + "www/index.html");
+        Toast.makeText(this, "Roof Planner started again. Your plans are saved.", Toast.LENGTH_LONG).show();
     }
 
     /* ---- the pages, served from inside the app ---- */

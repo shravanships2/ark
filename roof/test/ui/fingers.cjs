@@ -291,6 +291,7 @@ async function rest(T) {
   await dl.saveAs(file);
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   ok('the plan file holds the plan', data.plans && data.plans.length === 1 && data.plans[0].around.some((x) => x.kind === 'tree'), dl.suggestedFilename());
+  ok('in the file a hand-placed neighbour or tree also has its wall, gap and place along it (for the Windows app)', data.plans[0].around.every((x) => !x.free || (typeof x.wall === 'number' && typeof x.gap === 'number' && typeof x.along === 'number')), data.plans[0].around);
   await p.locator('.slider .cb').click(); await wait(1200);
   const t1 = await p.evaluate(() => RP.app.state.plan.view.time);
   await p.locator('.slider .cb').click(); await wait(300);

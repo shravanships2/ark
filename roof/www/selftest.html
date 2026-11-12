@@ -38,6 +38,8 @@
 <script src="js/engine/planner.js"></script>
 <script>
 (function () {
+  // the phone's Back button goes back to the app's first screen
+  window.RoofApp = { back: function () { location.href = 'index.html'; return true; } };
   const list = document.getElementById('list');
   const out = {};
   const tick = '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" stroke-width="3.2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
