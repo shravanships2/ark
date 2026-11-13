@@ -289,6 +289,116 @@ class LeadWords {
     'roof_type': 'Roof',
   };
 
+  // ------------------------------------------------------------------ Build 15
+
+  /// What the customer said after a connected call (note 24; lead_next_proposal's p_said and lead_log's
+  /// p_details.said), in the order the outcome sheet offers them.
+  static const saidPicks = ['wants_visit', 'thinking', 'call_later', 'not_interested'];
+
+  static const said = {
+    'wants_visit': 'Wants a visit',
+    'thinking': 'Thinking about it',
+    'call_later': 'Call me later',
+    'not_interested': 'Not interested',
+  };
+
+  /// The line under each pick: what it leads to.
+  static const saidLines = {
+    'wants_visit': 'Book the site visit now',
+    'thinking': 'A follow-up call in 2 days',
+    'call_later': 'Pick the day to call',
+    'not_interested': 'Nurture for later, or Lost with the reason',
+  };
+
+  /// The reason a pick gives when its next follow-up is not the one the plan proposed.
+  static const saidReasons = {
+    'wants_visit': 'Wants a visit',
+    'thinking': 'Thinking about it',
+    'call_later': 'Customer asked to be called then',
+    'not_interested': 'Not interested now',
+  };
+
+  /// The qualifying answers in a sentence (note 25): "Still to ask: the bill, the DISCOM and how they pay".
+  static const missingWords = {
+    'monthly_bill': 'the bill',
+    'monthly_units': 'the units',
+    'own_house': 'own house or rented',
+    'discom': 'the DISCOM',
+    'sanctioned_kw': 'the sanctioned load',
+    'phase': 'the phase',
+    'name_on_bill': 'the name on the bill',
+    'consumer_no': 'the consumer number',
+    'pay_way': 'how they pay',
+    'decider': 'who decides',
+    'decides_by': 'by when',
+    'worry': 'the main worry',
+    'roof_type': 'the roof',
+  };
+
+  /// The documents of a lead (note 36): only the bill before booking, the rest when the customer offers.
+  static const documentKinds = {
+    'bill': 'Electricity bill',
+    'aadhaar_front': 'Aadhaar, front',
+    'aadhaar_back': 'Aadhaar, back',
+    'pan': 'PAN card',
+    'passbook': 'Passbook or cancelled cheque',
+    'photo': 'Photo',
+  };
+
+  /// The documents a customer may offer before booking, as Add one offers them.
+  static const offeredKinds = ['aadhaar_front', 'aadhaar_back', 'pan', 'passbook'];
+
+  /// The six groups of survey photos (surveys.photos), with what each shows and how many it wants.
+  static const surveyGroups = ['house_front', 'roof_corners', 'shade_objects', 'meter_bill', 'board_inverter', 'earthing_cable'];
+
+  static const surveyGroupNames = {
+    'house_front': 'House front',
+    'roof_corners': 'Roof, 4 corners',
+    'shade_objects': 'Shade and objects',
+    'meter_bill': 'Meter and bill',
+    'board_inverter': 'Board and inverter spot',
+    'earthing_cable': 'Earthing and cable',
+  };
+
+  static const surveyGroupLines = {
+    'house_front': 'Becomes the job picture',
+    'roof_corners': 'Surface and parapet',
+    'shade_objects': 'Tank, stair room, trees',
+    'meter_bill': 'Meter number must show',
+    'board_inverter': 'Main board, inverter wall',
+    'earthing_cable': 'Pit spot and cable route',
+  };
+
+  static const surveyGroupWants = {
+    'house_front': 1,
+    'roof_corners': 4,
+    'shade_objects': 2,
+    'meter_bill': 2,
+    'board_inverter': 2,
+    'earthing_cable': 2,
+  };
+
+  /// The survey's result and how keen the customer is, on "How did it go?".
+  static const surveyResults = {'feasible': 'Feasible', 'feasible_with_fixes': 'Fixes needed', 'not_feasible': 'Not feasible'};
+  static const keen = {'hot': 'Hot', 'warm': 'Warm', 'cold': 'Cold'};
+
+  /// Who makes the quote after the survey (survey_record's p_quote_by).
+  static const quoteBy = {'me': 'Me', 'office': 'Office queue', 'none': 'No quote'};
+
+  /// How a quote went to the customer (quote_mark_sent's p_how).
+  static const sendHow = {'whatsapp': 'On WhatsApp', 'by_hand': 'By hand'};
+
+  /// Where a quote task stands (tasks.progress, note 32), for a key the database may write.
+  static const quoteProgress = {
+    'requirement': 'Requirement to confirm',
+    'requirement_saved': 'Requirement saved, quote to send',
+    'quote_made': 'Quote made, to send',
+    'quote_saved': 'Quote made, to send',
+    'quote_attached': 'Quote and its file in, to send',
+    'sent': 'Quote sent',
+    'revise': 'Revise the quote',
+  };
+
   /// A line the database wrote, in the glossary's words (Later is Nurture, Not a fit is Disqualified,
   /// Talked is Connected, Pencilled in is Tentative, the token is the booking amount, the next step is the
   /// next action).
@@ -337,6 +447,8 @@ class LeadWords {
     'wanted_by': 'wanted by',
     'lat': 'pin',
     'lng': 'pin',
+    'landmark': 'landmark',
+    'best_time': 'best time to call',
   };
 
   /// The word for a key, or the key in plain words when the list does not have it.

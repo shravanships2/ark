@@ -6,7 +6,8 @@ import 'leads_screen.dart';
 import 'needs_attention_screen.dart';
 
 /// The Leads routes, placed inside the app's ShellRoute (tab bar on phones, sidebar on wide windows):
-/// `/leads` the queues, `/leads/new` add a lead, `/leads/attention` Needs attention, `/leads/:id` the lead
+/// `/leads` the queues, `/leads/new` add a lead, `/leads/attention` Needs attention (`?side=jobs` for its
+/// Jobs side), `/leads/:id` the lead
 /// page, and `/leads/:id?call=<call record id>` the lead page with that call's outcome sheet open. They
 /// nest under `/leads`, so a lead opened from anywhere (other modules link to `/leads/{id}`) goes back to
 /// the list.
@@ -16,7 +17,8 @@ final List<RouteBase> leadsRoutes = [
     builder: (context, state) => const LeadsScreen(),
     routes: [
       GoRoute(path: 'new', builder: (context, state) => const AddLeadScreen()),
-      GoRoute(path: 'attention', builder: (context, state) => const NeedsAttentionScreen()),
+      // `?side=jobs` opens the Jobs side (note 43)
+      GoRoute(path: 'attention', builder: (context, state) => NeedsAttentionScreen(side: state.uri.queryParameters['side'])),
       GoRoute(
         path: ':id',
         builder: (context, state) => LeadScreen(

@@ -233,7 +233,7 @@ String placeLine(QueueLead l, DateTime now) {
 // ------------------------------------------------------------------ a row: when, on the right
 
 /// The colour of the words on the right of a row.
-enum DueTone { plain, late, soon, help, paused, won, lost }
+enum DueTone { plain, late, soon, help, paused, won, lost, customer }
 
 /// What a row says on the right: a tag ("1 h late", "3 min left", "By 7 pm", "Help") or a strong time
 /// ("10:30 am", "Fri"), and a small line under it ("since 9:00", "call by 10:08", "today", "11:00 am").
@@ -247,6 +247,14 @@ class DueWords {
 
   @override
   String toString() => [tag, strong, line].whereType<String>().join(' / ');
+}
+
+/// "Aryan, 2 days late" (note 28): the person who holds the late next action and how late; "Office
+/// queue, 1 h late" for a queue task; "2 days late" when nobody is named.
+String lateTagWords(QueueLead l, int minutes) {
+  final late = lateWords(minutes);
+  final who = l.nextWho ?? (l.nextOwnerId == null && l.nextKind == 'quote' ? 'Office queue' : null);
+  return who == null ? '${late[0].toUpperCase()}${late.substring(1)}' : '$who, $late';
 }
 
 DueWords dueWords(QueueLead l, DateTime now) {
@@ -264,7 +272,11 @@ DueWords dueWords(QueueLead l, DateTime now) {
     return const DueWords(tag: 'No next action', tone: DueTone.late);
   }
   if (l.nextKind == 'help_request') return DueWords(tag: 'Help', tone: DueTone.help, line: officeClock(at));
-  if (at.isBefore(now)) return DueWords(tag: lateWords(_minutesLate(at, now)), tone: DueTone.late, line: sinceWords(at, now));
+  if (at.isBefore(now)) {
+    // whose the late work is and how late, or the customer's when the calls go unanswered (note 28)
+    if (l.what == 'call' && l.nextTries > 0) return DueWords(tag: 'Waiting on customer', tone: DueTone.customer, line: sinceWords(at, now));
+    return DueWords(tag: lateTagWords(l, _minutesLate(at, now)), tone: DueTone.late, line: sinceWords(at, now));
+  }
   final left = at.toUtc().difference(now.toUtc());
   if (l.nextKind == 'first_call' && left <= const Duration(hours: 1)) {
     final m = (left.inSeconds / 60).ceil();
@@ -303,7 +315,11 @@ String dueCellWords(QueueLead l, DateTime now) {
     if (l.isNurture) return (words: l.reviveOn == null ? 'Nurture' : 'Nurture until ${dateWords(l.reviveOn!, now)}', tone: DueTone.paused);
     return (words: 'No next action', tone: DueTone.late);
   }
-  if (at.isBefore(now)) return (words: 'Our delay: ${lateWords(_minutesLate(at, now))}', tone: DueTone.late);
+  if (at.isBefore(now)) {
+    // whose the late work is, and how late (note 28); a call nobody answers waits on the customer
+    if (l.what == 'call' && l.nextTries > 0) return (words: 'Waiting on customer', tone: DueTone.customer);
+    return (words: lateTagWords(l, _minutesLate(at, now)), tone: DueTone.late);
+  }
   if (l.isNurture) return (words: 'Nurture until ${dateWords(l.reviveOn ?? officeDayOf(at), now)}', tone: DueTone.paused);
   if (l.nextKind == 'first_call' && at.toUtc().difference(now.toUtc()) <= const Duration(hours: 1)) {
     return (words: 'Call by ${compactClock(at)}', tone: DueTone.soon);
@@ -314,6 +330,11 @@ String dueCellWords(QueueLead l, DateTime now) {
     final left = DateTime.utc(valid.year, valid.month, valid.day).difference(_officeToday(now)).inDays;
     if (left < 0) return (words: 'Quote expired ${dateWords(valid, now)}', tone: DueTone.late);
     if (left <= 3) return (words: 'Quote valid until ${dateWords(valid, now)}', tone: DueTone.soon);
+  }
+  // the technical check beside the quote, past its limit, in its owner's name (note 26)
+  if (l.checkLate && l.checkAt != null) {
+    final late = lateWords(_minutesLate(l.checkAt!, now));
+    return (words: l.checkOwnerName == null ? 'Technical check, $late' : 'Check: ${l.checkOwnerName}, $late', tone: DueTone.late);
   }
   return (words: 'On track', tone: DueTone.plain);
 }
@@ -385,6 +406,7 @@ const attentionTitles = {
   'outcome_missing': 'Calls waiting for an outcome',
   'survey_unassigned': 'Surveys without an executive',
   'quote_late': 'Quotes late',
+  'check_late': 'Technical checks late',
   'no_next_action': 'No next action',
   'unlogged_calls': 'Calls not logged today',
 };
@@ -402,4 +424,33 @@ String attentionLine(AttentionItem i, DateTime now) {
     if (i.ownerName != null) 'with ${i.ownerName}',
     if (due != null) 'was due ${sameOfficeDay(due, now) ? compactClock(due) : dayWord(due, now)}',
   ]);
+}
+
+// ------------------------------------------------------------------ Needs attention, the jobs side (Build 15)
+
+const jobAttentionTitles = {
+  'step_late': 'Steps late',
+  'wait_overdue': 'Waits past their days',
+  'issue_open': 'Open issues',
+};
+
+String jobAttentionTitle(String kind) => wordFor(jobAttentionTitles, kind);
+
+/// "Akansha · Agreement made · Job 1043": whose it is, the step and the job, with the database's words.
+String jobAttentionLine(JobAttentionItem i) => _join([
+      if (i.ownerName != null) 'with ${i.ownerName}',
+      i.stepTitle,
+      if (i.jobNo != null) 'Job ${jobNoWords(i.jobNo!)}',
+      i.detailWords,
+    ]);
+
+/// The tag on a row: "3 days late" for a step, "2 days over" for a wait, "Open 4 days" for an issue.
+String jobAttentionTag(JobAttentionItem i) {
+  final n = i.lateDays;
+  String days(int d) => d == 1 ? '1 day' : '$d days';
+  return switch (i.kind) {
+    'issue_open' => n <= 0 ? 'Open today' : 'Open ${days(n)}',
+    'wait_overdue' => n <= 0 ? 'Due today' : '${days(n)} over',
+    _ => n <= 0 ? 'Due today' : '${days(n)} late',
+  };
 }

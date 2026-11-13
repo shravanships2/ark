@@ -54,7 +54,7 @@ String actionWithName(String action, String firstName) => switch (action) {
 
 /// The next action card's line under the time: "Call Ritu: follow-up 2 of 4 after the quote".
 String nextActionTitle(LeadTask task, LeadRow lead) {
-  final label = cadenceLabel(task.cadence, task.cadenceStep, task.cadenceOf) ?? kindLabel(task.kind);
+  final label = task.isRevise ? 'revise the quote' : (cadenceLabel(task.cadence, task.cadenceStep, task.cadenceOf) ?? kindLabel(task.kind));
   final action = task.actionKey;
   if (action == 'other') return shortStep(task.title, lead.name);
   return label == null ? actionWithName(action, lead.firstName) : '${actionWithName(action, lead.firstName)}: $label';
@@ -73,6 +73,29 @@ String nextActionTitle(LeadTask task, LeadRow lead) {
 
 /// "Fri 6 Nov, 11:00 am": the time of a next action as the card shows it.
 String nextWhen(DateTime due, {required DateTime now}) => OfficeTime.dayAndTime(due, now: now);
+
+/// Whose late work it is and how late (note 28): "Aryan, 2 days late", "Office queue, 1 h late", or "2 h
+/// late" when nobody is named. Null while it is not due.
+String? lateFor(String? who, DateTime due, {required DateTime now}) {
+  final late = OfficeTime.late(due, now: now);
+  if (late == null) return null;
+  final words = late == 'Due now' ? 'due now' : late;
+  final name = (who ?? '').trim();
+  return name.isEmpty ? capital(words) : '$name, $words';
+}
+
+/// The late next action waits on the customer, not on us: a call tried today that nobody answered.
+bool customerWait(LeadTask task) => task.isCall && task.tries > 0;
+
+/// The tag of an open lead's next action (note 28): late and ours names the person and how late, late and
+/// waiting on the customer says so, otherwise On track. [who] is the next action owner's name, or null
+/// for the office queue.
+({String text, String status}) nextStatusTag(LeadTask task, {required String? who, required DateTime now}) {
+  final late = lateFor(task.ownerId == null ? 'Office queue' : who, task.dueAt, now: now);
+  if (late == null) return (text: 'On track', status: 'ok');
+  if (customerWait(task)) return (text: 'Waiting on customer', status: 'cust');
+  return (text: late, status: 'late');
+}
 
 /// "Aryan's · she decides with her husband by Friday · 2 tries today": whose it is and why.
 String nextWhose(LeadTask task, {required String owner, String? cover}) => [
@@ -272,6 +295,56 @@ List<({String label, DateTime at})> quickTimes({required DateTime now, required 
   ];
 }
 
+// ====================================================================== what the customer said (note 24)
+
+/// Whether the plan's proposal (lead_next_proposal with p_said) is the follow-up a pick stands for: a call
+/// for Thinking about it, a close to Nurture for Not interested.
+bool proposalFitsSaid(String said, NextProposal p) => switch (said) {
+      'thinking' => !p.closes && p.type == 'call' && p.at != null,
+      'not_interested' => p.closes && p.close == 'nurture',
+      'wants_visit' => !p.closes && p.type == 'site_visit',
+      _ => false,
+    };
+
+/// The next follow-up one quick pick after a connected call leads to (note 24):
+/// - Wants a visit: the site visit, booked next (the booking page opens on Save).
+/// - Thinking about it: a follow-up call in 2 working days at the follow-up time, or the plan's call.
+/// - Call me later: a call at the day and time the customer asked for ([callAt]); null until it is picked.
+/// - Not interested: Nurture ([until], three months by default, or the plan's date), or Lost ([close]
+///   `lost`, with the [reason]).
+/// A follow-up that is not the plan's carries the pick as its reason, so it needs no other.
+NextChoice? saidChoice(
+  String said, {
+  NextProposal? proposal,
+  required DateTime now,
+  ({int hour, int minute}) followUp = (hour: 11, minute: 0),
+  DateTime? callAt,
+  String close = 'nurture',
+  DateTime? until,
+  String? reason,
+}) {
+  final fits = proposal != null && proposalFitsSaid(said, proposal);
+  final why = LeadWords.saidReasons[said];
+  switch (said) {
+    case 'wants_visit':
+      return NextChoice(type: 'site_visit', reason: fits ? null : why);
+    case 'thinking':
+      if (fits) return NextChoice.fromProposal(proposal!);
+      final day = OfficeTime.workingDaysAfter(OfficeTime.todayOf(now), 2);
+      return NextChoice(type: 'call', at: OfficeTime.at(day, followUp.hour, followUp.minute), ownerId: proposal?.ownerId, reason: why);
+    case 'call_later':
+      if (callAt == null) return null;
+      return NextChoice(type: 'call', at: callAt, ownerId: proposal?.ownerId, reason: why);
+    case 'not_interested':
+      final typed = (reason ?? '').trim();
+      if (close == 'lost') return NextChoice(type: 'lost', reason: typed.isEmpty ? null : typed);
+      if (fits && until == null) return NextChoice.fromProposal(proposal!);
+      final today = OfficeTime.todayOf(now);
+      return NextChoice(type: 'nurture', until: until ?? DateTime(today.year, today.month + 3, today.day), reason: typed.isEmpty ? why : typed);
+  }
+  return null;
+}
+
 // ====================================================================== the activity
 
 enum ActivityFilter { key, calls, visits, changes, everything }
@@ -466,8 +539,31 @@ class StandLine {
   final String value;
 
   /// `ok` (green: contact), `cust` (amber: waiting on the customer), `out` (blue: someone outside or
-  /// helping), `wait` (gray: on us, in time).
+  /// helping), `wait` (gray: on us, in time), `late` (red: on us, past its time).
   final String tone;
+}
+
+/// The qualifying answers still missing (note 25): the database's list when it sends one, else worked out
+/// from the lead.
+List<String> leadMissing(LeadRow lead) => lead.missing ?? missingAnswers(lead);
+
+/// "the bill, the DISCOM and how they pay": the missing answers in plain words, at most three named and
+/// the rest counted ("and 4 more"). Empty for none.
+String missingWords(List<String> keys) {
+  final words = [for (final k in keys) LeadWords.missingWords[k] ?? LeadWords.plain(k).toLowerCase()];
+  if (words.isEmpty) return '';
+  if (words.length <= 3) {
+    return words.length == 1 ? words.single : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+  }
+  return '${words.take(3).join(', ')} and ${words.length - 3} more';
+}
+
+/// The open technical check as the card says it (note 26), who, when and how late: "Saurav, technical
+/// check Tue 3 Nov · 8 days late", or "Saurav, technical check Fri 6 Nov, 11:00 am" while it is not due.
+String checkWords(SiteCheck check, {required String who, required DateTime now}) {
+  final late = OfficeTime.late(check.checkAt, now: now);
+  if (late == null) return '$who, technical check ${OfficeTime.dayAndTime(check.checkAt, now: now)}';
+  return '$who, technical check ${OfficeTime.shortDay(check.checkAt)} · ${late == 'Due now' ? 'due now' : late}';
 }
 
 /// The newest contact with the customer: a connected call, a visit, an office visit or a WhatsApp chat.
@@ -500,10 +596,18 @@ List<StandLine> whereItStands(LeadPage page, {required DateTime now, required St
   }
   if (!lead.isOpen) return out;
   final help = page.openHelp;
+  final check = page.openCheck;
   final tentative = firstOr(page.visits, (v) => v.status == 'pencilled');
   final quoteTask = firstOr(page.tasks, (t) => t.kind == 'quote');
+  if (check != null) {
+    // the check runs beside the quote and never holds it; Waiting on names whose it is (note 26)
+    final who = check.installerId.isEmpty ? (lead.checkOwnerName ?? 'The installation team') : name(check.installerId);
+    out.add(StandLine('Waiting on', checkWords(check, who: who, now: now), OfficeTime.late(check.checkAt, now: now) == null ? 'out' : 'late'));
+  }
   if (help != null) {
     out.add(StandLine('Waiting on', '${name(help.toStaff)}, trying to reach ${lead.firstName}', 'out'));
+  } else if (check != null) {
+    // the quote is the next action already; the check above is what it waits on
   } else if (tentative != null) {
     out.add(StandLine('Waiting on', '${name(tentative.executiveId)} to confirm the visit', 'wait'));
   } else if (quoteTask != null) {
@@ -518,10 +622,28 @@ List<StandLine> whereItStands(LeadPage page, {required DateTime now, required St
           : (valid != null ? "${lead.firstName}'s decision, quote valid until ${OfficeTime.date(valid, now: now)}" : "${lead.firstName}'s decision"),
       'cust',
     ));
-  } else if (lead.billPhotoPath == null && lead.monthlyBill == null && (lead.stage == 'new' || lead.stage == 'contacted')) {
+  } else if (waitsOnBill(page)) {
     out.add(StandLine('Waiting on', "${lead.firstName}'s electricity bill", 'cust'));
   }
   return out;
+}
+
+/// The card's Waiting on names the bill: an open new or contacted lead with no bill yet and nothing else
+/// it waits on first.
+bool waitsOnBill(LeadPage page) {
+  final lead = page.lead;
+  if (!lead.isOpen || page.openHelp != null || page.openCheck != null) return false;
+  if (page.visits.any((v) => v.status == 'pencilled') || page.tasks.any((t) => t.kind == 'quote') || lead.stage == 'quote_sent') return false;
+  return lead.billPhotoPath == null && lead.monthlyBill == null && (lead.stage == 'new' || lead.stage == 'contacted');
+}
+
+/// What the header names as still to ask (note 25), from lead_list.missing: the bill only once, so not
+/// when the card already says it waits on the bill. Empty for a closed lead.
+List<String> headerMissing(LeadPage page) {
+  final lead = page.lead;
+  if (!lead.isOpen) return const [];
+  final bill = waitsOnBill(page);
+  return [for (final k in leadMissing(lead)) if (!(bill && (k == 'monthly_bill' || k == 'monthly_units'))) k];
 }
 
 // ====================================================================== eligibility under the scheme
@@ -757,6 +879,91 @@ List<WinItem> winChecklist(LeadPage page, {required DateTime now}) {
           : (isQuestionPhrase(worry) ? 'tell $first ${lowerPhrase(worry, names: names)}' : "answer $first's worry: ${lowerPhrase(worry, names: names)}"),
     ),
   ];
+}
+
+// ====================================================================== quotes (notes 26, 30, 31, 32)
+
+/// The state tag of a quote (note 31): Booked, Replaced by R2, Current, or Lost; null for an older quote
+/// that has none. `status` is an ArkaStatus name.
+({String text, String status})? quoteStateTag(QuoteRow q, List<QuoteRow> all) {
+  if (q.isBooked) return (text: 'Booked', status: 'ok');
+  if (q.isReplaced) {
+    final next = firstOr(all, (x) => x.replaces == q.id);
+    return (text: next == null ? 'Replaced' : 'Replaced by ${next.shortLabel}', status: 'wait');
+  }
+  if (q.status == 'lost') return (text: 'Lost', status: 'wait');
+  if (q.state == 'current') return (text: 'Current', status: 'mint');
+  return null;
+}
+
+/// What changed from the quote before, as Arka wrote it (note 31): "R2: 4 kW to 5 kW". Null when nothing
+/// is written.
+String? quoteChangeLine(QuoteRow q) {
+  final text = (q.changes ?? '').trim();
+  if (text.isEmpty) return null;
+  final mark = (q.revision ?? 1) > 1 ? 'R${q.revision}' : null;
+  if (mark == null || text.startsWith('$mark:')) return text;
+  return '$mark: $text';
+}
+
+/// The quote of a requirement line that is made and not sent yet (step 2 done, step 3 to do).
+QuoteRow? unsentQuote(LeadPage page, {String? lineId}) =>
+    firstOr(page.quotes, (q) => q.status == 'not_sent' && !q.isReplaced && (lineId == null || q.lineId == lineId));
+
+/// The sent quote a line has now, the one a revision replaces.
+QuoteRow? currentQuote(LeadPage page, {String? lineId}) => firstOr(
+    page.quotes, (q) => q.isSent && !q.isReplaced && !q.isBooked && q.status != 'lost' && (lineId == null || q.lineId == null || q.lineId == lineId));
+
+/// Where a quote task stands (note 32): the database's own words, or worked out from the lead: a revision
+/// to make, a quote made and not sent, a requirement saved with no quote yet, or the requirement first.
+String quoteProgressWords(LeadPage page, LeadTask? task) {
+  final p = (task?.progress ?? '').trim();
+  if (p.isNotEmpty) return LeadWords.quoteProgress[p] ?? (p.contains(' ') ? LeadWords.glossary(p) : LeadWords.plain(p));
+  if (task?.isRevise == true) return 'Revise the quote';
+  if (unsentQuote(page) != null) return 'Quote made, to send';
+  if (page.activeLines.isNotEmpty) return 'Requirement saved, quote to make';
+  return 'Requirement to confirm';
+}
+
+/// The button of a quote next action: Revise the quote, Send the quote (made, not sent) or Make the quote.
+String quoteButtonWords(LeadPage page, LeadTask? task) {
+  if (task?.isRevise == true) return 'Revise the quote';
+  if (unsentQuote(page) != null) return 'Send the quote';
+  return 'Make the quote';
+}
+
+/// The option letter of a line's quote when two or more choices go together ("A" for the first line);
+/// null for a single line (note 31).
+String? quoteOption(LeadPage page, RequirementLine line) {
+  final lines = page.activeLines;
+  if (lines.length < 2) return null;
+  final i = lines.indexWhere((l) => l.id == line.id);
+  return i < 0 || i > 25 ? null : String.fromCharCode(65 + i);
+}
+
+/// The requirement a new line takes from the survey and the lead (Make the quote, step 1): the size the
+/// survey found room for, its panels, and the connection the bill gave.
+Map<String, dynamic> requirementFromSurvey(LeadPage page, {required String type, num? kw, num? panels}) {
+  final lead = page.lead;
+  final survey = page.survey;
+  final size = kw ?? survey?.recommendedKw ?? lead.suggestedKw;
+  final sanctioned = lead.sanctionedKw ?? survey?.sanctionedKw;
+  final enhance = sanctioned != null && size != null && sanctioned < size;
+  return {
+    'system_type': type,
+    if (size != null) 'system_kw': size,
+    if ((panels ?? survey?.panelCount) != null) 'panel_count': (panels ?? survey!.panelCount!).round(),
+    if (lead.discom != null) 'discom': lead.discom,
+    if (lead.roofType != null) 'roof_type': lead.roofType,
+    if (sanctioned != null) 'sanctioned_kw': sanctioned,
+    if (lead.phase != null) 'phase': lead.phase,
+    if (lead.monthlyUnits != null) 'monthly_units': lead.monthlyUnits,
+    if (lead.monthlyBill != null) 'monthly_bill': lead.monthlyBill,
+    if (lead.payWay == 'own_funds' || lead.payWay == 'bank_loan') 'pay_way': lead.payWay,
+    if (lead.payWay == 'bank_loan' && (lead.loanBank ?? '').isNotEmpty) 'loan_bank': lead.loanBank,
+    if (enhance) 'load_enhancement': true,
+    if (enhance) 'load_enhancement_kw': size,
+  };
 }
 
 // ====================================================================== small things the page shows

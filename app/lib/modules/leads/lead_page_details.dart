@@ -7,6 +7,7 @@ import '../../core/data/photos.dart';
 import '../../core/location.dart';
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
+import 'lead_documents.dart';
 import 'lead_icons.dart';
 import 'lead_page_parts.dart';
 import 'lead_rules.dart';
@@ -16,6 +17,7 @@ import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
+import 'survey_page.dart';
 
 /// A detail nobody has asked yet, in amber.
 const String notAsked = 'Not asked yet';
@@ -177,6 +179,14 @@ class DetailsTab extends ConsumerWidget {
             subtitle: [if (secondPhone != null) spacedPhone(secondPhone), _decidesToo(lead) ? 'decides with $first' : 'second contact'].join(' · '),
             trailing: secondPhone == null ? null : ArkaRoundButton(icon: ArkaIcons.call, kind: ArkaRoundKind.soft, label: 'Call the second contact', onPressed: () => callLead(context, page, phone: secondPhone)),
           ),
+        // when the customer likes to be called (lead_update best_time)
+        ArkaCell(
+          dense: true,
+          leading: const ArkaTile(icon: LeadIcons.bestTime),
+          title: (lead.bestTime ?? '').trim().isEmpty ? notAsked : lead.bestTime!.trim(),
+          titleStyle: (lead.bestTime ?? '').trim().isEmpty ? ArkaType.titleSmall.copyWith(color: ArkaColors.cust) : null,
+          subtitle: 'Best time to call',
+        ),
       ]),
       label('Address', _addressFields(lead)),
       ArkaGroup(margin: _margin(wide), children: [
@@ -197,6 +207,14 @@ class DetailsTab extends ConsumerWidget {
                   if (!ok && context.mounted) leadToast(context, 'Maps did not open on this device.');
                 }),
         ),
+        // something near the house that helps find it (lead_update landmark)
+        ArkaCell(
+          dense: true,
+          leading: const ArkaTile(icon: LeadIcons.landmark),
+          title: (lead.landmark ?? '').trim().isEmpty ? 'No landmark yet' : lead.landmark!.trim(),
+          titleStyle: (lead.landmark ?? '').trim().isEmpty ? ArkaType.titleSmall.copyWith(color: ArkaColors.cust) : null,
+          subtitle: 'Landmark, to find the house',
+        ),
       ]),
       label('Electricity connection', _connectionFields(lead)),
       ArkaGroup(margin: _margin(wide), inset: ArkaInset.none, children: [
@@ -210,6 +228,7 @@ class DetailsTab extends ConsumerWidget {
         eligibilityFlag(v),
       ]),
       if (size != null) ArkaCaption(size),
+      LeadDocumentsCard(v: v, wide: wide),
       label('Payment', _paymentFields(lead)),
       _PaymentCard(v: v, wide: wide),
       label('Decision', _decisionFields(lead)),
@@ -229,7 +248,14 @@ class DetailsTab extends ConsumerWidget {
         DetailRow('Shade-free', (survey?.shadowFreeSqft ?? lead.shadowFreeSqft) == null ? null : 'About ${plainNumber(survey?.shadowFreeSqft ?? lead.shadowFreeSqft)} sq ft'),
         DetailRow('Fits', survey?.recommendedKw == null ? (lead.suggestedKw == null ? null : 'About ${plainNumber(lead.suggestedKw)} kW') : [('${plainNumber(survey!.recommendedKw)} kW'), if (survey.panelCount != null) '${survey.panelCount} panels'].join(' · ')),
         if ((survey?.photoCount ?? 0) > 0)
-          ArkaCell(minHeight: 50, leading: const ArkaTile(icon: ArkaIcons.camera), title: '${survey!.photoCount} survey photos', titleStyle: ArkaType.titleSmall),
+          ArkaCell(
+            minHeight: 50,
+            leading: const ArkaTile(icon: ArkaIcons.camera),
+            title: '${survey!.photoCount} survey photos',
+            titleStyle: ArkaType.titleSmall,
+            chevron: survey.photoPaths.isNotEmpty,
+            onTap: survey.photoPaths.isEmpty ? null : () => showSurveyPhotos(context, survey, name: lead.name),
+          ),
       ]),
       ArkaLabel('Where $first came from'),
       ArkaGroup(margin: _margin(wide), children: [
@@ -446,11 +472,13 @@ List<_Field> _contactFields(LeadRow l) => [
       _Field('phone_1', 'Another number', _Kind.phone, value: l.phones.length > 1 ? l.phones[1] : null, hint: 'Optional'),
       _Field('second_contact_name', 'Second contact', _Kind.text, value: l.secondContactName, hint: 'Rajesh Agrawal, her husband'),
       _Field('second_contact_phone', 'Their number', _Kind.phone, value: l.secondContactPhone, hint: 'Optional'),
+      _Field('best_time', 'Best time to call', _Kind.text, value: l.bestTime, hint: 'After 6 pm, or Sunday morning'),
     ];
 
 List<_Field> _addressFields(LeadRow l) => [
       _Field('address', 'Address', _Kind.text, value: l.address, hint: 'House, street, colony, city, PIN'),
       _Field('area', 'Area', _Kind.text, value: l.area, hint: 'Sikandra'),
+      _Field('landmark', 'Landmark', _Kind.text, value: l.landmark, hint: 'Near the water tank'),
     ];
 
 List<_Field> _connectionFields(LeadRow l) => [

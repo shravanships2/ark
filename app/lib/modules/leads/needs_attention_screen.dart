@@ -12,28 +12,50 @@ import 'leads_queue_repository.dart';
 import 'leads_queue_widgets.dart';
 import 'leads_queue_words.dart';
 
-/// Needs attention (/leads/attention; docs/build-14.md, 5.2): the first calls, follow-ups, call outcomes,
-/// surveys and quotes that broke their time limit (needs_attention), grouped by kind, with whose they are
-/// and how late; each opens its lead (a call waiting for its outcome opens the lead with its outcome
-/// sheet). Holders of leads.all see everyone's, watchers the sales team's and their own, the others their
-/// own. Live, and read again every five minutes since a time limit passes by the clock alone.
+/// The two sides of Needs attention (note 43).
+enum AttentionSide { leads, jobs }
+
+/// Needs attention (/leads/attention, `?side=jobs` for the Jobs side) in two sides (note 43):
+///
+/// - **Leads** (needs_attention): the first calls, follow-ups, call outcomes, surveys, quotes and technical
+///   checks past their time limit, grouped by kind, each with whose it is and how late; a row opens its
+///   lead. Seen by whoever works or watches leads, and by View everything.
+/// - **Jobs** (job_attention): late steps, waits past their expected days and open issues, each in its
+///   owner's name with the days; a row opens its job. Seen by holders of Every job, View everything or
+///   Give tasks and plan trips.
+///
+/// A person who reads one side sees it alone, without the tabs. Live, and read again every five minutes,
+/// since a time limit passes by the clock alone. Nothing here changes anything: each row only opens.
 class NeedsAttentionScreen extends ConsumerStatefulWidget {
-  const NeedsAttentionScreen({super.key});
+  const NeedsAttentionScreen({super.key, this.side});
+
+  /// `jobs` opens the Jobs side; anything else the Leads side.
+  final String? side;
 
   @override
   ConsumerState<NeedsAttentionScreen> createState() => _NeedsAttentionScreenState();
 }
 
 /// The tile of each kind: a late first call red, an overdue attempt orange, a call without its outcome
-/// yellow, a survey to assign blue, a late quote indigo, no next action red, calls not logged gray.
+/// yellow, a survey to assign blue, a late quote indigo, a late technical check orange (a hammer), no next
+/// action red, calls not logged gray.
 (IconData, ArkaTileColor) attentionTile(String kind) => switch (kind) {
       'first_call_late' => (ArkaIcons.addPerson, ArkaTileColor.red),
       'attempt_overdue' => (ArkaIcons.call, ArkaTileColor.orange),
       'outcome_missing' => (ArkaIcons.call, ArkaTileColor.yellow),
       'survey_unassigned' => (ArkaIcons.calendarCheck, ArkaTileColor.blue),
       'quote_late' => (ArkaIcons.quotes, ArkaTileColor.indigo),
+      'check_late' => (ArkaIcons.build, ArkaTileColor.orange),
       'no_next_action' => (ArkaIcons.warning, ArkaTileColor.red),
       'unlogged_calls' => (ArkaIcons.call, ArkaTileColor.gray),
+      _ => (ArkaIcons.attention, ArkaTileColor.gray),
+    };
+
+/// The tile of a job row: a late step red, a wait past its days orange, an open issue yellow.
+(IconData, ArkaTileColor) jobAttentionTile(String kind) => switch (kind) {
+      'step_late' => (ArkaIcons.jobs, ArkaTileColor.red),
+      'wait_overdue' => (ArkaIcons.clock, ArkaTileColor.orange),
+      'issue_open' => (ArkaIcons.problem, ArkaTileColor.yellow),
       _ => (ArkaIcons.attention, ArkaTileColor.gray),
     };
 
@@ -45,13 +67,35 @@ int attentionLate(AttentionItem i, DateTime now) {
   return m > i.lateMinutes ? m : i.lateMinutes;
 }
 
+/// The sides a person reads, Leads first.
+List<AttentionSide> attentionSides(QueueRights r) => [
+      if (r.readsLeadAttention) AttentionSide.leads,
+      if (r.readsJobAttention) AttentionSide.jobs,
+    ];
+
+/// One row of either side, as the page draws it.
+class _Row {
+  const _Row({required this.icon, required this.color, required this.title, required this.line, this.tag, this.ownerId, this.ownerName, this.path});
+
+  final IconData icon;
+  final ArkaTileColor color;
+  final String title;
+  final String line;
+  final String? tag;
+  final String? ownerId;
+  final String? ownerName;
+  final String? path;
+}
+
 class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
   String _owner = '';
+  AttentionSide? _side;
   Timer? _tick;
 
   @override
   void initState() {
     super.initState();
+    if (widget.side == 'jobs') _side = AttentionSide.jobs;
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -64,9 +108,18 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(needsAttentionProvider);
+    final side = _currentSide(ref.read(queueRightsProvider).valueOrNull);
+    if (side == AttentionSide.jobs) {
+      ref.invalidate(jobAttentionProvider);
+    } else {
+      ref.invalidate(needsAttentionProvider);
+    }
     try {
-      await ref.read(needsAttentionProvider.future);
+      if (side == AttentionSide.jobs) {
+        await ref.read(jobAttentionProvider.future);
+      } else {
+        await ref.read(needsAttentionProvider.future);
+      }
     } catch (_) {
       // the page shows the error itself
     }
@@ -80,32 +133,108 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
     }
   }
 
+  /// The side shown: the one picked when this person reads it, else the first they read.
+  AttentionSide _currentSide(QueueRights? rights) {
+    final sides = rights == null ? const [AttentionSide.leads] : attentionSides(rights);
+    if (sides.isEmpty) return AttentionSide.leads;
+    final picked = _side;
+    return picked != null && sides.contains(picked) ? picked : sides.first;
+  }
+
+  void _pick(AttentionSide side) => setState(() {
+        _side = side;
+        _owner = '';
+      });
+
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
-    final async = ref.watch(needsAttentionProvider);
-    return ArkaFrame.isWide(context) ? _windows(async, now) : _phone(async, now);
+    final rights = ref.watch(queueRightsProvider).valueOrNull;
+    final sides = rights == null ? const [AttentionSide.leads] : attentionSides(rights);
+    final side = _currentSide(rights);
+    final leads = sides.contains(AttentionSide.leads) ? ref.watch(needsAttentionProvider) : null;
+    final jobs = sides.contains(AttentionSide.jobs) ? ref.watch(jobAttentionProvider) : null;
+    final async = side == AttentionSide.jobs ? jobs : leads;
+    final rows = side == AttentionSide.jobs ? _jobGroups(jobs?.valueOrNull) : _leadGroups(leads?.valueOrNull, now);
+    final segments = sides.length < 2
+        ? null
+        : [
+            ArkaSegment(AttentionSide.leads, 'Leads', count: leads?.valueOrNull?.length),
+            ArkaSegment(AttentionSide.jobs, 'Jobs', count: jobs?.valueOrNull?.length),
+          ];
+    final view = (async: async, rows: rows, side: side, segments: segments);
+    return ArkaFrame.isWide(context) ? _windows(view, now) : _phone(view, now);
   }
 
-  String _title(AttentionItem i) => i.kind == 'unlogged_calls' ? (i.ownerName ?? 'Someone') : (i.leadName ?? 'A lead');
+  // ---------------------------------------------------------------- the rows of each side
 
-  Widget? _lateTag(AttentionItem i, DateTime now) {
-    if (i.kind == 'unlogged_calls') return null;
-    return ArkaTag(lateWords(attentionLate(i, now)), status: ArkaStatus.late, small: true);
+  List<MapEntry<String, List<_Row>>>? _leadGroups(List<AttentionItem>? items, DateTime now) {
+    if (items == null) return null;
+    return [
+      for (final g in attentionGroups(items))
+        MapEntry(attentionTitle(g.key), [
+          for (final i in g.value)
+            _Row(
+              icon: attentionTile(g.key).$1,
+              color: attentionTile(g.key).$2,
+              title: i.kind == 'unlogged_calls' ? (i.ownerName ?? 'Someone') : (i.leadName ?? 'A lead'),
+              line: attentionLine(i, now),
+              tag: i.kind == 'unlogged_calls' ? null : lateWords(attentionLate(i, now)),
+              ownerId: i.ownerId,
+              ownerName: i.ownerName,
+              path: i.path,
+            ),
+        ]),
+    ];
   }
 
-  void _go(AttentionItem i) {
-    final path = i.path;
+  List<MapEntry<String, List<_Row>>>? _jobGroups(List<JobAttentionItem>? items) {
+    if (items == null) return null;
+    return [
+      for (final g in jobAttentionGroups(items))
+        MapEntry(jobAttentionTitle(g.key), [
+          for (final i in g.value)
+            _Row(
+              icon: jobAttentionTile(g.key).$1,
+              color: jobAttentionTile(g.key).$2,
+              title: i.customer ?? (i.jobNo == null ? 'A job' : 'Job ${jobNoWords(i.jobNo!)}'),
+              line: jobAttentionLine(i),
+              tag: jobAttentionTag(i),
+              ownerId: i.ownerId,
+              ownerName: i.ownerName,
+              path: i.path,
+            ),
+        ]),
+    ];
+  }
+
+  String _emptyWords(AttentionSide side) => side == AttentionSide.jobs
+      ? 'Every step is in time, no wait is past its days and no issue is open.'
+      : 'Every first call, follow-up, call outcome, quote and technical check is in time.';
+
+  String _limitsWords(AttentionSide side) => side == AttentionSide.jobs
+      ? 'A step past its due day, a wait past its expected days, an issue still open, each in its owner\'s name. Each row opens its job.'
+      : 'The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome, a quote and a technical check. Each row opens its lead.';
+
+  void _go(_Row r) {
+    final path = r.path;
     if (path != null) context.push(path);
   }
 
   // ---------------------------------------------------------------- the phone
 
-  Widget _phone(AsyncValue<List<AttentionItem>> async, DateTime now) {
+  Widget _phone(
+    ({AsyncValue<Object?>? async, List<MapEntry<String, List<_Row>>>? rows, AttentionSide side, List<ArkaSegment<AttentionSide>>? segments}) view,
+    DateTime now,
+  ) {
     final children = <Widget>[];
-    final items = async.valueOrNull;
-    if (items == null) {
-      final error = async.error;
+    final segments = view.segments;
+    if (segments != null) {
+      children.addAll([const ArkaGap(4), ArkaSegmented<AttentionSide>(items: segments, selected: view.side, onSelect: _pick)]);
+    }
+    final groups = view.rows;
+    if (groups == null) {
+      final error = view.async?.error;
       children.addAll([
         const ArkaGap(8),
         ArkaGroup(children: [
@@ -120,40 +249,33 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
             ),
         ]),
       ]);
-    } else if (items.isEmpty) {
-      children.addAll(const [
-        ArkaGap(8),
+    } else if (groups.isEmpty) {
+      children.addAll([
+        const ArkaGap(8),
         ArkaGroup(children: [
-          ArkaCell(
-            leading: ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.soft),
-            title: 'Nothing needs attention',
-            subtitle: 'Every first call, follow-up and call outcome is in time.',
-          ),
+          ArkaCell(leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.soft), title: 'Nothing needs attention', subtitle: _emptyWords(view.side)),
         ]),
       ]);
     } else {
-      final groups = attentionGroups(items);
       for (var g = 0; g < groups.length; g++) {
-        final kind = groups[g].key;
         final rows = groups[g].value;
-        final (icon, color) = attentionTile(kind);
-        children.add(ArkaLabel(attentionTitle(kind), first: g == 0, trailing: LabelHint('${rows.length}')));
+        children.add(ArkaLabel(groups[g].key, first: g == 0 && segments == null, trailing: LabelHint('${rows.length}')));
         children.add(ArkaGroup(children: [
-          for (final i in rows)
+          for (final r in rows)
             ArkaCell(
-              leading: ArkaTile(icon: icon, color: color),
-              title: _title(i),
-              subtitle: attentionLine(i, now),
-              trailing: _lateTag(i, now),
-              chevron: i.path != null,
-              onTap: i.path == null ? null : () => _go(i),
+              leading: ArkaTile(icon: r.icon, color: r.color),
+              title: r.title,
+              subtitle: r.line,
+              trailing: r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true),
+              chevron: r.path != null,
+              onTap: r.path == null ? null : () => _go(r),
             ),
         ]));
       }
     }
-    children.add(const ArkaCaption('The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome.'));
+    children.add(ArkaCaption(_limitsWords(view.side)));
     return ArkaPage(
-      navBar: ArkaNavBar(title: 'Needs attention', back: 'Leads', onBack: _back),
+      navBar: ArkaNavBar(title: 'Needs attention', back: view.side == AttentionSide.jobs && segments == null ? 'Back' : 'Leads', onBack: _back),
       onRefresh: _refresh,
       children: children,
     );
@@ -161,39 +283,40 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
 
   // ---------------------------------------------------------------- Windows
 
-  Widget _windows(AsyncValue<List<AttentionItem>> async, DateTime now) {
-    final items = async.valueOrNull;
+  Widget _windows(
+    ({AsyncValue<Object?>? async, List<MapEntry<String, List<_Row>>>? rows, AttentionSide side, List<ArkaSegment<AttentionSide>>? segments}) view,
+    DateTime now,
+  ) {
+    final groups = view.rows;
+    final all = [for (final g in groups ?? const <MapEntry<String, List<_Row>>>[]) ...g.value];
     final date = DateFormat('EEEE, d MMMM').format(officeWall(now));
     final owners = <String, ({String name, int count})>{};
-    for (final i in items ?? const <AttentionItem>[]) {
-      final id = i.ownerId;
+    for (final r in all) {
+      final id = r.ownerId;
       if (id == null) continue;
       final o = owners[id];
-      owners[id] = (name: i.ownerName ?? 'Someone', count: (o?.count ?? 0) + 1);
+      owners[id] = (name: r.ownerName ?? 'Someone', count: (o?.count ?? 0) + 1);
     }
     final shown = [
-      for (final i in items ?? const <AttentionItem>[])
-        if (_owner.isEmpty || i.ownerId == _owner) i,
-    ];
-    final groups = attentionGroups(shown);
+      for (final g in groups ?? const <MapEntry<String, List<_Row>>>[])
+        MapEntry(g.key, [for (final r in g.value) if (_owner.isEmpty || r.ownerId == _owner) r]),
+    ].where((g) => g.value.isNotEmpty).toList();
     final left = <Widget>[];
     final right = <Widget>[];
-    for (var g = 0; g < groups.length; g++) {
-      final kind = groups[g].key;
-      final rows = groups[g].value;
-      final (icon, color) = attentionTile(kind);
+    for (var g = 0; g < shown.length; g++) {
+      final rows = shown[g].value;
       final card = ArkaWinCard(
-        title: attentionTitle(kind),
+        title: shown[g].key,
         trailing: Text('${rows.length}', style: ArkaType.winCardTitle.copyWith(color: ArkaColors.ink2)),
         children: [
           ArkaRows(children: [
-            for (final i in rows)
+            for (final r in rows)
               ArkaRow(
-                leading: ArkaTile(icon: icon, color: color),
-                title: _title(i),
-                subtitle: attentionLine(i, now),
-                trailing: _lateTag(i, now),
-                onTap: i.path == null ? null : () => _go(i),
+                leading: ArkaTile(icon: r.icon, color: r.color),
+                title: r.title,
+                subtitle: r.line,
+                trailing: r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true),
+                onTap: r.path == null ? null : () => _go(r),
               ),
           ]),
         ],
@@ -204,32 +327,37 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
           for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: 16), cards[i]],
         ]);
     final sorted = owners.entries.toList()..sort((a, b) => a.value.name.compareTo(b.value.name));
+    final segments = view.segments;
     return ArkaWinPage(
       onRefresh: _refresh,
       children: [
         const ArkaCrumb(first: 'Leads', firstPath: '/leads', name: 'Needs attention'),
         ArkaTop(
           title: 'Needs attention',
-          sub: items == null ? date : '${items.length} past the time limit · $date, ${officeClock(now)} · the most late first',
-          actions: [ArkaButton('Refresh', icon: ArkaIcons.refresh, kind: ArkaButtonKind.tint, small: true, onPressed: _refresh)],
+          sub: groups == null ? date : '${all.length} past the time limit · $date, ${officeClock(now)} · the most late first',
+          actions: [
+            if (segments != null)
+              SizedBox(width: 240, child: ArkaSegmented<AttentionSide>(items: segments, selected: view.side, onSelect: _pick, compact: true, margin: EdgeInsets.zero)),
+            ArkaButton('Refresh', icon: ArkaIcons.refresh, kind: ArkaButtonKind.tint, small: true, onPressed: _refresh),
+          ],
         ),
         if (sorted.length > 1)
           ArkaChips(padding: EdgeInsets.zero, children: [
-            QueueChip('Everyone', count: items?.length, on: _owner.isEmpty, onTap: () => setState(() => _owner = '')),
+            QueueChip('Everyone', count: all.length, on: _owner.isEmpty, onTap: () => setState(() => _owner = '')),
             for (final e in sorted) QueueChip(e.value.name, count: e.value.count, on: _owner == e.key, onTap: () => setState(() => _owner = _owner == e.key ? '' : e.key)),
           ]),
-        if (items == null)
+        if (groups == null)
           ArkaWinCard(children: [
             Row(children: [
-              Expanded(child: Text(async.error == null ? 'Looking at what is late' : LeadsQueueRepository.explain(async.error!), style: ArkaType.winBody)),
-              if (async.error != null) ArkaButton('Try again', kind: ArkaButtonKind.tint, small: true, onPressed: _refresh),
+              Expanded(child: Text(view.async?.error == null ? 'Looking at what is late' : LeadsQueueRepository.explain(view.async!.error!), style: ArkaType.winBody)),
+              if (view.async?.error != null) ArkaButton('Try again', kind: ArkaButtonKind.tint, small: true, onPressed: _refresh),
             ]),
           ])
         else if (shown.isEmpty)
-          ArkaWinCard(children: [Text('Nothing needs attention. Every first call, follow-up and call outcome is in time.', style: ArkaType.winBody)])
+          ArkaWinCard(children: [Text('Nothing needs attention. ${_emptyWords(view.side)}', style: ArkaType.winBody)])
         else
           ArkaWinColumns(flex: const [1, 1], children: [column(left), column(right)]),
-        Text('The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome. Each row opens its lead.', style: ArkaType.tiny),
+        Text(_limitsWords(view.side), style: ArkaType.tiny),
       ],
     );
   }

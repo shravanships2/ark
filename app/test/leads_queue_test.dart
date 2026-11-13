@@ -307,7 +307,8 @@ void main() {
       expect(dueCellWords(lead('B', kind: 'follow_up', next: ist(10, 31, 10, 30)), now), 'Tomorrow 10:30 am');
       expect(dueCellWords(lead('H', kind: 'help_request', next: ist(10, 30, 9, 56)), now), 'Asked 9:56');
       expect(dueCellWords(lead('L', kind: 'follow_up', next: ist(10, 30, 9, 0)), now), '1 h late');
-      expect(statusWordsOf(lead('V', kind: 'follow_up', next: ist(10, 29, 9, 0)), now).words, 'Our delay: 1 day late');
+      // Build 15, note 28: whose it is and how late, in place of "Our delay" (nobody named here)
+      expect(statusWordsOf(lead('V', kind: 'follow_up', next: ist(10, 29, 9, 0)), now).words, '1 day late');
       expect(statusWordsOf(lead('S', stage: 'survey_booked', kind: 'assign_visit', next: ist(10, 30, 19, 0)), now).words, 'No executive yet');
       expect(statusWordsOf(lead('N', kind: 'call_back', next: ist(10, 30, 18, 0)), now).words, 'On track');
     });

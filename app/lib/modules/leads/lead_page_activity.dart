@@ -203,7 +203,6 @@ LineWords lineWords(TimelineLine l, LeadView v, {TimelineLine? merged}) {
         title: first ? '$source enquiry${tele == null || tele.isEmpty ? '' : ', given to $tele'}' : 'Enquiry again, from ${source.toLowerCase()}',
         sub: _join([
           if (first) ...[lead.campaign, lead.ad],
-          if (first && tele != null && tele.isNotEmpty) 'every new lead reaches $tele first',
           if (!first) l.note,
         ]),
         who: l.byStaff == null ? source : by,
