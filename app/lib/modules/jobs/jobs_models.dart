@@ -185,9 +185,10 @@ String? patternWords(String pattern) {
       final ticked = checkedKeys(v).toSet();
       final left = [for (final i in f.items) if (!ticked.contains(i.key)) i];
       if (left.isEmpty) return null;
-      if (ticked.isEmpty) return (missing: true, words: 'every item of the $name ticked');
-      if (left.length > 3) return (missing: true, words: '${left.length} more items of the $name ticked');
-      return (missing: true, words: '${joinAnd([for (final i in left) i.label])} ticked on the $name');
+      final the = name.startsWith('the ') ? name : 'the $name';
+      if (ticked.isEmpty) return (missing: true, words: 'every item of $the ticked');
+      if (left.length > 3) return (missing: true, words: '${left.length} more items of $the ticked');
+      return (missing: true, words: '${joinAnd([for (final i in left) i.label])} ticked on $the');
   }
   // text
   if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;

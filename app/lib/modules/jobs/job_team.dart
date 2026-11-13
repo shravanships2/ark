@@ -32,11 +32,15 @@ List<TeamRow> teamFromSteps(JobContext c) {
   return out;
 }
 
-/// The team rows of each stage, in the stages' order (stages with nobody are left out).
-List<({String stage, String label, int position, List<TeamRow> rows})> teamByStage(JobContext c, List<TeamRow> team) => [
-      for (final st in c.names.jobStages)
-        if (team.any((r) => r.stage == st.key)) (stage: st.key, label: st.label, position: st.position, rows: [for (final r in team) if (r.stage == st.key) r]),
-    ];
+/// The team rows of each stage from the stage now on (ahead of time; who did the earlier stages is
+/// under People on this job), in the stages' order; stages with nobody are left out.
+List<({String stage, String label, int position, List<TeamRow> rows})> teamByStage(JobContext c, List<TeamRow> team) {
+  final here = c.names.position('job', c.job.stage);
+  return [
+    for (final st in c.names.jobStages)
+      if (st.position >= here && team.any((r) => r.stage == st.key)) (stage: st.key, label: st.label, position: st.position, rows: [for (final r in team) if (r.stage == st.key) r]),
+  ];
+}
 
 /// "Akansha, document coordinator" or "Shravan, as nobody holds the installation lead role".
 String teamWords(JobContext c, TeamRow r) {
@@ -96,7 +100,7 @@ String crewLine(JobContext c, String? lead) {
   final crew = installersOf(c, lead);
   if (lead == null) return 'Not picked yet: the CEO or the Operations manager picks the lead before dispatch';
   if (crew.isEmpty) return 'Installation lead · the installation steps are his';
-  return 'Installation lead · ${joinAnd([for (final id in crew) c.name(id)])} install with him';
+  return 'Installation lead · ${joinAnd([for (final id in crew) c.name(id)])} ${crew.length == 1 ? 'installs' : 'install'} with him';
 }
 
 /// The Team section on the phone: each stage's person ahead of time, then the installation lead with
@@ -113,7 +117,7 @@ class TeamSection extends ConsumerWidget {
     final here = c.names.position('job', c.job.stage);
     final lead = installationLead(c, team);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaLabel('Team', trailing: Text('who has each stage', style: ArkaType.label)),
+      ArkaLabel('Team', trailing: Text('who has each stage from now', style: ArkaType.label)),
       ArkaGroup(children: [
         for (final st in stages)
           ArkaCell(

@@ -196,7 +196,7 @@ class _RunningJobScreenState extends ConsumerState<RunningJobScreen> {
         ArkaChip('With the subsidy', state: _variant == 'standard' ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _variant = 'standard')),
         ArkaChip('Gives up the subsidy', state: _variant == 'give_it_up' ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _variant = 'give_it_up')),
       ]),
-      ArkaLabel('Money already received', trailing: Text(_receipts.isEmpty ? '' : '${_receipts.length} · ${inr(_receipts.fold(0.0, (s, r) => s + r.amount))}', style: ArkaType.label)),
+      ArkaLabel('Money already received', trailing: Text(_receipts.isEmpty ? '' : '${_receipts.length} · ${inr(_receipts.fold<double>(0.0, (s, r) => s + r.amount))}', style: ArkaType.label)),
       ArkaGroup(children: [
         for (final (i, r) in _receipts.indexed)
           ArkaCell(

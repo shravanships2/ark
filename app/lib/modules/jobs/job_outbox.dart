@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -66,59 +67,72 @@ Future<OutboxItem> queueStepDone(
   );
 }
 
-/// The words of the outbox's own refusals.
+/// A photo of a Done saved offline is no longer on the phone (the item is refused with this).
 const photoMissing = 'photo_missing';
 
-/// Sends one Done from the outbox: the photos first (each to the path it was given, keeping when and
-/// where it was taken), then job_step_done with them, then the stage moves on when it can. A missing
-/// network keeps it waiting (the error is rethrown as it came); the database's refusal marks it refused,
-/// with the reason shown on the step.
-Future<void> sendStepDone(OutboxItem item, {required JobsRepository repo, required JobPhotoStore store}) async {
-  final p = item.payload;
-  final stepId = '${p['step_id']}';
-  final jobId = '${p['job_id']}';
-  final values = <String, dynamic>{
-    if (p['values'] is Map)
-      for (final e in (p['values'] as Map).entries) '${e.key}': e.value,
-  };
-  final photos = p['photos'] is List ? p['photos'] as List : const [];
-  for (final raw in photos) {
-    if (raw is! Map) continue;
-    final file = raw['file'];
-    final path = raw['path'];
-    if (file is! String || path is! String) continue;
-    final f = File(file);
-    if (!await f.exists()) throw StateError(photoMissing);
-    final lat = raw['lat'] is num ? (raw['lat'] as num).toDouble() : null;
-    final lng = raw['lng'] is num ? (raw['lng'] as num).toDouble() : null;
-    try {
-      await store.upload(path, await f.readAsBytes(), lat: lat, lng: lng);
-    } catch (e) {
-      // a second try after the photo went up the first time finds it there already
-      if (isOfflineError(e) || !_alreadyThere(e)) rethrow;
-    }
-    final at = DateTime.tryParse('${raw['at']}') ?? item.createdAt;
-    final key = '${raw['field']}';
-    values[key] = [
-      if (values[key] is List) ...values[key] as List,
-      StoredPhoto(path: path, at: at, lat: lat, lng: lng).toJson(),
-    ];
-  }
-  await repo.stepDone(stepId, note: p['note'] is String ? p['note'] as String : null, values: values);
-  try {
-    // when it was the stage's last required step, the stage closes now (there was no Undo bar)
-    await repo.moveOnAfter(jobId);
-  } catch (_) {
-    // the Done went through; the stage closes from the job page
-  }
-  for (final file in item.files) {
-    try {
+/// How a Done kept on the phone is sent: the upload of each photo, the step's Done, and the stage moved
+/// on. One seam, so a test can stand in for the bucket and the database.
+class StepDoneSender {
+  const StepDoneSender({required this.upload, required this.done, required this.moveOn});
+
+  /// The sender of the app: the job-files bucket and the jobs repository.
+  factory StepDoneSender.of(JobsRepository repo, JobPhotoStore store) => StepDoneSender(upload: store.upload, done: repo.stepDone, moveOn: repo.moveOnAfter);
+
+  final Future<StoredPhoto> Function(String path, Uint8List jpeg, {double? lat, double? lng}) upload;
+  final Future<void> Function(String stepId, {String? note, Map<String, dynamic>? values}) done;
+  final Future<bool> Function(String jobId) moveOn;
+
+  /// Sends one Done from the outbox: the photos first (each to the path it was given, keeping when and
+  /// where it was taken), then job_step_done with them, then the stage moves on when it can. A missing
+  /// network keeps it waiting (the error is rethrown as it came); the database's refusal marks it
+  /// refused, with the reason shown on the step.
+  Future<void> send(OutboxItem item) async {
+    final p = item.payload;
+    final stepId = '${p['step_id']}';
+    final jobId = '${p['job_id']}';
+    final values = <String, dynamic>{
+      if (p['values'] is Map)
+        for (final e in (p['values'] as Map).entries) '${e.key}': e.value,
+    };
+    final photos = p['photos'] is List ? p['photos'] as List : const [];
+    for (final raw in photos) {
+      if (raw is! Map) continue;
+      final file = raw['file'];
+      final path = raw['path'];
+      if (file is! String || path is! String) continue;
       final f = File(file);
-      final dir = f.parent;
-      if (await f.exists()) await f.delete();
-      if (await dir.exists() && (await dir.list().isEmpty)) await dir.delete();
+      if (!await f.exists()) throw StateError(photoMissing);
+      final lat = raw['lat'] is num ? (raw['lat'] as num).toDouble() : null;
+      final lng = raw['lng'] is num ? (raw['lng'] as num).toDouble() : null;
+      try {
+        await upload(path, await f.readAsBytes(), lat: lat, lng: lng);
+      } catch (e) {
+        // a second try after the photo went up the first time finds it there already
+        if (isOfflineError(e) || !_alreadyThere(e)) rethrow;
+      }
+      final at = DateTime.tryParse('${raw['at']}') ?? item.createdAt;
+      final key = '${raw['field']}';
+      values[key] = [
+        if (values[key] is List) ...values[key] as List,
+        StoredPhoto(path: path, at: at, lat: lat, lng: lng).toJson(),
+      ];
+    }
+    await done(stepId, note: p['note'] is String ? p['note'] as String : null, values: values);
+    try {
+      // when it was the stage's last required step, the stage closes now (there was no Undo bar)
+      await moveOn(jobId);
     } catch (_) {
-      // a file left behind takes a little room, nothing more
+      // the Done went through; the stage closes from the job page
+    }
+    for (final file in item.files) {
+      try {
+        final f = File(file);
+        final dir = f.parent;
+        if (await f.exists()) await f.delete();
+        if (await dir.exists() && (await dir.list().isEmpty)) await dir.delete();
+      } catch (_) {
+        // a file left behind takes a little room, nothing more
+      }
     }
   }
 }
@@ -133,7 +147,7 @@ bool _alreadyThere(Object e) {
 /// job page opens.
 final jobStepOutboxProvider = Provider<Outbox>((ref) {
   final box = ref.watch(outboxProvider);
-  box.register(jobStepDoneKind, (item) => sendStepDone(item, repo: ref.read(jobsRepositoryProvider), store: ref.read(jobPhotoStoreProvider)));
+  box.register(jobStepDoneKind, (item) => StepDoneSender.of(ref.read(jobsRepositoryProvider), ref.read(jobPhotoStoreProvider)).send(item));
   unawaited(box.flush());
   return box;
 });
