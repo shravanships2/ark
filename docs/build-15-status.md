@@ -13,7 +13,7 @@ It was started on 13 Nov as a base plus seven pieces built side by side. All sev
 usage limit before they finished. Nothing is lost: every piece is now committed and on GitHub.
 
 Rough measure (an estimate from what is written and what passes the checks, not a feature by feature
-check): about 60% of the code is written, about one third is checked and safe to build on.
+check): about 60% of the code is written. After the work of 13 Nov night about 45% is checked and safe to build on.
 
 Nothing of Build 15 is on `main`. The phones still run Build 14 and the live database is unchanged.
 
@@ -23,7 +23,7 @@ Nothing of Build 15 is on `main`. The phones still run Build 14 and the live dat
 | --- | --- | --- | --- |
 | Base | `build15` | Done. CI green, Android and Windows builds included | Nothing |
 | db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | The Drive test function (`supabase/functions/drive/`), the Drive steps in `docs/ACCOUNTS.md`, its part of SCHEMA.md |
-| db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | `part/db-leads15` (13ddf42) | The migration is written to the end (21 sections, 2,372 lines) but does not run yet. No tests | Make it run (first error below), write its tests, the two edge functions (`lead-intake`, `retention`), demo data, SCHEMA.md |
+| db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | merged into `build15` | Runs and is merged (13 Nov, 11:40 pm). 745 database tests pass (51 new, for notes 24, 25, 26, 27, 28, 30, 31, 36, the Today feed, the lead intake, View everything) | Tests for note 32 (the quote task's progress, "Revise the quote" after a requirement changes), survey photos and the new limits through `settings_update`; the two edge functions (`lead-intake`, `retention`); demo data; SCHEMA.md |
 | db-jobs (Torrent, DVVNL and loan steps, waits, issues, give, trips, team) | `part/db-jobs15` (511082e) | About two thirds written (sections 1 to 10, 1,635 lines): recipe columns, checklist proof, waits and checks, issues, give, outside work, trips. Does not pass the old tests yet. No tests of its own | The recipe rows for Torrent, DVVNL and loan jobs and re-laying running jobs; job team; `lead_job_status`; `job_message`; `job_attention`; `job_import`; the public functions and grants; old tests updated for the new steps; new tests; demo data; SCHEMA.md |
 | app-leads | `check/app-leads` (107a50e) | 33 files. Analyzer, tests and screenshots pass | Go through section 5.1 once and confirm every item; check the calls against the final database |
 | app-platform (roles, Settings, attendance approvals, Customers, polish) | `check/app-platform` (b274781) | 42 files. Analyzer, tests and screenshots pass | Go through sections 5.3 and 5.6 once and confirm every item |
@@ -33,9 +33,7 @@ Nothing of Build 15 is on `main`. The phones still run Build 14 and the live dat
 
 Known first failures, to start from:
 
-- db-leads: `function public.lead_next_proposal(unknown) is not unique`. The Build 14 function with one
-  parameter still exists next to the new one with `p_said`. It shows in the old test after "the visit
-  confirmation".
+- db-leads: fixed on 13 Nov (the old `lead_next_proposal` is dropped before the new one is made).
 - db-jobs: `payment_not_verified` raised in the old test after "Net meter done: Solar ON, and the last
   15% falls due".
 - app-day: the analyzer fails (CI run 43477090071, job 132063603329).
@@ -51,12 +49,16 @@ that is saved on GitHub and passes its checks.
 Database: db-platform and db-leads. App: app-leads and app-platform.
 
 1. Done, 13 Nov: every piece committed and pushed; db-platform merged into `build15`; 693 tests pass.
-2. db-leads: make the migration run with the old tests (start with the first error above).
-3. db-leads: write its tests, one group for every item of section 4.3.
-4. db-leads: the edge functions `lead-intake` and `retention`; demo data; SCHEMA.md.
-5. db-platform leftovers: the Drive test function, the Drive steps in `docs/ACCOUNTS.md`, SCHEMA.md.
-6. Merge db-leads into `build15`; all tests pass.
-7. app-leads and app-platform: confirm each against its list, fix gaps, keep CI green.
+2. Done, 13 Nov: db-leads runs with the old tests. Three old tests now follow the notes: the new lead
+   line reads "Website enquiry, given to Anjali" (note 23), and a quote is late one working day after
+   its time (note 27).
+3. Mostly done, 13 Nov: 51 new tests for db-leads. Left: note 32 (quote task progress, "Revise the
+   quote" after a requirement changes), survey photos, the new limits through `settings_update`.
+4. Left: db-leads edge functions `lead-intake` and `retention`; demo data; SCHEMA.md.
+5. Left: db-platform leftovers: the Drive test function, the Drive steps in `docs/ACCOUNTS.md`, SCHEMA.md.
+6. Done, 13 Nov: db-leads merged into `build15`; 745 tests pass.
+7. Left: app-leads and app-platform: confirm each against its list, fix gaps, keep CI green. Then
+   `python3 tool/rpc_check.py` for the Leads calls (the calls to job functions wait for Part 2).
 
 Checkpoint: `build15` holds the base, db-platform and db-leads with all tests passing;
 `check/app-leads` and `check/app-platform` green.
@@ -92,7 +94,14 @@ App: app-day. Then the merge and the release.
 
 ## 4. Progress log
 
-- 13 Nov, 11:45 pm: Part 1 step 1 done. Part 1 step 2 started.
+- 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
+- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done. `build15` now holds the base, the
+  roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
+  the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
+  over" gives a call in 2 days with no visit asked for; quote numbers read Q-0005, Q-0005 B,
+  Q-0005 B R2 and the change line says "3 kW to 4 kW" and "price changed" (no amounts); a quote sent
+  while a technical check is open is marked; a lead's documents fill the job's checklist at booking;
+  the chosen quote says Booked only when Won names the quote.
 
 ## 5. How to continue
 
