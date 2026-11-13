@@ -333,14 +333,14 @@ ok('a website lead starts New, with no owner and Anjali as its telecaller', L1.s
   && L1.telecaller_id === who.Anjali.staff && L1.phones[0] === '9811120001' && L1.campaign === 'Diwali rooftop' && Number(L1.monthly_bill) === 3200, JSON.stringify(L1));
 ok('it has its first call on Anjali\'s My Day and a line on the timeline',
   (await tasksOf(L1.id)).some(t => t.kind === 'first_call' && t.owner_id === who.Anjali.staff && t.status === 'open')
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L1.id])).summary === 'New lead from Website form, added by Anjali');
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L1.id])).summary === 'Website enquiry, given to Anjali');
 ok('the lead shows its next step', (await one(`select next_step from public.leads where id = $1`, [L1.id])).next_step === 'First call: Ramesh Kushwaha');
 ok('the same number twice is refused, naming the open lead', /duplicate_phone/.test(await err('Gaurav', `select public.lead_create('R K', '9811120001', 'Agra')`)));
 ok('a number that is not a mobile number is refused', /phone_invalid/.test(await err('Aryan', `select public.lead_create('X', '12345', 'Agra')`)));
 const L2 = await asOne('Aryan', `select * from public.lead_create('Sunita Bansal', '9811120002', 'Dayal Bagh', 'walk_in')`);
 // Build 14 (note 21): an executive's own lead lands with the telecaller too, and the line says who added it
 ok('an executive\'s own walk-in lands with Anjali, with no owner', L2.owner_id === null && L2.telecaller_id === who.Anjali.staff
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L2.id])).summary === 'New lead from Walk-in, added by Aryan, with Anjali'
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L2.id])).summary === 'Walk-in enquiry, given to Anjali'
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'new_lead' and ref_table = 'leads' and ref_id = $2`, [who.Anjali.staff, L2.id])).length === 1);
 // Build 14 (note 21): p_owner from an executive is not refused, it is left out
 const LY = await asOne('Aryan', `select * from public.lead_create('Y', '9811120099', 'Agra', 'call', '{}', $1)`, [who.Gaurav.staff]);
@@ -2004,9 +2004,14 @@ const naMine = async (viewer, staff = null) => (await all(`select * from private
   .filter(r => [NA1.id, NA2.id, NA3.id, NA4.id, NA5.id].includes(r.lead_id));
 const naAll = await naMine('Shravan');
 const kindsFor = (rows, lead) => rows.filter(r => r.lead_id === lead.id).map(r => r.kind).sort().join(',');
-ok('each limit: first call late, follow-up overdue, an outcome missing, a survey with no executive, a quote late, no next action',
+ok('each limit: first call late, follow-up overdue, an outcome missing, a survey with no executive, no next action',
   kindsFor(naAll, NA1) === 'first_call_late' && kindsFor(naAll, NA2) === 'attempt_overdue,outcome_missing' && kindsFor(naAll, NA3) === 'first_call_late,survey_unassigned'
-  && kindsFor(naAll, NA4).includes('quote_late') && kindsFor(naAll, NA5) === 'no_next_action', JSON.stringify(naAll.map(r => [r.lead_name, r.kind])));
+  && kindsFor(naAll, NA5) === 'no_next_action', JSON.stringify(naAll.map(r => [r.lead_name, r.kind])));
+// Build 15 (note 27): a quote is late one working day after its time (crm.sla quote_late_minutes), not at once
+const naQuoteNextDay = (await all(`select * from private.needs_attention($1, $2, $3)`, [who.Shravan.staff, null, IST('2026-11-27', '12:05')]))
+  .filter(r => r.lead_id === NA4.id).map(r => r.kind);
+ok('a quote is late one working day after its time, not at once', !kindsFor(naAll, NA4).includes('quote_late') && naQuoteNextDay.includes('quote_late'),
+  JSON.stringify([kindsFor(naAll, NA4), naQuoteNextDay]));
 const naOut = naAll.find(r => r.kind === 'outcome_missing');
 ok('each row says whose it is, when it was due and how late', naOut.owner_id === who.Gaurav.staff && naOut.owner_name === 'Gaurav' && naOut.call_id !== null
   && naOut.late_minutes === 64 && naAll.find(r => r.kind === 'first_call_late').late_minutes === 180 && typeof naOut.detail.words === 'string', JSON.stringify(naOut));

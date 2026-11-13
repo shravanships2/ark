@@ -2210,6 +2210,7 @@ end
 $do$;
 
 -- ============================================================ 19. what the app calls
+drop function if exists public.lead_next_proposal(uuid, text, uuid);
 create function public.lead_next_proposal(p_lead uuid, p_result text default null, p_task uuid default null,
   p_said text default null) returns jsonb
 language sql stable security definer set search_path = public as $$
