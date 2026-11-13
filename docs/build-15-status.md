@@ -22,7 +22,7 @@ Nothing of Build 15 is on `main`. The phones still run Build 14 and the live dat
 | Piece | Branch (head) | State on 13 Nov, 11:45 pm | Left |
 | --- | --- | --- | --- |
 | Base | `build15` | Done. CI green, Android and Windows builds included | Nothing |
-| db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | The Drive steps in `docs/ACCOUNTS.md`; its part of SCHEMA.md. The Drive test function is written (13 Nov) |
+| db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | Its part of SCHEMA.md. The Drive test function and the Drive steps (`docs/ACCOUNTS.md`, section 7) are written (13 Nov) |
 | db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | merged into `build15` | Runs and is merged (13 Nov, 11:40 pm). 753 database tests pass (60 new, one group for every item of section 4.3). The edge functions `lead-intake` and `retention` are written, type-checked and tried locally | Demo data; SCHEMA.md |
 | db-jobs (Torrent, DVVNL and loan steps, waits, issues, give, trips, team) | `part/db-jobs15` (511082e) | About two thirds written (sections 1 to 10, 1,635 lines): recipe columns, checklist proof, waits and checks, issues, give, outside work, trips. Does not pass the old tests yet. No tests of its own | The recipe rows for Torrent, DVVNL and loan jobs and re-laying running jobs; job team; `lead_job_status`; `job_message`; `job_attention`; `job_import`; the public functions and grants; old tests updated for the new steps; new tests; demo data; SCHEMA.md |
 | app-leads | `check/app-leads` (107a50e) | 33 files. Analyzer, tests and screenshots pass | Go through section 5.1 once and confirm every item; check the calls against the final database |
@@ -55,7 +55,9 @@ Database: db-platform and db-leads. App: app-leads and app-platform.
 3. Done, 13 Nov: 60 new tests for db-leads, one group for every item of section 4.3.
 4. Done, 13 Nov: the edge functions `lead-intake` and `retention` (and `drive`), type-checked with Deno
    and tried locally. The database workflow calls the erasure function once after each deploy.
-5. Left: the Drive steps in `docs/ACCOUNTS.md` (check the Google console's present menu names first).
+5. Done, 13 Nov: the Drive steps are section 7 of `docs/ACCOUNTS.md` (also the project doc
+   `claude/arka-drive-connection.md`), checked against Google's own pages for the 7-day rule in Testing
+   and the OAuth Playground steps. The lead intake token is under "Needed later".
 6. Done, 13 Nov: db-leads merged into `build15`; 753 tests pass.
 7. Done as far as it can be without a phone, 13 Nov: app-leads and app-platform pass the analyzer, tests
    and screenshots; every database call matches the merged database (`tool/rpc_check.py`: app-platform
@@ -99,7 +101,9 @@ App: app-day. Then the merge and the release.
 ## 4. Progress log
 
 - 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
-- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:50 pm with steps 4 and 7). `build15` now holds the base, the
+- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:50 pm with steps 4 and 7).
+- 13 Nov, 11:58 pm: Part 1 step 5 done. Part 1 is finished except one look at the new Leads and
+  Settings screenshots. Next: Part 2 step 1 (the Torrent, DVVNL and loan recipe rows in db-jobs). `build15` now holds the base, the
   roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
   the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
   over" gives a call in 2 days with no visit asked for; quote numbers read Q-0005, Q-0005 B,
@@ -123,7 +127,8 @@ App: app-day. Then the merge and the release.
 
 - Firebase project for push notifications (note 33).
 - The Android signing key: run the workflow "Make the Android signing key" once. One-tap updates need it.
-- The Google Drive connection for developerstgreen@gmail.com (steps come with Part 1 step 5).
+- The Google Drive connection for developerstgreen@gmail.com: the steps are ready (`docs/ACCOUNTS.md`,
+  section 7; project doc `claude/arka-drive-connection.md`). He can do them any time before Build 15.
 - The price list (note 35) and the website (note 34).
 - Torrent: days from the installation upload to the survey (default 7).
 - DVVNL: where "Estimate paid" comes, the switch-on, the meter and the last 15% (defaults in
