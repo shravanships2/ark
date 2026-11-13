@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/data/live.dart';
+import '../../core/data/offline.dart';
 import '../attendance/attendance_repository.dart';
+import 'job_waits.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 
@@ -11,6 +13,44 @@ typedef _Rows = List<Map<String, dynamic>>;
 _Rows _rows(Object? v) => v is List ? [for (final r in v) if (r is Map) Map<String, dynamic>.from(r)] : <Map<String, dynamic>>[];
 
 Map<String, dynamic>? _row(Object? v) => v is Map ? Map<String, dynamic>.from(v) : null;
+
+/// A read the page can do without (a table a login may not see): empty when refused, but a missing
+/// network still fails the page so it can open from the copy on the phone.
+Future<Object?> _optional(Future<Object?> Function() read) async {
+  try {
+    return await read();
+  } catch (e) {
+    if (isOfflineError(e)) rethrow;
+    return const <Map<String, dynamic>>[];
+  }
+}
+
+/// One open lead for Add a running job: who, where, and how far it got.
+class OpenLead {
+  const OpenLead({required this.id, required this.name, required this.phones, this.area, this.discom, this.payWay, this.stage, this.loanBank, this.suggestedKw});
+
+  factory OpenLead.fromMap(Map<String, dynamic> m) => OpenLead(
+        id: m['id'] as String,
+        name: m['name'] is String ? m['name'] as String : 'Lead',
+        phones: m['phones'] is List ? [for (final p in m['phones'] as List) if (p is String) p] : const [],
+        area: m['area'] is String ? m['area'] as String : null,
+        discom: m['discom'] is String ? m['discom'] as String : null,
+        payWay: m['pay_way'] is String ? m['pay_way'] as String : null,
+        stage: m['stage'] is String ? m['stage'] as String : null,
+        loanBank: m['loan_bank'] is String ? m['loan_bank'] as String : null,
+        suggestedKw: m['suggested_kw'] is num ? (m['suggested_kw'] as num).toDouble() : double.tryParse('${m['suggested_kw']}'),
+      );
+
+  final String id;
+  final String name;
+  final List<String> phones;
+  final String? area;
+  final String? discom;
+  final String? payWay;
+  final String? stage;
+  final String? loanBank;
+  final double? suggestedKw;
+}
 
 /// Everything the Jobs screens ask of the database. Lists are read from tables and the job_list view
 /// (row security returns only what the person may see); every change is one of the public functions in
@@ -27,15 +67,40 @@ class JobsRepository {
     return StageNames.fromRows(_rows(rows));
   }
 
-  Future<Map<String, RecipeStep>> recipe() async {
-    final rows = await _db.from('job_step_recipe').select('key, stage, position, kind, title, role_key, optional, due_days, condition, start_stage, proof');
-    return {for (final r in _rows(rows)) r['key'] as String: RecipeStep.fromMap(r)};
+  /// The recipe with Build 15's columns (the steps a step comes after, its place, a check's first wait,
+  /// which jobs it is on); kept on the phone so a job page opens offline with its words.
+  Future<Map<String, RecipeStep>> recipe({OfflineCache? cache}) async {
+    _Rows rows;
+    try {
+      try {
+        rows = _rows(await _db
+            .from('job_step_recipe')
+            .select('key, stage, position, kind, title, role_key, optional, due_days, condition, start_stage, proof, after_keys, place, wait_days, applies_to'));
+      } on PostgrestException {
+        // a database without Build 15's columns yet
+        rows = _rows(await _db.from('job_step_recipe').select('key, stage, position, kind, title, role_key, optional, due_days, condition, start_stage, proof'));
+      }
+      await cache?.put('job_recipe', rows);
+    } catch (e) {
+      final saved = cache == null || !isOfflineError(e) ? null : await cache.get('job_recipe');
+      if (saved == null) rethrow;
+      rows = _rows(saved.data);
+    }
+    return {for (final r in rows) r['key'] as String: RecipeStep.fromMap(r)};
   }
 
   /// The whole team with their roles, for names on the screens and the pickers.
-  Future<Map<String, StaffInfo>> staff() async {
-    final rows = await _db.from('staff').select('id, name, active, staff_roles(roles(key, name))').order('name', ascending: true);
-    return {for (final r in _rows(rows)) r['id'] as String: StaffInfo.fromMap(r)};
+  Future<Map<String, StaffInfo>> staff({OfflineCache? cache}) async {
+    _Rows rows;
+    try {
+      rows = _rows(await _db.from('staff').select('id, name, active, staff_roles(roles(key, name))').order('name', ascending: true));
+      await cache?.put('job_staff', rows);
+    } catch (e) {
+      final saved = cache == null || !isOfflineError(e) ? null : await cache.get('job_staff');
+      if (saved == null) rethrow;
+      rows = _rows(saved.data);
+    }
+    return {for (final r in rows) r['id'] as String: StaffInfo.fromMap(r)};
   }
 
   Future<OpsSettings> settings() async {
@@ -134,8 +199,9 @@ class JobsRepository {
     PaymentStep? next,
     ({String? bank, String? step})? loan,
   }) {
-    final waiting = waitingStep(steps);
-    final usual = recipe[waiting?.recipeKey]?.dueDays;
+    final waiting = waitingStep(steps, started: (s) => afterMet(recipe[s.recipeKey]?.afterKeys ?? const [], steps));
+    final r = recipe[waiting?.recipeKey];
+    final usual = waiting?.kind == 'check' ? (r?.waitDays ?? r?.dueDays) : r?.dueDays;
     return JobListItem(
       job: j,
       stageSteps: steps,
@@ -145,13 +211,30 @@ class JobsRepository {
       loanBank: loan?.bank,
       loanStep: loan?.step,
       usualDays: usual,
-      status: jobStatus(job: j, waiting: waiting, usualDays: usual, now: now, stageSteps: steps, promised: due),
+      status: jobStatus(job: j, waiting: waiting, usualDays: usual, now: now, stageSteps: steps, promised: due, afterKeys: r?.afterKeys ?? const []),
     );
   }
 
   /// The job page: the job and everything on it, read together. Null when the job is not the person's
-  /// to see (or no longer there).
-  Future<JobDetail?> detail(String id) async {
+  /// to see (or no longer there). With [cache] the rows are kept on the phone, and with no network the
+  /// page opens from that copy (its `savedAt` says when it was saved).
+  Future<JobDetail?> detail(String id, {OfflineCache? cache}) async {
+    Map<String, dynamic>? raw;
+    try {
+      raw = await detailRows(id);
+    } catch (e) {
+      final saved = cache == null || !isOfflineError(e) ? null : await cache.get('job:$id');
+      final data = saved?.data;
+      if (saved == null || data is! Map) rethrow;
+      return JobDetail.fromRaw(Map<String, dynamic>.from(data), savedAt: saved.at);
+    }
+    if (raw == null) return null;
+    await cache?.put('job:$id', raw);
+    return JobDetail.fromRaw(raw);
+  }
+
+  /// The job page's rows, by read (JobDetail.fromRaw takes them).
+  Future<Map<String, dynamic>?> detailRows(String id) async {
     final reads = await Future.wait<Object?>([
       _db.from('job_list').select().eq('id', id).maybeSingle(),
       _db.from('job_steps').select().eq('job_id', id).order('position', ascending: true),
@@ -165,34 +248,35 @@ class JobsRepository {
       _db.from('service_tickets').select().eq('job_id', id).order('opened_at', ascending: false),
       _db.from('timeline').select('id, at, by_staff, kind, summary, note, detail').eq('job_id', id).order('at', ascending: false).order('id', ascending: false).limit(40),
       _money(id),
+      _optional(() => _db.from('issues').select().eq('job_id', id).order('raised_at', ascending: false)),
+      _optional(() => _db.from('tasks').select('id, kind, title, status, ref_table, ref_id, owner_id, due_at').eq('job_id', id).eq('status', 'open')),
     ]);
     final job = _row(reads[0]);
     if (job == null) return null;
-    final loan = _row(reads[7]);
-    final money = _row(reads[11]);
-    final docs = [for (final r in _rows(reads[4])) JobDocument.fromMap(r)];
-    docs.sort((a, b) => _docOrder(a.kind).compareTo(_docOrder(b.kind)));
-    return JobDetail(
-      job: JobRow.fromMap(job),
-      steps: [for (final r in _rows(reads[1])) JobStep.fromMap(r)],
-      history: [for (final r in _rows(reads[2])) StageVisit.fromMap(r)],
-      people: [for (final r in _rows(reads[3])) JobPerson.fromMap(r)],
-      documents: docs,
-      payments: [for (final r in _rows(reads[5])) PaymentStep.fromMap(r)],
-      collections: [for (final r in _rows(reads[6])) Collection.fromMap(r)],
-      loan: loan == null ? null : Loan.fromMap(loan),
-      cancellations: [for (final r in _rows(reads[8])) Cancellation.fromMap(r)],
-      tickets: [for (final r in _rows(reads[9])) ServiceTicket.fromMap(r)],
-      timeline: [for (final r in _rows(reads[10])) TimelineLine.fromMap(r)],
-      money: money == null ? null : JobMoney.fromMap(money),
-    );
+    return {
+      'job': job,
+      'steps': _rows(reads[1]),
+      'history': _rows(reads[2]),
+      'people': _rows(reads[3]),
+      'documents': _rows(reads[4]),
+      'payments': _rows(reads[5]),
+      'collections': _rows(reads[6]),
+      'loan': _row(reads[7]),
+      'cancellations': _rows(reads[8]),
+      'tickets': _rows(reads[9]),
+      'timeline': _rows(reads[10]),
+      'money': _row(reads[11]),
+      'issues': _rows(reads[12]),
+      'tasks': _rows(reads[13]),
+    };
   }
 
   /// The job_money view's row; null without money rights (row security), or when the view cannot be read.
   Future<Map<String, dynamic>?> _money(String jobId) async {
     try {
       return _row(await _db.from('job_money').select().eq('job_id', jobId).maybeSingle());
-    } catch (_) {
+    } catch (e) {
+      if (isOfflineError(e)) rethrow;
       return null;
     }
   }
@@ -214,11 +298,6 @@ class JobsRepository {
     } catch (_) {
       return null;
     }
-  }
-
-  static int _docOrder(String kind) {
-    final i = documentKinds.indexOf(kind);
-    return i < 0 ? documentKinds.length : i;
   }
 
   // ---------------------------------------------------------------- job steps and stages
@@ -284,6 +363,92 @@ class JobsRepository {
 
   Future<void> addPerson(String jobId, String staffId, String role) async {
     await _db.rpc('job_add_person', params: {'p_job': jobId, 'p_staff': staffId, 'p_role': role});
+  }
+
+  // ---------------------------------------------------------------- waits, issues, Give to, the team (Build 15)
+
+  /// The answer of a check on an outside wait (note 41): `waiting` with the next check date, `issue`
+  /// with the issue (as issue_raise takes it), `done`, or `rejected` on the loan status (the
+  /// application steps open again, with [note] as the reason). Each check writes a `wait` line.
+  Future<void> stepCheck(String stepId, CheckAnswer answer, {String? note, DateTime? nextOn, IssueInput? issue}) async {
+    await _db.rpc('job_step_check', params: checkParams(stepId, answer, note: note, nextOn: nextOn, issue: issue));
+  }
+
+  /// A problem found at the bank, the DISCOM or the portal, on a step (note 42). The fixer gets a task;
+  /// while it holds the step, Done is refused (issue_open).
+  Future<void> issueRaise(String jobId, String stepId, IssueInput issue) async {
+    await _db.rpc('issue_raise', params: {
+      'p_job': jobId,
+      'p_step': stepId,
+      'p_source': issue.source,
+      'p_type': issue.type,
+      'p_note': issue.note.trim(),
+      'p_photos': issue.photos,
+      'p_fixer': issue.fixerId,
+      'p_due_on': issue.dueOn == null ? null : Ist.dateParam(issue.dueOn!),
+      'p_holds': issue.holds,
+    });
+  }
+
+  /// The issue to someone else to fix, with the reason.
+  Future<void> issueGive(String issueId, String to, String reason) async {
+    await _db.rpc('issue_give', params: {'p_issue': issueId, 'p_to': to, 'p_reason': reason});
+  }
+
+  /// Fixed, with a note or a photo: the step's owner gets the next task with a new check date.
+  Future<void> issueResolve(String issueId, String note, {List<Map<String, dynamic>> photos = const []}) async {
+    await _db.rpc('issue_resolve', params: {'p_issue': issueId, 'p_note': note.trim(), 'p_photos': photos});
+  }
+
+  /// Raised by mistake: taken back with the reason.
+  Future<void> issueCancel(String issueId, String reason) async {
+    await _db.rpc('issue_cancel', params: {'p_issue': issueId, 'p_reason': reason.trim()});
+  }
+
+  /// Gives a task to someone else (note 39), with a one-tap reason, for this task alone or for all the
+  /// job's open bank or DISCOM tasks ([scope] `task`, `job_bank`, `job_discom`). The step's owner moves
+  /// with its task. Returns how many tasks moved.
+  Future<int> taskGive(String taskId, String to, String reason, {String scope = 'task'}) async {
+    final moved = await _db.rpc('task_give', params: {'p_task': taskId, 'p_to': to, 'p_reason': reason, 'p_scope': scope});
+    return moved is num ? moved.toInt() : int.tryParse('$moved') ?? 1;
+  }
+
+  /// Each stage's person ahead of time (note 29).
+  Future<List<TeamRow>> team(String jobId) async {
+    final rows = await _db.rpc('job_team', params: {'p_job': jobId});
+    return [for (final r in _rows(rows)) TeamRow.fromMap(r)];
+  }
+
+  /// The installation lead of this job: its installation steps go to him.
+  Future<void> setInstallationLead(String jobId, String staffId) async {
+    await _db.rpc('job_set_installation_lead', params: {'p_job': jobId, 'p_staff': staffId});
+  }
+
+  /// The open leads that can become a running job (Add a running job): every lead the person sees that
+  /// is not won yet, the newest first.
+  Future<List<OpenLead>> openLeads() async {
+    final rows = await _db
+        .from('lead_list')
+        .select('id, name, phones, area, discom, pay_way, stage, status, loan_bank, suggested_kw, updated_at')
+        .neq('status', 'won')
+        .order('updated_at', ascending: false)
+        .limit(500);
+    return [for (final r in _rows(rows)) OpenLead.fromMap(r)];
+  }
+
+  /// A job already running on switch-over day (note 49): it starts at [stage], the earlier steps are
+  /// marked "Done before Arka", and the money already received goes in as receipts. Returns the new
+  /// job's id.
+  Future<String?> importJob(String leadId, String stage, Map<String, dynamic> won, {List<Map<String, dynamic>> receipts = const [], String? note}) async {
+    final row = await _db.rpc('job_import', params: {
+      'p_lead': leadId,
+      'p_stage': stage,
+      'p_won': won,
+      'p_receipts': receipts,
+      'p_note': _clean(note),
+    });
+    final made = _row(row);
+    return made?['id'] is String ? made!['id'] as String : null;
   }
 
   // ---------------------------------------------------------------- documents
@@ -474,6 +639,13 @@ class JobsRepository {
     'payment_due': 'The payments due before dispatch are not in yet. Dispatch opens once they are received.',
     'already_reversed': 'This receipt is already reversed.',
     'refund_over_credit': 'The refund is more than the credit on this job.',
+    // Build 15: waits, issues, Give to, trips and running jobs
+    'issue_open': 'An open issue holds this step. Once the issue is resolved, the step can be done.',
+    'next_check_required': 'Pick the next check date: in 3 days, in a week, or a date.',
+    'not_a_check_step': 'This step is not a check on an outside office, so it is ticked with Done.',
+    'not_an_outside_task': 'This task is not done at a DISCOM office, a bank or a portal, so it does not go on a trip.',
+    'trip_not_open': 'This trip is already done.',
+    'stage_unknown': 'That is not one of the nine stages. Pick the stage the job has reached.',
   };
 
   static final _codes = _words.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
@@ -508,15 +680,26 @@ final jobStageNamesProvider = FutureProvider<StageNames>((ref) async {
   return ref.watch(jobsRepositoryProvider).stageNames();
 });
 
+/// Waits for the signed-in person, but goes on without the network: a job page opens from the copy on
+/// the phone.
+Future<void> meOrOffline(Ref ref) async {
+  try {
+    await ref.watch(meProvider.future);
+  } catch (e) {
+    if (!isOfflineError(e)) rethrow;
+  }
+}
+
 final jobRecipeProvider = FutureProvider<Map<String, RecipeStep>>((ref) async {
-  await ref.watch(meProvider.future);
-  return ref.watch(jobsRepositoryProvider).recipe();
+  watchLive(ref, {'job_step_recipe'});
+  await meOrOffline(ref);
+  return ref.watch(jobsRepositoryProvider).recipe(cache: ref.watch(offlineCacheProvider));
 });
 
 final jobStaffProvider = FutureProvider<Map<String, StaffInfo>>((ref) async {
   watchLive(ref, {'staff', 'staff_roles'});
-  await ref.watch(meProvider.future);
-  return ref.watch(jobsRepositoryProvider).staff();
+  await meOrOffline(ref);
+  return ref.watch(jobsRepositoryProvider).staff(cache: ref.watch(offlineCacheProvider));
 });
 
 final jobSettingsProvider = FutureProvider<OpsSettings>((ref) async {
@@ -539,8 +722,9 @@ final jobWhatsappTextsProvider = FutureProvider<Map<String, String>>((ref) async
   return ref.watch(jobsRepositoryProvider).whatsappTexts();
 });
 
-/// The tables a job page shows, for its live updates.
-const jobLiveTables = {'jobs', 'job_steps', 'payment_steps', 'collections', 'documents', 'loans', 'tasks', 'timeline'};
+/// The tables a job page shows, for its live updates (`issues` once the live feed carries it; until then
+/// an issue's task and its timeline line bring the change).
+const jobLiveTables = {'jobs', 'job_steps', 'payment_steps', 'collections', 'documents', 'loans', 'tasks', 'timeline', 'job_people', 'issues'};
 
 /// The Jobs list. It reloads each time the list opens again, after every action on a job, and when a
 /// job, a step, a payment or a loan changes on any phone or PC.
@@ -560,8 +744,22 @@ final jobListProvider = FutureProvider.autoDispose<List<JobListItem>>((ref) asyn
 /// loan, tasks or timeline change on any phone or PC.
 final jobDetailProvider = FutureProvider.autoDispose.family<JobDetail?, String>((ref, id) async {
   watchLive(ref, jobLiveTables, where: (c) => c['job_id'] == id || (c.table == 'jobs' && c['id'] == id));
+  await meOrOffline(ref);
+  return ref.watch(jobsRepositoryProvider).detail(id, cache: ref.watch(offlineCacheProvider));
+});
+
+/// The job's team by stage (job_team), live on the people, the steps and the roles.
+final jobTeamProvider = FutureProvider.autoDispose.family<List<TeamRow>, String>((ref, id) async {
+  watchLive(ref, {'job_people', 'job_steps', 'staff_roles', 'staff'}, where: (c) => c.table == 'staff_roles' || c.table == 'staff' || c['job_id'] == id);
   await ref.watch(meProvider.future);
-  return ref.watch(jobsRepositoryProvider).detail(id);
+  return ref.watch(jobsRepositoryProvider).team(id);
+});
+
+/// The open leads for Add a running job, live on leads.
+final openLeadsProvider = FutureProvider.autoDispose<List<OpenLead>>((ref) async {
+  watchLive(ref, {'leads'});
+  await ref.watch(meProvider.future);
+  return ref.watch(jobsRepositoryProvider).openLeads();
 });
 
 /// Every step line of a job (the history of each step), by job id, live.
@@ -571,10 +769,11 @@ final jobStepLinesProvider = FutureProvider.autoDispose.family<List<TimelineLine
   return ref.watch(jobsRepositoryProvider).stepLines(id);
 });
 
-/// After an action: the job page, its step history and the list read again.
+/// After an action: the job page, its step history, its team and the list read again.
 void reloadJob(ProviderContainer container, String jobId) {
   container.invalidate(jobDetailProvider(jobId));
   container.invalidate(jobStepLinesProvider(jobId));
+  container.invalidate(jobTeamProvider(jobId));
   container.invalidate(jobListProvider);
 }
 

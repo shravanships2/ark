@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/contact.dart';
 import '../../core/ui/arka_ui.dart';
 import '../people/people_photo.dart';
+import 'check_sheets.dart';
 import 'job_access.dart';
+import 'job_issues.dart';
 import 'job_sheets.dart';
+import 'job_waits.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_widgets.dart';
@@ -28,17 +32,36 @@ ArkaStepState stageState(JobContext c, int position, {required JobHealth health}
 class StageNow {
   StageNow(this.c) {
     steps = c.detail.currentSteps;
-    waiting = waitingStep(steps);
+    waiting = waitingStep(steps, started: c.started);
     usual = c.usualDays(waiting);
     PaymentStep? promised;
     for (final p in c.detail.payments) {
       if (p.status == 'promised' && !p.paidInFull) promised = p;
     }
-    status = jobStatus(job: c.job, waiting: waiting, usualDays: usual, now: c.now, stageSteps: steps, promised: promised);
+    final w = waiting;
+    status = jobStatus(
+      job: c.job,
+      waiting: w,
+      usualDays: usual,
+      now: c.now,
+      stageSteps: steps,
+      promised: promised,
+      afterKeys: w == null ? const [] : c.afterKeysOf(w),
+    );
     next = c.detail.nextStage(c.names);
-    line = nowLine(job: c.job, waiting: waiting, staff: c.staff, usualDays: usual, now: c.now, bank: c.bank, nextStage: next == null ? null : c.names.stage(next!));
+    line = nowLine(
+      job: c.job,
+      waiting: w,
+      staff: c.staff,
+      usualDays: usual,
+      now: c.now,
+      bank: c.bank,
+      nextStage: next == null ? null : c.names.stage(next!),
+      place: w == null ? null : c.placeOf(w),
+    );
     since = waitingSince(steps, c.job.stageSince, c.now);
     others = c.stepsFromOtherStages;
+    hold = w == null ? null : c.detail.holdOf(w.id);
   }
 
   final JobContext c;
@@ -53,15 +76,22 @@ class StageNow {
   late final String line;
   late final String since;
 
+  /// The open issue that holds the step the stage waits for.
+  late final JobIssue? hold;
+
   int get done => steps.where((s) => !s.isTodo).length;
   int get position => c.names.position('job', c.job.stage);
 
-  /// "Torrent: day 6 of 15" on a Check step, else the status words.
+  /// The day of a check's wait: from its wait_since, else from the stage's start.
+  int _day(JobStep w) => Ist.daysBetween(Ist.dayOf(w.waitSince ?? c.job.stageSince), Ist.dayOf(c.now));
+
+  /// "Torrent: day 6 of 15" on a Check step, "On hold: issue open" when an issue holds it, else the
+  /// status words.
   String get headerTag {
     final w = waiting;
+    if (hold != null) return 'On hold: issue open';
     if (w != null && w.kind == 'check' && status.health == JobHealth.waiting) {
-      final day = Ist.daysBetween(Ist.dayOf(c.job.stageSince), Ist.dayOf(c.now));
-      return '${partyOf(w, c.job, bank: c.bank)}: day $day of ${usual ?? 15}';
+      return '${partyOf(w, c.job, bank: c.bank, place: c.placeOf(w))}: day ${_day(w)} of ${usual ?? 15}';
     }
     return status.words;
   }
@@ -69,27 +99,34 @@ class StageNow {
   /// "Day 6 of 15" on the stage row.
   String get shortTag {
     final w = waiting;
+    if (hold != null) return 'On hold';
     if (w != null && w.kind == 'check' && status.health == JobHealth.waiting) {
-      return 'Day ${Ist.daysBetween(Ist.dayOf(c.job.stageSince), Ist.dayOf(c.now))} of ${usual ?? 15}';
+      return 'Day ${_day(w)} of ${usual ?? 15}';
     }
     return status.words;
   }
 
-  ArkaStatus get color => statusOf(status.health);
+  ArkaStatus get color => hold != null ? ArkaStatus.late : statusOf(status.health);
 }
 
-/// The words on the open step's button for its owner: Answer on a Check, Collect on money, Done.
+/// The words on the open step's button for its owner: Check now on a Check (note 41), Open on the
+/// dispatch list, Scan on the serials, Done.
 String stepButtonWords(JobStep s) {
-  if (s.kind == 'check') return 'Answer';
+  if (s.kind == 'check') return 'Check now';
   if (s.recipeKey == 'dispatch') return 'Open';
   if (s.recipeKey == 'serials') return 'Scan';
   return 'Done';
 }
 
-/// What the open step's button does for its owner: opens the dispatch list or the scanner, the
-/// installation page, or the confirm sheet with the step's proof (then the Undo bar).
+/// What the open step's button does for its owner: the check sheet on a Check step (note 41), the
+/// dispatch list or the scanner, the installation page, or the confirm sheet with the step's proof
+/// (then the Undo bar).
 void doStep(BuildContext context, JobContext c, JobStep s) {
   final j = c.job;
+  if (s.kind == 'check') {
+    openCheckSheet(context, c, s);
+    return;
+  }
   switch (s.recipeKey) {
     case 'dispatch':
       context.push('/jobs/${j.id}/dispatch');
@@ -115,26 +152,30 @@ List<Widget> stepCells(BuildContext context, JobContext c, StageNow now, {bool o
   for (final s in [...now.steps, ...now.others]) {
     final elsewhere = s.stage != c.job.stage;
     final open = s.isTodo && (s.id == now.waiting?.id || elsewhere);
-    final mine = c.canDoStep(s) && !c.locked(s);
+    final view = c.viewOf(s, open: open);
     final guide = stepGuide(s, c.job, bank: c.bank, sales: c.salesName);
-    final tag = stepNeedsCustomer(s)
+    final where = stepNeedsCustomer(s)
         ? 'Needs ${possessive(c.job.customerName)} one-time code'
         : (c.locked(s) ? 'Locked until the agreement is approved' : (elsewhere ? (c.names.position('job', s.stage) < c.names.position('job', c.job.stage) ? 'Reopened' : 'From ${c.names.numbered(s.stage)}') : null));
+    // the step's own state (waiting to send, on hold, days over) says more than where it is from
+    final tag = view.tag ?? where;
+    final tagStatus = view.tag != null ? view.tagStatus : (elsewhere ? ArkaStatus.out : ArkaStatus.cust);
+    // on the stage page the open step reads what it needs, unless its own state says more
+    final plainLine = view.tag == null && !(s.kind == 'check' && open);
     cells.add(StepCell(
-      check: s.isDone ? ArkaCheckState.done : (open ? ArkaCheckState.part : ArkaCheckState.open),
+      check: view.check,
       title: s.title,
       bold: open,
-      line: open && onStagePage ? guide.what : stepLine(s: s, staff: c.staff, now: c.now, current: true),
-      above: (open && onStagePage) || elsewhere
+      line: open && onStagePage && plainLine && guide.what != null ? guide.what : view.line,
+      lineStyle: view.red ? ArkaType.subRed : null,
+      above: (open && onStagePage) || elsewhere || view.tag != null
           ? Row(children: [
               ArkaKind(s.kind == 'check' ? ArkaTaskKind.check : (s.kind == 'ask' ? ArkaTaskKind.ask : ArkaTaskKind.doIt)),
-              if (tag != null) ...[const SizedBox(width: 6), Flexible(child: ArkaTag(tag, status: elsewhere ? ArkaStatus.out : ArkaStatus.cust, small: true))],
+              if (tag != null) ...[const SizedBox(width: 6), Flexible(child: ArkaTag(tag, status: tagStatus, small: true))],
             ])
           : null,
       background: open && !elsewhere ? ArkaColors.attentionRow : ArkaColors.card,
-      trailing: open && mine && !onStagePage
-          ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s))
-          : null,
+      trailing: view.button && !onStagePage ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
       onTap: () => showStepSheet(context, c, s),
     ));
   }
@@ -164,25 +205,28 @@ class NowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final j = c.job;
-    final tile = switch (now.status.health) {
-      JobHealth.late => ArkaTileColor.softRed,
-      JobHealth.outside => ArkaTileColor.softBlue,
-      JobHealth.customer => ArkaTileColor.softGold,
-      JobHealth.waiting => ArkaTileColor.softGray,
-      _ => ArkaTileColor.softGreen,
-    };
+    final tile = now.hold != null
+        ? ArkaTileColor.softRed
+        : switch (now.status.health) {
+            JobHealth.late => ArkaTileColor.softRed,
+            JobHealth.outside => ArkaTileColor.softBlue,
+            JobHealth.customer => ArkaTileColor.softGold,
+            JobHealth.waiting => ArkaTileColor.softGray,
+            _ => ArkaTileColor.softGreen,
+          };
     return ArkaGroup(children: [
       ArkaCell(
         leading: ArkaTile(color: tile, child: stageIcon(now.position, size: 17)),
         title: now.line,
         titleStyle: ArkaType.titleBold,
         subtitleWidget: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          ArkaTag(now.status.words, status: now.color, small: true),
+          ArkaTag(now.hold != null ? 'On hold: issue open' : now.status.words, status: now.color, small: true),
           if (!j.isCancelled) Text(now.since, style: ArkaType.sub),
         ]),
         chevron: true,
         onTap: () => context.push('/jobs/${j.id}/stage/${j.stage}'),
       ),
+      if (now.hold != null) IssueCell(c: c, issue: now.hold!),
       ...stepCells(context, c, now),
       if (c.canCloseStage) Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 14), child: closeStageButton(context, c)),
       if (c.canMoveOn && now.next != null)
@@ -502,7 +546,52 @@ String loanLine(JobContext c, Loan loan) {
   return 'The loan track is complete: both bank payments verified.';
 }
 
-/// The loan track on the phone: the six steps in a row with their names, and where it stands.
+/// The loan's own steps on this job (the bank loan job of 13 Nov): the ones done at the bank or on
+/// JanSamarth, and the ones only loan jobs have, in the order of the stages. The margin money clears
+/// from the receipts and stays on the Money page.
+List<JobStep> loanSteps(JobContext c) {
+  final list = [
+    for (final s in c.detail.steps)
+      if (!s.clearsByLedger && (c.recipeOf(s)?.loanWork ?? false)) s,
+  ];
+  list.sort((a, b) {
+    final p = c.names.position('job', a.stage).compareTo(c.names.position('job', b.stage));
+    return p != 0 ? p : a.position.compareTo(b.position);
+  });
+  return list;
+}
+
+/// The track is built from the loan steps when the recipe gives the job its bank and JanSamarth steps;
+/// a job that never got them keeps the loan record's six steps.
+bool hasLoanSteps(JobContext c) => c.detail.steps.any((s) => c.placeOf(s) == 'bank' || c.placeOf(s) == 'jansamarth');
+
+/// The loan record in a line: the officer, the sanction, the account and the next check.
+String loanRecordLine(JobContext c, Loan loan) => [
+      if (loan.officerName != null) 'Officer ${loan.officerName}${loan.officerPhone == null ? '' : ', ${spacedPhone(loan.officerPhone!)}'}',
+      if (loan.sanctionAmount != null) 'sanctioned ${inr(loan.sanctionAmount)}${loan.sanctionedOn == null ? '' : ' on ${shortDate(loan.sanctionedOn, now: c.now)}'}',
+      if (loan.loanAccountNo != null) 'account ${loan.loanAccountNo}',
+      if (loan.nextCheckOn != null) 'next check ${dayIn(loan.nextCheckOn!, c.now)}',
+    ].join(' · ');
+
+/// One loan step in the track: its check, its title and where it stands; the owner's button when open.
+StepCell loanStepCell(BuildContext context, JobContext c, JobStep s) {
+  final open = s.isTodo && c.openNow(s);
+  final view = c.viewOf(s, open: open);
+  return StepCell(
+    check: view.check,
+    title: s.title,
+    bold: open,
+    line: view.line,
+    lineStyle: view.red ? ArkaType.subRed : null,
+    minHeight: 56,
+    above: view.tag == null ? null : Row(children: [Flexible(child: ArkaTag(view.tag!, status: view.tagStatus, small: true))]),
+    trailing: view.button ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
+    onTap: () => showStepSheet(context, c, s),
+  );
+}
+
+/// The loan track on the phone. From the loan steps: each step with its state, then the bank's two
+/// disbursements, then the loan record; else the six steps of the loan record in a row.
 class LoanSection extends StatelessWidget {
   const LoanSection({super.key, required this.c});
 
@@ -512,6 +601,7 @@ class LoanSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final loan = c.detail.loan;
     if (loan == null) return const SizedBox.shrink();
+    if (hasLoanSteps(c)) return _steps(context, loan);
     final lane = loanLane(c);
     final pos = loanPosition(c, loan);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -552,6 +642,27 @@ class LoanSection extends StatelessWidget {
       ),
     ]);
   }
+
+  Widget _steps(BuildContext context, Loan loan) {
+    final steps = loanSteps(c);
+    final done = steps.where((s) => !s.isTodo).length;
+    final record = loanRecordLine(c, loan);
+    final bankDues = c.detail.bankSteps;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ArkaLabel(loan.bankWords.isEmpty ? 'Loan' : 'Loan · ${loan.bankWords}', trailing: Text('$done of ${steps.length} done', style: ArkaType.label)),
+      ArkaGroup(inset: ArkaInset.icon, children: [
+        for (final s in steps) loanStepCell(context, c, s),
+        for (final p in bankDues)
+          MoneyCell(label: paymentLabel(c, p), amount: inr(p.amountDue), tag: paymentTag(p, now: c.now, small: true, paidOn: paidOn(c, p))),
+      ]),
+      if (record.isNotEmpty) ArkaCaption(record),
+      if (c.canEditLoan)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: ArkaButton('Update the loan record', icon: ArkaIcons.edit, kind: ArkaButtonKind.tint, block: true, onPressed: () => openJobSheet(context, c.job.id, (_) => LoanSheet(c: c), done: 'Loan saved.')),
+        ),
+    ]);
+  }
 }
 
 /// The loan card on Windows: a row per step with its check and date.
@@ -563,6 +674,7 @@ class WinLoanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loan = c.detail.loan!;
+    if (hasLoanSteps(c)) return _steps(context, loan);
     final lane = loanLane(c);
     final pos = loanPosition(c, loan);
     return ArkaWinCard(
@@ -593,6 +705,64 @@ class WinLoanCard extends StatelessWidget {
               );
             }),
         ]),
+      ],
+    );
+  }
+
+  Widget _steps(BuildContext context, Loan loan) {
+    final steps = loanSteps(c);
+    final done = steps.where((s) => !s.isTodo).length;
+    final record = loanRecordLine(c, loan);
+    return ArkaWinCard(
+      title: loan.bankWords.isEmpty ? 'Loan' : 'Loan · ${loan.bankWords}',
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (c.canEditLoan) ...[
+          ArkaButton('Update', kind: ArkaButtonKind.tint, small: true, onPressed: () => openJobSheet(context, c.job.id, (_) => LoanSheet(c: c), done: 'Loan saved.')),
+          const SizedBox(width: 8),
+        ],
+        ArkaTag('$done of ${steps.length} done', status: ArkaStatus.wait),
+      ]),
+      children: [
+        ArkaRows(children: [
+          for (final s in steps)
+            Builder(builder: (context) {
+              final open = s.isTodo && c.openNow(s);
+              final view = c.viewOf(s, open: open);
+              return InkWell(
+                onTap: () => showStepSheet(context, c, s),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 50),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(children: [
+                      ArkaCheck(state: view.check),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Text(s.title, style: open ? JobType.win14Bold : JobType.win14),
+                          Text(view.line, style: view.red ? ArkaType.tiny.copyWith(color: ArkaColors.late) : ArkaType.tiny),
+                        ]),
+                      ),
+                      if (view.tag != null) ...[const SizedBox(width: 8), ArkaTag(view.tag!, status: view.tagStatus, small: true)],
+                      if (view.button) ...[const SizedBox(width: 8), ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s))],
+                    ]),
+                  ),
+                ),
+              );
+            }),
+          for (final p in c.detail.bankSteps)
+            ArkaRow(
+              title: paymentLabel(c, p),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(inr(p.amountDue), style: ArkaType.rowName.copyWith(fontFeatures: ArkaType.tabular)),
+                const SizedBox(width: 12),
+                paymentTag(p, now: c.now, small: true, paidOn: paidOn(c, p)),
+              ]),
+              minHeight: 46,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+        ]),
+        if (record.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(record, style: ArkaType.tiny)),
       ],
     );
   }
@@ -715,7 +885,7 @@ class DocumentsSection extends StatelessWidget {
         const ArkaLabel('Bank folder'),
         ArkaGroup(children: [for (final d in bank) _DocumentCell(c: c, document: d)]),
       ],
-      if (c.active)
+      if (c.acts)
         ArkaGroup(margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), children: [
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.add, color: ArkaTileColor.soft),
@@ -761,7 +931,7 @@ class WinDocumentsCard extends StatelessWidget {
     return ArkaWinCard(
       title: 'Documents',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (c.active) ...[
+        if (c.acts) ...[
           ArkaButton('Add', kind: ArkaButtonKind.tint, small: true, onPressed: () => openJobSheet(context, c.job.id, (_) => AddDocumentSheet(c: c), done: 'Document added.')),
           const SizedBox(width: 8),
         ],

@@ -46,6 +46,7 @@ class MoneyPhoto {
 
   /// What stops the form, in words; null when the photo is in (or not needed).
   String? problem(String what, {bool needed = true}) {
+    if (slot?.onPhone ?? false) return 'There is no network, so the $what could not go up. Save this once the network is back.';
     if (uploading) return 'Wait a moment: the $what is still uploading.';
     if (failed) return 'The $what did not upload. Take it again.';
     if (needed && path == null) return 'Add the $what.';

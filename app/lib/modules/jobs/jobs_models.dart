@@ -25,11 +25,43 @@ List<String> _texts(Object? v) => v is List ? [for (final x in v) if (x is Strin
 
 Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
 
+/// A timestamptz or a date column, whichever the row holds: a plain yyyy-mm-dd reads as that office
+/// date, anything longer as the moment.
+DateTime? readMomentOrDate(Object? v) => v is String && v.length == 10 ? readDate(v) : readMoment(v);
+
 // ------------------------------------------------------------------ step proof (job_steps.proof)
 
+/// One line of a checklist field (the DVVNL file, the bank file): a document ticked present when the
+/// file is put together, with the document kind Arka keeps for it when it has one.
+class ChecklistItem {
+  const ChecklistItem({required this.key, required this.label, this.documentKind});
+
+  factory ChecklistItem.fromMap(Map<String, dynamic> m) => ChecklistItem(
+        key: _textOr(m['key'], ''),
+        label: _textOr(m['label'], wordFor(const {}, _text(m['key']))),
+        documentKind: _text(m['document_kind']),
+      );
+
+  static List<ChecklistItem> listOf(Object? v) => v is List
+      ? [
+          for (final x in v)
+            if (x is Map && x['key'] is String && (x['key'] as String).isNotEmpty) ChecklistItem.fromMap(Map<String, dynamic>.from(x)),
+        ]
+      : const [];
+
+  final String key;
+  final String label;
+
+  /// `jcr`, `e_token`, `aadhaar_front`...: the job's document of this kind, when Arka has it.
+  final String? documentKind;
+}
+
+/// The ticked items of a checklist value: the list of their keys.
+List<String> checkedKeys(Object? v) => v is List ? [for (final x in v) if (x is String && x.isNotEmpty) x] : const [];
+
 /// One proof field of a step: what its owner gives when the step is done (a photo, a number with its
-/// unit, a text with its pattern, a date, a choice, yes or no). The list comes from the recipe and is
-/// copied onto each step; `locked` fields are the ones Arka's own rules need.
+/// unit, a text with its pattern, a date, a choice, yes or no, a checklist). The list comes from the
+/// recipe and is copied onto each step; `locked` fields are the ones Arka's own rules need.
 class ProofField {
   const ProofField({
     required this.key,
@@ -41,6 +73,7 @@ class ProofField {
     this.options = const [],
     this.pattern,
     this.locked = false,
+    this.items = const [],
   });
 
   factory ProofField.fromMap(Map<String, dynamic> m) => ProofField(
@@ -53,6 +86,7 @@ class ProofField {
         options: _texts(m['options']),
         pattern: _text(m['pattern']),
         locked: _bool(m['locked']),
+        items: ChecklistItem.listOf(m['items']),
       );
 
   /// The fields of a stored proof list, in order; entries without a key are left out.
@@ -81,11 +115,20 @@ class ProofField {
   final String? pattern;
   final bool locked;
 
+  /// A checklist's lines, in order.
+  final List<ChecklistItem> items;
+
   bool get isPhoto => type == 'photo';
 
-  /// Typed into a form row (the rest are chips or photos).
+  /// A list of documents ticked present (its value is the list of ticked keys).
+  bool get isChecklist => type == 'checklist';
+
+  /// Typed into a form row (the rest are chips, photos or a checklist).
   bool get isTyped => type == 'number' || type == 'text' || type == 'date';
 }
+
+/// The keys of a step's checklist fields: their values are lists of ticked keys, not photos.
+Set<String> checklistKeys(List<ProofField> proof) => {for (final f in proof) if (f.isChecklist) f.key};
 
 /// The key of the extra photos any step takes (job_steps.values.extra_photos).
 const extraPhotosKey = 'extra_photos';
@@ -136,6 +179,15 @@ String? patternWords(String pattern) {
     case 'yesno':
       if (v is bool) return null;
       return f.required ? (missing: true, words: 'a yes or no for the $name') : null;
+    case 'checklist':
+      // required means every line ticked
+      if (!f.required || f.items.isEmpty) return null;
+      final ticked = checkedKeys(v).toSet();
+      final left = [for (final i in f.items) if (!ticked.contains(i.key)) i];
+      if (left.isEmpty) return null;
+      if (ticked.isEmpty) return (missing: true, words: 'every item of the $name ticked');
+      if (left.length > 3) return (missing: true, words: '${left.length} more items of the $name ticked');
+      return (missing: true, words: '${joinAnd([for (final i in left) i.label])} ticked on the $name');
   }
   // text
   if (_blank(v)) return f.required ? (missing: true, words: 'the $name') : null;
@@ -339,6 +391,9 @@ class JobStep {
     this.proof = const [],
     this.values = const {},
     this.undoUntil,
+    this.waitingOn,
+    this.waitSince,
+    this.waitDays,
   });
 
   factory JobStep.fromMap(Map<String, dynamic> m) => JobStep(
@@ -361,9 +416,27 @@ class JobStep {
         proof: ProofField.listOf(m['proof']),
         values: _map(m['values']),
         undoUntil: readMoment(m['undo_until']),
+        waitingOn: _text(m['waiting_on']),
+        waitSince: readMomentOrDate(m['wait_since']),
+        waitDays: _int(m['wait_days']),
       );
 
-  JobStep copyWith({String? status, String? doneBy, DateTime? doneAt, List<ProofField>? proof, Map<String, dynamic>? values, String? note, DateTime? undoUntil, String? stage}) => JobStep(
+  JobStep copyWith({
+    String? status,
+    String? doneBy,
+    DateTime? doneAt,
+    List<ProofField>? proof,
+    Map<String, dynamic>? values,
+    String? note,
+    DateTime? undoUntil,
+    String? stage,
+    String? ownerId,
+    DateTime? nextCheckOn,
+    String? waitingOn,
+    DateTime? waitSince,
+    int? waitDays,
+  }) =>
+      JobStep(
         id: id,
         jobId: jobId,
         recipeKey: recipeKey,
@@ -373,8 +446,8 @@ class JobStep {
         title: title,
         optional: optional,
         status: status ?? this.status,
-        ownerId: ownerId,
-        nextCheckOn: nextCheckOn,
+        ownerId: ownerId ?? this.ownerId,
+        nextCheckOn: nextCheckOn ?? this.nextCheckOn,
         value: value,
         proofPath: proofPath,
         note: note ?? this.note,
@@ -383,6 +456,9 @@ class JobStep {
         proof: proof ?? this.proof,
         values: values ?? this.values,
         undoUntil: undoUntil ?? this.undoUntil,
+        waitingOn: waitingOn ?? this.waitingOn,
+        waitSince: waitSince ?? this.waitSince,
+        waitDays: waitDays ?? this.waitDays,
       );
 
   final String id;
@@ -409,6 +485,12 @@ class JobStep {
 
   /// Until when the person who did it may still undo it (the database allows 30 seconds).
   final DateTime? undoUntil;
+
+  /// A wait outside (note 41): who we wait on (the office or branch, with the officer where known),
+  /// since when, and the expected days. The next check date is [nextCheckOn].
+  final String? waitingOn;
+  final DateTime? waitSince;
+  final int? waitDays;
 
   bool get isTodo => status == 'todo';
   bool get isDone => status == 'done';
@@ -447,6 +529,10 @@ class RecipeStep {
     this.condition,
     this.startStage,
     this.proof = const [],
+    this.afterKeys = const [],
+    this.place,
+    this.waitDays,
+    this.appliesTo = 'all',
   });
 
   factory RecipeStep.fromMap(Map<String, dynamic> m) => RecipeStep(
@@ -461,6 +547,10 @@ class RecipeStep {
         condition: _text(m['condition']),
         startStage: _text(m['start_stage']),
         proof: ProofField.listOf(m['proof']),
+        afterKeys: _texts(m['after_keys']),
+        place: _text(m['place']),
+        waitDays: _int(m['wait_days']),
+        appliesTo: _textOr(m['applies_to'], 'all'),
       );
 
   final String key;
@@ -479,7 +569,24 @@ class RecipeStep {
   final String? startStage;
   final List<ProofField> proof;
 
+  /// The steps it starts after (Build 15): it starts when each of them is done or not on the job; its
+  /// task is made then and its days count from then.
+  final List<String> afterKeys;
+
+  /// Where it is done outside the office: `torrent_office`, `dvvnl_office`, `bank`, `pm_portal`,
+  /// `jansamarth`; null at the office or the site.
+  final String? place;
+
+  /// A check step's first check, in days after its wait starts.
+  final int? waitDays;
+
+  /// `all`, `own_funds`, `bank_loan`, `dvvnl`, `torrent`, `no_survey`, `off`.
+  final String appliesTo;
+
   bool get conditional => condition != null && condition!.isNotEmpty;
+
+  /// A step of the loan's own work: at the bank or on JanSamarth, or one only loan jobs have.
+  bool get loanWork => place == 'bank' || place == 'jansamarth' || appliesTo == 'bank_loan';
 }
 
 /// The words and order of the job stages and the loan steps (stage_names).
@@ -1180,6 +1287,138 @@ class CompanyDetails {
   final String gstin;
 }
 
+/// A problem found at the bank, the DISCOM or the portal (note 42): what is wrong, who fixes it and by
+/// when; while it is open and holds its step, the step cannot be done (issue_open).
+class JobIssue {
+  const JobIssue({
+    required this.id,
+    required this.jobId,
+    required this.source,
+    required this.type,
+    required this.raisedAt,
+    required this.status,
+    this.stepId,
+    this.note,
+    this.photos = const [],
+    this.raisedBy,
+    this.fixerId,
+    this.dueOn,
+    this.holdsStep = true,
+    this.resolvedBy,
+    this.resolvedAt,
+    this.resolutionNote,
+    this.resolutionPhotos = const [],
+  });
+
+  factory JobIssue.fromMap(Map<String, dynamic> m) => JobIssue(
+        id: m['id'] as String,
+        jobId: _textOr(m['job_id'], ''),
+        stepId: _text(m['step_id']),
+        source: _textOr(m['source'], 'ours'),
+        type: _textOr(m['type'], 'other'),
+        note: _text(m['note']),
+        photos: photoPathsOf(m['photos']),
+        raisedBy: _text(m['raised_by']),
+        raisedAt: readMoment(m['raised_at']) ?? DateTime.now().toUtc(),
+        fixerId: _text(m['fixer_id']),
+        dueOn: readDate(m['due_on']),
+        holdsStep: _bool(m['holds_step'], true),
+        status: _textOr(m['status'], 'open'),
+        resolvedBy: _text(m['resolved_by']),
+        resolvedAt: readMoment(m['resolved_at']),
+        resolutionNote: _text(m['resolution_note']),
+        resolutionPhotos: photoPathsOf(m['resolution_photos']),
+      );
+
+  final String id;
+  final String jobId;
+  final String? stepId;
+
+  /// `bank` `discom` `portal` `customer` `ours`.
+  final String source;
+
+  /// `document_missing` `document_wrong` `eligibility` `co_applicant` `lower_amount` `connection_dues` `other`.
+  final String type;
+  final String? note;
+  final List<String> photos;
+  final String? raisedBy;
+  final DateTime raisedAt;
+  final String? fixerId;
+  final DateTime? dueOn;
+  final bool holdsStep;
+  final String status;
+  final String? resolvedBy;
+  final DateTime? resolvedAt;
+  final String? resolutionNote;
+  final List<String> resolutionPhotos;
+
+  bool get isOpen => !const {'resolved', 'cancelled', 'closed', 'done'}.contains(status);
+  bool get isResolved => status == 'resolved' || (resolvedAt != null && status != 'cancelled');
+  bool get isCancelled => status == 'cancelled';
+
+  /// Open and holding its step: the step shows On hold and cannot be done.
+  bool get holds => isOpen && holdsStep;
+}
+
+/// An open task on the job (tasks by job_id): what the step's owner has on My Day, and what Give to
+/// moves (task_give).
+class JobTask {
+  const JobTask({required this.id, required this.kind, required this.title, required this.status, this.refTable, this.refId, this.ownerId, this.dueAt});
+
+  factory JobTask.fromMap(Map<String, dynamic> m) => JobTask(
+        id: m['id'] as String,
+        kind: _textOr(m['kind'], 'job_step'),
+        title: _textOr(m['title'], ''),
+        status: _textOr(m['status'], 'open'),
+        refTable: _text(m['ref_table']),
+        refId: _text(m['ref_id']),
+        ownerId: _text(m['owner_id']),
+        dueAt: readMoment(m['due_at']),
+      );
+
+  final String id;
+  final String kind;
+  final String title;
+  final String status;
+  final String? refTable;
+  final String? refId;
+  final String? ownerId;
+  final DateTime? dueAt;
+
+  bool get isOpen => status == 'open';
+}
+
+/// One line of the job's team (job_team): who has a role's work at each stage, ahead of time (note 29).
+/// [source] is `job` (set on this job), `rule` (the role's person) or `ceo` (nobody holds the role).
+class TeamRow {
+  const TeamRow({required this.stage, required this.stageName, required this.roleKey, required this.source, this.staffId, this.staffName});
+
+  factory TeamRow.fromMap(Map<String, dynamic> m) => TeamRow(
+        stage: _textOr(m['stage'], ''),
+        stageName: _textOr(m['stage_name'], wordFor(const {}, _text(m['stage']))),
+        roleKey: _textOr(m['role_key'], ''),
+        staffId: _text(m['staff_id']),
+        staffName: _text(m['staff_name']),
+        source: _textOr(m['source'], 'rule'),
+      );
+
+  final String stage;
+  final String stageName;
+  final String roleKey;
+  final String? staffId;
+  final String? staffName;
+  final String source;
+}
+
+List<Map<String, dynamic>> _rowsOf(Object? v) => v is List ? [for (final r in v) if (r is Map) Map<String, dynamic>.from(r)] : <Map<String, dynamic>>[];
+
+Map<String, dynamic>? _rowOf(Object? v) => v is Map ? Map<String, dynamic>.from(v) : null;
+
+int _docOrder(String kind) {
+  final i = documentKinds.indexOf(kind);
+  return i < 0 ? documentKinds.length : i;
+}
+
 /// Everything the job page shows. Lists the person may not see come back empty (row security).
 class JobDetail {
   const JobDetail({
@@ -1195,21 +1434,70 @@ class JobDetail {
     required this.tickets,
     required this.timeline,
     this.money,
+    this.issues = const [],
+    this.tasks = const [],
+    this.savedAt,
   });
 
-  JobDetail copyWith({JobRow? job, List<JobStep>? steps, List<PaymentStep>? payments, List<Collection>? collections, List<TimelineLine>? timeline, JobMoney? money}) => JobDetail(
+  /// The job page from its rows as the database sends them, by read: `job`, `steps`, `history`,
+  /// `people`, `documents`, `payments`, `collections`, `loan`, `cancellations`, `tickets`, `timeline`,
+  /// `money`, `issues`, `tasks`. The same map is kept on the phone for the page offline ([savedAt]).
+  static JobDetail? fromRaw(Map<String, dynamic> raw, {DateTime? savedAt}) {
+    final job = _rowOf(raw['job']);
+    if (job == null) return null;
+    final loan = _rowOf(raw['loan']);
+    final money = _rowOf(raw['money']);
+    final docs = [for (final r in _rowsOf(raw['documents'])) JobDocument.fromMap(r)]..sort((a, b) => _docOrder(a.kind).compareTo(_docOrder(b.kind)));
+    final issues = [for (final r in _rowsOf(raw['issues'])) JobIssue.fromMap(r)]..sort((a, b) => b.raisedAt.compareTo(a.raisedAt));
+    return JobDetail(
+      job: JobRow.fromMap(job),
+      steps: [for (final r in _rowsOf(raw['steps'])) JobStep.fromMap(r)],
+      history: [for (final r in _rowsOf(raw['history'])) StageVisit.fromMap(r)],
+      people: [for (final r in _rowsOf(raw['people'])) JobPerson.fromMap(r)],
+      documents: docs,
+      payments: [for (final r in _rowsOf(raw['payments'])) PaymentStep.fromMap(r)],
+      collections: [for (final r in _rowsOf(raw['collections'])) Collection.fromMap(r)],
+      loan: loan == null ? null : Loan.fromMap(loan),
+      cancellations: [for (final r in _rowsOf(raw['cancellations'])) Cancellation.fromMap(r)],
+      tickets: [for (final r in _rowsOf(raw['tickets'])) ServiceTicket.fromMap(r)],
+      timeline: [for (final r in _rowsOf(raw['timeline'])) TimelineLine.fromMap(r)],
+      money: money == null ? null : JobMoney.fromMap(money),
+      issues: issues,
+      tasks: [for (final r in _rowsOf(raw['tasks'])) JobTask.fromMap(r)],
+      savedAt: savedAt,
+    );
+  }
+
+  JobDetail copyWith({
+    JobRow? job,
+    List<JobStep>? steps,
+    List<PaymentStep>? payments,
+    List<Collection>? collections,
+    List<TimelineLine>? timeline,
+    JobMoney? money,
+    List<JobPerson>? people,
+    List<JobDocument>? documents,
+    Loan? loan,
+    List<JobIssue>? issues,
+    List<JobTask>? tasks,
+    DateTime? savedAt,
+  }) =>
+      JobDetail(
         job: job ?? this.job,
         steps: steps ?? this.steps,
         history: history,
-        people: people,
-        documents: documents,
+        people: people ?? this.people,
+        documents: documents ?? this.documents,
         payments: payments ?? this.payments,
         collections: collections ?? this.collections,
-        loan: loan,
+        loan: loan ?? this.loan,
         cancellations: cancellations,
         tickets: tickets,
         timeline: timeline ?? this.timeline,
         money: money ?? this.money,
+        issues: issues ?? this.issues,
+        tasks: tasks ?? this.tasks,
+        savedAt: savedAt ?? this.savedAt,
       );
 
   final JobRow job;
@@ -1226,6 +1514,46 @@ class JobDetail {
 
   /// The job_money view's row, for those who see the job's money.
   final JobMoney? money;
+
+  /// The issues raised on the job, newest first (note 42).
+  final List<JobIssue> issues;
+
+  /// The job's open tasks: whose each step is now, and what Give to moves.
+  final List<JobTask> tasks;
+
+  /// When the page comes from the copy kept on this phone (no network), the time it was saved.
+  final DateTime? savedAt;
+
+  /// The open issues of a step, the holding ones first.
+  List<JobIssue> issuesOf(String stepId) => [for (final i in issues) if (i.isOpen && i.stepId == stepId) i]..sort((a, b) => (b.holds ? 1 : 0).compareTo(a.holds ? 1 : 0));
+
+  /// The open issue that holds a step, when there is one.
+  JobIssue? holdOf(String stepId) {
+    for (final i in issues) {
+      if (i.holds && i.stepId == stepId) return i;
+    }
+    return null;
+  }
+
+  /// The open task of a step (its job_step or check task), when the person may see it.
+  JobTask? taskOf(String stepId) {
+    JobTask? best;
+    for (final t in tasks) {
+      if (!t.isOpen || t.refId != stepId) continue;
+      if (t.refTable != null && t.refTable != 'job_steps') continue;
+      if (best == null || (t.kind == 'check' && best.kind != 'check')) best = t;
+    }
+    return best;
+  }
+
+  /// The job's document of a kind that is in Arka (received or verified).
+  JobDocument? documentOf(String? kind) {
+    if (kind == null || kind.isEmpty) return null;
+    for (final d in documents) {
+      if (d.kind == kind && (d.status == 'received' || d.status == 'verified')) return d;
+    }
+    return null;
+  }
 
   List<JobStep> stepsOf(String stage) {
     final list = [for (final s in steps) if (s.stage == stage) s];
@@ -1303,22 +1631,55 @@ class JobStatus {
   final String words;
 }
 
-/// The step the job waits for: the first required open step of its stage, else the first open one.
-JobStep? waitingStep(List<JobStep> stageSteps) {
+/// The step the job waits for: the first required open step of its stage that has started (its
+/// [started] test: the steps it comes after are done), else the first required open one, else the
+/// first open one.
+JobStep? waitingStep(List<JobStep> stageSteps, {bool Function(JobStep s)? started}) {
   final open = [for (final s in stageSteps) if (s.isTodo) s]..sort((a, b) => a.position.compareTo(b.position));
+  if (started != null) {
+    for (final s in open) {
+      if (!s.optional && started(s)) return s;
+    }
+  }
   for (final s in open) {
     if (!s.optional) return s;
   }
   return open.isEmpty ? null : open.first;
 }
 
+/// Whether a step has started (Build 15, `after_keys`): each step it comes after is done, or not on
+/// the job, or not needed on it.
+bool afterMet(List<String> afterKeys, List<JobStep> jobSteps) {
+  for (final k in afterKeys) {
+    for (final x in jobSteps) {
+      if (x.recipeKey == k && x.isTodo) return false;
+    }
+  }
+  return true;
+}
+
+/// The steps a step comes after that are still to do, in order.
+List<JobStep> afterOpen(List<String> afterKeys, List<JobStep> jobSteps) => [
+      for (final k in afterKeys)
+        for (final x in jobSteps)
+          if (x.recipeKey == k && x.isTodo) x,
+    ];
+
 /// Steps that are ours to do but wait on the customer for one thing (the one-time code for the
 /// agreement): they show as waiting on the customer, with the words that say so.
 bool stepNeedsCustomer(JobStep s) => s.recipeKey == 'agreement_approved';
 
 /// The moment a Do step falls due: its days after the step before it was done (or the stage started).
-DateTime stepDueAt(JobStep s, List<JobStep> stageSteps, DateTime stageSince, int? usualDays) {
+/// A step that comes after others ([afterKeys]) counts from the last of them done, wherever they are.
+DateTime stepDueAt(JobStep s, List<JobStep> stageSteps, DateTime stageSince, int? usualDays, {List<String> afterKeys = const [], List<JobStep> allSteps = const []}) {
   DateTime from = stageSince;
+  if (afterKeys.isNotEmpty) {
+    DateTime? last;
+    for (final x in [...stageSteps, ...allSteps]) {
+      if (afterKeys.contains(x.recipeKey) && x.doneAt != null && (last == null || x.doneAt!.isAfter(last))) last = x.doneAt;
+    }
+    if (last != null) return last.add(Duration(days: usualDays ?? 1));
+  }
   for (final x in stageSteps) {
     if (x.position < s.position && x.doneAt != null && x.doneAt!.isAfter(from)) from = x.doneAt!;
   }
@@ -1336,6 +1697,7 @@ JobStatus jobStatus({
   required DateTime now,
   List<JobStep> stageSteps = const [],
   PaymentStep? promised,
+  List<String> afterKeys = const [],
 }) {
   if (job.isCancelled) return const JobStatus(JobHealth.cancelled, 'Cancelled');
   if (job.stepsOpen == 0 && waiting == null) {
@@ -1356,13 +1718,15 @@ JobStatus jobStatus({
       }
       return const JobStatus(JobHealth.customer, 'Waiting on the customer');
     case 'check':
-      final usual = usualDays ?? 15;
-      final checkOn = waiting.nextCheckOn ?? started.add(Duration(days: usual));
+      // a wait of its own (Build 15) counts from when it started, with its expected days
+      final usual = waiting.waitDays ?? usualDays ?? 15;
+      final from = waiting.waitSince == null ? started : Ist.dayOf(waiting.waitSince!);
+      final checkOn = waiting.nextCheckOn ?? from.add(Duration(days: usual));
       final over = Ist.daysBetween(checkOn, today);
       if (over > 0) return JobStatus(JobHealth.outside, '${dayCount(over)} over the usual $usual');
-      return JobStatus(JobHealth.waiting, 'Day ${Ist.daysBetween(started, today)}, usually $usual');
+      return JobStatus(JobHealth.waiting, 'Day ${Ist.daysBetween(from, today)}, usually $usual');
     default:
-      final due = stepDueAt(waiting, stageSteps, job.stageSince, usualDays);
+      final due = stepDueAt(waiting, stageSteps, job.stageSince, usualDays, afterKeys: afterKeys);
       if (now.isAfter(due)) {
         final behind = math.max(1, Ist.daysBetween(Ist.dayOf(due), today));
         return JobStatus(JobHealth.late, 'We are ${dayCount(behind)} late');

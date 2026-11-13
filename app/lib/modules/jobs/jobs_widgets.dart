@@ -250,7 +250,7 @@ class WinStageRow extends StatelessWidget {
 /// .row.stp2: a step under a stage on the Windows job page: the check, the title (14) and a tiny line,
 /// 72 px in from the left, 50 high, with a button on the right for the open one.
 class WinStepRow extends StatelessWidget {
-  const WinStepRow({super.key, required this.check, required this.title, this.line, this.trailing, this.onTap, this.background = ArkaColors.card});
+  const WinStepRow({super.key, required this.check, required this.title, this.line, this.trailing, this.onTap, this.background = ArkaColors.card, this.red = false});
 
   final ArkaCheckState check;
   final String title;
@@ -258,6 +258,9 @@ class WinStepRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final Color background;
+
+  /// The line in red: a wait past its days, an issue past its date.
+  final bool red;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +274,7 @@ class WinStepRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: JobType.win14),
-              if (line != null) Text(line!, style: ArkaType.tiny),
+              if (line != null) Text(line!, style: red ? ArkaType.tiny.copyWith(color: ArkaColors.late, fontWeight: FontWeight.w600) : ArkaType.tiny),
             ]),
           ),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],

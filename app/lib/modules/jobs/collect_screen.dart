@@ -60,7 +60,19 @@ class CollectScreen extends ConsumerWidget {
             ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray), title: 'Not on your list', subtitle: 'Only those who see the job\'s money collect a payment')]),
           ]);
         }
-        final form = _CollectForm(key: ValueKey(step.id), c: JobContext.watch(ref, d, now), step: step, onBack: back, wide: wide);
+        final c = JobContext.watch(ref, d, now);
+        if (c.readOnly) {
+          return shell([
+            ArkaGroup(children: [
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.lock, color: ArkaTileColor.softGray),
+                title: 'Read only',
+                subtitle: '${step.label}: ${inr(step.amountDue)}. Money is recorded by those who collect it; the Money page shows every receipt.',
+              ),
+            ]),
+          ]);
+        }
+        final form = _CollectForm(key: ValueKey(step.id), c: c, step: step, onBack: back, wide: wide);
         return wide ? shell([form]) : form;
       },
     );
