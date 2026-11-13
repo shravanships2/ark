@@ -102,7 +102,7 @@ App: app-day. Then the merge and the release.
 
 - 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
 - 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:50 pm with steps 4 and 7).
-- 13 Nov, 11:58 pm: Part 1 step 5 done. Part 1 is finished except one look at the new Leads and
+- 13 Nov, 11:52 pm: Part 1 step 5 done. Part 1 is finished except one look at the new Leads and
   Settings screenshots. Next: Part 2 step 1 (the Torrent, DVVNL and loan recipe rows in db-jobs). `build15` now holds the base, the
   roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
   the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
