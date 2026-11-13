@@ -329,7 +329,7 @@ NextChoice? saidChoice(
     case 'wants_visit':
       return NextChoice(type: 'site_visit', reason: fits ? null : why);
     case 'thinking':
-      if (fits) return NextChoice.fromProposal(proposal!);
+      if (fits) return NextChoice.fromProposal(proposal);
       final day = OfficeTime.workingDaysAfter(OfficeTime.todayOf(now), 2);
       return NextChoice(type: 'call', at: OfficeTime.at(day, followUp.hour, followUp.minute), ownerId: proposal?.ownerId, reason: why);
     case 'call_later':
@@ -338,7 +338,7 @@ NextChoice? saidChoice(
     case 'not_interested':
       final typed = (reason ?? '').trim();
       if (close == 'lost') return NextChoice(type: 'lost', reason: typed.isEmpty ? null : typed);
-      if (fits && until == null) return NextChoice.fromProposal(proposal!);
+      if (fits && until == null) return NextChoice.fromProposal(proposal);
       final today = OfficeTime.todayOf(now);
       return NextChoice(type: 'nurture', until: until ?? DateTime(today.year, today.month + 3, today.day), reason: typed.isEmpty ? why : typed);
   }

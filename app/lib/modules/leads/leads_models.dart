@@ -35,18 +35,28 @@ List<String> readPaths(Object? v) => v is List
 
 /// A quote's number as people say it (note 31): "Q-0118", "Q-0118 A" when two choices go together,
 /// "Q-0118 R2" once a sent one changes. Older quotes keep theirs ("R-118"); one with no number is
-/// "Quote 2". A number that already carries its option or revision is not repeated.
+/// "Quote 2". The database may write the letter and the revision into the number itself or apart from
+/// it: either way they show once, and [option] and [revision] given here win over what the number says.
 String quoteNumber({String? no, String? option, int? revision, int version = 1}) {
-  final base = (no ?? '').trim();
-  if (base.isEmpty) return 'Quote $version';
-  final words = base.split(RegExp(r'\s+')).skip(1).toSet();
-  final o = (option ?? '').trim();
-  final r = revision != null && revision > 1 ? 'R$revision' : null;
-  return [
-    base,
-    if (o.isNotEmpty && !words.contains(o)) o,
-    if (r != null && !words.contains(r)) r,
-  ].join(' ');
+  final raw = (no ?? '').trim();
+  if (raw.isEmpty) return 'Quote $version';
+  final words = raw.split(RegExp(r'\s+'));
+  final root = <String>[words.first];
+  String? letter;
+  int? rev;
+  for (final w in words.skip(1)) {
+    final r = RegExp(r'^R(\d+)$').firstMatch(w);
+    if (r != null) {
+      rev = int.parse(r.group(1)!);
+    } else if (RegExp(r'^[A-Z]$').hasMatch(w)) {
+      letter = w;
+    } else {
+      root.add(w);
+    }
+  }
+  final o = (option ?? '').trim().isNotEmpty ? option!.trim() : letter;
+  final n = revision ?? rev;
+  return [...root, if (o != null) o, if (n != null && n > 1) 'R$n'].join(' ');
 }
 
 T? firstOr<T>(Iterable<T> items, bool Function(T) test) {

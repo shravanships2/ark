@@ -247,7 +247,8 @@ void main() {
 
     test('late: how late, and since when', () {
       expect(due(lead('V', stage: 'new', kind: 'first_call', next: ist(10, 30, 9, 0))), '1 h late / since 9:00');
-      expect(due(lead('S', kind: 'quote', next: ist(10, 30, 10, 45)), ist(10, 30, 11, 50)), '1 h late / since 10:45');
+      // Build 15, note 28: a late quote task in the office queue says whose it is
+      expect(due(lead('S', kind: 'quote', next: ist(10, 30, 10, 45)), ist(10, 30, 11, 50)), 'Office queue, 1 h late / since 10:45');
       expect(due(lead('Y', kind: 'follow_up', next: ist(10, 29, 11, 0))), '23 h late / since yesterday');
       expect(due(lead('D', kind: 'follow_up', next: ist(10, 27, 11, 0))), '2 days late / since Tue');
     });

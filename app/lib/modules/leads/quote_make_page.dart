@@ -233,7 +233,6 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
 
   @override
   Widget build(BuildContext context) {
-    final now = ref.watch(clockProvider)();
     final page = _page;
     final lead = page.lead;
     final line = _line(page);
@@ -244,7 +243,6 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
     final done = line == null ? 0 : (unsent == null ? 1 : 2);
     final progress = done == 2 ? (unsent!.hasFile ? 'Quote and its file in, to send' : 'Quote made, to send') : (done == 1 ? 'Requirement saved, quote to make' : quoteProgressWords(page, task));
     final title = revise != null ? 'Revise the quote' : 'Make the quote';
-    final nextNo = revise == null ? null : 'R${(revise.revision ?? 1) + 1}';
 
     Widget stepLabel(int n, String words, bool isDone) => ArkaLabel(
           '$n · $words',
@@ -266,7 +264,7 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
           icon: ArkaIcons.info,
           kind: ArkaNoteKind.blue,
           strong: 'Revising ${revise.label}.',
-          text: 'The new one becomes ${quoteNumber(no: revise.quoteNo, option: revise.option, revision: (revise.revision ?? 1) + 1)}, and Arka writes what changed${nextNo == null ? '' : ' ($nextNo)'}. ${revise.label} then reads Replaced.',
+          text: 'The new one becomes ${quoteNumber(no: revise.quoteNo, option: revise.option, revision: (revise.revision ?? 1) + 1)}, and Arka writes what changed. ${revise.label} then reads Replaced.',
         ),
       if ((task?.reason ?? '').trim().isNotEmpty && task!.isRevise) ArkaNote(icon: ArkaIcons.build, kind: ArkaNoteKind.gold, text: task.reason!.trim()),
       // 1: the requirement
