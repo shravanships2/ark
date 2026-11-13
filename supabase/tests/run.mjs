@@ -2720,6 +2720,45 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   const intakeFn = await one(`select has_function_privilege('authenticated', 'public.lead_intake(jsonb)', 'execute') as s, has_function_privilege('anon', 'public.lead_intake(jsonb)', 'execute') as a`);
   ok('the intake is for the service key only', !intakeFn.s && !intakeFn.a, JSON.stringify(intakeFn));
 
+  console.log('\nBuild 15: the quote task says where the quote stands; Revise the quote (note 32)');
+  const RQ = await Lx('Quote Steps', '9811590004', 'Gaurav', B5('09:00'));
+  await one(`select private.quote_task($1, $2::timestamptz, $3, $1, $4::timestamptz)`, [who.Gaurav.staff, B5('09:10'), RQ.id, B5('17:00')]);
+  const prog = async () => (await openTask(RQ, 'quote'))?.progress;
+  const p0 = await prog();
+  const line = await one(`select * from private.requirement_save($1, $2::timestamptz, $3, null, $4::jsonb, 'call')`,
+    [who.Gaurav.staff, B5('09:20'), RQ.id, JSON.stringify({ system_kw: 4, panel_watt: 540 })]);
+  const p1 = await prog();
+  const rq1 = await qAdd(RQ, { price: 220000, system_kw: 4, status: 'not_sent' }, { line: line.id, at: B5('09:30') });
+  const p2 = await prog();
+  ok('the quote task follows the three steps: the requirement, the quote, the sending', p0 === 'Requirement to confirm' && p1 === 'Requirement saved, quote to send'
+    && p2 === 'Quote made, to send', JSON.stringify([p0, p1, p2]));
+  await one(`select * from private.quote_mark_sent($1, $2::timestamptz, $3, null, 'whatsapp')`, [who.Gaurav.staff, B5('09:40'), rq1.id]);
+  const afterSend = await tasksOf(RQ.id, `and kind = 'quote'`);
+  ok('sent: the quote task is done', afterSend.length === 1 && afterSend[0].status === 'done', JSON.stringify(afterSend));
+  await one(`select * from private.requirement_save($1, $2::timestamptz, $3, $4, '{"system_kw": 5}'::jsonb, 'call')`, [who.Gaurav.staff, B5('10:00'), RQ.id, line.id]);
+  const rev = await openTask(RQ, 'quote');
+  ok('a requirement changed under a sent quote brings the task back as Revise the quote, saying what changed', !!rev && /^Revise the quote: Quote Steps/.test(rev.title)
+    && rev.reason === 'Requirement changed: system kw' && rev.progress === 'Requirement changed, quote to revise' && rev.owner_id === who.Gaurav.staff,
+    JSON.stringify(rev && [rev.title, rev.reason, rev.progress]));
+  const rq2 = await qAdd(RQ, { price: 265000, system_kw: 5 }, { line: line.id, at: B5('10:10') });
+  ok('the new quote on that line is its revision, with what changed', rq2.quote_no === rq1.quote_no + ' R2' && rq2.replaces === rq1.id && /4 kW to 5 kW/.test(rq2.changes ?? '')
+    && await stateOf(rq1) === 'replaced', JSON.stringify([rq1.quote_no, rq2.quote_no, rq2.changes]));
+
+  console.log('\nBuild 15: survey photos in the lead\'s folder; the new limits in Settings (note 27)');
+  const photosOk = async (lead, p) => (await one(`select private.survey_photos_ok($1, $2::jsonb) as ok`, [lead.id, JSON.stringify(p)])).ok;
+  ok('survey photos sit in the lead\'s own survey folder', await photosOk(RQ, { roof_corners: [`${RQ.id}/survey/roof-1.jpg`, { path: `${RQ.id}/survey/roof-2.jpg` }] }) === true
+    && await photosOk(RQ, { roof_corners: [`${SD1.id}/survey/roof-1.jpg`] }) === false && await photosOk(RQ, { roof_corners: [{ path: `${RQ.id}/documents/x.jpg` }] }) === false);
+  const slaNow = (await one(`select private.crm()->'sla' as s`)).s;
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ sla: { ...slaNow, quote_late_minutes: 300, check_late_minutes: 600 } })]);
+  const slaSet = (await one(`select private.crm()->'sla' as s`)).s;
+  ok('the CEO changes the two limits in Settings', slaSet.quote_late_minutes === 300 && slaSet.check_late_minutes === 600, JSON.stringify(slaSet));
+  ok('a limit out of its range is refused, with its key', (await setErr({ sla: { ...slaNow, quote_late_minutes: 0 } })).detail === 'sla.quote_late_minutes');
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ sla: { first_call_minutes: slaNow.first_call_minutes,
+    attempt_overdue_minutes: slaNow.attempt_overdue_minutes, outcome_missing_minutes: slaNow.outcome_missing_minutes } })]);
+  const slaOld = (await one(`select private.crm()->'sla' as s`)).s;
+  ok('a Build 14 phone saves the group without the new limits, and they keep their values', slaOld.quote_late_minutes === 300 && slaOld.check_late_minutes === 600, JSON.stringify(slaOld));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ sla: slaNow })]);
+
   console.log('\nBuild 15: View everything on the lead functions (4.3)');
   const vRow = await asOne('View Only', `select access from public.lead_list where id = $1`, [SD1.id]);
   ok('a holder of View everything sees a lead, as view', vRow?.access === 'view', JSON.stringify(vRow));
