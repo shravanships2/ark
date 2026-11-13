@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/data/offline.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/grouped.dart';
 import 'my_day_models.dart';
@@ -8,13 +9,17 @@ import 'my_day_repository.dart';
 import 'my_day_time.dart';
 import 'my_day_widgets.dart';
 
+/// How the Done sheet ended: saved in the database, or saved on this phone to send when the network returns.
+enum DoneSaved { sent, onPhone }
+
 /// Done, with what happened: the sheet that closes a task from My Day (task_done). Only for the tasks that
-/// do not close through their own action (canMarkDone).
+/// do not close through their own action (canMarkDone). With no network the Done waits on the phone
+/// (the outbox, kind `task_done`) and goes by itself when the network returns (note 47).
 Future<void> showDoneSheet(BuildContext context, DayTask task) async {
   // Taken before any wait: the list may change while the sheet is open.
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  final saved = await showModalBottomSheet<bool>(
+  final saved = await showModalBottomSheet<DoneSaved>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -22,9 +27,11 @@ Future<void> showDoneSheet(BuildContext context, DayTask task) async {
     backgroundColor: ArkaColors.bg,
     builder: (sheet) => _DoneSheet(task: task),
   );
-  if (saved != true) return;
-  container.invalidate(myDayProvider);
-  messenger.showSnackBar(SnackBar(content: Text('Done: ${task.title}')));
+  if (saved == null) return;
+  if (saved == DoneSaved.sent) container.invalidate(myDayProvider);
+  messenger.showSnackBar(SnackBar(
+    content: Text(saved == DoneSaved.sent ? 'Done: ${task.title}' : 'Saved on this phone: ${task.title}. It goes when the network returns.'),
+  ));
 }
 
 /// Quick picks for the outcome, by kind. Typed words go with them.
@@ -36,6 +43,7 @@ List<String> donePicks(String kind) => switch (kind) {
       'cancel_paperwork' => const ['Closed on the portal', 'Closed at the DISCOM office'],
       'stock_return' => const ['Stock returned'],
       'cheque_bounced' => const ['Told the customer', 'New date set'],
+      'message' => const ['Called the customer back', 'Answered on WhatsApp', 'Not needed'],
       _ => const ['Done'],
     };
 
@@ -73,11 +81,19 @@ class _DoneSheetState extends ConsumerState<_DoneSheet> {
       _busy = true;
       _error = null;
     });
+    final outbox = ref.read(outboxProvider);
     try {
       await repo.taskDone(widget.task.id, outcome);
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, DoneSaved.sent);
     } catch (e) {
+      if (isOfflineError(e)) {
+        // no network: the Done waits on the phone and goes by itself when the network returns
+        await outbox.add(taskDoneKind, {'task_id': widget.task.id, 'outcome': outcome, 'title': widget.task.title});
+        if (!mounted) return;
+        Navigator.pop(context, DoneSaved.onPhone);
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _busy = false;
