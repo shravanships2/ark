@@ -43,7 +43,10 @@ declare
   pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
   saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
   ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
-  mgr     uuid := (select id from public.staff where name = 'Shravan (Manager)' and active);
+  -- the Operations manager (the "Shravan (Manager)" login is archived in Build 15), else the CEO
+  mgr     uuid := coalesce((select s.id from public.staff s join public.staff_roles sr on sr.staff_id = s.id
+                             join public.roles r on r.id = sr.role_id
+                            where s.active and r.key = 'manager' order by s.name, s.id limit 1), ceo);
   d0      date := private.local_day(now());
   docs    text[] := array['aadhaar_front', 'aadhaar_back', 'pan', 'bill', 'passbook', 'photo', 'ownership_proof'];
   r       record;
@@ -70,7 +73,7 @@ declare
   k       text;
 begin
   if anjali is null or aryan is null or gaurav is null or akansha is null or pankaj is null or saurav is null or ceo is null or mgr is null then
-    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav, Shravan (CEO) and Shravan (Manager))';
+    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav and Shravan (CEO))';
   end if;
 
   for r in select * from (values
