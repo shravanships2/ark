@@ -885,7 +885,7 @@ ok('the roles the rules name are built in', (await all(`select key from public.r
 ok('only People can change roles', /not_allowed/.test(await asFails('Aryan', `select public.role_save(null, 'Bank desk', array['jobs.loans'])`)));
 const bankDesk = await asOne('Shravan', `select * from public.role_save(null, 'Bank desk', array['loans.files', 'jobs.loans', 'jobs.loans'])`);
 ok('a new role gets a key from its name, the next place and its rights once each, in order',
-  bankDesk.key === 'bank_desk' && bankDesk.position === 10 && bankDesk.rights.join(',') === 'jobs.loans,loans.files' && !bankDesk.is_system,
+  bankDesk.key === 'bank_desk' && bankDesk.position === 11 && bankDesk.rights.join(',') === 'jobs.loans,loans.files' && !bankDesk.is_system,
   JSON.stringify(bankDesk));
 ok('a role name is taken whatever the case', /name_taken/.test(await asFails('Shravan', `select public.role_save(null, 'bank DESK', '{}')`)));
 ok('a role needs a name', /name_required/.test(await asFails('Shravan', `select public.role_save(null, '   ', '{}')`)));

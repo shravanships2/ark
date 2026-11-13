@@ -37,7 +37,33 @@ jobs:
       # the CLI reads SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD from the environment above
       - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
       - run: supabase db push --remote --yes
-      - run: supabase functions deploy staff-admin --remote="${{ vars.SUPABASE_PROJECT_REF }}" --no-verify-jwt --yes
+      # Every edge function in supabase/functions (staff-admin, and since Build 15 drive, lead-intake and
+      # retention). Each one checks who calls it itself, so the gateway's JWT check is off.
+      - name: Deploy the edge functions
+        run: |
+          for dir in supabase/functions/*/; do
+            name="$(basename "$dir")"
+            [ -f "$dir/index.ts" ] || continue
+            supabase functions deploy "$name" --remote="${{ vars.SUPABASE_PROJECT_REF }}" --no-verify-jwt --yes
+          done
+      # Optional connections (Build 15): each secret is set only when it is in the repository's secrets,
+      # so a missing one leaves its feature off instead of failing the run. Values never appear in logs.
+      - name: Set the connection secrets that exist
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          LEAD_INTAKE_TOKEN: ${{ secrets.LEAD_INTAKE_TOKEN }}
+        run: |
+          args=()
+          for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN DRIVE_FOLDER_ID LEAD_INTAKE_TOKEN; do
+            v="${!k}"
+            [ -n "$v" ] && args+=("$k=$v")
+          done
+          if [ ${#args[@]} -gt 0 ]; then
+            supabase secrets set --remote="${{ vars.SUPABASE_PROJECT_REF }}" --yes "${args[@]}" > /dev/null
+          fi
       # Staff never sign up: Shravan makes every login. This keeps public sign-ups off even if the
       # switch in the dashboard is missed or turned back on.
       - name: Keep public sign-ups off

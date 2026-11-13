@@ -1,0 +1,409 @@
+# Arka: testing notes
+
+The notes from Bharat's checks, kept until each one is fixed or decided. The live copy is the "Testing
+notes" section under the Build plan in the product doc (https://claude.ai/artifact/GETLtEN6HWSGm3uXrrM7Td).
+Build 14 (11 Nov 2026) builds every note below that needed a change; each waits for Bharat's check on the
+test build, with the list at the end.
+
+Working rule (Bharat, 2 Nov 2026): his words describe the problem, not the spec. Each note is answered with an
+engineered solution in standard trade, banking and CRM terms, not taken literally.
+
+## Build 13, 2 Nov 2026: first checks as the CEO and as Anjali
+
+Still to check: Aryan, Akansha, Pankaj, Saurav, Shravan (Manager), and the CEO's last checks.
+
+Works as checked: the profile photo; adding, removing and ticking roles; giving a person a role and taking
+it back; adding a person and turning off the login; giving a step to Saurav; adding a step for Anjali;
+every lead and job for the CEO; Anjali's check-in; a lead given to Aryan and moved to Gaurav; People read
+only for Anjali.
+
+| # | Where | What Bharat found or asked | What it needs | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Roles and Settings (CEO) | Can one person hold several roles? | Yes: open the person, switch on more roles, Save; they get the rights of all of them | Answered |
+| 2 | Roles (CEO), Jobs (Anjali) | Jobs turned off for the Telecaller, but Anjali still opens jobs | Everyone sees the jobs they are on, and Anjali is the telecaller on every demo job. Decide: a tick that keeps a role out of Jobs altogether, or hide only the job pages while she keeps the status line on her leads | Built in Build 14, to check |
+| 3 | Roles (CEO) | Every job unticked on Owner, then no jobs at all | Lock Every job, Every lead and All money on the owner role, like People and Settings. Until then, tick Every job again | Built in Build 14, to check |
+| 4 | People (CEO) | Delete a person, typing a word to confirm | Delete with the person's name typed to confirm. Decide for people with past work: hide them and keep their name on the history, or allow delete only with no work | Built in Build 14, to check |
+| 5 | Steps of each stage (CEO) | Could not change a step from Ask to Do while editing | The kind (Do, Check, Ask) on the edit sheet too; decide whether Arka's own steps may change kind | Built in Build 14, to check |
+| 6 | Money on loan jobs | A loan job can have a token or an amount above what the bank releases; keep it simple | Already the plan: at Won the bank amount is entered; the customer pays the token and the balance above the loan before dispatch, and the bank pays in two parts. Check it on Rajendra Prasad Bhatt's job | Answered |
+| 7 | Check-in (Anjali) | The place reads "Phone location", not the real place; at the office it should say Office | The office pin and radius in Settings, brought forward from 3e. Then an office check-in reads "Office, Sanjay Place", and an away one shows the area from the phone's own address lookup (no paid map) | Built in Build 14, to check |
+| 8 | Add a lead (Anjali) | A known number: the warning sits at the bottom, needs scrolling, has unclear words and opened nothing | A sheet that comes up at once and stays until tapped: "9837010001 already has a lead: Rakesh Agarwal, with Aryan", with Open that lead and Change the number | Built in Build 14, to check |
+| 9 | Visits (Anjali) | What does "pencilled in" mean? | A visit held in a slot for an executive, not yet confirmed with him. Use plain words in the app: "Held for Aryan, not confirmed yet" | Built in Build 14, to check |
+| 10 | Lead page (Anjali) | After moving the next step to tomorrow, before the visit, Anjali still sees the log call option | The call before the visit goes to the executive's My Day, as decided; the lead page offers the log call option to everyone who works the lead. Decide: Anjali logs a call only with her own call task or a help request; otherwise the page shows what is next and whose it is | Built in Build 14, to check |
+| 11 | My Day (Anjali) | The tabs (All and the rest) need a refresh to show the latest | My Day reloads itself when opened, on a tab change and when something changes | Built in Build 14, to check |
+| 12 | My Day (everyone) | Each task should say whether it comes from a lead or a job | A small tag on each task: Lead with the name, or Job with the job number | Built in Build 14, to check |
+
+## 2 Nov 2026, 2:23 pm to 2:42 pm: Bharat's messages after the checks
+
+| # | Where | What Bharat found or asked | What it needs | Status |
+| --- | --- | --- | --- | --- |
+| 13 | Money on a job (own funds and loan) | Record any amount received and say what it is: a token, an advance, an amount above the loan. Engineered, not a step for each payment | A receipts ledger per job. Every amount received is one receipt with its type, payer, mode and reference, allocated to the job's payment schedule; money above what is due stays as a credit or is refunded. The payment steps (token, 50% before dispatch, the balance, the last 15%) leave the step list and become milestones that clear themselves. Detail below | Built in Build 14, to check |
+| 14 | Lead page, My Day and Home (everyone) | After logging a call, the change shows only after a refresh | Found in the code: a saved call refreshes the lead page and the lead lists, but My Day and Home keep their own copy until their 5-minute reload or a pull, and nothing updates when another phone saves. Fix: a live change feed (Supabase Realtime) on tasks, calls, visits and steps, so every open screen on every device updates within seconds. Settles note 11 too | Built in Build 14, to check |
+| 15 | Job steps, DISCOM approval (Pankaj) | Load enhancement or a name change is needed only on some jobs, and Pankaj goes to the Torrent office for both | Today one optional step, "Fix tasks if needed", sits with Akansha. Split it into two conditional steps owned by Pankaj: Name correction (the bill is not in the applicant's name) and Load enhancement (the sanctioned load is below the planned kW). Arka adds them when the connection card shows the mismatch, caught at the lead stage so the work starts at booking instead of after the feasibility check; anyone can also add them by hand. Each keeps the application number and the fee receipt, and finishes with the new bill showing the corrected name or load. Applied for only after the token (booking), never before; before booking Arka only flags it | Built in Build 14, to check |
+| 16 | Job steps, Net meter (Pankaj) | Pankaj pays the estimate at the Torrent office, photographs the receipt, then finishes the step | The Estimate paid step (already Pankaj's) asks for its proof before Done: the receipt photo, the estimate number, the amount and the date paid. The amount stays on the job as paid to the DISCOM. Works through note 18 | Built in Build 14, to check |
+| 17 | Job steps (everyone) | A step marked done by a misclick: how to take it back, and when each step was done and with what | Three guards. Done opens a short confirm sheet that shows what the step needs, so one stray tap never finishes a step. For 10 seconds after Done an Undo bar shows, and the step's messages and next tasks wait out those seconds. After that, Reopen with a reason: the person who did it, while nothing after it has started; otherwise the owner or the manager. Every step shows its history: done by whom and when, with its photos and numbers, and each reopen with its reason | Built in Build 14, to check |
+| 18 | Steps of each stage (CEO), job steps (everyone) | Some steps need photos, some need numbers, some need nothing; can any step take photos? | Each step gets its proof to finish, set in Steps of each stage: photos (how many, required or optional), a number with its unit (₹, kW, a meter number), text, a date or a pick from a list. The database refuses Done until the required proof is in, on every device. Any step can still take extra photos. Detail below | Built in Build 14, to check |
+| 19 | The whole app | Fix the words and the names | One glossary that every screen follows: one term per idea, the standard trade or CRM word, and the PM Surya Ghar portal's own words where staff use the portal too. The first renames are in the table below | Built in Build 14, to check |
+| 20 | Leads (everyone) | Rework the follow-up, the lead page, calling from the app, notes and call logs, the customer details and the history; propose before building | Proposal written: "Arka Leads rework: proposal" (https://claude.ai/artifact/WJP2v8Hy6UP1EkexN2Sz3t). The lead stages, the follow-up engine, calls placed from Arka and read back from the phone's call log, one outcome sheet instead of Note plus Log call, the customer details as cards, and a short history. It also settles notes 9, 10, 11 and 14. Approved on 2 Nov 2026; the lead screens are drawn next, then built in one go | Built in Build 14, to check |
+| 21 | Leads (everyone) | A new lead comes to Anjali only; the owner and the manager see everything; others see a lead only once it is given to them | Lead access already works this way: Every lead for Shravan's two logins, the telecaller's own and unassigned leads, and for an executive only the leads he owns, helps on or has a task on. The build makes every incoming lead (website, IVR, Meta, added by hand) land with the telecaller and adds a database test that an executive cannot see it until it is given to him | Built in Build 14, to check |
+| 22 | People (CEO), Leads and My Day (Anjali) | Switches so Anjali can watch Aryan's and Gaurav's leads, and separately their tasks, since tasks also come from jobs: on for now, off later if needed | Two switches on each person's page in People, both on for Anjali now. Watch the sales team's leads: every lead of the people who work leads, read only, with Remind, Help when asked and Give to someone else; off, a lead leaves her view after the hand-off and her numbers still count it. Watch the sales team's tasks: their tasks from leads and from jobs, their day and end of day report; a job task shows as one line (what, whose, when, which job), and opening the job still needs a Jobs right. New and unassigned leads stay with the Telecaller role, apart from both switches | Built in Build 14, to check |
+
+### Notes 13, 18, 19 and 20 in detail
+
+**13. The receipts ledger.** It builds on today's money lines and collections (payment_steps, collections): a
+receipt gains a type, can be split across dues, or can wait as credit.
+
+- **A receipt:** the amount, the date, who paid (customer, bank or other), how (cash, UPI, bank transfer,
+  cheque, demand draft), the reference (UTR or cheque number), a photo, and who received it. A cheque counts
+  once it clears.
+- **Its type, what it is for:** Booking amount (token), Advance, Margin money (the customer's own share on a
+  loan), Loan disbursement (first or second), Milestone payment, or Variation (extra work the customer agreed
+  to, such as a raised structure or a longer cable run).
+- **The payment schedule:** what the job is owed and when, made at Won from the payment plan. Own funds: the
+  parts by stage. A loan: the customer's share, then the bank's two disbursements (70% first).
+- **Allocation:** a receipt clears the oldest open due of its payer; a person can move it by hand.
+- **More or less than planned:** money above the dues stays as credit for the next due, and a credit left at
+  handover is refunded under the Refund right. If the bank releases less than planned, the gap moves to the
+  customer's share and shows as due.
+- **No edits, only reversals:** a wrong receipt is reversed with a reason and entered again. Every receipt has
+  its number and a PDF to send on WhatsApp.
+- **Gates read the ledger:** dispatch waits until the dues before dispatch are clear; nobody ticks a payment step.
+- **The subsidy is not a receipt:** PM Surya Ghar pays it into the customer's own bank account, so Arka tracks
+  the claim and never counts it as money in.
+
+**18. Proof to finish a step.**
+
+- **Kinds:** photos (with a minimum count), a number with its unit, text, a date, a pick from a list, yes or
+  no; each required or optional.
+- **Examples:** Estimate paid: the receipt photo, the estimate number, the amount, the date. Load enhancement:
+  the application number, the fee receipt, the new sanctioned load in kW and a photo of the new bill. Install:
+  the after photos (panels, inverter, earthing, ACDB and DCDB) and the inverter serial. Inspection and net
+  meter: the net meter number and its photo.
+- **Checked by the database:** Done is refused with the missing item named ("Needs the receipt photo") until
+  it is in.
+- **Photos** are shrunk on the phone before upload, like profile photos; site photos keep their time and GPS
+  position.
+- **Kept on the step's history** and shown on the job, so nobody has to ask for the estimate number again.
+
+**19. The first renames.**
+
+| Today | Becomes | Why |
+| --- | --- | --- |
+| Pencilled in | Tentative, then Confirmed | A visit held for an executive, not yet confirmed |
+| Later | Nurture | The standard term for a lead to warm up later |
+| Not a fit | Disqualified | The standard term |
+| Interest dots | Lead score | The standard term |
+| Next step (a date on the lead) | Next action | A task with an owner and a time |
+| Not needed on this job | Not applicable, with a reason | Says why the step was skipped |
+| if needed (on a step) | Optional | One word for one idea |
+| Fix tasks (after the quality check) | Snags | The site word for faults found at the check |
+| Token | Booking amount | What it is for, as on the receipt |
+| The customer's balance above the loan | Margin money | The bank's own term |
+| The bank's first and second payment | Loan disbursement 1 and 2 | The bank's own term |
+
+**20. The proposal:** https://claude.ai/artifact/WJP2v8Hy6UP1EkexN2Sz3t. Its sections: the lead model and
+stages, the follow-up engine, the call loop (calls from Arka read back from the call log; the history keeps
+key events and folds unanswered tries), the screens (the lead page, the customer details as cards), what stays
+and what changes, and the build order with the decisions to take.
+
+Where each fix sits in the code: 3 roles editor (migration and role page); 4 people (staff_add family,
+person page); 5 step sheet and recipe_step_update; 7 attendance settings, check-in place; 8 add a lead
+(lead_add_screen); 9 and 10 lead page and visit words; 11 and 12 My Day; 13 payment_steps and collections,
+the job's money page; 14 refreshAfterAction (lead_actions.dart), myDayProvider (my_day_repository.dart) and
+a Realtime channel; 15 and 16 the step recipe (discom_fixes, estimate_paid) and the connection card; 17 and
+18 the job steps (step done, a new step proof table) and the step sheet; 19 leads_words, jobs_words,
+settings_words; 20 the leads module.
+
+## Build 14, 11 Nov 2026: what to test
+
+Before starting: install "Latest test build" on the phone and the PC; in GitHub, Actions, run "Load demo
+data (test database only)" for the new demo story (Ritu Agrawal and her calls); on the phone, allow Calls
+with leads and Notifications when asked, and in More, Calls on this phone, turn off battery saving for Arka.
+
+| # | Log in as | Check | Notes |
+| --- | --- | --- | --- |
+| 1 | Aryan | Add a lead: it says it goes to Anjali first, and Aryan does not see it until Anjali gives it to him | 21 |
+| 2 | Anjali | Leads opens as queues (Due now, New, Follow-ups, Visits, Nurture, All, Team); Aryan sees only My leads | 20, 21 |
+| 3 | Anjali | Add a lead with a number Arka knows: the card at the top offers Open, Add this enquiry or Reopen | 8 |
+| 4 | Aryan | Ritu Agrawal: the next action first, the stage card, the two tries folded into one line, the quote valid until 15 Nov, Details as cards | 20 |
+| 5 | Aryan (phone) | Call from the lead page, talk 30 seconds, come back: the outcome sheet opens with the talk time; save Connected with the next action proposed | 20 |
+| 6 | Aryan and Anjali | A saved call shows on the other device without a refresh, on the lead, My Day and Home | 11, 14 |
+| 7 | Aryan | Log: the type comes first (Call, WhatsApp call, WhatsApp chat, Site visit, Office visit, Note); changing the next action asks why | 20 |
+| 8 | Aryan (phone) | A call from the dialpad with Arka in the background: "Name, time. What happened?"; a call under 20 seconds asks nothing; a lead calling shows who it is; a missed call makes a call back task; a call with Arka closed shows "1 call to log" | 20 |
+| 9 | Anjali | Aryan's leads read only, with Remind and Give to someone else; Shravan turns off Watch the sales team's leads on her page and they leave her view | 10, 22 |
+| 10 | Anjali | Visits say Tentative or Confirmed; leads say Nurture and Disqualified | 9, 19 |
+| 11 | Everyone | Each task on My Day has a Lead or Job tag | 12 |
+| 12 | Anjali | A won lead shows "Won, Job 10xx, stage" and no job page opens | 2 |
+| 13 | Pankaj | Estimate paid asks for the receipt photo, estimate number, amount and date before Done | 16, 18 |
+| 14 | Saurav | After Done, Undo for 10 seconds; later Reopen with a reason; each step shows its history | 17 |
+| 15 | Shravan | Won on a lead with a name mismatch or a short load gives Pankaj Name correction or Load enhancement at once; Add a step offers them by hand | 15 |
+| 16 | Shravan | Money: Record a receipt with its type (Booking amount, Advance, Margin money, Loan disbursement), Reverse with a reason, the receipt PDF on WhatsApp; payment milestones clear themselves | 13 |
+| 17 | Shravan (CEO) | The Owner role's five kept rights show a lock | 3 |
+| 18 | Shravan (CEO) | Archive a person with the name typed and who takes the work; Delete only for someone with no history | 4 |
+| 19 | Shravan (CEO) | Steps of each stage: change a team step's kind; add proof fields (photo, number, date) to a step | 5, 18 |
+| 20 | Shravan (CEO) | Sales settings: cadences, time limits, quote validity, WhatsApp messages | 20 |
+| 21 | Shravan, Anjali | Office pin: Set to where I am now at the office; check-in then says the office name, and away the area | 7 |
+| 22 | Shravan | Gaurav as Aryan's backup: when Aryan has not checked in an hour after the start, his calls show on Gaurav's day | 20 |
+| 23 | Shravan (PC) | Leads on Windows: the table with filters and Give to, the pipeline, Needs attention; the lead page in two columns | 20 |
+
+## 11 Nov 2026: fixes for the next version (noted, not built yet)
+
+| # | Where | What Bharat saw | Fix | Status |
+| --- | --- | --- | --- | --- |
+| 23 | Add a lead, lead history | "Every new lead reaches Anjali first" is said too loudly | The rule stays. Add a lead just says "Lead added"; the history line reads "Referral enquiry, given to Anjali", with no rule text | To fix |
+| 24 | Outcome sheet after a call | A Connected call on a new lead jumps straight to booking a visit | After Connected, one quick pick of what the customer said: wants a visit (opens the booking), thinking about it (follow-up call in 2 days), call later (asks the day), not interested (Nurture or Lost). The lower part is titled "Next follow-up" | To fix |
+| 25 | Lead page header and next action card | "not given yet" under the name says nothing; the bill shows twice; nothing says Change sets another follow-up | Name the missing thing in plain words, show the bill once, and give Change a short hint ("Set another time or type") | To fix |
+| 26 | Technical check (Pooja Mittal) | Stage says Survey done and the next action says make the quote, while the technical check by Saurav is still open and 8 days late; "Waiting on" names the wrong person | Most leads never need a technical check, so nothing changes for them. When one is asked it runs alongside and never blocks the quote (Saurav only confirms it can be done, or suggests something else). The next action stays the quote; the card adds one line for the open check (who, when, how late) and "Waiting on" names Saurav for it. A quote sent before the check is marked "Before technical check". If Saurav suggests a change, Aryan gets "Revise the quote" with Saurav's words. A late check goes to Needs attention in Saurav's name. The stepper keeps its short labels: at most a small wrench mark on Survey done while a check is open, no extra words | To fix |
+| 27 | Needs attention | When does something show there: at once, or after a day or two? | Today, after a grace time, not at once: a first call 30 office minutes after the lead came in, a follow-up 2 hours past due, a call 30 minutes without its outcome, a visit with no executive at its deadline; only a quote shows the moment it is past due. A person's own late work shows red in their My Day at once. To add: a limit for quotes and one for technical checks in Settings, Sales (proposed 1 working day each), next to the three that are there | To fix |
+| 28 | Lead page, queues | "Our delay" does not say whose | The tag names the person who holds the late task and how late: "Aryan, 2 days late". When the wait is on the customer: "Waiting on customer" | To fix |
+| 29 | Job page, People | Only Anjali and Aryan show on the job; where are the document coordinator, Pankaj and the installers (Saurav, Vishal, one more)? | Today the list shows who has worked on the job so far, and each stage's tasks go to the role's person when the stage comes; with several installers every installation task goes to the first one. To build: a Team section showing each stage's person ahead of time (Documents, DISCOM, Installation), and a pick of the installation lead for this job (Saurav, Vishal or another) by the owner or manager before dispatch, with the other installers added under him | To fix |
+| 30 | Quotes tab | Can every sent quotation be opened later? | Today Arka keeps each quote's record for good (number, size, kit, price, discount, sent when and how, valid until) but not the file itself. To build: attach the PDF or a photo when the quote is recorded; Open and Share on WhatsApp for every quote ever sent, on the Quotes tab | To fix |
+| 31 | Quote numbers | How to name a second or changed quotation without making it complicated | One number per lead, an option letter only when two choices go together, and a revision number when a sent one changes: Q-0118, Q-0118 A and Q-0118 B, Q-0118 R2. Arka writes what changed by comparing with the one before ("R2: 4 kW to 5 kW", "R2: structure changed", "R2: price changed"), nobody types it. The newest is Current, older ones say Replaced by R2, the chosen one says Booked | To fix |
+| 32 | Requirement and the quote task | How does the requirement turn into the quotation; the task says make the quote but its button says Requirement | Today: the requirement is what the customer wants, the quote task is the to-do; the task closes by itself once a quote is sent for every requirement line, the stage moves to Quote sent and the follow-ups start; a requirement changed later marks the old quote Revise. To build: one "Make the quote" flow in three short steps (confirm the requirement, filled from the survey; enter the quote and attach the file; send), the task showing where it stands ("Requirement saved, quote to send"), and a changed requirement bringing the task back as "Revise the quote" | To fix |
+| 33 | Notifications | A new lead or a missed call rings only while Arka is open or in the background | Real push notifications through Firebase (free): Anjali's phone rings for a new lead even when Arka is closed; the same for a missed call from a customer and a visit in 30 minutes. Everything else stays quiet | To build next |
+| 34 | Leads entering by themselves | Meta lead forms and the website form typed in by hand | The website form and Meta lead forms drop straight into Anjali's list with the first call task | Waiting on the website |
+| 35 | Quote at the site | The quote is made later as a task | Shravan locks the price list in Arka once; then Aryan can make the quote at the customer's house, or later, with the PDF made and sent from Arka. For far away customers and big commercial sites Anjali still makes a quote task for someone (Aryan, Shravan or the office queue), as today. Builds together with the Quote Maker module (sprint 3f) | Waiting on Bharat: lock the price list. Remind Bharat when the quote work starts |
+| 36 | Documents before booking | Most customers do not book at the first visit, so should their documents be taken? | Take only the electricity bill photo before booking (it decides eligibility: name and sanctioned load). Aadhaar, PAN and the passbook only when the customer offers them, else at booking. Documents of leads that never book are erased after 12 months, as the privacy rules already say. Storage is not a worry: a bill photo is about 300 KB, so even 500 leads a month is about 150 MB, inside the free 1 GB | To build |
+| 37 | DISCOM run (Pankaj) | Torrent and DVVNL work is done one task at a time | One DISCOM list of everything pending at each office (estimates to pay, corrections, feasibility, net meters, stamping), grouped by office by itself, with days waiting. Pankaj ticks what he will do on this trip, one task or many, and goes; each task is still done on its own with its proof. Each outside wait gets an expected number of days and turns red when over; Shravan sees the same list as "where jobs are stuck" | To build |
+| 38 | Installation calendar | Installation dates are promised without seeing who is free | A week view with one row per installation team (Saurav, Vishal and the third). Booking an installation picks a free day for a team, and a date is only promised once the material is set aside, so two jobs never land on one team the same day. Customer updates on WhatsApp at each stage come later with the WhatsApp work (sprint 3d) | Later |
+
+## 12 Nov 2026: the job steps for Torrent and DVVNL (noted, not built yet)
+
+Bharat's process, laid over the steps Arka has today (Build 14), with his answers of 12 Nov, 11:48 pm, 13 Nov, 12:03 am and 13 Nov, 11:31 am (the net meter stage of both DISCOMs).
+"Same" means as today. The names are proposed in proper terms and kept short. Anything marked "Asked"
+waits for his answer (the list at the end); nothing here is guessed.
+
+### Torrent
+
+| Stage | Step, in order | Who | Change |
+| --- | --- | --- | --- |
+| 1 Booking | Site survey (only when booked on an estimate) | Sales executive | Same |
+| 1 Booking | Booking amount received (receipt photo) | Sales executive | Same |
+| 1 Booking | Customer documents scanned: Aadhaar, PAN, bill, passbook | Sales executive | Same |
+| 1 Booking | Customer saves our WhatsApp updates number | Sales executive | Same |
+| 1 Booking | Documents verified | Akansha | Same |
+| 2 Registration | Registered on the PM Surya Ghar portal (application number) | Akansha | Same |
+| 2 Registration | Name correction at the DISCOM (only when the bill is not in the applicant's name) | Pankaj | Moved here from DISCOM approval: after registration, before the agreement |
+| 2 Registration | Load enhancement at the DISCOM (only when the sanctioned load is less than the plant) | Pankaj | Moved here, same place |
+| 2 Registration | Agreement made | Akansha | Waits until the name correction or load enhancement is finished (the new bill in hand), when the job has one |
+| 2 Registration | Agreement stamped at the DISCOM | Pankaj | Same |
+| 2 Registration | Stamped agreement uploaded on the portal | Akansha | Same |
+| 2 Registration | Feasibility report with the survey photos (bank quotation on loan jobs) | Akansha | Same |
+| 2 Registration | Agreement approved from the consumer login (customer's one-time code) | Akansha | Same |
+| 3 DISCOM approval | Technical feasibility approved by Torrent | Akansha (check) | Same. The old "Fix tasks if needed" step is removed for good |
+| 4 Payment | 50% before dispatch (own funds) / Loan sanctioned, Margin money (bank loan) | Ledger, sales executive | Same |
+| 5 Installation | Material dispatched; serial numbers scanned; installation done; checked by Pankaj; approved by the manager or owner; Work Completion Report (WCR) signed on loan jobs | as today | Same |
+| 6 Net meter | DCR certificate number | Akansha | Same |
+| 6 Net meter | Installation details uploaded on the portal, from the vendor login and the consumer login | Akansha | Same step as today; it covers both sides. The consumer login takes the customer's one-time code |
+| 6 Net meter | Torrent survey | Pankaj (check) | A wait on Torrent: Torrent surveys the installed plant. Asked: how many days after the upload Torrent usually comes |
+| 6 Net meter | Estimate paid at Torrent (receipt photo, estimate number, amount, date) | Pankaj | Now after the survey: the estimate comes about 4 to 5 days after the Torrent survey, and Pankaj pays it |
+| 6 Net meter | Net meter or smart meter fitted by Torrent (meter number and photo) | Pankaj (check) | Torrent comes again about 4 to 5 days after the estimate is paid. Replaces "Inspection and net meter fitted" |
+| 7 Solar ON | Plant switched on | Pankaj | Only after Torrent has fitted the meter |
+| 7 Solar ON | JCR made | Akansha | New |
+| 7 Solar ON | JCR submitted to Torrent | Pankaj | Moved here from Subsidy; was Akansha's, now Pankaj's |
+| 7 Solar ON | Last 15% received | Ledger (clears by itself) | Moved before the handover |
+| 7 Solar ON | Handover: warranty cards and the remaining papers, the customer signs | Pankaj | Was the installation lead's, now Pankaj's; only after the last 15% is received (own funds). Bank loan jobs: Bharat describes their process next |
+| 7 Solar ON | Ask for referrals | Sales executive | Same |
+| 8 Subsidy | Subsidy redeemed on the portal | Akansha | New. Starts when the JCR is submitted (does not wait for the handover): her first check is a week later; if the redeem option is not there yet, she sets the next check date, as every outside wait in Arka has |
+| 8 Subsidy | Central subsidy (CFA) credited | Akansha (check) | Due 15 to 20 days after the redeem (today it counts 45 days from the stage) |
+| 8 Subsidy | UP state subsidy credited | Akansha (check) | Checked 75 days after the central subsidy is credited (today it counts 90 days from the stage) |
+| 9 Service | Job closed: payments and the first solar bill checked | Pankaj | Same |
+
+### DVVNL: what is different
+
+Stages 1 to 5 are the same as Torrent, and Pankaj does the name correction and load enhancement at DVVNL
+too. From the net meter stage (Bharat, 13 Nov, 11:31 am): the file is made first, with every document on
+the checklist collected or made, printed and ticked present, and handed to Pankaj; Pankaj takes it to the
+Junior Engineer (JE) of DVVNL, who signs it; Pankaj then submits the signed file at DVVNL. DVVNL does not
+survey the site afterwards, unlike Torrent. 15 days after the file is submitted, Akansha checks the portal
+for the subsidy redeem option.
+
+| Stage | Step, in order | Who | Change |
+| --- | --- | --- | --- |
+| 6 Net meter | DCR certificate number; installation details uploaded (vendor and consumer login) | Akansha | Same as Torrent |
+| 6 Net meter | DVVNL file made and handed to Pankaj | Akansha | Replaces today's "DVVNL: the file by hand". Every document on the checklist below collected or made (from the PM Surya Ghar portal, made new, or received back), printed, and ticked present; the step is done when Pankaj has the file. The JCR is made here, as one of the documents |
+| 6 Net meter | DVVNL file signed by the Junior Engineer (JE) | Pankaj | New: Pankaj takes the file to the DVVNL JE, who signs it |
+| 6 Net meter | Signed file submitted at DVVNL | Pankaj | New. No DVVNL survey follows; there is no "Torrent survey" or "meter fitted by Torrent" step on DVVNL jobs |
+| 6 Net meter | Estimate paid at DVVNL | Pankaj | Asked: Bharat said on 12 Nov that an estimate is paid at DVVNL in the same step as Torrent; where it comes in this order |
+| 6 or 7 | Plant switched on, last 15% received, handover with the warranty cards and remaining papers | Pankaj, ledger | Asked: with no DVVNL survey, when Pankaj switches the plant on, whether DVVNL fits or changes a meter, and when the last 15% is collected |
+| 8 Subsidy | Subsidy redeemed on the portal, then the central and UP subsidy checks as Torrent | Akansha | Her first redeem check comes 15 days after the signed file is submitted (settled 13 Nov; it replaces "after the DVVNL survey") |
+
+The DVVNL file (printed at the office):
+
+| # | Document | Where it comes from |
+| --- | --- | --- |
+| 1 | JCR | Made by Akansha |
+| 2 | E-token | Made by Akansha |
+| 3 | Feasibility letter | The technical feasibility approval |
+| 4 | Agreement | The stamped agreement (registration) |
+| 5 | Aadhaar | The customer documents (booking) |
+| 6 | Empanelment letter | Made by us; probably the same for every job. For now a checklist item; keeping one copy in Arka for every job comes later |
+| 7 | DCR | The DCR certificate |
+| 8 | Acknowledgement letter | Made by Akansha |
+| 9 | Post photo | A photo of the site |
+| 10 | Electricity bill | The customer documents (booking) |
+
+### Still open (13 Nov)
+
+1. Bank loan jobs: the first half is noted in "The bank loan job" below; what follows the bank's approval (and what the handover waits for) is still to come.
+2. Torrent: how many days after the installation upload does Torrent usually come for its survey?
+3. DVVNL: where does "Estimate paid at DVVNL" come: before the file, with the JE's signature, or after the file is submitted?
+4. DVVNL: with no survey, when does Pankaj switch the plant on, does DVVNL fit or change a meter, and when is the last 15% collected?
+
+## 13 Nov 2026: outside work at the DISCOMs and banks (design noted, not built yet)
+
+Bharat's question: how DISCOM and bank work is stacked without delaying it, how a task goes to someone
+other than its usual person, and how a new problem (for example the bank finds something wrong in a
+submitted loan file) becomes a task with an owner. Today Arka gives each step to a role or a person, lets
+a task have helpers, and keeps a next check date only on the loan record; it cannot give one job's task
+to another person, has no trip list, and has no way to record a problem on a step. The design below adds
+those four things. It replaces note 37 (the DISCOM run), which is now part of note 40.
+
+The map:
+
+```
+A task at a DISCOM or a bank
+   owner by rule: DISCOM work = Pankaj; bank work = the executive who won the lead
+   -> the owner does it, or gives it to someone (39), or adds it to a trip (40)
+
+After it is submitted, it becomes a wait
+   who we wait on, since when, the next check date, one owner (41)
+   -> on the check date: Done | Still waiting (new date) | Issue
+
+An issue (42)
+   what is wrong, who fixes it, by when; its step goes on hold
+   -> the fixer's task -> Resolved -> back to the owner: submit again, new check date
+```
+
+| # | What | How it works | Status |
+| --- | --- | --- | --- |
+| 39 | Give a task to someone else | The owner by rule stays the default: DISCOM tasks go to Pankaj, bank tasks to the executive who won the lead (in Settings this switches to a bank coordinator in one place once one is hired). For the rare case, any outside task has "Give to": pick the person, tap one reason from a short list (already going there, free today, the usual person is away, the usual person is busy, knows the officer, other), with nothing to type, and choose "only this task" or "all open bank tasks of this job" (or all DISCOM tasks of this job). Who can give: holders of the new right "Give tasks and plan trips": the Document coordinator role (so she can run things when the manager is away), the Operations manager and the CEO. The task moves to the new person's My Day, the earlier owner is told, and the job's history keeps who gave it and why. Other jobs keep the usual rule. "Add a helper" stays for when the task remains yours and someone only assists | To build |
+| 40 | Outside work list and trips (replaces 37) | Each person has one Outside work list of their open tasks that happen somewhere else, grouped by place by itself: Torrent office, DVVNL office, each bank branch, and the portals (PM Surya Ghar, JanSamarth) for work done on a screen. Each row: the customer and job, what to do, what to carry (the file, the estimate amount), days waiting and the do-by date. "Plan a trip" ticks one task or many for a place and shows one carry list for all of them; each task is still finished on its own with its proof, and one not finished keeps its reason and a new date. The rule that keeps stacking from causing delay: pull forward, never hold back. A task never waits for a trip; on its do-by date it is in My Day on its own. Stacking only adds tasks that are not due yet to a trip that is happening anyway: when one task at a place is due, My Day says what else is open there ("2 more at Torrent, take them along?"). Across people: each person stacks their own tasks; the Document coordinator role, the Operations manager and the CEO (the same right as note 39) can plan a trip for anyone and put other people's open tasks at that place on it, which gives those tasks for that trip as in note 39. Shravan sees the same list for everyone as "where jobs are stuck", by place, with days waiting | To build |
+| 41 | Every outside wait has a next check date | After a file or request is submitted, the step becomes a wait: who we wait on (the office or branch, with the officer's name and phone where known), since when, the expected days, and a next check date owned by one person. On that date the check is a task in My Day ("Call SBI about the Sharma loan"). The check ends in one of three ways: Done (the job moves on), Still waiting (a new check date and a line on what was said), or Issue (note 42). A wait past its expected days turns red and goes to Needs attention under its owner's name | To build |
+| 42 | Issues: a problem found at the bank, the DISCOM or the portal | From any step or check, "Report an issue": the source (bank query, DISCOM objection, portal rejection, customer, our own mistake), a type from a short list (document missing, document wrong, eligibility or CIBIL, co-applicant needed, lower amount sanctioned, dues on the connection, other), a line in the person's own words, a photo if there is one, who fixes it and by when. The fixer is proposed from the type (a missing document goes to the executive who gets it from the customer, a wrong upload to Akansha) and can be changed with Give to. While the issue is open its step shows "On hold: issue open" and cannot be marked done, the job page shows the issue with its owner and age, and the fixer has it as a task in My Day. When the fixer marks it Resolved (with a note or photo), the step's owner is told and gets the next task: submit again or check again, with a new check date. The job's history keeps each issue: raised by, what, fixed by, and how long it held the job, and that time counts against whoever it waited on (the fixer, the customer or the bank), not against the step's owner. A small issue can be marked "does not hold the step". Later Shravan can see which issue types repeat most | To build |
+
+Settled on 13 Nov: giving a task and putting someone else's task on a trip are done by the Document
+coordinator role, the Operations manager and the CEO, with a one-tap reason. Default kept: an issue holds its
+step unless marked small.
+
+## 13 Nov 2026: roles and their powers (noted, not built yet)
+
+Today's roles: Owner (Shravan (CEO)), Manager (Shravan (Manager)), Telecaller, Sales executive, Document
+coordinator, Inventory manager, Installation lead, Installer, Bank coordinator. Bharat's order of power,
+with his answers of 13 Nov, 12:33 am:
+
+| Role | Person | Can do | Cannot do | Change from today |
+| --- | --- | --- | --- | --- |
+| CEO | Shravan | Everything, as today: every lead, job and payment, permissions and roles, approvals, Settings, people with their login number and password | Nothing is closed to him | Today's Owner role, shown as CEO. Shravan has this one login only: the "Shravan (Manager)" login is removed |
+| Founder | Sonveer | Sees everything that is happening, read only: every lead, job, task, payment, receipt, refund, document and attendance record. Approves attendance requests (a late arrival with a real reason, and the like) | Change permissions, give tasks, change anything else | New role, with the new right "View everything (read only)" and the attendance approval |
+| Operations manager | Mukesh | Everything in the Jobs section: every job and step, reopen a step, loan jobs and their files, documents, give tasks and plan trips. All the money on jobs: see it, verify payments, receipts, reversals and refunds. Approves attendance requests | See leads; the permission section (roles, rights, people's logins); change Settings such as the steps of each stage; decide a cancel request | Today's Manager role renamed; it loses the leads and gains the money, the attendance approval and "Give tasks and plan trips" |
+| Document coordinator | Akansha, or whoever holds the role | As today (every job, the customer's documents), plus give tasks and plan trips, so she can run the outside work when the Operations manager is away | As today | The new right "Give tasks and plan trips" |
+| The other roles | Anjali, Aryan, Gaurav, Pankaj, Saurav | As today. An executive who wants a task moved asks the Document coordinator, the Operations manager or the CEO | As today | No change |
+
+Two new rights, so the CEO can also tick them for another role later:
+
+- **View everything (read only):** every lead, job, task, payment, document and attendance record, with no button that changes anything.
+- **Give tasks and plan trips:** give an outside task of a job to another person, and put other people's tasks on a trip (notes 39 and 40).
+
+Attendance requests are approved by the CEO, the Operations manager and the Founder; nobody approves
+their own. The login: the username is the person's 10-digit phone number; the CEO adds a person, changes
+the number, sets a temporary password and turns a login off in People, as today. Sonveer and Mukesh are
+added there by the CEO once the roles exist.
+
+To confirm with Bharat: "all of that" for the Operations manager and money is read as see, verify, reverse
+a receipt and pay a refund.
+
+### Anjali and the Jobs section (proposed, Bharat decides)
+
+Today (Build 14) Anjali cannot open job pages; a won lead shows her one line ("Won, Job 1043,
+Installation"). In today's steps no job step belongs to the Telecaller role, so she gets no job tasks.
+Proposal, since she does no work on a converted customer but customers still call the number they know:
+
+- Keep the Jobs section closed to her: no steps, no money, no documents, no tasks.
+- On a won customer she sees a status card, with what a customer may know: the stage, what is happening now and who has it ("Net meter: waiting for the Torrent inspection, with Pankaj"), the next expected date, and that person's name with a call button.
+- One button, "Pass a message": the customer's question or complaint goes to the person who holds the job's current step as a task ("Customer called Anjali: asks when the installer comes"), so she never has to chase it herself.
+
+### Needs attention: what is built and what is noted
+
+| | What |
+| --- | --- |
+| Built in Build 14 | The Needs attention list (phone and Windows) and its card on Home: a first call late (30 office minutes), a follow-up overdue (2 hours), a call left without its outcome (30 minutes), a visit with no executive at its deadline, a quote past its time, an open lead with no next action, calls not logged today per person. The three time limits are changed in Settings, Sales. Each row says whose it is and how late |
+| Noted for the next version | A limit for quotes and one for technical checks, 1 working day each (27). The person's name and how late in place of "Our delay" (28). A late technical check under Saurav's name (26). An outside wait past its expected days under its owner's name (41). Open issues with their age (42). "Where jobs are stuck", by place (40) |
+| 43, new with the roles | Needs attention gets two sides. Leads: seen by the CEO, the Founder, and Anjali for the sales team. Jobs (late steps, waits past their days, open issues): seen by the CEO, the Founder, the Operations manager and the Document coordinator. Everyone still sees their own late work in My Day at once |
+
+## 13 Nov 2026: two ideas taken from a competitor's advertisement (noted, not built yet)
+
+| # | What | How it works | Status |
+| --- | --- | --- | --- |
+| 44 | "Today" feed for the CEO and the Founder | One live list of what just happened across the company: a new lead, a visit booked, a quote sent, a booking, a step done, an installation finished, a payment received, an issue raised. Newest first, with who did it and when, and a filter by person. Read only; tapping a line opens its lead or job. Not in the plan before | To build |
+| 45 | Funnel on the Sales dashboard | Already in the plan (Module 7, Sales dashboard: funnel by stage and conversion; sprint 3e). Taken as: of the leads that came in, how many reached the first call, the survey, the quote and the booking, with the average days between each, by month and by person, so it shows where customers are lost. No round chart | In the plan (sprint 3e), detail added |
+
+## 13 Nov 2026: field phones and the next build (noted, not built yet)
+
+| # | What | How it works | Status |
+| --- | --- | --- | --- |
+| 46 | Location trail for the field roles (sprint 3a) | Only people marked as tracked (Pankaj, Aryan, Gaurav and whoever else the CEO marks), only from check-in to check-out. The phone records stops, not a dot every few minutes: a stop is the person staying within about 100 m for 5 minutes, saved as the place, the arrival and the leaving time. Points are taken only after about 200 m of movement, held on the phone and sent in one small batch every 15 minutes or when the network returns. A stop is named from the places Arka knows (the office, customers' sites, the Torrent and DVVNL offices, bank branches), else the area name from the phone. The CEO sees one "last seen" line per person and the day as a list of stops with times, not a live map. The stops are deleted after 7 days by a nightly job (Bharat, 13 Nov; the plan said 90 days); the check-in and check-out on the attendance record stay as today. A checked-in phone that sends nothing for 20 minutes is flagged | To build |
+| 47 | Offline for field work (sprint 3a) | Marked important by Bharat. With no network (a roof, a basement, a bank), the phone still opens the day's tasks and jobs, takes the step photos and numbers, and saves a Done; everything waits on the phone and goes up by itself when the network returns, with a small "waiting to send" mark until it does | To build, before jobs go live |
+| 48 | One-tap updates | When a newer build is out, Arka says "New build, tap to update" on opening and installs it, on Android and on Windows, so nobody reinstalls by hand from GitHub | To build |
+| 49 | Start a running job at its current stage | For the customers already in progress on switch-over day: a job is entered at the stage it has reached, the earlier steps marked "done before Arka" in one go, with the payments already received entered as receipts | To build |
+
+### The next build, as Bharat wants it (13 Nov)
+
+One build, not three: everything noted here that is still to build (notes 23 to 33, 36, 39 to 44 and 46 to
+49, the Torrent and DVVNL steps, the roles, Anjali's status card once decided) together with the rest of sprint 3a
+(the customers list and page, the location trail, the offline copy, the Drive upload test).
+
+Waiting on Bharat before the parts that need them can be built: the loan job process; the Firebase
+project for push notifications (33); the open points on the Torrent survey timing and on the DVVNL estimate, switch-on, meter and last 15%.
+Later, not in this build: the locked price list and the quote at the site (35), leads from the website
+and Meta forms (34), the installation calendar (38), the funnel and the other dashboards (sprint 3e).
+
+## 13 Nov 2026: the bank loan job (noted, not built yet)
+
+Bharat's description of 13 Nov (2:34 pm and 2:53 pm). He says there is more to the bank process than he
+knows today; this is what is known so far. Today Arka's loan track has six steps (pre-check, JanSamarth,
+branch visit, sanction, WCR and bank visit, bank payments); the pre-check stays.
+
+| # | Step, in order | Who | As Bharat described it |
+| --- | --- | --- | --- |
+| 1 | Loan pre-check (CIBIL, running loans, co-borrower) | As today | Kept |
+| 2 | Agreement made | Akansha | The same step as on every job (registration) |
+| 3 | Feasibility report made on the PM Surya Ghar portal | Akansha | Right after the agreement, in the same sitting when the pre-photo and the rest are in hand. The approval of feasibility comes by itself after the report, so the loan file does not wait for it |
+| 4 | Loan application made on the JanSamarth portal | Akansha | Right after the feasibility report. Once it is uploaded, the digital approval letter comes back |
+| 5 | Bank file made and printed | Akansha | The 12 documents below: she makes some and gets the others from the bank and the PM Surya Ghar portal |
+| 6 | Bank file submitted at the bank | The executive who won the lead, by default | Someone else can be given it (note 39) |
+| 7 | Loan status checked at the bank | The same person, by going to the branch | A wait of 7, 10, 15 or up to 30 days, depending on the branch and its manager. The visits are to stay in touch and find what is holding it. Each visit ends with one tap: Pending, Bank asked for something (opens an issue, note 42), Approved, or Rejected; then the next check date in one tap (in 3 days, in a week, or a date) |
+| 8 | Approved: the bank pays | The bank | The money comes by itself after the approval, without being asked for. In Arka it is recorded as Loan disbursement 1 when it arrives |
+| 8a | Rejected | Akansha, then the executive | The application is made again and applied again (steps 4 to 7 repeat) |
+| 9 | After installation: WCR file made and submitted at the bank | As today (the WCR is signed at installation; the bank visit is the bank work owner's) | The bank then pays the last 30% (Loan disbursement 2) |
+
+The bank file (12 documents):
+
+| # | Document | Where it comes from, as Bharat said |
+| --- | --- | --- |
+| 1 | Digital approval letter | Comes back from JanSamarth after the loan application is uploaded |
+| 2 | Quotation | |
+| 3 | Aadhaar | |
+| 4 | PAN | |
+| 5 | Electricity bill | |
+| 6 | Empanelment letter | |
+| 7 | E-token | The PM Surya Ghar portal |
+| 8 | Acknowledgement letter | |
+| 9 | Feasibility report | Made on the PM Surya Ghar portal (step 3) |
+| 10 | Pre-photo | The photo of the site before installation |
+| 11 | Approval of feasibility | Comes by itself on the PM Surya Ghar portal after the report, and is downloaded from there |
+| 12 | Receipt | The receipt of the customer's own share: the bank lends at most 90% of the quotation, and the file shows what the customer paid outside the loan (margin money) |
+
+Most of these come from the PM Surya Ghar portal; Akansha makes some and gets some from the bank. As with
+the DVVNL file, Arka shows the checklist with each document ticked present before printing.
+
+On document 12: Arka's receipts come from the receipts ledger, so a receipt exists only for money
+recorded as received (the booking amount already paid counts as the customer's own share, and a margin
+money receipt is made when that money comes in). A receipt for money not received, or a quotation raised
+for the bank, is not something Arka will produce; Claude raised this with Bharat on 13 Nov.
+
+### Still open (loan)
+
+1. Does the JanSamarth application need the customer's one-time code?
+2. What the handover waits for on a loan job, and when the customer pays his own share.
+3. The rest of the bank process, when Bharat has it.
+

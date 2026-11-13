@@ -23,8 +23,11 @@ manifest=android/app/src/main/AndroidManifest.xml
 sed -i 's/android:label="arka"/android:label="Arka"/' "$manifest"
 # the network, the camera for the check-in selfie, location while checked in, and (Build 14) the call
 # log and phone state for calls with leads, and notifications on Android 13 and later
+# Build 15: location while checked in with Arka in the background (a foreground service with its
+# notification), and installing a new build from inside Arka (one-tap updates).
 for p in INTERNET CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION READ_CALL_LOG READ_PHONE_STATE POST_NOTIFICATIONS \
-         RECEIVE_BOOT_COMPLETED VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; do
+         RECEIVE_BOOT_COMPLETED VIBRATE REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
+         ACCESS_BACKGROUND_LOCATION FOREGROUND_SERVICE FOREGROUND_SERVICE_LOCATION REQUEST_INSTALL_PACKAGES; do
   grep -q "android.permission.$p\"" "$manifest" ||
     sed -i "s#<application#<uses-permission android:name=\"android.permission.$p\"/>\n    <application#" "$manifest"
 done
@@ -49,6 +52,33 @@ fi
 
 # Scheduled notifications (a visit in 30 minutes) need flutter_local_notifications' receivers, which also
 # bring the schedule back after the phone restarts.
+# One-tap updates (ota_update): its file provider and install receiver, and the folder it downloads into.
+if ! grep -q 'OtaUpdateFileProvider' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+block = '''        <provider android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"
+            android:authorities="${applicationId}.ota_update_provider"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/filepaths"/>
+        </provider>
+        <receiver android:name="sk.fourq.otaupdate.InstallResultReceiver" android:exported="false">
+            <intent-filter><action android:name="${applicationId}.ACTION_INSTALL_COMPLETE"/></intent-filter>
+        </receiver>
+'''
+text = text.replace('</application>', block + '    </application>', 1)
+open(path, 'w').write(text)
+PY
+fi
+mkdir -p android/app/src/main/res/xml
+cat > android/app/src/main/res/xml/filepaths.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="internal_apk_storage" path="ota_update/"/>
+</paths>
+XML
+
 if ! grep -q 'ScheduledNotificationReceiver' "$manifest"; then
   python3 - "$manifest" <<'PY'
 import sys
