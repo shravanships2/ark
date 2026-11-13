@@ -1,13 +1,16 @@
 import 'package:flutter/widgets.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../core/ui/arka_ui.dart';
 import '../people/people_repository.dart';
 import 'proof_rules.dart';
 import 'settings_models.dart';
 
-/// The icon and tile colour of a role, so each one is easy to spot in a list.
+/// The icon and tile colour of a role, so each one is easy to spot in a list. The keys stay as the rules
+/// know them: `owner` is shown as CEO, `manager` as Operations manager (Build 15).
 (IconData, ArkaTileColor) roleLook(String key) => switch (key) {
       'owner' => (ArkaIcons.badgeCheck, ArkaTileColor.green),
+      'founder' => (LucideIcons.star, ArkaTileColor.gray),
       'manager' => (ArkaIcons.team, ArkaTileColor.blue),
       'telecaller' => (ArkaIcons.call, ArkaTileColor.teal),
       'sales_exec' => (ArkaIcons.visits, ArkaTileColor.orange),
@@ -53,9 +56,24 @@ String? appliesWords(String appliesTo) => switch (appliesTo) {
       'own_funds' => 'own funds jobs',
       'bank_loan' => 'loan jobs',
       'dvvnl' => 'DVVNL jobs',
+      'torrent' => 'Torrent jobs',
       'no_survey' => 'jobs booked without a survey',
       _ => null,
     };
+
+/// A right the CEO always keeps, in the words its row shows beside the lock.
+const String ownerKeepsWords = 'The CEO always keeps this, so nobody is locked out';
+
+/// What View everything means on a role that has it with nothing else to change: read only.
+const String viewAllWords = 'Sees every screen and record, with no button that changes anything';
+
+/// Whether a person with [rights] only reads in the team pages: they see everything (View everything) but may
+/// not change people and roles.
+bool readsOnly(Set<String> rights, {String need = 'people.manage'}) => !rights.contains(need) && rights.contains('view.all');
+
+/// Whether [rights] may open the roles, the people and Settings at all: to change them, or to read them with
+/// View everything.
+bool seesTeamPages(Set<String> rights) => rights.contains('people.manage') || rights.contains('settings.edit') || rights.contains('view.all');
 
 /// What a step takes, in words: "2 days · loan jobs · optional · Proof: Receipt photo and 3 more".
 String stepFacts(RecipeStepInfo s) => [
@@ -172,9 +190,28 @@ String clockWords(String hhmm) {
   return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'am' : 'pm'}';
 }
 
+/// Minutes counted in office hours only (Needs attention, note 27), in words: a whole number of working days
+/// when it is one ("1 working day" for 540 with the office open 10 am to 7 pm), else the office hours or
+/// minutes ("4 office hours", "30 office minutes"). [dayMinutes] is the length of the office day.
+String officeMinutesWords(int minutes, {int dayMinutes = 540}) {
+  if (dayMinutes > 0 && minutes >= dayMinutes && minutes % dayMinutes == 0) {
+    final days = minutes ~/ dayMinutes;
+    return days == 1 ? '1 working day' : '$days working days';
+  }
+  if (minutes < 60) return minutes == 1 ? '1 office minute' : '$minutes office minutes';
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (m == 0) return h == 1 ? '1 office hour' : '$h office hours';
+  return '$h h $m min of office time';
+}
+
+/// The limits in office time a sheet offers: an hour, two, four, then one to three working days.
+List<int> officeMinuteChoices(int dayMinutes) => {60, 120, 240, dayMinutes, 2 * dayMinutes, 3 * dayMinutes}.toList()..sort();
+
 /// A number with its unit: "20 seconds", "1 day", "3 tries", "1 try".
 String unitWords(int n, String unit) {
   if (unit == 'minutes') return minutesWords(n);
+  if (unit == 'office_minutes') return officeMinutesWords(n);
   if (unit.isEmpty) return '$n';
   const one = {'seconds': 'second', 'hours': 'hour', 'days': 'day', 'tries': 'try', 'rounds': 'round', 'photos': 'photo'};
   return n == 1 ? '1 ${one[unit] ?? unit}' : '$n $unit';
@@ -198,14 +235,19 @@ class SettingPart {
   final String unit;
 }
 
-/// One line of the sales settings: what it is, what its sheet changes and the line under it.
+/// One line of a settings page (the sales settings, the office hours): what it is, what its sheet changes,
+/// the line under it, and [check], what is wrong with the edits before they are saved (null when nothing).
 class SettingItem {
-  const SettingItem({required this.title, required this.help, required this.parts, required this.summary});
+  const SettingItem({required this.title, required this.help, required this.parts, required this.summary, this.check, this.caption});
 
   final String title;
   final String help;
   final List<SettingPart> parts;
-  final String Function(SalesSettings s) summary;
+  final String Function(SettingValues s) summary;
+  final String? Function(SettingValues s, Map<List<String>, Object?> edits)? check;
+
+  /// The line under the chips of a set (days, hours): how to pick them.
+  final String? caption;
 }
 
 /// A group of the sales settings page.
@@ -235,6 +277,8 @@ const _nurtureBefore = ['cadences', 'nurture', 'whatsapp_days_before'];
 const _firstCall = ['sla', 'first_call_minutes'];
 const _overdue = ['sla', 'attempt_overdue_minutes'];
 const _outcome = ['sla', 'outcome_missing_minutes'];
+const _quoteLate = ['sla', 'quote_late_minutes'];
+const _checkLate = ['sla', 'check_late_minutes'];
 const _valid = ['quote_valid_days'];
 
 /// The sales settings page, in its groups (Settings, Sales settings). The default telecaller and the WhatsApp
@@ -331,6 +375,20 @@ final List<SettingGroup> salesGroups = [
       help: 'A call with no outcome this long after it ended shows on Needs attention.',
       parts: const [SettingPart(_outcome, 'After', SettingPartKind.one, [10, 15, 30, 45, 60], unit: 'minutes')],
       summary: (s) => 'After ${minutesWords(s.number(_outcome))}',
+    ),
+    SettingItem(
+      title: 'A quote overdue',
+      help: 'A quote not sent this long after its due time shows on Needs attention, with the name of whoever has it. '
+          'Counted in office hours only: nights, Sundays and holidays do not count.',
+      parts: const [SettingPart(_quoteLate, 'Late after', SettingPartKind.one, [], unit: 'office_minutes')],
+      summary: (s) => 'Late after ${officeMinutesWords(s.number(_quoteLate), dayMinutes: s.officeDayMinutes)}',
+    ),
+    SettingItem(
+      title: 'A technical check overdue',
+      help: 'A technical check not done this long after its time shows on Needs attention, in the name of the person '
+          'doing it. The quote never waits for it. Counted in office hours only.',
+      parts: const [SettingPart(_checkLate, 'Late after', SettingPartKind.one, [], unit: 'office_minutes')],
+      summary: (s) => 'Late after ${officeMinutesWords(s.number(_checkLate), dayMinutes: s.officeDayMinutes)}',
     ),
   ]),
   SettingGroup('Quotes', [

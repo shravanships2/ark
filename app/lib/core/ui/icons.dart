@@ -76,6 +76,15 @@ class ArkaIcons {
   static const IconData truck = LucideIcons.truck;
   static const IconData build = LucideIcons.hammer;
 
+  /// A door: the office, an office visit.
+  static const IconData office = LucideIcons.doorOpen;
+
+  /// The phone's battery (battery saving off for Arka).
+  static const IconData battery = LucideIcons.battery;
+
+  /// A ringing bell: a notification that rings, the phone state.
+  static const IconData bellRing = LucideIcons.bellRing;
+
   // the 9 job stages, one icon each (stage 5, Installation, is a solar panel drawn by ArkaPanelIcon)
   static const IconData booking = LucideIcons.clipboardCheck;
   static const IconData registration = LucideIcons.globe;

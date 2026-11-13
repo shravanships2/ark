@@ -5,6 +5,7 @@ import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
+import 'office_hours.dart';
 import 'settings_models.dart';
 import 'settings_repository.dart';
 import 'settings_words.dart';
@@ -74,14 +75,16 @@ class SheetProblem extends StatelessWidget {
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Text(text, style: ArkaType.subRed));
 }
 
-/// One sales setting: each of its parts with its choices as chips (one number, a set of days or hours, or a
-/// clock time), saved together with settings_update. [initial] sets what it starts from (a screenshot).
+/// One setting: each of its parts with its choices as chips (one number, a set of days or hours, or a clock
+/// time), saved together with settings_update into [settingKey] (`crm` for the sales settings, `attendance`
+/// for the office hours). [initial] sets what it starts from (a screenshot).
 class SettingSheet extends ConsumerStatefulWidget {
-  const SettingSheet({super.key, required this.item, required this.canEdit, this.initial});
+  const SettingSheet({super.key, required this.item, required this.canEdit, this.initial, this.settingKey = 'crm'});
 
   final SettingItem item;
   final bool canEdit;
-  final SalesSettings? initial;
+  final SettingValues? initial;
+  final String settingKey;
 
   @override
   ConsumerState<SettingSheet> createState() => _SettingSheetState();
@@ -92,7 +95,7 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
   bool _busy = false;
   String? _error;
 
-  Object _value(int i, SalesSettings s) {
+  Object _value(int i, SettingValues s) {
     final edited = _edits[i];
     if (edited != null) return edited;
     final part = widget.item.parts[i];
@@ -103,8 +106,9 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
     };
   }
 
-  List<Object> _choices(SettingPart part, Object current) {
-    final out = <Object>[...part.choices];
+  List<Object> _choices(SettingPart part, Object current, SettingValues s) {
+    // a limit in office time offers hours and whole working days of today's office hours
+    final out = <Object>[...(part.unit == 'office_minutes' ? officeMinuteChoices(s.officeDayMinutes) : part.choices)];
     if (current is int && !out.contains(current)) out.add(current);
     if (current is String && current.isNotEmpty && !out.contains(current)) out.add(current);
     if (current is List<int>) {
@@ -112,11 +116,13 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
         if (!out.contains(n)) out.add(n);
       }
     }
-    out.sort((a, b) => a is int && b is int ? a.compareTo(b) : a.toString().compareTo(b.toString()));
+    // weekdays read Monday first, as a week does (0 is Sunday)
+    int order(Object x) => x is int ? (part.unit == 'weekdays' ? (x + 6) % 7 : x) : 0;
+    out.sort((a, b) => a is int && b is int ? order(a).compareTo(order(b)) : a.toString().compareTo(b.toString()));
     return out;
   }
 
-  void _pick(int i, SalesSettings s, Object choice) {
+  void _pick(int i, SettingValues s, Object choice) {
     final part = widget.item.parts[i];
     setState(() {
       _error = null;
@@ -136,7 +142,7 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
     });
   }
 
-  Future<void> _save(SalesSettings s) async {
+  Future<void> _save(SettingValues s) async {
     final navigator = Navigator.of(context);
     if (_edits.isEmpty) {
       navigator.pop();
@@ -149,10 +155,16 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
         return;
       }
     }
+    final edits = <List<String>, Object?>{for (final e in _edits.entries) widget.item.parts[e.key].path: e.value};
+    final problem = widget.item.check?.call(s, edits);
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
     final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
-      await saveSetting(ref, container, 'crm', s.patch({for (final e in _edits.entries) widget.item.parts[e.key].path: e.value}));
+      await saveSetting(ref, container, widget.settingKey, s.patch(edits));
       navigator.pop(true);
     } catch (e) {
       if (mounted) {
@@ -166,29 +178,33 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.initial ?? ref.watch(salesSettingsProvider).valueOrNull;
+    final SettingValues? s = widget.initial ??
+        (widget.settingKey == 'attendance' ? ref.watch(attendanceSettingsProvider).valueOrNull : ref.watch(salesSettingsProvider).valueOrNull);
     final item = widget.item;
     if (s == null) {
       return ArkaSheet(title: item.title, children: const [
         Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: CircularProgressIndicator(color: ArkaColors.tint))),
       ]);
     }
-    String words(SettingPart part, Object choice) => switch (part.kind) {
-          SettingPartKind.clock => clockWords(choice as String),
-          SettingPartKind.many => '$choice',
-          SettingPartKind.one => unitWords(choice as int, part.unit),
-        };
+    String words(SettingPart part, Object choice) {
+      if (part.kind == SettingPartKind.clock) return clockWords(choice as String);
+      final n = choice as int;
+      if (part.kind == SettingPartKind.many) return hoursChipWords(n, part.unit) ?? '$n';
+      if (part.unit == 'office_minutes') return officeMinutesWords(n, dayMinutes: s.officeDayMinutes);
+      return hoursChipWords(n, part.unit) ?? unitWords(n, part.unit);
+    }
+
     bool on(Object current, Object choice) => current is List<int> ? current.contains(choice) : current == choice;
     return ArkaSheet(
       title: item.title,
       subtitle: item.help,
       children: [
         for (var i = 0; i < item.parts.length; i++) ...[
-          ArkaLabel(item.parts[i].kind == SettingPartKind.many && item.parts[i].unit.isNotEmpty
+          ArkaLabel(item.parts[i].kind == SettingPartKind.many && item.parts[i].unit.isNotEmpty && item.parts[i].unit != 'weekdays'
               ? '${item.parts[i].label} (${item.parts[i].unit})'
               : item.parts[i].label),
           ArkaChips(children: [
-            for (final c in _choices(item.parts[i], _value(i, s)))
+            for (final c in _choices(item.parts[i], _value(i, s), s))
               ArkaChip(
                 words(item.parts[i], c),
                 state: on(_value(i, s), c) ? ArkaChipState.on : ArkaChipState.plain,
@@ -196,7 +212,7 @@ class _SettingSheetState extends ConsumerState<SettingSheet> {
               ),
           ]),
         ],
-        if (item.parts.any((p) => p.kind == SettingPartKind.many)) const ArkaCaption('Hours and days: tap one to add it or take it off. They run in order.'),
+        if (item.parts.any((p) => p.kind == SettingPartKind.many)) ArkaCaption(item.caption ?? 'Hours and days: tap one to add it or take it off. They run in order.'),
         if (_error != null) SheetProblem(_error!),
         SheetButtons(canEdit: widget.canEdit, busy: _busy, onSave: () => _save(s)),
       ],

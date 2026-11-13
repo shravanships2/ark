@@ -45,8 +45,8 @@ class ArkaType {
   /// .t at 15px (its line stays 21), the denser cells on Home and Check in.
   static final TextStyle titleSmall = _s(15, 21, weight: FontWeight.w500, em: -0.01);
 
-  /// .s: the line under a title, 13/18 ink2.
-  static final TextStyle sub = _s(13, 18, color: ArkaColors.ink2);
+  /// .s: the line under a title, 13/18 ink2, with the board's letter spacing (body, -0.006em).
+  static final TextStyle sub = _s(13, 18, color: ArkaColors.ink2, em: -0.006);
 
   /// .s.r, .s.o, .s.g: the same line in a status colour.
   static final TextStyle subRed = sub.copyWith(color: ArkaColors.late, fontWeight: FontWeight.w600);
@@ -78,12 +78,12 @@ class ArkaType {
   /// .lbl .a: the action beside a label, tint 600, not uppercase.
   static final TextStyle labelAction = _s(13, 18, weight: FontWeight.w600, color: ArkaColors.tint);
 
-  /// .cap, .small: 13/18 ink2.
-  static final TextStyle caption = _s(13, 18, color: ArkaColors.ink2);
+  /// .cap, .small: 13/18 ink2, -0.006em (the body's spacing, which they inherit on the boards).
+  static final TextStyle caption = _s(13, 18, color: ArkaColors.ink2, em: -0.006);
   static final TextStyle small = caption;
 
-  /// .tiny: 12/16 ink2.
-  static final TextStyle tiny = _s(12, 16, color: ArkaColors.ink2);
+  /// .tiny: 12/16 ink2, -0.006em.
+  static final TextStyle tiny = _s(12, 16, color: ArkaColors.ink2, em: -0.006);
 
   /// .nb .tt: the title in a nav bar, 17 600.
   static final TextStyle navTitle = _s(17, 22, weight: FontWeight.w600);
