@@ -45,15 +45,15 @@ class LeadStatusCard extends ConsumerWidget {
       if (s.nextOn != null) 'next expected ${OfficeTime.dayWord(s.nextOn!, now: v.now)}',
     ].join(' · ');
     final buttons = <Widget>[
-      if (phone != null && who.isNotEmpty)
-        ArkaButton('Call ${_first(who)}', icon: ArkaIcons.call, kind: ArkaButtonKind.tint, small: wide, onPressed: () => callStaff(context, phone: phone, name: who)),
       // passing a message is a change: never for View everything
       if (!v.viewOnly) ArkaButton('Pass a message', icon: LeadIcons.message, small: wide, onPressed: () => passMessage(context, v, s)),
+      if (phone != null && who.isNotEmpty)
+        ArkaButton('Call ${_first(who)}', icon: ArkaIcons.call, kind: ArkaButtonKind.tint, small: wide, onPressed: () => callStaff(context, phone: phone, name: who)),
     ];
     final content = <Widget>[
       Row(children: [
         Expanded(child: ArkaEyebrow('Job ${s.jobNo} · $stage', color: ArkaColors.tint)),
-        const ArkaTag('Won', status: ArkaStatus.ok),
+        ArkaTag(v.lead.wonAt == null ? 'Won' : 'Won ${OfficeTime.date(OfficeTime.wall(v.lead.wonAt!), now: v.now)}', status: ArkaStatus.ok),
       ]),
       const SizedBox(height: 10),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -68,7 +68,7 @@ class LeadStatusCard extends ConsumerWidget {
       ]),
       if (buttons.isNotEmpty) ...[
         const SizedBox(height: 14),
-        if (wide) Wrap(spacing: 8, runSpacing: 8, children: buttons) else ArkaActions(columns: buttons.length == 1 ? 1 : 2, children: buttons),
+        if (wide) Wrap(spacing: 8, runSpacing: 8, children: buttons) else ArkaActions(children: buttons),
       ],
       if (canOpen)
         Padding(padding: const EdgeInsets.only(top: 6), child: Align(alignment: Alignment.centerLeft, child: LeadLink('Open the job', onTap: () => context.go('/jobs/${s.jobId}'))))

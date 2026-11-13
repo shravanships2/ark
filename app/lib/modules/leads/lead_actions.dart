@@ -7,6 +7,7 @@ import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
 import '../calls/call_tracker.dart';
+import '../people/people_repository.dart' show myRightsProvider;
 import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
@@ -272,9 +273,18 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));
 
 /// A requirement line: a new one (line null) or a change.
+/// Save and quote goes on to Make the quote for whoever makes quotes (a changed line with a sent quote
+/// revises it, note 32), or to a quote task for someone who does not.
 Future<void> openRequirement(BuildContext context, LeadPage page, {RequirementLine? line, String how = 'office'}) async {
   final quote = await openPage<bool>(context, RequirementPage(page: page, line: line, how: how));
-  if (quote == true && context.mounted) await openQuoteTask(context, page);
+  if (quote != true || !context.mounted) return;
+  final rights = ProviderScope.containerOf(context, listen: false).read(myRightsProvider).valueOrNull ?? const <String>{};
+  if (!rights.contains('quotes.make') && !rights.contains('leads.all')) {
+    await openQuoteTask(context, page);
+    return;
+  }
+  final task = firstOr(page.tasks, (t) => t.kind == 'quote');
+  await openMakeQuote(context, page, task: task, revise: line == null ? null : currentQuote(page, lineId: line.id));
 }
 
 Future<void> openQuoteTask(BuildContext context, LeadPage page) => openSheet<bool>(context, QuoteTaskSheet(page: page));

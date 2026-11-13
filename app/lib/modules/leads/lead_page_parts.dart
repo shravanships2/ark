@@ -363,7 +363,10 @@ class NextActionCard extends StatelessWidget {
           ? [primary, ArkaButton('Change', icon: ArkaIcons.visits, kind: ArkaButtonKind.tint, small: wide, onPressed: () => changeNextAction(context, page))]
           : [if (lead.isOpen && !v.viewOnly) ArkaButton('Remind $owner', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: wide, onPressed: () => remindLead(context, page, owner: owner))];
       // what Change does, in a few words under it (note 25)
-      final hint = Text(wide ? 'Change sets another time or type.' : changeHint, style: leadTiny, textAlign: wide ? TextAlign.left : TextAlign.center);
+      final hint = SizedBox(
+        width: wide ? null : double.infinity,
+        child: Text(wide || quote ? 'Change sets another time or type.' : changeHint, style: leadTiny, textAlign: wide ? TextAlign.left : TextAlign.center),
+      );
       top = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: ArkaEyebrow('Next action', color: ArkaColors.tint)),
@@ -398,10 +401,11 @@ class NextActionCard extends StatelessWidget {
           if (wide)
             Wrap(spacing: 8, runSpacing: 8, children: buttons)
           else
-            ArkaActions(columns: buttons.length == 1 ? 1 : 2, children: buttons),
+            // the quote's words are long: one button over the other, so neither is cut
+            ArkaActions(columns: buttons.length == 1 || quote ? 1 : 2, children: buttons),
           if (v.works) ...[
             const SizedBox(height: 6),
-            if (wide) hint else Row(children: [const Expanded(child: SizedBox.shrink()), const SizedBox(width: 10), Expanded(child: hint)]),
+            if (wide || quote) hint else Row(children: [const Expanded(child: SizedBox.shrink()), const SizedBox(width: 10), Expanded(child: hint)]),
           ],
         ],
       ]);

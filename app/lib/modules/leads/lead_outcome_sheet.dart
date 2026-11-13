@@ -330,7 +330,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final choice = _effective(proposal);
     final talked = _result == 'talked';
     final missing = talked ? missingAnswers(lead) : const <String>[];
-    final doNow = talked ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
+    // nothing to send someone who is not interested
+    final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
     final started = call.startedAt;
     final ended = started?.add(Duration(seconds: call.seconds ?? 0));
@@ -452,7 +453,9 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
             ? 'Your choice. Change again, or go back to what the plan proposed.'
             : switch (picked) {
                 'wants_visit' => 'Save opens the booking: the day, the slot and who goes.',
-                'thinking' => 'A follow-up call in 2 days. Change picks another time or type.',
+                'thinking' => proposal != null && proposalFitsSaid('thinking', proposal)
+                    ? 'The follow-up plan\'s next call. Change picks another time or type.'
+                    : 'A follow-up call in 2 days. Change picks another time or type.',
                 'call_later' => 'The day ${lead.firstName} asked for. Nothing goes to ${lead.firstName} by itself.',
                 'not_interested' => 'Nurture brings the lead back that day with one call. Lost keeps the history, and the lead can open again.',
                 null when talked => 'Wants a visit opens the booking; Thinking about it calls again in 2 days; Call me later asks the day.',

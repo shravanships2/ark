@@ -86,16 +86,18 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
 
   /// The form starts from the line (its size and kit) and, for a revision, the quote it changes.
   void _fill(RequirementLine? line) {
-    if (_filled) return;
+    if (_filled || (line == null && widget.revise == null)) return;
     _filled = true;
     final r = widget.revise;
     final kw = line?.number('system_kw') ?? r?.systemKw;
     if (kw != null) _kw.text = plainNumber(kw);
     final kit = (r?.kit ?? '').trim().isNotEmpty ? r!.kit! : line?.summary ?? '';
     _kit.text = kit;
-    if (r?.price != null) _price.text = plainNumber(r!.price);
-    if (r != null && r.discount > 0) _discount.text = plainNumber(r.discount);
-    if (r?.netCost != null) _net.text = plainNumber(r!.netCost);
+    // amounts with the Indian grouping, as people read them (numberFrom takes the commas off)
+    String amount(num n) => rupees(n).replaceAll('₹', '');
+    if (r?.price != null) _price.text = amount(r!.price!);
+    if (r != null && r.discount > 0) _discount.text = amount(r.discount);
+    if (r?.netCost != null) _net.text = amount(r!.netCost!);
   }
 
   Future<void> _run(Future<void> Function() work) async {
@@ -236,12 +238,21 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
     final page = _page;
     final lead = page.lead;
     final line = _line(page);
+    if (!_filled && line != null) {
+      // a line saved after the flow opened (Confirm, or the requirement page): fill the form from it once
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_filled) setState(() => _fill(line));
+      });
+    }
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final unsent = _unsent(page, line);
     final revise = widget.revise;
     final task = firstOr(page.tasks, (t) => t.id == widget.task?.id) ?? widget.task ?? firstOr(page.tasks, (t) => t.kind == 'quote');
     final done = line == null ? 0 : (unsent == null ? 1 : 2);
-    final progress = done == 2 ? (unsent!.hasFile ? 'Quote and its file in, to send' : 'Quote made, to send') : (done == 1 ? 'Requirement saved, quote to make' : quoteProgressWords(page, task));
+    // where the task stands: the database's words when it keeps them, else what this page sees
+    final progress = (task?.progress ?? '').trim().isNotEmpty && _made == null
+        ? quoteProgressWords(page, task)
+        : (done == 2 ? (unsent!.hasFile ? 'Quote and its file in, to send' : 'Quote made, to send') : (done == 1 ? 'Requirement saved, quote to send' : quoteProgressWords(page, task)));
     final title = revise != null ? 'Revise the quote' : 'Make the quote';
 
     Widget stepLabel(int n, String words, bool isDone) => ArkaLabel(
@@ -253,8 +264,8 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: ArkaType.sectionTitle.copyWith(fontSize: 24, height: 30 / 24)),
-          Text('${lead.name} · $progress', style: ArkaType.sub),
+          Text(lead.name, style: ArkaType.sectionTitle.copyWith(fontSize: 24, height: 30 / 24)),
+          Text(progress, style: ArkaType.sub.copyWith(color: ArkaColors.tintDark, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           ArkaProgress(value: done / 3),
         ]),
@@ -365,7 +376,7 @@ class _MakeQuotePageState extends ConsumerState<MakeQuotePage> {
     final file = _file;
     return [
       ArkaForm(children: [
-        ArkaField(label: 'Size', unit: 'kW', child: ArkaFieldText(controller: _kw, hint: '4', keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+        ArkaField(label: 'Size, in kW', child: ArkaFieldText(controller: _kw, hint: '4', keyboardType: const TextInputType.numberWithOptions(decimal: true))),
         ArkaField(label: 'Kit', child: ArkaFieldText(controller: _kit, hint: 'Waaree 540 W x 8, Solis 4 kW on-grid')),
         ArkaField(label: 'Price, in ₹', child: ArkaFieldText(controller: _price, hint: '2,40,000', keyboardType: TextInputType.number)),
         ArkaField(label: 'Discount, in ₹', child: ArkaFieldText(controller: _discount, hint: 'None', keyboardType: TextInputType.number)),

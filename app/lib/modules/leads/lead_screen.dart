@@ -247,8 +247,9 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         ),
       if (v.viewOnly) const ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.blue, strong: 'Read only.', text: 'You see every lead as it stands; whoever works it makes the changes.'),
       if (siteOnly) const ArkaNote(icon: ArkaIcons.info, text: 'You see this lead for a technical check: the address and your check.'),
+      // a won lead: the status card says it all (the job, who has it, the won day)
       if (lead.status == 'won') ...[const ArkaGap(12), LeadStatusCard(v)],
-      if (!siteOnly) ...[const ArkaGap(12), NextActionCard(v)],
+      if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
       const SizedBox(height: 16),
     ];
@@ -355,8 +356,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           text: 'You see every lead as it stands; whoever works it makes the changes.',
           margin: EdgeInsets.zero,
         ),
-      if (lead.status == 'won') LeadStatusCard(v, wide: true),
-      NextActionCard(v, wide: true),
+      if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
       if (lead.isOpen || lead.isNurture) WinChecklistCard(v),
       WinConnectionCard(v),

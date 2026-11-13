@@ -2,6 +2,7 @@
 library;
 
 import 'package:arka/app/shell.dart';
+import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
 import 'package:arka/modules/leads/lead_screen.dart';
 import 'package:arka/modules/leads/needs_attention_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
@@ -21,6 +22,13 @@ Widget _lead(String id, {String? call}) => AppShell(location: '/leads/$id', chil
 
 Future<void> _tap(WidgetTester tester, String text) async {
   await tester.tap(find.text(text).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Taps a tab of the lead page (its label may carry a count, "Quotes  2"), not the sidebar's link.
+Future<void> _tab(WidgetTester tester, String label) async {
+  await tester.tap(find.descendant(of: find.byType(ArkaSegmented<LeadTab>), matching: find.textContaining(label, findRichText: true)).first);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -104,7 +112,7 @@ void main() {
       height: 2100,
       now: appNow,
       overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15(quotes: true))],
-      act: (tester) => _tap(tester, 'Quotes'),
+      act: (tester) => _tab(tester, 'Quotes'),
     );
   });
 
@@ -117,7 +125,7 @@ void main() {
       height: 1300,
       now: appNow,
       overrides: [...demoOverrides(me: demoShravan), ...appLeadOverrides(rituPage15(quotes: true))],
-      act: (tester) => _tap(tester, 'Quotes'),
+      act: (tester) => _tab(tester, 'Quotes'),
     );
   });
 
@@ -156,7 +164,7 @@ void main() {
       height: 2700,
       now: appNow,
       overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15(documents: true))],
-      act: (tester) => _tap(tester, 'Details'),
+      act: (tester) => _tab(tester, 'Details'),
     );
   });
 
@@ -169,7 +177,7 @@ void main() {
       height: 1900,
       now: appNow,
       overrides: [...demoOverrides(me: demoShravan), ...appLeadOverrides(rituPage15(documents: true))],
-      act: (tester) => _tap(tester, 'Details'),
+      act: (tester) => _tab(tester, 'Details'),
     );
   });
 
@@ -206,7 +214,7 @@ void main() {
       height: 1500,
       now: appNow,
       overrides: [...demoOverrides(), ...appLeadOverrides(poojaPage())],
-      act: (tester) => _tap(tester, 'Visits'),
+      act: (tester) => _tab(tester, 'Visits'),
     );
   });
 
@@ -318,7 +326,7 @@ void main() {
       height: 1200,
       now: appNow,
       overrides: [...demoOverrides(me: demoSonveer, rights: founderRights), ...appLeadOverrides(rituPage15(access: 'view', quotes: true))],
-      act: (tester) => _tap(tester, 'Quotes'),
+      act: (tester) => _tab(tester, 'Quotes'),
     );
   });
 }

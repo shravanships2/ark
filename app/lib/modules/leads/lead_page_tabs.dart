@@ -124,7 +124,7 @@ class QuotesTab extends ConsumerWidget {
     final canFile = q.hasFile || q.hasLink;
     final buttons = <Widget>[
       if (canFile) ArkaButton('Open', icon: LeadIcons.open, kind: ArkaButtonKind.tint, small: true, onPressed: () => openQuoteFile(context, q)),
-      if (canFile && q.isSent && !v.viewOnly) ArkaButton('Share', icon: LeadIcons.share, kind: ArkaButtonKind.tint, small: true, onPressed: () => shareQuoteWithWords(context, page, q, now: v.now)),
+      if (q.isSent && !v.viewOnly && (canFile || page.lead.mainPhone != null)) ArkaButton('Share', icon: LeadIcons.share, kind: ArkaButtonKind.tint, small: true, onPressed: () => shareQuoteWithWords(context, page, q, now: v.now)),
       if (!q.hasFile && v.works && q.status != 'lost') ArkaButton('Attach the file', icon: LeadIcons.attach, kind: ArkaButtonKind.gray, small: true, onPressed: () => attachQuoteFile(context, page, q)),
       if (q.status == 'not_sent' && canEdit && !q.isReplaced) ArkaButton('Send', icon: ArkaIcons.send, small: true, onPressed: () => openMakeQuote(context, page)),
       if (current && q.isSent && canEdit && (expired || q.requirementChanged)) ArkaButton('Revise', icon: ArkaIcons.edit, small: true, onPressed: () => openMakeQuote(context, page, revise: q, task: firstOr(page.tasks, (t) => t.kind == 'quote'))),

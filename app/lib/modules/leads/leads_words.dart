@@ -330,7 +330,7 @@ class LeadWords {
     'consumer_no': 'the consumer number',
     'pay_way': 'how they pay',
     'decider': 'who decides',
-    'decides_by': 'by when',
+    'decides_by': 'when they decide',
     'worry': 'the main worry',
     'roof_type': 'the roof',
   };
