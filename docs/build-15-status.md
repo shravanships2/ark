@@ -22,8 +22,8 @@ Nothing of Build 15 is on `main`. The phones still run Build 14 and the live dat
 | Piece | Branch (head) | State on 13 Nov, 11:45 pm | Left |
 | --- | --- | --- | --- |
 | Base | `build15` | Done. CI green, Android and Windows builds included | Nothing |
-| db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | The Drive test function (`supabase/functions/drive/`), the Drive steps in `docs/ACCOUNTS.md`, its part of SCHEMA.md |
-| db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | merged into `build15` | Runs and is merged (13 Nov, 11:40 pm). 745 database tests pass (51 new, for notes 24, 25, 26, 27, 28, 30, 31, 36, the Today feed, the lead intake, View everything) | Tests for note 32 (the quote task's progress, "Revise the quote" after a requirement changes), survey photos and the new limits through `settings_update`; the two edge functions (`lead-intake`, `retention`); demo data; SCHEMA.md |
+| db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | The Drive steps in `docs/ACCOUNTS.md`; its part of SCHEMA.md. The Drive test function is written (13 Nov) |
+| db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | merged into `build15` | Runs and is merged (13 Nov, 11:40 pm). 753 database tests pass (60 new, one group for every item of section 4.3). The edge functions `lead-intake` and `retention` are written, type-checked and tried locally | Demo data; SCHEMA.md |
 | db-jobs (Torrent, DVVNL and loan steps, waits, issues, give, trips, team) | `part/db-jobs15` (511082e) | About two thirds written (sections 1 to 10, 1,635 lines): recipe columns, checklist proof, waits and checks, issues, give, outside work, trips. Does not pass the old tests yet. No tests of its own | The recipe rows for Torrent, DVVNL and loan jobs and re-laying running jobs; job team; `lead_job_status`; `job_message`; `job_attention`; `job_import`; the public functions and grants; old tests updated for the new steps; new tests; demo data; SCHEMA.md |
 | app-leads | `check/app-leads` (107a50e) | 33 files. Analyzer, tests and screenshots pass | Go through section 5.1 once and confirm every item; check the calls against the final database |
 | app-platform (roles, Settings, attendance approvals, Customers, polish) | `check/app-platform` (b274781) | 42 files. Analyzer, tests and screenshots pass | Go through sections 5.3 and 5.6 once and confirm every item |
@@ -52,13 +52,17 @@ Database: db-platform and db-leads. App: app-leads and app-platform.
 2. Done, 13 Nov: db-leads runs with the old tests. Three old tests now follow the notes: the new lead
    line reads "Website enquiry, given to Anjali" (note 23), and a quote is late one working day after
    its time (note 27).
-3. Mostly done, 13 Nov: 51 new tests for db-leads. Left: note 32 (quote task progress, "Revise the
-   quote" after a requirement changes), survey photos, the new limits through `settings_update`.
-4. Left: db-leads edge functions `lead-intake` and `retention`; demo data; SCHEMA.md.
-5. Left: db-platform leftovers: the Drive test function, the Drive steps in `docs/ACCOUNTS.md`, SCHEMA.md.
-6. Done, 13 Nov: db-leads merged into `build15`; 745 tests pass.
-7. Left: app-leads and app-platform: confirm each against its list, fix gaps, keep CI green. Then
-   `python3 tool/rpc_check.py` for the Leads calls (the calls to job functions wait for Part 2).
+3. Done, 13 Nov: 60 new tests for db-leads, one group for every item of section 4.3.
+4. Done, 13 Nov: the edge functions `lead-intake` and `retention` (and `drive`), type-checked with Deno
+   and tried locally. The database workflow calls the erasure function once after each deploy.
+5. Left: the Drive steps in `docs/ACCOUNTS.md` (check the Google console's present menu names first).
+6. Done, 13 Nov: db-leads merged into `build15`; 753 tests pass.
+7. Done as far as it can be without a phone, 13 Nov: app-leads and app-platform pass the analyzer, tests
+   and screenshots; every database call matches the merged database (`tool/rpc_check.py`: app-platform
+   85 calls, 0 problems; app-leads 92 calls, 3 problems, all three the job functions of Part 2:
+   `lead_job_status`, `job_message`, `job_attention`); every item of sections 5.1, 5.3 and 5.6 is found
+   in the code. Left: look at the new screens' screenshots once.
+8. Moved to the end of Part 2, to be written once for the whole database: SCHEMA.md and the demo data.
 
 Checkpoint: `build15` holds the base, db-platform and db-leads with all tests passing;
 `check/app-leads` and `check/app-platform` green.
@@ -95,7 +99,7 @@ App: app-day. Then the merge and the release.
 ## 4. Progress log
 
 - 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
-- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done. `build15` now holds the base, the
+- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:58 pm with steps 4 and 7). `build15` now holds the base, the
   roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
   the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
   over" gives a call in 2 days with no visit asked for; quote numbers read Q-0005, Q-0005 B,
