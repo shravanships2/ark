@@ -63,7 +63,13 @@ Database: db-platform and db-leads. App: app-leads and app-platform.
    and screenshots; every database call matches the merged database (`tool/rpc_check.py`: app-platform
    85 calls, 0 problems; app-leads 92 calls, 3 problems, all three the job functions of Part 2:
    `lead_job_status`, `job_message`, `job_attention`); every item of sections 5.1, 5.3 and 5.6 is found
-   in the code. Left: look at the new screens' screenshots once.
+   in the code. Two screenshots looked at on 13 Nov: the call sheet
+   (after Connected it asks what the customer said, with "Next follow-up" below) and the lead page on
+   Windows (the new lead line "Website enquiry, given to Anjali", the late mark with the person's name)
+   read as the notes ask. Left: the screenshot named `app_leads_quotes_windows` shows the Activity tab,
+   not the Quotes tab, and there is no phone one: fix that screenshot test so the quote list (numbers,
+   Current, Replaced, Booked) can be seen, then look at the other Leads and Settings screenshots. The
+   fake data of the screenshots still calls the role Owner; the database says CEO.
 8. Moved to the end of Part 2, to be written once for the whole database: SCHEMA.md and the demo data.
 
 Checkpoint: `build15` holds the base, db-platform and db-leads with all tests passing;
@@ -102,8 +108,8 @@ App: app-day. Then the merge and the release.
 
 - 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
 - 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:50 pm with steps 4 and 7).
-- 13 Nov, 11:52 pm: Part 1 step 5 done. Part 1 is finished except one look at the new Leads and
-  Settings screenshots. Next: Part 2 step 1 (the Torrent, DVVNL and loan recipe rows in db-jobs). `build15` now holds the base, the
+- 13 Nov, 11:52 pm: Part 1 step 5 done. Part 1 is finished except the last line of step 7 (one
+  screenshot test to fix, the other screenshots to look at). Next: Part 2 step 1 (the Torrent, DVVNL and loan recipe rows in db-jobs). `build15` now holds the base, the
   roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
   the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
   over" gives a call in 2 days with no visit asked for; quote numbers read Q-0005, Q-0005 B,
