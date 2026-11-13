@@ -61,6 +61,16 @@ for (const f of readdirSync(join(root, 'migrations')).sort()) {
   console.log('migration applied: ' + f);
 }
 
+// Build 15 (db-platform): the Operations manager and the Founder join the team the way the starting data adds
+// people (a staff row and its role; the login comes with everyone's below). Neither checks in. The "Shravan
+// (Manager)" login is archived by 20261114090000_roles_and_reach.sql, so no test signs in as him: his old checks
+// are Mukesh's (jobs, money, attendance) or the CEO's (leads).
+await db.exec(`
+  insert into public.staff (name, tracked) values ('Mukesh', false), ('Sonveer', false);
+  insert into public.staff_roles (staff_id, role_id)
+  select s.id, r.id from public.staff s join public.roles r on (s.name, r.key) in (('Mukesh', 'manager'), ('Sonveer', 'founder'));
+`);
+
 // ---------- logins for the team, and helpers to act as one of them
 const who = {};
 for (const r of await all(`select id, name from public.staff`)) {
@@ -107,7 +117,8 @@ const roleKeys = async (name) => (await all(`select r.key from public.staff_role
 ok('Shravan (CEO) holds the owner role only', await roleKeys('Shravan (CEO)') === 'owner');
 ok('Shravan (Manager) holds the manager role only', await roleKeys('Shravan (Manager)') === 'manager');
 ok('neither is tracked', (await one(`select count(*)::int as n from public.staff where name like 'Shravan%' and not tracked`)).n === 2);
-ok('the manager login cannot approve attendance', !(await as('Shravan (Manager)', () => one(`select public.has_right('attendance.approve') as v`))).v);
+// Build 15 (4.1): the Operations manager approves attendance requests (the old manager login could not)
+ok('the Operations manager approves attendance', (await as('Mukesh', () => one(`select public.has_right('attendance.approve') as v`))).v === true);
 
 console.log('\nrules: the late block and grace');
 ok('09:04 is on time', (await checkIn('Aryan', IST('2026-10-30', '09:04'))).late_counted_minutes === 0);
@@ -225,7 +236,7 @@ ok('the public check-in works for the signed-in person', today && today.staff_id
 ok('a location point while checked in is accepted', null === await as('Saurav', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Saurav.staff])));
 ok('no location points for anyone else', /row-level security/.test(await as('Gaurav', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Saurav.staff]))));
 // someone who never checks in, so the real date of the run cannot meet one of the fixed dates above
-ok('no location points when not checked in', /row-level security/.test(await as('Shravan (Manager)', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who['Shravan (Manager)'].staff]))));
+ok('no location points when not checked in', /row-level security/.test(await as('Mukesh', () => fails(`insert into public.location_points (staff_id, at, lat, lng) values ($1, now(), 27.23, 77.95)`, [who.Mukesh.staff]))));
 ok('people read only their own notifications', (await as('Pankaj', () => all(`select distinct to_staff from public.notifications`))).every(r => r.to_staff === who.Pankaj.staff));
 ok('only the owner edits Settings', /row-level security/.test(await as('Anjali', () => fails(`insert into public.settings (key, value) values ('x', '{}')`))) && (await as('Shravan', () => fails(`insert into public.settings (key, value) values ('x', '{}')`))) === null);
 ok('customers: an executive can add one', null === await as('Aryan', () => fails(`insert into public.customers (name, phones, discom) values ('Rakesh Sharma', array['98xxxxxx01'], 'Torrent Power')`)));
@@ -288,7 +299,7 @@ const askAsAnon = async (phone) => { await db.exec('set role anon'); try { retur
 ok('a signed-out phone can ask for a new password', null === await askAsAnon('9123456789'));
 const resets = async () => (await one(`select count(*)::int as n from public.notifications where kind = 'password_reset' and ref_id = $1`, [who.Gaurav.staff])).n;
 ok('the request reaches Shravan (CEO)', (await all(`select title from public.notifications where kind = 'password_reset' and to_staff = $1`, [who.Shravan.staff])).some(n => n.title === 'Gaurav forgot the password'));
-ok('the manager login is not asked (no people.manage)', (await one(`select count(*)::int as n from public.notifications n join public.staff s on s.id = n.to_staff where n.kind = 'password_reset' and s.name = 'Shravan (Manager)'`)).n === 0);
+ok('the Operations manager is not asked (no people.manage)', (await one(`select count(*)::int as n from public.notifications n join public.staff s on s.id = n.to_staff where n.kind = 'password_reset' and s.name = 'Mukesh'`)).n === 0);
 await askAsAnon('+91 91234 56789');
 ok('asking again within 15 minutes adds nothing', await resets() === 1);
 ok('an unknown number gets the same quiet answer', null === await askAsAnon('9999999999'));
@@ -322,14 +333,14 @@ ok('a website lead starts New, with no owner and Anjali as its telecaller', L1.s
   && L1.telecaller_id === who.Anjali.staff && L1.phones[0] === '9811120001' && L1.campaign === 'Diwali rooftop' && Number(L1.monthly_bill) === 3200, JSON.stringify(L1));
 ok('it has its first call on Anjali\'s My Day and a line on the timeline',
   (await tasksOf(L1.id)).some(t => t.kind === 'first_call' && t.owner_id === who.Anjali.staff && t.status === 'open')
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L1.id])).summary === 'New lead from Website form, added by Anjali');
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L1.id])).summary === 'Website enquiry, given to Anjali');
 ok('the lead shows its next step', (await one(`select next_step from public.leads where id = $1`, [L1.id])).next_step === 'First call: Ramesh Kushwaha');
 ok('the same number twice is refused, naming the open lead', /duplicate_phone/.test(await err('Gaurav', `select public.lead_create('R K', '9811120001', 'Agra')`)));
 ok('a number that is not a mobile number is refused', /phone_invalid/.test(await err('Aryan', `select public.lead_create('X', '12345', 'Agra')`)));
 const L2 = await asOne('Aryan', `select * from public.lead_create('Sunita Bansal', '9811120002', 'Dayal Bagh', 'walk_in')`);
 // Build 14 (note 21): an executive's own lead lands with the telecaller too, and the line says who added it
 ok('an executive\'s own walk-in lands with Anjali, with no owner', L2.owner_id === null && L2.telecaller_id === who.Anjali.staff
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L2.id])).summary === 'New lead from Walk-in, added by Aryan, with Anjali'
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'created'`, [L2.id])).summary === 'Walk-in enquiry, given to Anjali'
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'new_lead' and ref_table = 'leads' and ref_id = $2`, [who.Anjali.staff, L2.id])).length === 1);
 // Build 14 (note 21): p_owner from an executive is not refused, it is left out
 const LY = await asOne('Aryan', `select * from public.lead_create('Y', '9811120099', 'Agra', 'call', '{}', $1)`, [who.Gaurav.staff]);
@@ -346,7 +357,9 @@ await asOne('Anjali', `select * from public.lead_assign($1, $2)`, [L2.id, who.Ar
 ok('an executive sees his own leads, not another executive\'s', await seen('Aryan', 'leads', L2.id) && !(await seen('Aryan', 'leads', L3.id)) && !(await seen('Gaurav', 'leads', L2.id))
   && (await asAll('Aryan', `select 1 from public.lead_list where id = $1`, [L2.id])).length === 1);
 ok('Anjali sees the whole sales team\'s leads', await seen('Anjali', 'leads', L2.id) && await seen('Anjali', 'leads', L3.id));
-ok('the owner and the manager see every lead', await seen('Shravan', 'leads', L3.id) && await seen('Shravan (Manager)', 'leads', L2.id));
+// Build 15 (4.1): the Operations manager no longer sees leads
+ok('the CEO sees every lead; the Operations manager sees none', await seen('Shravan', 'leads', L3.id) && await seen('Shravan', 'leads', L2.id)
+  && !(await seen('Mukesh', 'leads', L2.id)));
 ok('the installation team, inventory and documents see no leads', !(await seen('Saurav', 'leads', L1.id)) && !(await seen('Pankaj', 'leads', L1.id)) && !(await seen('Akansha', 'leads', L1.id)));
 ok('an executive does not see the tasks or timeline of others\' leads',
   (await asAll('Aryan', `select 1 from public.tasks where lead_id = $1`, [L3.id])).length === 0 && (await asAll('Aryan', `select 1 from public.timeline where lead_id = $1`, [L3.id])).length === 0);
@@ -431,7 +444,7 @@ ok('Lost: the reason and the competitor are kept, open tasks stop', lost.status 
 await asOne('Gaurav', `select * from public.lead_log_call($1, 'talked', 'Told him we will keep his number')`, [L4.id]);
 ok('a call after Lost is kept as history and does not reopen the lead', (await one(`select status from public.leads where id = $1`, [L4.id])).status === 'lost'
   && (await one(`select count(*)::int as n from public.timeline where lead_id = $1 and kind = 'call'`, [L4.id])).n === 1);
-ok('a closed lead takes no new visit', /lead_closed/.test(await err('Shravan (Manager)', `select public.survey_book($1, $2::date, 'evening', null, $3)`, [L4.id, await dayIST(1), who.Gaurav.staff])));
+ok('a closed lead takes no new visit', /lead_closed/.test(await err('Shravan', `select public.survey_book($1, $2::date, 'evening', null, $3)`, [L4.id, await dayIST(1), who.Gaurav.staff])));
 const L5 = await one(`select * from private.lead_create($1, $2, 'Meena Agarwal', '9811120005', 'Shahganj', 'call', '{}', $3)`, [who.Anjali.staff, IST('2026-11-03', '11:00'), who.Gaurav.staff]);
 await one(`select private.lead_mark_later($1, $2, $3, '2026-11-20', 'After Diwali, family to decide')`, [who.Gaurav.staff, IST('2026-11-03', '11:30'), L5.id]);
 const later = await all(`select kind, cadence, cadence_step, cadence_of, (due_at at time zone 'Asia/Kolkata')::text as d from public.tasks
@@ -466,12 +479,12 @@ const gLeads = [];
 for (const [i, n] of ['Hemant Goyal', 'Rajesh Pachauri', 'Vinod Chahar'].entries()) {
   gLeads.push(await asOne('Anjali', `select * from public.lead_create($1, $2, 'Khandari', 'call', '{}', $3)`, [n, `98111200${10 + i}`, who.Gaurav.staff]));
 }
-// Build 14 (4.1): Anjali watches Gaurav's leads (read only), so the manager books these
+// Build 14 (4.1): Anjali watches Gaurav's leads (read only), so the CEO books these
 ok('a watcher cannot book a visit on someone else\'s lead', /not_allowed/.test(await err('Anjali', `select public.survey_book($1, $2::date, 'afternoon', null, $3)`, [gLeads[0].id, await dayIST(3), who.Gaurav.staff])));
-for (const l of gLeads.slice(0, 2)) await asOne('Shravan (Manager)', `select * from public.survey_book($1, $2::date, 'afternoon', null, $3)`, [l.id, await dayIST(3), who.Gaurav.staff]);
-const b9 = await asOne('Shravan (Manager)', `select * from public.survey_book($1, $2::date, 'afternoon', null, $3)`, [gLeads[2].id, await dayIST(3), who.Gaurav.staff]);
+for (const l of gLeads.slice(0, 2)) await asOne('Shravan', `select * from public.survey_book($1, $2::date, 'afternoon', null, $3)`, [l.id, await dayIST(3), who.Gaurav.staff]);
+const b9 = await asOne('Shravan', `select * from public.survey_book($1, $2::date, 'afternoon', null, $3)`, [gLeads[2].id, await dayIST(3), who.Gaurav.staff]);
 ok('a third visit in a slot is pencilled in, over the comfortable number', b9.status === 'pencilled' && b9.over_cap === true);
-ok('only the executive accepts it', /not_allowed/.test(await err('Shravan (Manager)', `select public.survey_confirm($1)`, [b9.id]))
+ok('only the executive accepts it', /not_allowed/.test(await err('Shravan', `select public.survey_confirm($1)`, [b9.id]))
   && (await asOne('Gaurav', `select * from public.survey_confirm($1)`, [b9.id])).status === 'confirmed');
 const L10 = await one(`select * from private.lead_create($1, $2, 'Shyam Lal Verma', '9811120020', 'Tajganj', 'call')`, [who.Anjali.staff, IST('2026-11-03', '11:00')]);
 const b10 = await one(`select * from private.survey_book($1, $2, $3, '2026-11-05', 'morning')`, [who.Anjali.staff, IST('2026-11-03', '11:10'), L10.id]);
@@ -567,15 +580,15 @@ ok('quotes need quotes.make', /not_allowed/.test(await err('Akansha', `select pu
 console.log('\ntasks and My Day');
 ok('an executive makes tasks for himself', (await asOne('Aryan', `select * from public.task_add('call_back', 'Call after 4 pm', $1, $2)`, [await atDay(1, '16:30'), L1.id])).owner_id === who.Aryan.staff);
 ok('but gives none to anyone else', /not_allowed/.test(await err('Aryan', `select public.task_add('other', 'X', now() + interval '1 day', $1, null, $2)`, [L1.id, who.Gaurav.staff])));
-// Build 14 (4.1): giving tasks on Gaurav's lead needs full access, so the manager does it (Anjali only watches)
-ok('the manager gives a task to Gaurav', (await asOne('Shravan (Manager)', `select * from public.task_add('other', 'Send the brochure', now() + interval '2 hours', $1, null, $2)`, [gLeads[0].id, who.Gaurav.staff])).owner_id === who.Gaurav.staff
+// Build 14 (4.1): giving tasks on Gaurav's lead needs full access, so the CEO does it (Anjali only watches)
+ok('the CEO gives a task to Gaurav', (await asOne('Shravan', `select * from public.task_add('other', 'Send the brochure', now() + interval '2 hours', $1, null, $2)`, [gLeads[0].id, who.Gaurav.staff])).owner_id === who.Gaurav.staff
   && /not_allowed/.test(await err('Anjali', `select public.task_add('other', 'X', now() + interval '2 hours', $1, null, $2)`, [gLeads[0].id, who.Gaurav.staff])));
 const callTask = (await one(`select id from public.tasks where lead_id = $1 and kind = 'call_back' and status = 'open' limit 1`, [L1.id])).id;
 ok('calls close through the outcome sheet, not by hand', /use_its_action/.test(await err('Aryan', `select public.task_done($1, 'Done')`, [callTask])));
 const other = await asOne('Gaurav', `select * from public.task_add('other', 'Check the roof photo', now() + interval '1 day', $1)`, [gLeads[0].id]);
 ok('a task closes only with an outcome', /outcome_required/.test(await err('Gaurav', `select public.task_done($1, '')`, [other.id]))
   && (await asOne('Gaurav', `select * from public.task_done($1, 'Photo is fine')`, [other.id])).status === 'done');
-const queued = await asOne('Shravan (Manager)', `select * from public.task_add('quote', 'Make the quote', null, $1, null, null, null, true)`, [gLeads[1].id]);
+const queued = await asOne('Shravan', `select * from public.task_add('quote', 'Make the quote', null, $1, null, null, null, true)`, [gLeads[1].id]);
 ok('a quote task can wait in the office queue with nobody on it', queued.owner_id === null && queued.reason === 'Office queue');
 ok('someone takes it from the queue', (await asOne('Gaurav', `select * from public.task_take($1)`, [queued.id])).owner_id === who.Gaurav.staff
   && /not_in_queue/.test(await err('Anjali', `select public.task_take($1)`, [queued.id])));
@@ -683,7 +696,7 @@ ok('registered: the portal age clock starts', (await asOne('Akansha', `select po
 console.log('\njobs: payments, collections and cheques');
 const VALUES = { portal_register: 'PMSG/UP/2026/100099', install: '3', dcr_number: '1234567890123456', net_meter: 'TP-NM-55012' };
 const PROOF = { net_meter: 'p/net-meter.jpg', handover: 'p/handover.jpg' };
-const finishStage = async (job, by = who['Shravan (Manager)'].staff) => {
+const finishStage = async (job, by = who.Mukesh.staff) => {
   for (const s of await all(`select id, recipe_key from public.job_steps where job_id = $1 and stage = (select stage from public.jobs where id = $1)
                               and status = 'todo' and not optional order by position`, [job])) {
     await one(`select private.job_step_done($1, now(), $2, $3, null, $4)`, [by, s.id, VALUES[s.recipe_key] ?? null, PROOF[s.recipe_key] ?? null]);
@@ -713,7 +726,8 @@ ok('a deposit needs the bank, the date and the slip', /deposit_details_required/
 await asOne('Akansha', `select * from public.cheque_move($1, 'deposited', $2::jsonb)`, [chq.id, JSON.stringify({ deposit_bank: 'HDFC Sanjay Place', deposit_on: await dayIST(0), deposit_slip_path: 'r/slip.jpg' })]);
 ok('only Shravan marks a cheque cleared', /not_allowed/.test(await err('Akansha', `select public.cheque_move($1, 'cleared')`, [chq.id])));
 await asOne('Shravan', `select * from public.cheque_move($1, 'cleared')`, [chq.id]);
-ok('only the owner verifies cash and UPI', /not_allowed/.test(await err('Shravan (Manager)', `select public.collection_verify($1)`, [c50.id])));
+// Build 15 (4.1): All money verifies, now the CEO's and the Operations manager's; the office does not
+ok('only All money verifies cash and UPI: not the document coordinator', /not_allowed/.test(await err('Akansha', `select public.collection_verify($1)`, [c50.id])));
 for (const c of await all(`select id from public.collections where job_id = $1 and state = 'collected'`, [J1.id])) await asOne('Shravan', `select * from public.collection_verify($1)`, [c.id]);
 ok('all verified and cleared: the 50% before dispatch is Verified', (await one(`select status from public.payment_steps where job_id = $1 and kind = 'before_dispatch'`, [J1.id])).status === 'verified');
 // Build 14 (note 13): nobody ticks a payment step; the ledger did it when the last of the money was verified
@@ -737,7 +751,7 @@ for (const k of ['dispatch', 'serials']) await one(`select private.job_step_done
 await asOne('Saurav', `select * from public.job_step_done($1, '3.24', 'After photos taken')`, [await stepId(J1.id, 'install')]);
 await asOne('Pankaj', `select * from public.job_step_done($1, null, 'Thumbs up')`, [await stepId(J1.id, 'install_check')]);
 ok('final approval is the manager\'s or the owner\'s, not the office\'s', /not_allowed/.test(await err('Akansha', `select public.job_step_done($1)`, [await stepId(J1.id, 'install_approve')])));
-await asOne('Shravan (Manager)', `select * from public.job_step_done($1)`, [await stepId(J1.id, 'install_approve')]);
+await asOne('Mukesh', `select * from public.job_step_done($1)`, [await stepId(J1.id, 'install_approve')]);
 ok('people on the job: who installed, who checked and who approved', (await all(`select role from public.job_people where job_id = $1 and role in ('installation_lead', 'checker', 'approver')`, [J1.id])).length === 3
   && Number((await one(`select installed_kw from public.jobs where id = $1`, [J1.id])).installed_kw) === 3.24);
 await asOne('Saurav', `select * from public.job_next_stage($1)`, [J1.id]);
@@ -765,7 +779,7 @@ ok('the bank coordinator\'s loan lane is closed to installers', /not_allowed/.te
 const cx = await asOne('Aryan', `select * from public.job_ask_cancel($1, 'Loan rejected', 'Bank said no on CIBIL')`, [J2.id]);
 ok('staff only flag a cancel: the job shows Cancel asked and the owner is told', cx.status === 'asked' && (await one(`select state from public.jobs where id = $1`, [J2.id])).state === 'cancel_asked'
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'cancel_asked'`, [who.Shravan.staff])).length === 1);
-ok('only the owner cancels a booking', /not_allowed/.test(await err('Shravan (Manager)', `select public.job_decide_cancel($1, true)`, [J2.id])));
+ok('only the owner cancels a booking', /not_allowed/.test(await err('Mukesh', `select public.job_decide_cancel($1, true)`, [J2.id])));
 ok('a refund cannot be more than was paid', /refund_over_paid/.test(await err('Shravan', `select public.job_decide_cancel($1, true, 6000)`, [J2.id])));
 const cd = await asOne('Shravan', `select * from public.job_decide_cancel($1, true, 5000, 'UPI to the customer')`, [J2.id]);
 ok('cancelled, never deleted: open tasks stop, a refund still to pay is a task', cd.status === 'cancelled' && Number(cd.paid_amount) === 5000
@@ -775,7 +789,7 @@ ok('cancelled, never deleted: open tasks stop, a refund still to pay is a task',
 await asOne('Shravan', `select * from public.job_refund_paid($1, 'UPI', $2::date)`, [J2.id, await dayIST(0)]);
 ok('the refund marked paid', (await one(`select refund_paid_on is not null as v from public.job_cancellations where id = $1`, [cd.id])).v
   && (await all(`select 1 from public.tasks where job_id = $1 and status = 'open'`, [J2.id])).length === 0);
-ok('a cancelled job takes no more steps', /job_not_active/.test(await err('Shravan (Manager)', `select public.job_step_done($1)`, [await stepId(J2.id, 'scan_documents')])));
+ok('a cancelled job takes no more steps', /job_not_active/.test(await err('Mukesh', `select public.job_step_done($1)`, [await stepId(J2.id, 'scan_documents')])));
 
 console.log('\nservice tickets');
 const tk = await asOne('Aryan', `select * from public.ticket_open($1, 'complaint', 'Generation low since Monday', 'low_generation', 'call')`, [J1.id]);
@@ -917,15 +931,15 @@ await asOne('Shravan', `select public.role_remove($1)`, [spare.id]);
 ok('someone always holds the owner role', /owner_needed/.test(await asFails('Shravan',
   `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])) &&
   await roleKeys('Shravan (CEO)') === 'owner');
-await asOne('Shravan', `select public.staff_set_roles($1, array[$2, $3]::uuid[])`, [who['Shravan (Manager)'].staff, await roleOf('manager'), await roleOf('owner')]);
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2, $3]::uuid[])`, [who.Mukesh.staff, await roleOf('manager'), await roleOf('owner')]);
 ok('nobody takes People away from themselves', /keep_your_own/.test(await asFails('Shravan',
   `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])));
-await asOne('Shravan', `select public.staff_set_roles($1, array[$2]::uuid[])`, [who['Shravan (Manager)'].staff, await roleOf('manager')]);
+await asOne('Shravan', `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Mukesh.staff, await roleOf('manager')]);
 ok('a person keeps at least one role', /role_required/.test(await asFails('Shravan', `select public.staff_set_roles($1, '{}')`, [who.Saurav.staff])));
 ok('roles are given only through the functions', /row-level security|permission denied/.test(await asFails('Shravan',
   `insert into public.staff_roles (staff_id, role_id) values ($1, $2)`, [who.Saurav.staff, await roleOf('installer')])) &&
   /row-level security|permission denied|0 rows/.test((await asFails('Shravan', `update public.roles set rights = '{}' where key = 'telecaller' returning 1`)) ?? '0 rows'));
-ok('the starting team keeps its roles after all that', await roleKeys('Shravan (CEO)') === 'owner' && await roleKeys('Shravan (Manager)') === 'manager'
+ok('the starting team keeps its roles after all that', await roleKeys('Shravan (CEO)') === 'owner' && await roleKeys('Mukesh') === 'manager'
   && await roleKeys('Gaurav') === 'sales_exec' && (await rightsOf('telecaller')).includes('leads.new'));   // Build 14: leads.new took the place of leads.sales_team
 const ravi = await asOne('Shravan', `select * from public.staff_add('  Ravi Kumar ', '+91 98765 43210', array[$1]::uuid[])`, [await roleOf('installer')]);
 ok('a new person: the name, the phone as 10 digits, checks in, their role', ravi.name === 'Ravi Kumar' && ravi.phone === '9876543210'
@@ -1239,8 +1253,8 @@ const oInstNew = await asOne('Saurav', `select * from public.job_step_done($1, n
   [oInst.id, JSON.stringify({ installed_kw: '3.1', after_photos: photos(5, 'after'), inverter_serial: 'GRW-55120' })]);
 ok('undone, and done again with the full proof: the installed kW reaches the job', oInstNew.status === 'done' && oInstNew.values.after_photos.length === 5
   && Number((await one(`select installed_kw from public.jobs where id = $1`, [JO.id])).installed_kw) === 3.1);
-for (const k of ['install_check', 'install_approve']) await one(`select private.job_step_done($1, now(), $2)`, [k === 'install_check' ? who.Pankaj.staff : who['Shravan (Manager)'].staff, (await stepRow(JO, k)).id]);
-await one(`select * from private.job_next_stage($1, now(), $2)`, [who['Shravan (Manager)'].staff, JO.id]);
+for (const k of ['install_check', 'install_approve']) await one(`select private.job_step_done($1, now(), $2)`, [k === 'install_check' ? who.Pankaj.staff : who.Mukesh.staff, (await stepRow(JO, k)).id]);
+await one(`select * from private.job_next_stage($1, now(), $2)`, [who.Mukesh.staff, JO.id]);
 
 console.log('\nBuild 14: Estimate paid asks for its proof (note 16)');
 const oEst = await stepRow(JO, 'estimate_paid');
@@ -1258,7 +1272,7 @@ ok('with its proof it is done, and the amount stays on the job\'s step', estDone
 console.log('\nBuild 14: Undo within 30 seconds');
 ok('Done marks Pankaj on the job at the DISCOM', discomBefore === 0
   && (await one(`select count(*)::int as n from public.job_people where job_id = $1 and staff_id = $2 and role = 'discom'`, [JO.id, who.Pankaj.staff])).n === 1);
-ok('only the person who did it undoes it', /not_allowed/.test(await err('Shravan (Manager)', `select public.job_step_undo($1)`, [oEst.id])));
+ok('only the person who did it undoes it', /not_allowed/.test(await err('Mukesh', `select public.job_step_undo($1)`, [oEst.id])));
 const estUndone = await asOne('Pankaj', `select * from public.job_step_undo($1)`, [oEst.id]);
 const estTask = await stepTask(oEst.id);
 ok('Undo puts the step back: to do, no values, its task open again, the person off the job, the line gone',
@@ -1315,7 +1329,7 @@ ok('a step still to do is not reopened', /invalid_value/.test(await err('Shravan
 await asOne('Akansha', `select * from public.job_step_done($1, null, null, null, '{"application_no": "PMSG/UP/2026/400002"}')`, [rReg.id]);
 await asOne('Akansha', `select * from public.job_step_done($1, null, null, null, '{}')`, [(await stepRow(JR, 'agreement_made')).id]);
 ok('once another step of the stage was done after it, not by the doer', /not_allowed/.test(await err('Akansha', `select public.job_step_reopen($1, 'Typo')`, [rReg.id])));
-ok('the manager, with jobs.reopen, can', (await asOne('Shravan (Manager)', `select * from public.job_step_reopen($1, 'Portal asked again')`, [rReg.id])).status === 'todo');
+ok('the Operations manager, with jobs.reopen, can', (await asOne('Mukesh', `select * from public.job_step_reopen($1, 'Portal asked again')`, [rReg.id])).status === 'todo');
 await asOne('Akansha', `select * from public.job_step_done($1, null, null, null, '{"application_no": "PMSG/UP/2026/400003"}')`, [rReg.id]);
 await finishStage(JR.id);
 ok('in a stage already passed, only jobs.reopen reopens', /not_allowed/.test(await err('Akansha', `select public.job_step_reopen($1, 'x')`, [rReg.id]))
@@ -1544,7 +1558,7 @@ const noWork = await asOne('Shravan', `select * from public.staff_archive($1, 'T
 ok('with no open work left, no one needs to take over', noWork.active === false);
 await db.query(`insert into public.roles (key, name, rights) values ('test_people', 'Test people', array['people.manage'])`);
 await db.query(`insert into public.staff_roles (staff_id, role_id) select $1, id from public.roles where key = 'test_people'`, [who.Akansha.staff]);
-ok('never the last owner: owner_needed', /owner_needed/.test(await err('Akansha', `select public.staff_archive($1, 'Shravan (CEO)', $2)`, [CEO, who['Shravan (Manager)'].staff])));
+ok('never the last owner: owner_needed', /owner_needed/.test(await err('Akansha', `select public.staff_archive($1, 'Shravan (CEO)', $2)`, [CEO, who.Mukesh.staff])));
 await db.query(`delete from public.staff_roles where role_id = (select id from public.roles where key = 'test_people')`);
 await db.query(`delete from public.roles where key = 'test_people'`);
 const blank = await asOne('Shravan', `select * from public.staff_add('Added By Mistake', '9811159902', array[$1]::uuid[])`, [tmpRole]);
@@ -1658,8 +1672,10 @@ ok('an unassigned lead is the telecaller\'s: no executive sees it in leads, the 
 await asOne('Anjali', `select * from public.lead_assign($1, $2)`, [UL.id, who.Aryan.staff]);
 ok('once given to him he sees it in all four, and Anjali watches it', (await aryanSees(UL)).every(v => v === true) && await accessOf('Anjali', UL) === 'watch');
 const WL = await Lx('Watched Lead', '9811170001', 'Gaurav');
-ok('the owner and Every lead work it (full); Anjali watches it; another executive has nothing', await accessOf('Gaurav', WL) === 'full'
-  && await accessOf('Shravan (Manager)', WL) === 'full' && await accessOf('Anjali', WL) === 'watch' && await accessOf('Aryan', WL) === null);
+// Build 15 (4.1): Every lead is the CEO's; the Operations manager has no access to leads
+ok('the owner and Every lead work it (full); Anjali watches it; another executive and the Operations manager have nothing', await accessOf('Gaurav', WL) === 'full'
+  && await accessOf('Shravan', WL) === 'full' && await accessOf('Anjali', WL) === 'watch' && await accessOf('Aryan', WL) === null
+  && await accessOf('Mukesh', WL) === null);
 ok('a watcher reads the lead, its tasks, timeline and enquiry; the list says watch', await seen('Anjali', 'leads', WL.id)
   && (await asAll('Anjali', `select 1 from public.tasks where lead_id = $1`, [WL.id])).length === 1
   && (await asAll('Anjali', `select 1 from public.timeline where lead_id = $1`, [WL.id])).length >= 1
@@ -1918,7 +1934,7 @@ const toLog = await all(`select * from private.my_calls_to_log($1, $2)`, [who.Ar
 ok('Calls to log: the conversation once, with its talk time and calls', toLog.length === 1 && toLog[0].call_id === recA.id && toLog[0].seconds === 75
   && toLog[0].calls === 2 && toLog[0].lead_name === 'Call Lead One', JSON.stringify(toLog));
 const recB = await one(`select id from public.call_records where device_id = 'cs-b'`);
-ok('another person\'s call cannot be logged: call_not_yours', /call_not_yours/.test(await err('Shravan (Manager)', `select public.lead_log($1, 'call', 'talked', null, '{}', '{}', null, null, $2)`, [CS1.id, recA.id])));
+ok('another person\'s call cannot be logged: call_not_yours', /call_not_yours/.test(await err('Shravan', `select public.lead_log($1, 'call', 'talked', null, '{}', '{}', null, null, $2)`, [CS1.id, recA.id])));
 const lc = await logAt('Aryan', CS1, IST('2026-11-25', '11:05'), 'call', 'talked', { call: recB.id, task: cs1First.id,
   next: { type: 'call', at: IST('2026-11-26', '11:00'), proposed: false, reason: 'Wants to talk to her husband first' } });
 ok('logged from the call: verified, at the call\'s time, with its talk time; the conversation is logged',
@@ -1988,9 +2004,14 @@ const naMine = async (viewer, staff = null) => (await all(`select * from private
   .filter(r => [NA1.id, NA2.id, NA3.id, NA4.id, NA5.id].includes(r.lead_id));
 const naAll = await naMine('Shravan');
 const kindsFor = (rows, lead) => rows.filter(r => r.lead_id === lead.id).map(r => r.kind).sort().join(',');
-ok('each limit: first call late, follow-up overdue, an outcome missing, a survey with no executive, a quote late, no next action',
+ok('each limit: first call late, follow-up overdue, an outcome missing, a survey with no executive, no next action',
   kindsFor(naAll, NA1) === 'first_call_late' && kindsFor(naAll, NA2) === 'attempt_overdue,outcome_missing' && kindsFor(naAll, NA3) === 'first_call_late,survey_unassigned'
-  && kindsFor(naAll, NA4).includes('quote_late') && kindsFor(naAll, NA5) === 'no_next_action', JSON.stringify(naAll.map(r => [r.lead_name, r.kind])));
+  && kindsFor(naAll, NA5) === 'no_next_action', JSON.stringify(naAll.map(r => [r.lead_name, r.kind])));
+// Build 15 (note 27): a quote is late one working day after its time (crm.sla quote_late_minutes), not at once
+const naQuoteNextDay = (await all(`select * from private.needs_attention($1, $2, $3)`, [who.Shravan.staff, null, IST('2026-11-27', '12:05')]))
+  .filter(r => r.lead_id === NA4.id).map(r => r.kind);
+ok('a quote is late one working day after its time, not at once', !kindsFor(naAll, NA4).includes('quote_late') && naQuoteNextDay.includes('quote_late'),
+  JSON.stringify([kindsFor(naAll, NA4), naQuoteNextDay]));
 const naOut = naAll.find(r => r.kind === 'outcome_missing');
 ok('each row says whose it is, when it was due and how late', naOut.owner_id === who.Gaurav.staff && naOut.owner_name === 'Gaurav' && naOut.call_id !== null
   && naOut.late_minutes === 64 && naAll.find(r => r.kind === 'first_call_late').late_minutes === 180 && typeof naOut.detail.words === 'string', JSON.stringify(naOut));
@@ -2027,12 +2048,12 @@ ok('a closed lead takes no enquiry (open it again instead); the source is checke
 ok('opening a lead again: New leads, Give leads or Every lead; with a reason; only a closed or Nurture lead',
   /not_allowed/.test(await err('Aryan', `select public.lead_reopen($1, 'x')`, [FP.id])) && /reason_required/.test(await err('Anjali', `select public.lead_reopen($1, ' ')`, [FP.id]))
   && /lead_not_closed/.test(await err('Anjali', `select public.lead_reopen($1, 'x')`, [EQ.id])));
-const L4again = await asOne('Shravan (Manager)', `select * from public.lead_reopen($1, 'Called back, ready now', 'call')`, [L4.id]);
+const L4again = await asOne('Shravan', `select * from public.lead_reopen($1, 'Called back, ready now', 'call')`, [L4.id]);
 ok('Lost, opened again: no owner, back with the telecaller and a first call for her, a new_lead push; the enquiry is kept',
   L4again.status === 'open' && L4again.owner_id === null && L4again.telecaller_id === who.Anjali.staff
   && (await openTask(L4again, 'first_call'))?.owner_id === who.Anjali.staff && (await openTask(L4again, 'first_call')).cadence === 'speed_to_lead'
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'new_lead' and ref_table = 'leads' and ref_id = $2`, [who.Anjali.staff, L4.id])).length === 1
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'status' order by id desc limit 1`, [L4.id])).summary === 'Opened again by Shravan (Manager): Called back, ready now'
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'status' order by id desc limit 1`, [L4.id])).summary === 'Opened again by Shravan (CEO): Called back, ready now'
   && (await one(`select source from public.enquiries where lead_id = $1 order by created_at desc limit 1`, [L4.id])).source === 'call'
   && !(await seen('Gaurav', 'leads', L4.id)));
 
@@ -2048,7 +2069,7 @@ ok('moved: counted, with a Next action line (from, to, the reason)', moved.moved
   && tmLine.summary.startsWith('Next action moved by Aryan: ') && tmLine.detail.reason === 'Customer is travelling today'
   && (await one(`select $1::timestamptz = $2::timestamptz as v`, [tmLine.detail.to, tmTo])).v && tmLine.detail.from !== undefined);
 ok('a new owner needs Give leads (and full access)', /not_allowed/.test(await err('Aryan', `select public.task_move($1, $2, 'x', $3)`, [tmTask.id, tmTo, who.Gaurav.staff]))
-  && (await asOne('Shravan (Manager)', `select * from public.task_move($1, $2, 'Gaurav is in the area', $3)`, [tmTask.id, tmTo, who.Gaurav.staff])).owner_id === who.Gaurav.staff
+  && (await asOne('Shravan', `select * from public.task_move($1, $2, 'Gaurav is in the area', $3)`, [tmTask.id, tmTo, who.Gaurav.staff])).owner_id === who.Gaurav.staff
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'task' and ref_id = $2`, [who.Gaurav.staff, tmTask.id])).length === 1);
 ok('visit tasks move with their visit: use_its_action', /use_its_action/.test(await err('Aryan', `select public.task_move($1, now() + interval '1 day', 'x')`,
   [(await openTask(V1, 'visit')).id])));
@@ -2158,6 +2179,557 @@ ok('the bill photo needs its file, in the lead\'s own folder', /file_required/.t
 ok('set, shown on the list, and taken off with null', (await asOne('Aryan', `select * from public.lead_set_bill($1, $2)`, [LG.id, billPath])).bill_photo_path === billPath
   && (await asOne('Aryan', `select bill_photo_path from public.lead_list where id = $1`, [LG.id])).bill_photo_path === billPath
   && (await asOne('Aryan', `select * from public.lead_set_bill($1, null)`, [LG.id])).bill_photo_path === null);
+
+// ======================================================================== Build 15: db-platform (contract 4.1)
+// The roles and their reach, the customers list, places and the location trail. Mukesh (Operations manager)
+// and Sonveer (Founder) are added right after the migrations; nobody signs in as "Shravan (Manager)".
+
+console.log('\nBuild 15: one login for Shravan, the Operations manager\'s rights (4.1)');
+const MUK = who.Mukesh.staff;
+const SON = who.Sonveer.staff;
+const OPS_RIGHTS = ['jobs.all', 'jobs.reopen', 'jobs.loans', 'loans.files', 'documents.view', 'customers.edit', 'money.all', 'money.view',
+  'money.refund', 'attendance.view_all', 'attendance.approve', 'tasks.give'];
+const opsRights = await rightsOf('manager');
+const catalogueOrder = (await all(`select key from public.rights order by array_position(array['leads', 'jobs', 'money', 'team'], area), position`))
+  .map(r => r.key).filter(k => opsRights.includes(k));
+ok('the Operations manager holds exactly the rights of 13 Nov, in the catalogue\'s order', opsRights.length === OPS_RIGHTS.length
+  && OPS_RIGHTS.every(k => opsRights.includes(k)) && opsRights.join(',') === catalogueOrder.join(','), JSON.stringify(opsRights));
+ok('he lost Every lead and Give leads; the role keeps its key and its name', !opsRights.includes('leads.all') && !opsRights.includes('leads.assign')
+  && (await one(`select name from public.roles where key = 'manager'`)).name === 'Operations manager');
+const founderRights = await rightsOf('founder');
+ok('the Founder holds View everything, everyone\'s attendance and its approval', ['view.all', 'attendance.view_all', 'attendance.approve']
+  .every(k => founderRights.includes(k)) && founderRights.length === 3, JSON.stringify(founderRights));
+const mgrLogin = await one(`select * from public.staff where name = 'Shravan (Manager)'`);
+ok('the "Shravan (Manager)" login is archived by the CEO, its roles kept for the history', mgrLogin.active === false && mgrLogin.archived_at !== null
+  && mgrLogin.archived_by === CEO && await roleKeys('Shravan (Manager)') === 'manager'
+  && (await one(`select count(*)::int as n from public.activity_log where action = 'staff.archived' and ref_id = $1`, [mgrLogin.id])).n === 1);
+ok('the CEO keeps his own login and is never retired himself: owner_needed', (await one(`select active from public.staff where id = $1`, [CEO])).active === true
+  && /owner_needed/.test(await fails(`select private.staff_retire_to_ceo($1, now())`, [CEO])));
+// a second login with open work, retired the same way
+await addPerson('Second Login', 'manager');
+const SLL = await Lx('Retire Lead', '9811190001', 'Second Login');
+const SLJ = await b14Job('Retire Job Customer');
+const slStep = await stepRow(SLJ, 'updates_number');
+await db.query(`update public.job_steps set owner_id = $1 where id = $2`, [who['Second Login'].staff, slStep.id]);
+await db.query(`update public.tasks set owner_id = $1 where ref_table = 'job_steps' and ref_id = $2 and status = 'open'`, [who['Second Login'].staff, slStep.id]);
+const slTask = await one(`select private.task_new($1, now(), 'other', 'Bring the stamp paper', now() + interval '1 day', $2, null, $3) as id`,
+  [CEO, who['Second Login'].staff, SLJ.id]);
+const slOpen = await one(`select private.staff_open_work($1) as w`, [who['Second Login'].staff]);
+const retired = await one(`select * from private.staff_retire_to_ceo($1, now())`, [who['Second Login'].staff]);
+ok('a second login with open work is retired: archived in the CEO\'s name', slOpen.w.leads === 1 && slOpen.w.tasks >= 2 && slOpen.w.steps === 1
+  && retired.active === false && retired.archived_by === CEO && retired.archived_at !== null, JSON.stringify([slOpen, retired]));
+ok('its open lead, its tasks and its job step go to the CEO, with a line on the lead',
+  (await one(`select owner_id from public.leads where id = $1`, [SLL.id])).owner_id === CEO
+  && (await one(`select owner_id from public.job_steps where id = $1`, [slStep.id])).owner_id === CEO
+  && (await one(`select owner_id from public.tasks where id = $1`, [slTask.id])).owner_id === CEO
+  && (await one(`select count(*)::int as n from public.tasks where owner_id = $1 and status = 'open'`, [who['Second Login'].staff])).n === 0
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'assigned' order by id desc limit 1`, [SLL.id])).summary
+    === 'Given to Shravan (CEO) by Shravan (CEO): Second Login was archived');
+ok('retiring it again returns it as it is', (await one(`select * from private.staff_retire_to_ceo($1, now())`, [who['Second Login'].staff])).archived_at
+  .getTime() === retired.archived_at.getTime());
+
+console.log('\nBuild 15: the Operations manager works jobs and money, not leads (4.1)');
+const allCount = async (t) => (await one(`select count(*)::int as n from public.${t}`)).n;
+const hisCount = async (name, t) => (await asOne(name, `select count(*)::int as n from public.${t}`)).n;
+ok('Mukesh sees no lead: not in leads, the Leads list, the lead lines of the timeline or the quotes', await hisCount('Mukesh', 'leads') === 0
+  && await hisCount('Mukesh', 'lead_list') === 0 && await hisCount('Mukesh', 'quotes') === 0
+  && (await asOne('Mukesh', `select count(*)::int as n from public.timeline where lead_id is not null and job_id is null`)).n === 0);
+ok('and changes none: add, correct, log, give, a lead task', /not_allowed/.test(await err('Mukesh', `select public.lead_create('Ops Lead', '9811190002', 'Agra')`))
+  && /not_allowed/.test(await err('Mukesh', `select public.lead_update($1, '{"area": "Agra"}')`, [WL.id]))
+  && /not_allowed/.test(await err('Mukesh', `select public.lead_log($1, 'note', null, 'A note')`, [WL.id]))
+  && /not_allowed/.test(await err('Mukesh', `select public.lead_assign($1, $2)`, [WL.id, who.Aryan.staff]))
+  && /not_allowed/.test(await err('Mukesh', `select public.task_add('other', 'X', now() + interval '1 day', $1)`, [WL.id])));
+ok('he sees every job with its steps, documents and money', await hisCount('Mukesh', 'jobs') === await allCount('jobs')
+  && await hisCount('Mukesh', 'job_steps') === await allCount('job_steps') && await hisCount('Mukesh', 'documents') === await allCount('documents')
+  && await hisCount('Mukesh', 'payment_steps') === await allCount('payment_steps') && await hisCount('Mukesh', 'collections') === await allCount('collections')
+  && await hisCount('Mukesh', 'job_money') === await allCount('jobs'));
+const OJ = await b14Job('Ops Manager Customer');
+const opsStep = await stepRow(OJ, 'updates_number');
+ok('he does a step and reopens one (Reopen any step)', (await asOne('Mukesh', `select * from public.job_step_done($1, null, null, null, '{}')`, [opsStep.id])).status === 'done'
+  && (await asOne('Mukesh', `select * from public.job_step_reopen($1, 'Customer has a new number')`, [opsStep.id])).status === 'todo');
+const opsRcpt = await asOne('Mukesh', `select * from public.receipt_record($1, 2000, 'upi', 'advance', 'customer', '{"reference": "UPI-OPS-1"}')`, [OJ.id]);
+ok('he records, verifies and reverses a receipt (All money)', opsRcpt.amount !== null
+  && (await asOne('Mukesh', `select * from public.collection_verify($1)`, [opsRcpt.id])).state === 'verified'
+  && (await asOne('Mukesh', `select * from public.receipt_reverse($1, 'Entered twice')`, [opsRcpt.id])).reverses === opsRcpt.id);
+ok('refunds are his (Refunds): the right passes, the credit decides', /refund_over_credit/.test(await err('Mukesh', `select public.receipt_refund($1, 50000, 'upi', 'UPI-R-1', 'Paid too much')`, [OJ.id]))
+  && /not_allowed/.test(await err('Akansha', `select public.receipt_refund($1, 50000, 'upi', 'UPI-R-1', 'Paid too much')`, [OJ.id])));
+ok('he works loan jobs (Loan jobs)', (await asOne('Mukesh', `select * from public.loan_save($1, '{"officer_name": "Mr Verma"}')`, [JL.id])).officer_name === 'Mr Verma');
+ok('he gives tasks and plans trips (the right is his)', (await asOne('Mukesh', `select public.has_right('tasks.give') as v`)).v === true);
+ok('he does not cancel a booking, change Settings, roles or people', /not_allowed/.test(await err('Mukesh', `select public.job_decide_cancel($1, true)`, [OJ.id]))
+  && /not_allowed/.test(await err('Mukesh', `select public.settings_update('crm', '{"quote_valid_days": 20}')`))
+  && /not_allowed/.test(await err('Mukesh', `select public.recipe_step_update('install', 'Install', 'installation_lead', null, 2, false)`))
+  && /not_allowed/.test(await err('Mukesh', `select public.role_save(null, 'Ops helpers', '{}')`))
+  && /not_allowed/.test(await err('Mukesh', `select public.staff_add('New Person', null, array[$1]::uuid[])`, [await roleOf('installer')])));
+const opsReq = await ask('Gaurav', 'late', '2027-01-14', 'Bank visit for the Sharma loan first', '11:30');
+ok('a request reaches the CEO, the Operations manager and the Founder', (await all(`select to_staff from public.notifications where kind = 'attendance_request' and ref_id = $1`, [opsReq.id]))
+  .map(r => r.to_staff).filter(s => [CEO, MUK, SON].includes(s)).length === 3);
+ok('the Operations manager approves it', (await asOne('Mukesh', `select * from public.attendance_decide($1, true)`, [opsReq.id])).status === 'approved');
+const sonReq = await ask('Aryan', 'early_leave', '2027-01-14', 'Daughter\'s school function', '17:00');
+ok('the Founder approves attendance requests too', (await asOne('Sonveer', `select * from public.attendance_decide($1, true)`, [sonReq.id])).status === 'approved');
+const ownReq = await ask('Mukesh', 'late', '2027-01-15', 'Dentist in the morning', '11:00');
+ok('nobody approves their own', /not_allowed/.test(await err('Mukesh', `select public.attendance_decide($1, true)`, [ownReq.id])));
+
+console.log('\nBuild 15: View everything reads every record and changes none (4.1)');
+await asOne('Shravan', `select * from public.role_save(null, 'Viewer', array['view.all'])`);
+await addPerson('View Only', 'viewer');
+const rlsTables = (await all(`select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity order by 1`)).map(r => r.t);
+const readsAll = async (name) => {
+  const short = [];
+  for (const t of rlsTables) {
+    if (t === 'notifications') continue;
+    const total = await allCount(t);
+    const seenRows = await hisCount(name, t);
+    if (seenRows !== total) short.push(`${t} ${seenRows}/${total}`);
+  }
+  return short;
+};
+const sonShort = await readsAll('Sonveer');
+ok(`Sonveer reads every row of every table (${rlsTables.length - 1} tables)`, rlsTables.length > 40 && sonShort.length === 0, JSON.stringify(sonShort));
+const voShort = await readsAll('View Only');
+ok('so does someone whose only right is View everything', voShort.length === 0, JSON.stringify(voShort));
+const viewsShort = [];
+for (const v of ['lead_list', 'job_list', 'attendance_days_effective', 'customer_referrals', 'customer_list']) {
+  const ceoRows = await hisCount('Shravan', v);   // the CEO sees every row of each (the referrals need someone signed in)
+  if (await hisCount('View Only', v) !== ceoRows || ceoRows === 0) viewsShort.push(v);
+}
+ok('and every row of the lists, as the CEO does: leads, jobs, attendance, referrals, customers', viewsShort.length === 0, JSON.stringify(viewsShort));
+ok('the job list shows him the price and what the customer paid', (await asOne('View Only', `select price, paid_by_customer from public.job_list where id = $1`, [J1.id])).price !== null);
+ok('his notifications stay his own', (await asOne('Sonveer', `select count(*)::int as n from public.notifications where to_staff <> $1`, [SON])).n === 0
+  && (await asOne('Sonveer', `select count(*)::int as n from public.notifications where to_staff = $1`, [SON])).n > 0);
+const buckets = (await all(`select id from storage.buckets order by id`)).map(r => r.id);
+for (const b of buckets) {
+  const folder = b === 'job-files' ? `${J1.id}/money` : b === 'lead-files' ? WL.id : who.Aryan.staff;
+  await db.query(`insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)`, [b, `${folder}/view-all-${b}.jpg`, who.Aryan.uid]);
+}
+const bucketShort = [];
+for (const b of buckets) {
+  const total = (await one(`select count(*)::int as n from storage.objects where bucket_id = $1`, [b])).n;
+  const his = (await asOne('Sonveer', `select count(*)::int as n from storage.objects where bucket_id = $1`, [b])).n;
+  if (his !== total || total === 0) bucketShort.push(`${b} ${his}/${total}`);
+}
+ok(`Sonveer reads every file in every storage bucket (${buckets.join(', ')})`, buckets.length >= 4 && bucketShort.length === 0, JSON.stringify(bucketShort));
+ok('and uploads into none but his own photo and selfie folders', /row-level security/.test(await asFails('Sonveer', `insert into storage.objects (bucket_id, name) values ('job-files', $1)`, [`${J1.id}/steps/x.jpg`]))
+  && /row-level security/.test(await asFails('Sonveer', `insert into storage.objects (bucket_id, name) values ('lead-files', $1)`, [`${WL.id}/x.jpg`]))
+  && /row-level security/.test(await asFails('Sonveer', `insert into storage.objects (bucket_id, name) values ('selfies', $1)`, [`${who.Aryan.staff}/x.jpg`])));
+const someStep = (await one(`select s.id from public.job_steps s join public.jobs j on j.id = s.job_id where s.status = 'todo' and j.state = 'active' limit 1`)).id;
+const someCollection = (await one(`select id from public.collections where reverses is null and reversed_by is null and state = 'collected' limit 1`))?.id
+  ?? (await one(`select id from public.collections limit 1`)).id;
+const someDue = (await one(`select id from public.payment_steps where job_id = $1 limit 1`, [OJ.id])).id;
+const someTask = (await one(`select id from public.tasks where status = 'open' and owner_id is not null limit 1`)).id;
+const WRITES = [
+  ['lead_create', `select public.lead_create('View All Lead', '9811190003', 'Agra')`],
+  ['lead_update', `select public.lead_update($1, '{"area": "Agra"}')`, [WL.id]],
+  ['lead_log', `select public.lead_log($1, 'note', null, 'A note')`, [WL.id]],
+  ['lead_assign', `select public.lead_assign($1, $2)`, [WL.id, who.Aryan.staff]],
+  ['lead_mark_lost', `select public.lead_mark_lost($1, 'Price')`, [WL.id]],
+  ['survey_book', `select public.survey_book($1, $2::date, 'evening', null, $3)`, [WL.id, '2027-01-20', who.Gaurav.staff]],
+  ['quote_add', `select public.quote_add($1, '{"price": 1}')`, [WL.id]],
+  ['help_ask', `select public.help_ask($1, 'Please call')`, [WL.id]],
+  ['task_add on a lead', `select public.task_add('other', 'X', now() + interval '1 day', $1)`, [WL.id]],
+  ['task_done', `select public.task_done($1, 'Done')`, [someTask]],
+  ['job_step_done', `select public.job_step_done($1, null, null, null, '{}')`, [someStep]],
+  ['job_step_skip', `select public.job_step_skip($1, 'Not needed')`, [someStep]],
+  ['job_next_stage', `select public.job_next_stage($1)`, [OJ.id]],
+  ['job_add_person', `select public.job_add_person($1, $2, 'installer')`, [OJ.id, who.Saurav.staff]],
+  ['document_mark', `select public.document_mark($1, 'pan', 'received', 'd/pan.jpg')`, [OJ.id]],
+  ['job_ask_cancel', `select public.job_ask_cancel($1, 'Moving house')`, [OJ.id]],
+  ['ticket_open', `select public.ticket_open($1, 'complaint', 'Inverter beeps')`, [OJ.id]],
+  ['task_add on a job', `select public.task_add('other', 'X', now() + interval '1 day', null, $1)`, [OJ.id]],
+  ['receipt_record', `select public.receipt_record($1, 100, 'upi', 'advance', 'customer', '{"reference": "U-VA-1"}')`, [OJ.id]],
+  ['collection_verify', `select public.collection_verify($1)`, [someCollection]],
+  ['receipt_reverse', `select public.receipt_reverse($1, 'x')`, [someCollection]],
+  ['receipt_refund', `select public.receipt_refund($1, 10, 'cash', null, 'x')`, [OJ.id]],
+  ['payment_variation_add', `select public.payment_variation_add($1, 5000, 'Raised structure', 'installation')`, [OJ.id]],
+  ['payment_schedule', `select public.payment_schedule($1, now() + interval '2 days')`, [someDue]],
+  ['loan_save', `select public.loan_save($1, '{"officer_name": "X"}')`, [JL.id]],
+  ['job_decide_cancel', `select public.job_decide_cancel($1, false)`, [OJ.id]],
+  ['staff_add', `select public.staff_add('New Person', null, array[$1]::uuid[])`, [await roleOf('installer')]],
+  ['staff_update', `select public.staff_update($1, 'Aryan', true, false)`, [who.Aryan.staff]],
+  ['staff_set_roles', `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Aryan.staff, await roleOf('sales_exec')]],
+  ['staff_set_right', `select public.staff_set_right($1, 'leads.watch', true)`, [who.Aryan.staff]],
+  ['staff_archive', `select public.staff_archive($1, 'Aryan', $2)`, [who.Aryan.staff, who.Gaurav.staff]],
+  ['role_save', `select public.role_save(null, 'Viewers two', '{}')`],
+  ['settings_update', `select public.settings_update('crm', '{"quote_valid_days": 20}')`],
+  ['office_set', `select public.office_set(27.2006, 78.0068, 150, 'Office, Sanjay Place')`],
+  ['place_save', `select public.place_save(null, 'bank', 'SBI Kamla Nagar', 27.22, 78.03, 100)`],
+  ['recipe_step_update', `select public.recipe_step_update('install', 'Install', 'installation_lead', null, 2, false)`],
+  ['insert into leads', `insert into public.leads (name, phones) values ('X', '{9811190004}')`],
+  ['update jobs', `update public.jobs set stage = 'service' where id = $1`, [OJ.id]],
+  ['insert into settings', `insert into public.settings (key, value) values ('view_all_test', '{}')`],
+];
+const sonWrote = [];
+for (const [label, sql, params] of WRITES) {
+  const e = await err('Sonveer', sql, params ?? []);
+  if (!/not_allowed|permission denied|row-level security/.test(e)) sonWrote.push(`${label}: ${e || 'went through'}`);
+}
+ok(`every change refuses Sonveer (${WRITES.length} across leads, jobs, money, people and Settings)`, sonWrote.length === 0, JSON.stringify(sonWrote));
+const voWrote = [];
+for (const [label, sql, params] of WRITES.slice(0, 12)) {
+  const e = await err('View Only', sql, params ?? []);
+  if (!/not_allowed|permission denied|row-level security/.test(e)) voWrote.push(`${label}: ${e || 'went through'}`);
+}
+ok('and refuses whoever holds only View everything', voWrote.length === 0, JSON.stringify(voWrote));
+const readPolicies = await all(`select schemaname || '.' || tablename || '.' || policyname as p, qual from pg_policies
+  where cmd = 'SELECT' and 'authenticated' = any (roles) and (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))`);
+const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && !/view\.all/.test(r.qual)).map(r => r.p);
+ok(`every read policy lets View everything read (${readPolicies.length - 1}, tables and buckets; notifications stay personal)`,
+  readPolicies.length >= 46 && noViewAll.length === 0, JSON.stringify(noViewAll));
+const viewAllFns = await all(`select p.proname, p.provolatile from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%view.all%'`);
+ok('no function that changes anything counts View everything: each one that names it is a read', viewAllFns.length >= 4
+  && viewAllFns.every(f => f.provolatile === 's'), JSON.stringify(viewAllFns));
+const monthNames = async (name) => (await asAll(name, `select name from public.attendance_month_report('2026-11-01', '2026-11-05')`)).map(r => r.name).join(',');
+ok('the attendance month and streak show everyone to View everything', await monthNames('View Only') === await monthNames('Shravan')
+  && (await monthNames('View Only')).split(',').length > 6
+  && (await asOne('View Only', `select public.attendance_on_time_streak($1, '2026-10-30') as n`, [who.Akansha.staff])).n === 9);
+
+console.log('\nBuild 15: the customers list (4.1, sprint 3a)');
+const CLL = await Lx('List Customer', '9811190101', 'Aryan', null, { address: '12 Civil Lines', consumer_no: 'TP-778812', discom: 'Torrent Power' });
+const CLJ = await b14Won(CLL, { price: 150000 });
+const CLC = (await one(`select customer_id from public.jobs where id = $1`, [CLJ.id])).customer_id;
+await Lx('Referred Friend', '9811190102', null, null, { referrer_customer_id: CLC });
+await asOne('Shravan', `select * from public.ticket_open($1, 'complaint', 'Generation low since Monday', 'low_generation')`, [CLJ.id]);
+const CL_KEYS = 'lead_id,name,phone,area,address,discom,consumer_no,pay_way,job_id,job_no,stage,stage_name,state,jobs,money_due,won_at,last_activity_at,referred_leads,open_tickets';
+const clRow = (name) => asOne(name, `select * from public.customer_list where lead_id = $1`, [CLL.id]);
+const clCeo = await clRow('Shravan');
+const dueNow = (await one(`select coalesce(sum(greatest(amount_due - amount_paid, 0)) filter (where payer = 'customer' and is_due), 0)::numeric(12,2)::text as d
+  from public.payment_steps where job_id = $1`, [CLJ.id])).d;
+const clWon = (await one(`select won_at from public.leads where id = $1`, [CLL.id])).won_at;
+ok('one row per won lead, with the contract\'s columns', Object.keys(clCeo).join(',') === CL_KEYS
+  && (await asOne('Shravan', `select count(*)::int as n, count(distinct lead_id)::int as d from public.customer_list`)).n
+     === (await one(`select count(*)::int as n from public.leads where status = 'won'`)).n
+  && (await asOne('Shravan', `select count(*)::int as n, count(distinct lead_id)::int as d from public.customer_list`)).d
+     === (await one(`select count(*)::int as n from public.leads where status = 'won'`)).n, JSON.stringify(Object.keys(clCeo)));
+ok('the customer\'s contact and connection', clCeo.name === 'List Customer' && clCeo.phone === '9811190101' && clCeo.area === 'Sikandra'
+  && clCeo.address === '12 Civil Lines' && clCeo.discom === 'Torrent Power' && clCeo.consumer_no === 'TP-778812' && clCeo.pay_way === 'own_funds', JSON.stringify(clCeo));
+ok('the job with its stage and state, and how many', clCeo.job_id === CLJ.id && clCeo.job_no === CLJ.job_no && clCeo.stage === 'booking'
+  && clCeo.stage_name === 'Booking' && clCeo.state === 'active' && clCeo.jobs === 1);
+ok('the money due now, as the job\'s money says', Number(clCeo.money_due).toFixed(2) === Number(dueNow).toFixed(2)
+  && Number((await asOne('Shravan', `select due_now from public.job_money where job_id = $1`, [CLJ.id])).due_now) === Number(clCeo.money_due), JSON.stringify([clCeo.money_due, dueNow]));
+ok('won, last activity, referrals and open tickets', clCeo.won_at.getTime() === clWon.getTime() && clCeo.last_activity_at.getTime() >= clWon.getTime()
+  && clCeo.referred_leads === 1 && clCeo.open_tickets === 1, JSON.stringify(clCeo));
+await asOne('Aryan', `select * from public.lead_update($1, '{"area": "Civil Lines"}')`, [CLL.id]);
+const clOps = await clRow('Mukesh');
+ok('the Operations manager, who sees no leads, has the customer from the job and the customer record', clOps && clOps.name === 'List Customer'
+  && clOps.phone === '9811190101' && clOps.area === 'Sikandra' && clOps.job_no === CLJ.job_no && Number(clOps.money_due) === Number(clCeo.money_due)
+  && clOps.won_at.getTime() === CLJ.booked_at.getTime(), JSON.stringify(clOps));
+ok('whoever sees the lead reads its newer details', (await clRow('Shravan')).area === 'Civil Lines' && (await clRow('Aryan')).area === 'Civil Lines');
+const clPankaj = await clRow('Pankaj');
+ok('someone on the job without money rights sees no money', clPankaj && clPankaj.job_no === CLJ.job_no && clPankaj.money_due === null, JSON.stringify(clPankaj));
+ok('another executive does not see the customer', (await asAll('Gaurav', `select 1 from public.customer_list where lead_id = $1`, [CLL.id])).length === 0);
+ok('View everything sees every customer with the money', (await clRow('View Only')).money_due !== null
+  && await hisCount('Sonveer', 'customer_list') === await hisCount('Shravan', 'customer_list'));
+ok('nobody signed out reads it', !(await one(`select has_table_privilege('anon', 'public.customer_list', 'select') as v`)).v);
+
+console.log('\nBuild 15: places (place_save)');
+const TP = await asOne('Shravan', `select * from public.place_save(null, 'discom', 'Torrent Power office, Sanjay Place', 27.2100, 78.0100, 120)`);
+ok('Settings adds a place: kind, name, pin and radius, in use', TP.kind === 'discom' && TP.name === 'Torrent Power office, Sanjay Place'
+  && TP.lat === 27.21 && TP.lng === 78.01 && TP.radius_m === 120 && TP.active === true);
+const SBI = await asOne('Shravan', `select * from public.place_save(null, 'bank', '  SBI Kamla Nagar ', 27.2200, 78.0300, 100)`);
+ok('the name is trimmed', SBI.name === 'SBI Kamla Nagar' && SBI.kind === 'bank');
+const SBI2 = await asOne('Shravan', `select * from public.place_save($1, 'bank', 'SBI Kamla Nagar branch', 27.2200, 78.0300, 80, null)`, [SBI.id]);
+const SBI3 = await asOne('Shravan', `select * from public.place_save($1, 'bank', 'SBI Kamla Nagar branch', 27.2200, 78.0300, 80, false)`, [SBI.id]);
+ok('changed: a new name and radius (a null keeps it in use), then out of use', SBI2.id === SBI.id && SBI2.name === 'SBI Kamla Nagar branch'
+  && SBI2.radius_m === 80 && SBI2.active === true && SBI3.active === false);
+ok('only Settings saves places', /not_allowed/.test(await err('Aryan', `select public.place_save(null, 'bank', 'X', 27.2, 78.0, 100)`))
+  && /not_allowed/.test(await err('Mukesh', `select public.place_save(null, 'bank', 'X', 27.2, 78.0, 100)`)));
+ok('values are checked: kind, pin, name, radius; an unknown place', /invalid_value/.test(await err('Shravan', `select public.place_save(null, 'shop', 'X', 27.2, 78.0, 100)`))
+  && /invalid_value/.test(await err('Shravan', `select public.place_save(null, 'bank', 'X', 97.2, 78.0, 100)`))
+  && /invalid_value/.test(await err('Shravan', `select public.place_save(null, 'bank', 'X', null, 78.0, 100)`))
+  && /name_required/.test(await err('Shravan', `select public.place_save(null, 'bank', '   ', 27.2, 78.0, 100)`))
+  && /radius_invalid/.test(await err('Shravan', `select public.place_save(null, 'bank', 'X', 27.2, 78.0, 30)`))
+  && /radius_invalid/.test(await err('Shravan', `select public.place_save(null, 'bank', 'X', 27.2, 78.0, 2000)`))
+  && /not_found/.test(await err('Shravan', `select public.place_save($1, 'bank', 'X', 27.2, 78.0, 100)`, [randomUUID()])));
+ok('everyone in the team reads them; nobody writes them directly', (await asAll('Aryan', `select 1 from public.places`)).length === 2
+  && /permission denied/.test(await asFails('Shravan', `insert into public.places (kind, name, lat, lng) values ('other', 'X', 27.2, 78.0)`)));
+ok('each save is in the activity log', (await one(`select count(*)::int as n from public.activity_log where ref_table = 'places' and action in ('place.added', 'place.changed')`)).n === 4);
+
+console.log('\nBuild 15: the location trail (note 46)');
+await db.exec(`update public.settings set value = jsonb_set(value, '{office}',
+  '{"name":"Office, Sanjay Place","lat":27.2006,"lng":78.0068,"radius_m":150}') where key = 'attendance'`);
+const D1 = '2027-01-12';   // a Tuesday no other test uses
+const T = (t) => IST(D1, t);
+const sync = (name, at, stops, now = null) => one(`select private.location_sync($1, $2::timestamptz, $3::jsonb, $4::jsonb) as n`,
+  [who[name].staff, at, JSON.stringify(stops), now === null ? null : JSON.stringify(now)]).then(r => r.n);
+const syncErr = (name, at, stops, now = null) => sync(name, at, stops, now).then(() => ({ message: '' }), e => ({ message: e.message, detail: e.detail }));
+const stopAt = ([lat, lng], from, to, area = null) => ({ lat, lng, arrived_at: T(from), left_at: T(to), ...(area ? { area } : {}) });
+const P_OFFICE = [27.2007, 78.0069], P_TORRENT = [27.2101, 78.0101], P_SITE = [27.1503, 78.0402], P_BODLA = [27.1900, 77.9800];
+const P_FAR = [27.3000, 78.1000], P_SBI = [27.2201, 78.0301];
+const SITE = await Lx('Trail Site Customer', '9811190201', 'Aryan', null, { lat: 27.1500, lng: 78.0400 });
+const silentTo = async (name) => (await one(`select count(*)::int as n from public.notifications where kind = 'phone_silent' and ref_id = $1`, [who[name].staff])).n;
+const approvers = (await one(`select count(*)::int as n from public.staff s where s.active and private.can(s.id, 'attendance.approve')`)).n;
+ok('a person who is not tracked sends no trail: not_tracked', /not_tracked/.test(await err('Shravan', `select public.location_sync('[]')`))
+  && /not_tracked/.test(await err('Sonveer', `select public.location_sync('[]')`)));
+ok('a tracked person not checked in sends none: not_checked_in', /not_checked_in/.test(await err('Ravi (installer)', `select public.location_sync('[]')`))
+  && /not_checked_in/.test((await syncErr('Pankaj', T('09:50'), [])).message));
+await checkIn('Pankaj', T('09:55'));
+await checkIn('Gaurav', T('10:00'));
+const tp = async (at, name) => one(`select * from private.trail_people($1) where staff_id = $2`, [at, who[name].staff]);
+const p1010 = await tp(T('10:10'), 'Pankaj');
+ok('before any batch, the last seen is the check-in, and the phone is not silent yet', p1010.checked_in === true && p1010.silent === false
+  && p1010.last_at.getTime() === p1010.check_in_at.getTime() && p1010.place_name === 'Office, Sanjay Place', JSON.stringify(p1010));
+const s1025 = await one(`select private.phone_silent_check($1) as n`, [T('10:25')]);
+const pBody = await one(`select title, body, to_staff from public.notifications where kind = 'phone_silent' and ref_id = $1 order by created_at, to_staff limit 1`, [who.Pankaj.staff]);
+ok('20 minutes with nothing: each approver of attendance hears of each silent phone', s1025.n === 2 * approvers && approvers === 3
+  && await silentTo('Pankaj') === 3 && await silentTo('Gaurav') === 3, JSON.stringify([s1025, approvers]));
+ok('the push says since when, in plain words', pBody.title === 'Phone silent: Pankaj'
+  && pBody.body === 'Nothing from the phone since the check-in at 9:55 am (30 minutes), while checked in.', JSON.stringify(pBody));
+ok('never to the person, and once an hour', (await one(`select count(*)::int as n from public.notifications where kind = 'phone_silent' and to_staff = ref_id`)).n === 0
+  && (await one(`select private.phone_silent_check($1) as n`, [T('10:35')])).n === 0);
+const batch1 = [stopAt(P_OFFICE, '08:30', '09:30'), stopAt(P_OFFICE, '09:40', '10:20'), stopAt(P_TORRENT, '10:40', '11:25')];
+ok('a batch saves its stops: one that ended before the check-in is left out', await sync('Pankaj', T('11:30'), batch1,
+  { lat: P_TORRENT[0], lng: P_TORRENT[1], at: T('11:29') }) === 2);
+ok('the same batch again saves nothing new', await sync('Pankaj', T('11:31'), batch1, { lat: P_TORRENT[0], lng: P_TORRENT[1], at: T('11:29') }) === 0);
+const stopsOf = async (name) => (await one(`select count(*)::int as n from public.location_stops where staff_id = $1`, [who[name].staff])).n;
+const before = await stopsOf('Pankaj');
+const bad1 = await syncErr('Pankaj', T('11:32'), [{ lat: 27.2, arrived_at: T('11:00'), left_at: T('11:10') }]);
+const bad2 = await syncErr('Pankaj', T('11:32'), [stopAt(P_BODLA, '11:00', '11:10'), stopAt(P_BODLA, '11:20', '11:15')]);
+const bad3 = await syncErr('Pankaj', T('11:32'), [stopAt(P_BODLA, '11:00', '11:10')], { lat: 27.2, lng: 78.0, at: 'soon' });
+const bad4 = await syncErr('Pankaj', T('11:32'), { stops: [] });
+ok('a malformed batch saves nothing: invalid_value with where', bad1.message === 'invalid_value' && bad1.detail === 'p_stops[0]'
+  && bad2.message === 'invalid_value' && bad2.detail === 'p_stops[1]' && bad3.detail === 'p_now' && bad4.detail === 'p_stops'
+  && await stopsOf('Pankaj') === before, JSON.stringify([bad1, bad2, bad3, bad4]));
+const s1140 = await one(`select private.phone_silent_check($1) as n`, [T('11:40')]);
+ok('a phone that sent its batch is not silent; the other one is told again after the hour', s1140.n === approvers
+  && await silentTo('Pankaj') === 3 && await silentTo('Gaurav') === 6);
+const batch2 = [stopAt(P_SITE, '11:50', '12:30'), stopAt(P_BODLA, '12:50', '13:10', 'Bodla'), stopAt(P_FAR, '13:30', '13:40'),
+  stopAt(P_SBI, '13:45', '13:50', 'Kamla Nagar'), stopAt(P_OFFICE, '13:55', '14:30')];
+ok('a batch without the position now: its stops are saved', await sync('Pankaj', T('14:00'), batch2) === 5);
+const farKm = (await one(`select round((private.distance_m($1, $2, 27.2006, 78.0068) / 1000)::numeric, 1)::text as k`, P_FAR)).k;
+const pday = await asAll('Pankaj', `select place_name, place_kind, place_id, lead_id, day::text as day, (arrived_at at time zone 'Asia/Kolkata')::time::text as a,
+  (left_at at time zone 'Asia/Kolkata')::time::text as l from public.location_day(null, $1::date)`, [D1]);
+const want = [
+  ['Office, Sanjay Place', 'office', '09:55:00', '10:20:00'], ['Torrent Power office, Sanjay Place', 'discom', '10:40:00', '11:25:00'],
+  ['Site: Trail Site Customer, Sikandra', 'site', '11:50:00', '12:30:00'], ['Bodla', 'area', '12:50:00', '13:10:00'],
+  [`${farKm} km from the office`, 'area', '13:30:00', '13:40:00'], ['Kamla Nagar', 'area', '13:45:00', '13:50:00'],
+  ['Office, Sanjay Place', 'office', '13:55:00', '14:00:00']];
+ok('the day as stops, in order, each named: the office, a place, a lead\'s site, the area, how far', pday.length === 7
+  && pday.every((s, i) => s.place_name === want[i][0] && s.place_kind === want[i][1] && s.a === want[i][2] && s.l === want[i][3] && s.day === D1),
+  JSON.stringify(pday.map(s => [s.place_name, s.place_kind, s.a, s.l])));
+ok('a stop that began before the check-in starts at it, one ahead of the clock ends now', pday[0].a === '09:55:00' && pday[6].l === '14:00:00');
+ok('a place names its stops with its id, a site with its lead; a place out of use names none', pday[1].place_id === TP.id && pday[2].lead_id === SITE.id
+  && pday[5].place_id === null && pday.filter(s => s.place_id === SBI.id).length === 0);
+const p1405 = await tp(T('14:05'), 'Pankaj');
+ok('the last seen is the newest position the phone sent, at the time it came', p1405.last_at.getTime() === (await one(`select $1::timestamptz as t`, [T('14:00')])).t.getTime()
+  && p1405.place_name === 'Office, Sanjay Place' && p1405.silent === false, JSON.stringify(p1405));
+const s1425 = await one(`select private.phone_silent_check($1) as n`, [T('14:25')]);
+const pBody2 = await one(`select body from public.notifications where kind = 'phone_silent' and ref_id = $1 order by created_at desc limit 1`, [who.Pankaj.staff]);
+ok('silent again 20 minutes after its last batch: since that time', s1425.n === 2 * approvers
+  && pBody2.body === 'Nothing from the phone since 2:00 pm (25 minutes), while checked in.', JSON.stringify(pBody2));
+await checkOut('Pankaj', T('18:50'));
+ok('after the check-out: no batch (not_checked_in) and no silent phone', /not_checked_in/.test((await syncErr('Pankaj', T('18:55'), [])).message)
+  && (await one(`select private.phone_silent_check($1) as n`, [T('19:00')])).n === approvers && await silentTo('Pankaj') === 6);
+ok('the stops are read by the person, Everyone\'s attendance and View everything; not by another executive',
+  (await asAll('Aryan', `select 1 from public.location_stops where staff_id = $1`, [who.Pankaj.staff])).length === 0
+  && (await asAll('Anjali', `select 1 from public.location_stops where staff_id = $1`, [who.Pankaj.staff])).length === 7
+  && (await asAll('View Only', `select 1 from public.location_stops where staff_id = $1`, [who.Pankaj.staff])).length === 7
+  && /permission denied/.test(await asFails('Pankaj', `insert into public.location_stops (staff_id, day, lat, lng, place_name, place_kind, arrived_at, left_at)
+       values ($1, current_date, 27.2, 78.0, 'X', 'area', now(), now())`, [who.Pankaj.staff])));
+ok('location_day: your own day; anyone\'s with Everyone\'s attendance or View everything', /not_allowed/.test(await err('Aryan', `select public.location_day($1, $2::date)`, [who.Pankaj.staff, D1]))
+  && (await asAll('Shravan', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7
+  && (await asAll('Mukesh', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7
+  && (await asAll('View Only', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7);
+ok('the signed-in phone sends its batch (Saurav, checked in today)', (await asOne('Saurav', `select public.location_sync('[]', $1::jsonb) as n`,
+  [JSON.stringify({ lat: P_OFFICE[0], lng: P_OFFICE[1], at: new Date().toISOString() })])).n === 0);
+const seenRows = await asAll('Shravan', `select * from public.team_last_seen()`);
+const sauravSeen = seenRows.find(r => r.staff_id === who.Saurav.staff);
+ok('team_last_seen: one line per tracked person, with where, when, checked in and silent', Object.keys(seenRows[0]).join(',') === 'staff_id,name,last_at,place_name,checked_in,silent'
+  && seenRows.length === (await one(`select count(*)::int as n from public.staff where active and tracked`)).n
+  && !seenRows.some(r => [CEO, MUK, SON].includes(r.staff_id))
+  && sauravSeen.checked_in === true && sauravSeen.silent === false && sauravSeen.place_name === 'Office, Sanjay Place', JSON.stringify(sauravSeen));
+ok('for Everyone\'s attendance and View everything only', /not_allowed/.test(await err('Aryan', `select * from public.team_last_seen()`))
+  && (await asAll('View Only', `select * from public.team_last_seen()`)).length === seenRows.length
+  && (await asAll('Mukesh', `select * from public.team_last_seen()`)).length === seenRows.length);
+// the nightly deletion, on days long before every other test's
+const pruneBefore = await one(`select count(*)::int as d, (select count(*)::int from public.location_points where at >= '2026-02-01') as p
+  from public.attendance_days`);
+await db.query(`insert into public.location_stops (staff_id, day, lat, lng, place_name, place_kind, arrived_at, left_at) values
+  ($1, '2026-01-05', 27.2, 78.0, 'Old stop', 'area', '2026-01-05 05:00+00', '2026-01-05 05:30+00'),
+  ($1, '2026-01-15', 27.2, 78.0, 'Recent stop', 'area', '2026-01-15 05:00+00', '2026-01-15 05:30+00')`, [who.Pankaj.staff]);
+await db.query(`insert into public.location_points (staff_id, at, lat, lng) values ($1, '2026-01-05 05:00+00', 27.2, 78.0), ($1, '2026-01-15 05:00+00', 27.2, 78.0)`, [who.Pankaj.staff]);
+await db.query(`insert into public.staff_location (staff_id, last_at, lat, lng, place_name) values ($1, '2026-01-05 05:00+00', 27.2, 78.0, 'Old place')`, [who.Akansha.staff]);
+const pruned = await one(`select private.trail_prune($1) as n`, [IST('2026-01-20', '03:30')]);
+ok('Settings keep the trail 7 days', (await one(`select value->>'trail_days' as d from public.settings where key = 'attendance'`)).d === '7');
+ok('the nightly job deletes stops older than 7 days, with the old points and last seen', pruned.n === 1
+  && (await all(`select place_name from public.location_stops where staff_id = $1 and day < '2026-02-01'`, [who.Pankaj.staff])).map(r => r.place_name).join() === 'Recent stop'
+  && (await one(`select count(*)::int as n from public.location_points where at < '2026-02-01'`)).n === 1
+  && (await all(`select 1 from public.staff_location where staff_id = $1`, [who.Akansha.staff])).length === 0
+  && await stopsOf('Pankaj') === 8);
+ok('the check-ins and check-outs on the attendance record stay', (await one(`select count(*)::int as d, (select count(*)::int from public.location_points where at >= '2026-02-01') as p
+  from public.attendance_days`)).d === pruneBefore.d && (await one(`select count(*)::int as n from public.location_points where at >= '2026-02-01'`)).n === pruneBefore.p);
+ok('the places and the trail are in the live feed', ['places', 'location_stops', 'staff_location'].every(t => published.includes(t)));
+const newFns = await all(`select has_function_privilege('anon', p.oid, 'execute') as a, has_function_privilege('authenticated', p.oid, 'execute') as s
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('place_save', 'location_sync', 'location_day', 'team_last_seen')`);
+ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f => !f.a && f.s));
+
+// ================================================================ Build 15: leads and quotes (docs/build-15.md, 4.3)
+{
+  const B5 = (t) => IST('2026-12-07', t);   // a Monday
+  const proposeSaid = async (name, lead, at, said, result = 'talked') => (await one(
+    `select private.lead_next_proposal($1, $2::timestamptz, $3, $4, null, $5) as p`, [who[name].staff, at, lead.id, result, said])).p;
+
+  console.log('\nBuild 15: what the customer said after a Connected call (note 24)');
+  const SD1 = await Lx('Said One', '9811590001', 'Gaurav', B5('10:00'));
+  const pVisit = await proposeSaid('Gaurav', SD1, B5('10:30'), 'wants_visit');
+  ok('wants a visit: the next action is the site visit to book', pVisit.type === 'site_visit' && pVisit.at === null && pVisit.label === 'Book the site visit', JSON.stringify(pVisit));
+  const pThink = await proposeSaid('Gaurav', SD1, B5('10:30'), 'thinking');
+  ok('thinking it over: a call in 2 days, in office hours, and no visit asked for', pThink.type === 'call' && (await istOf(pThink.at)).startsWith('2026-12-09')
+    && pThink.label === 'Call again in 2 days', JSON.stringify(pThink));
+  const pLater = await proposeSaid('Gaurav', SD1, B5('10:30'), 'call_later');
+  ok('call later: a call on the day the customer gives', pLater.type === 'call' && pLater.at === null && pLater.label === 'Call later', JSON.stringify(pLater));
+  const pNot = await proposeSaid('Gaurav', SD1, B5('10:30'), 'not_interested');
+  ok('not interested: Nurture for 30 days, which the person may turn into Lost', pNot.close === 'nurture' && pNot.until === '2027-01-06' && !('type' in pNot), JSON.stringify(pNot));
+  ok('what the customer said goes with a Connected call only, from the four answers',
+    /invalid_value/.test(await fails(`select private.lead_next_proposal($1, $2::timestamptz, $3, 'no_answer', null, 'thinking')`, [who.Gaurav.staff, B5('10:30'), SD1.id]))
+    && /invalid_value/.test(await fails(`select private.lead_next_proposal($1, $2::timestamptz, $3, 'talked', null, 'maybe')`, [who.Gaurav.staff, B5('10:30'), SD1.id])));
+  ok('a Build 14 phone asks as before, with no answer given', (await asOne('Gaurav', `select public.lead_next_proposal($1) as p`, [SD1.id])).p.type !== undefined
+    && (await asOne('Gaurav', `select public.lead_next_proposal(p_lead => $1, p_result => 'talked') as p`, [SD1.id])).p.type === 'site_visit');
+  const sd1First = await openTask(SD1, 'first_call');
+  await logAt('Gaurav', SD1, B5('10:40'), 'call', 'talked', { task: sd1First.id, details: { said: 'thinking' }, next: { type: 'call', at: pThink.at, proposed: true } });
+  const sdLine = await one(`select summary, detail from public.timeline where lead_id = $1 and kind = 'call'`, [SD1.id]);
+  const sdOpen = await tasksOf(SD1.id, `and status = 'open'`);
+  ok('logged: the line keeps what the customer said', /thinking it over/.test(sdLine.summary) && sdLine.detail.said === 'thinking', JSON.stringify(sdLine));
+  ok('and the next action is the call in 2 days: no visit to book', sdOpen.length === 1 && ['follow_up', 'call_back', 'understand_call'].includes(sdOpen[0].kind)
+    && (await istOf(sdOpen[0].due_at)).startsWith('2026-12-09'), JSON.stringify(sdOpen));
+  ok('what the customer said is refused with any other result', /invalid_value/.test(await fails(
+    `select private.lead_log($1, $2::timestamptz, $3, 'call', 'no_answer', null, '{}'::text[], '{"said": "thinking"}'::jsonb, null, null, null)`, [who.Gaurav.staff, B5('10:50'), SD1.id])));
+
+  console.log('\nBuild 15: the Leads list: missing answers, the next action\'s person, landmark and best time (notes 25, 28)');
+  const sdRow = () => asOne('Gaurav', `select missing, next_owner_name, landmark, best_time, check_id, check_late from public.lead_list where id = $1`, [SD1.id]);
+  const sdRow0 = await sdRow();
+  ok('a lead names the qualifying answers still missing, in the order they are asked',
+    JSON.stringify(sdRow0.missing) === JSON.stringify(['monthly_bill', 'own_house', 'sanctioned_kw', 'discom', 'pay_way', 'decider', 'decides_by']), JSON.stringify(sdRow0));
+  ok('and whose the next action is', sdRow0.next_owner_name === 'Gaurav' && sdRow0.check_id === null && sdRow0.check_late === false, JSON.stringify(sdRow0));
+  await asOne('Gaurav', `select * from public.lead_update($1, $2::jsonb)`, [SD1.id, JSON.stringify({ monthly_bill: 2800, own_house: true, discom: 'Torrent Power', pay_way: 'own_funds',
+    landmark: 'Opposite the water tank', best_time: 'After 6 pm' })]);
+  const sdRow1 = await sdRow();
+  ok('answers given leave the list; the landmark and the best time to call are kept', JSON.stringify(sdRow1.missing) === JSON.stringify(['sanctioned_kw', 'decider', 'decides_by'])
+    && sdRow1.landmark === 'Opposite the water tank' && sdRow1.best_time === 'After 6 pm', JSON.stringify(sdRow1));
+  await asOne('Gaurav', `select * from public.lead_update($1, '{"landmark": " "}')`, [SD1.id]);
+  ok('a blank clears the field', (await sdRow()).landmark === null);
+  const sla = (await one(`select private.crm()->'sla' as s`)).s;
+  ok('Settings hold the limits for quotes and technical checks: one working day each (note 27)', sla.quote_late_minutes === 540 && sla.check_late_minutes === 540, JSON.stringify(sla));
+
+  console.log('\nBuild 15: quote numbers, options and revisions (note 31), the quote\'s file (note 30)');
+  const QL = await Lx('Quote Numbers', '9811590002', 'Gaurav', B5('11:00'));
+  const qAdd = (lead, data, opt = {}) => one(`select * from private.quote_add($1, $2::timestamptz, $3, $4, $5::jsonb, $6, $7)`,
+    [who.Gaurav.staff, opt.at ?? B5('11:10'), lead.id, opt.line ?? null, JSON.stringify(data), opt.option ?? null, opt.replaces ?? null]);
+  const put = (path) => db.query(`insert into storage.objects (bucket_id, name) values ('lead-files', $1)`, [path]);   // the file, uploaded first
+  const stateOf = async (q) => (await one(`select state from public.quotes where id = $1`, [q.id])).state;
+  const q1 = await qAdd(QL, { price: 210000, system_kw: 4 });
+  ok('the first quote takes the lead\'s number, with no letter', /^Q-\d{4}$/.test(q1.quote_no) && q1.state === 'current' && q1.option === null && q1.replaces === null,
+    JSON.stringify([q1.quote_no, q1.state, q1.option, q1.revision]));
+  const q2 = await qAdd(QL, { price: 260000, system_kw: 5 }, { option: 'B', at: B5('11:20') });
+  ok('an option goes beside it with its letter; both are current', q2.quote_no === q1.quote_no + ' B' && q2.option === 'B' && q2.state === 'current' && await stateOf(q1) === 'current',
+    JSON.stringify([q1.quote_no, q2.quote_no, q2.option]));
+  ok('a letter already current is refused', /invalid_value/.test(await fails(`select private.quote_add($1, $2::timestamptz, $3, null, '{"price": 1}'::jsonb, 'B', null)`,
+    [who.Gaurav.staff, B5('11:21'), QL.id])));
+  const q3 = await qAdd(QL, { price: 255000, system_kw: 5 }, { replaces: q2.id, at: B5('11:30') });
+  ok('a revision takes R2, the old one says Replaced, and what changed is worked out by Arka', q3.quote_no === q1.quote_no + ' B R2' && q3.revision === 2 && q3.replaces === q2.id
+    && await stateOf(q2) === 'replaced' && q3.state === 'current' && q3.changes === 'price changed',
+    JSON.stringify([q3.quote_no, q3.revision, q3.changes, await stateOf(q2)]));
+  ok('a quote that is not current cannot be revised; one of another lead is not found',
+    /invalid_value/.test(await fails(`select private.quote_add($1, $2::timestamptz, $3, null, '{"price": 1}'::jsonb, null, $4)`, [who.Gaurav.staff, B5('11:31'), QL.id, q2.id]))
+    && /quote_not_found/.test(await fails(`select private.quote_add($1, $2::timestamptz, $3, null, '{"price": 1}'::jsonb, null, $4)`, [who.Gaurav.staff, B5('11:31'), SD1.id, q2.id])));
+  const HN = await Lx('Hand Number', '9811590003', 'Gaurav', B5('11:00'));
+  const h1 = await qAdd(HN, { price: 100000, system_kw: 3 });
+  const h2 = await qAdd(HN, { price: 110000, system_kw: 4, quote_no: 'HAND-7' }, { at: B5('11:35') });
+  ok('what changed names the size and the price, never typed by hand', /3 kW to 4 kW/.test(h2.changes ?? '') && /price/.test(h2.changes ?? ''), JSON.stringify(h2.changes));
+  ok('a number typed by hand (Build 13 and 14 phones) is kept; with nothing named the new quote replaces the current one', h2.quote_no === 'HAND-7' && h2.state === 'current'
+    && await stateOf(h1) === 'replaced', JSON.stringify([h1.quote_no, h2.quote_no, await stateOf(h1)]));
+  ok('a quote\'s file is uploaded first', /file_required/.test(await fails(`select private.quote_attach($1, $2::timestamptz, $3, $4)`, [who.Gaurav.staff, B5('11:44'), q2.id, `${QL.id}/quotes/q-b.pdf`]) || ''));
+  await put(`${QL.id}/quotes/q-b.pdf`);
+  const qFile = await one(`select * from private.quote_attach($1, $2::timestamptz, $3, $4)`, [who.Gaurav.staff, B5('11:45'), q2.id, `${QL.id}/quotes/q-b.pdf`]);
+  ok('the PDF or a photo of a quote is kept on it, a replaced one too', qFile.file_path === `${QL.id}/quotes/q-b.pdf`, JSON.stringify(qFile.file_path));
+  ok('only a PDF or a photo in the lead\'s own quotes folder', /\w/.test(await fails(`select private.quote_attach($1, $2::timestamptz, $3, $4)`, [who.Gaurav.staff, B5('11:46'), q3.id, `${SD1.id}/quotes/x.pdf`]) || '')
+    && /\w/.test(await fails(`select private.quote_attach($1, $2::timestamptz, $3, $4)`, [who.Gaurav.staff, B5('11:46'), q3.id, `${QL.id}/quotes/x.exe`]) || ''));
+  ok('quote_attach needs the right to make quotes', /not_allowed/.test(await err('Akansha', `select public.quote_attach($1, $2)`, [q3.id, `${QL.id}/quotes/q.pdf`])));
+
+  console.log('\nBuild 15: the technical check alongside the quote (note 26)');
+  const tc = await asOne('Gaurav', `select * from public.site_check_ask($1, $2, array['roof_strength'], 'Old roof, please look')`, [QL.id, B5('16:00')]);
+  const tcRow = await asOne('Gaurav', `select check_id, check_at, check_owner_name, check_late, next_kind, next_action from public.lead_list where id = $1`, [QL.id]);
+  ok('the Leads list shows the open check and who has it; the next action is not the check', tcRow.check_id === tc.id && tcRow.check_owner_name === 'Saurav' && tcRow.check_late === false
+    && tcRow.next_kind !== 'site_check', JSON.stringify(tcRow));
+  const q4 = await qAdd(QL, { price: 205000, system_kw: 4 }, { replaces: q1.id, at: B5('12:00') });
+  ok('a quote sent while the check is open is marked Before technical check, and takes the next revision', q4.before_check === true && q4.quote_no === q1.quote_no + ' R2',
+    JSON.stringify([q4.quote_no, q4.before_check]));
+  ok('a quote made with no check open is not marked', q1.before_check === false && q3.before_check === false);
+  const naCheck = async (at) => (await all(`select * from private.needs_attention($1, null, $2::timestamptz)`, [CEO, at])).filter(r => r.lead_id === QL.id && r.kind === 'check_late');
+  const naLate = await naCheck(IST('2026-12-08', '16:30'));
+  ok('the check is late one working day after its time, in the installer\'s name', (await naCheck(B5('18:00'))).length === 0 && naLate.length === 1 && naLate[0].owner_name === 'Saurav',
+    JSON.stringify(naLate));
+  await asOne('Saurav', `select * from public.site_check_record($1, 'feasible_with_changes', 'Needs a raised structure, 6x8', 'Roof is fine')`, [tc.id]);
+  const revise = await tasksOf(QL.id, `and status = 'open' and kind = 'quote'`);
+  ok('Feasible with changes: the lead\'s owner gets Revise the quote', revise.length === 1 && revise[0].owner_id === who.Gaurav.staff && /^Revise the quote/.test(revise[0].title), JSON.stringify(revise));
+
+  console.log('\nBuild 15: documents before booking, and the 12-month erasure (note 36)');
+  for (const f of ['bill.jpg', 'aadhaar-front.jpg', 'pan.jpg']) await put(`${QL.id}/documents/${f}`);
+  const dBill = await asOne('Gaurav', `select * from public.lead_document_add($1, 'bill', $2)`, [QL.id, `${QL.id}/documents/bill.jpg`]);
+  const dAad = await asOne('Gaurav', `select * from public.lead_document_add($1, 'aadhaar_front', $2)`, [QL.id, `${QL.id}/documents/aadhaar-front.jpg`]);
+  ok('a document is kept on a lead before it books', dBill.lead_id === QL.id && dBill.job_id === null && dBill.kind === 'bill' && dAad.lead_id === QL.id, JSON.stringify(dBill));
+  ok('only in the lead\'s own folder, and only by those who work the lead', /\w/.test(await err('Gaurav', `select public.lead_document_add($1, 'pan', $2)`, [QL.id, `${SD1.id}/documents/pan.jpg`]))
+    && /not_allowed/.test(await err('Aryan', `select public.lead_document_add($1, 'pan', $2)`, [QL.id, `${QL.id}/documents/pan.jpg`])));
+  await as('Gaurav', () => db.query(`select public.lead_document_remove($1)`, [dAad.id]));
+  ok('and taken off again', (await all(`select 1 from public.documents where id = $1`, [dAad.id])).length === 0);
+  const QJ = await one(`select * from private.lead_mark_won($1, $2::timestamptz, $3, 255000, 'own_funds', 5000, 'cash', 'r/ql-token.jpg', null, $4)`, [who.Gaurav.staff, B5('15:00'), QL.id, q3.id]);
+  const dJoined = await one(`select id, lead_id, status, file_path from public.documents where job_id = $1 and kind = 'bill'`, [QJ.id]);
+  ok('when the lead books, its documents fill the job\'s checklist, with their files', dJoined?.status === 'received' && dJoined.file_path === `${QL.id}/documents/bill.jpg`
+    && dJoined.lead_id === QL.id && (await all(`select 1 from public.documents where lead_id = $1 and job_id is null`, [QL.id])).length === 0
+    && (await all(`select 1 from public.timeline where job_id = $1 and kind = 'document' and summary like 'From the lead:%'`, [QJ.id])).length === 1, JSON.stringify(dJoined));
+  const qStates = await all(`select quote_no, state from public.quotes where lead_id = $1 order by quote_no`, [QL.id]);
+  ok('and the quote the customer chose says Booked', qStates.filter(q => q.state === 'booked').length === 1 && await stateOf(q3) === 'booked', JSON.stringify(qStates));
+  ok('a job\'s document is not taken off as a lead document', /not_a_lead_document/.test(await err('Gaurav', `select public.lead_document_remove($1)`, [dJoined.id])));
+  const RT = await Lx('Old Enquiry', '9811590020', 'Gaurav', IST('2025-10-01', '11:00'));
+  await put(`${RT.id}/documents/bill.jpg`);
+  await one(`select * from private.lead_document_add($1, $2::timestamptz, $3, 'bill', $4)`, [who.Gaurav.staff, IST('2025-10-02', '11:00'), RT.id, `${RT.id}/documents/bill.jpg`]);
+  const due = await all(`select * from private.retention_due($1::timestamptz, 100)`, [B5('02:00')]);
+  ok('a lead that never booked is due 12 months after its last activity; a fresh one and a booked one are not',
+    due.some(d => d.lead_id === RT.id) && !due.some(d => d.lead_id === SD1.id || d.lead_id === QL.id), JSON.stringify(due.map(d => [d.lead_id === RT.id, d.paths])));
+  const erased = (await one(`select private.retention_erase($1, $2::timestamptz, 1) as r`, [RT.id, B5('02:05')])).r;
+  const rtAfter = await one(`select name, status, files_erased_at from public.leads where id = $1`, [RT.id]);
+  ok('erased: the documents go, the lead and its history stay', (await all(`select 1 from public.documents where lead_id = $1`, [RT.id])).length === 0
+    && rtAfter.files_erased_at !== null && rtAfter.name === 'Old Enquiry' && (await all(`select 1 from public.timeline where lead_id = $1`, [RT.id])).length > 0, JSON.stringify([erased, rtAfter]));
+  ok('and it is not due again', !(await all(`select * from private.retention_due($1::timestamptz, 100)`, [B5('03:00')])).some(d => d.lead_id === RT.id));
+  ok('the erasure answers its own token only', /not_allowed/.test(await fails(`select public.retention_due('wrong-token')`) || ''));
+
+  console.log('\nBuild 15: the Today feed (note 44)');
+  const feed = await all(`select * from private.today_feed($1, $2::timestamptz, $3::timestamptz, null, 200)`, [CEO, B5('18:00'), B5('00:00')]);
+  ok('what happened today, newest first: new leads, quotes sent, the booking', feed.some(r => r.kind === 'new_lead' && r.lead_id === SD1.id) && feed.some(r => r.kind === 'quote_sent' && r.lead_id === QL.id)
+    && feed.some(r => r.kind === 'booking' && r.lead_id === QL.id && r.job_id === QJ.id) && feed.every((r, i) => i === 0 || new Date(feed[i - 1].at) >= new Date(r.at)),
+    JSON.stringify(feed.slice(0, 8).map(r => [r.kind, r.title, r.line, r.staff_name])));
+  const feedG = await all(`select * from private.today_feed($1, $2::timestamptz, $3::timestamptz, $4, 200)`, [CEO, B5('18:00'), B5('00:00'), who.Gaurav.staff]);
+  ok('one person\'s only, when asked', feedG.length > 0 && feedG.every(r => r.staff_id === who.Gaurav.staff));
+  ok('for the CEO and View everything only', /not_allowed/.test(await err('Gaurav', `select * from public.today_feed()`))
+    && Array.isArray(await asAll('View Only', `select * from public.today_feed()`)) && Array.isArray(await asAll('Shravan', `select * from public.today_feed()`)));
+
+  console.log('\nBuild 15: the lead intake for the website and Make.com (sprint 3b)');
+  const intake = async (at, p) => (await one(`select private.lead_intake($1::timestamptz, $2::jsonb) as r`, [at, JSON.stringify(p)])).r;
+  const in1 = await intake(B5('13:00'), { name: 'Intake One', phone: '+91 98115-90010', area: 'Kamla Nagar', source: 'meta_form', campaign: 'Diwali', ad: 'Reel 3',
+    utm: { utm_source: 'facebook' }, form: { bill: '3000 to 5000' } });
+  const inLead = await one(`select * from public.leads where id = $1`, [in1.lead_id]);
+  ok('a new number is a new lead with the telecaller and her first call, with the ad\'s tags', in1.repeat === false && inLead.source === 'meta_form' && inLead.phones[0] === '9811590010'
+    && inLead.telecaller_id !== null && inLead.owner_id === null && inLead.campaign === 'Diwali' && inLead.ad === 'Reel 3' && inLead.utm.utm_source === 'facebook'
+    && (await tasksOf(in1.lead_id)).some(t => t.kind === 'first_call' && t.owner_id === inLead.telecaller_id), JSON.stringify([in1, inLead.source, inLead.telecaller_id, inLead.form_answers]));
+  const in2 = await intake(B5('13:30'), { name: 'Intake 1', phone: '9811590010', source: 'website' });
+  ok('the same number again is a repeat enquiry on the open lead, not a second lead', in2.repeat === true && in2.lead_id === in1.lead_id && !!in2.enquiry_id
+    && (await one(`select count(*)::int as n from public.leads where '9811590010' = any (phones)`)).n === 1, JSON.stringify(in2));
+  const in3 = await intake(B5('13:40'), { phone: '9811590011' });
+  ok('with no name the lead is called after its source', (await one(`select name from public.leads where id = $1`, [in3.lead_id])).name === 'Website enquiry', JSON.stringify(in3));
+  ok('a number that is not a mobile number is refused', /phone_invalid/.test(await fails(`select private.lead_intake($1::timestamptz, '{"name": "X", "phone": "12345"}'::jsonb)`, [B5('13:41')]) || ''));
+  const intakeFn = await one(`select has_function_privilege('authenticated', 'public.lead_intake(jsonb)', 'execute') as s, has_function_privilege('anon', 'public.lead_intake(jsonb)', 'execute') as a`);
+  ok('the intake is for the service key only', !intakeFn.s && !intakeFn.a, JSON.stringify(intakeFn));
+
+  console.log('\nBuild 15: View everything on the lead functions (4.3)');
+  const vRow = await asOne('View Only', `select access from public.lead_list where id = $1`, [SD1.id]);
+  ok('a holder of View everything sees a lead, as view', vRow?.access === 'view', JSON.stringify(vRow));
+  ok('and reads anyone\'s My Day and Needs attention', Array.isArray(await asAll('View Only', `select * from public.my_day($1)`, [who.Gaurav.staff]))
+    && Array.isArray(await asAll('View Only', `select * from public.needs_attention($1)`, [who.Gaurav.staff])));
+  await put(`${SD1.id}/documents/b.jpg`);
+  ok('but changes nothing on a lead', /not_allowed/.test(await err('View Only', `select public.lead_update($1, '{"area": "Agra"}')`, [SD1.id]))
+    && /not_allowed/.test(await err('View Only', `select public.lead_document_add($1, 'bill', $2)`, [SD1.id, `${SD1.id}/documents/b.jpg`]))
+    && /not_allowed/.test(await err('View Only', `select public.quote_add($1, '{"price": 1}')`, [SD1.id])));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
