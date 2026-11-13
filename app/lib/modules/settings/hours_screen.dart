@@ -186,29 +186,6 @@ Future<void> openHolidaySheet(BuildContext context, {required List<Holiday> exis
   if (added != null) messenger.showSnackBar(SnackBar(content: Text('${added.name} added. Nothing counts late on that day.')));
 }
 
-/// The names the sheet offers at a tap, with the date of those that fall on the same day every year.
-const List<(String, int?, int?)> holidayNames = [
-  ('Republic Day', 1, 26),
-  ('Holi', null, null),
-  ('Independence Day', 8, 15),
-  ('Raksha Bandhan', null, null),
-  ('Janmashtami', null, null),
-  ('Gandhi Jayanti', 10, 2),
-  ('Dussehra', null, null),
-  ('Diwali', null, null),
-  ('Govardhan Puja', null, null),
-  ('Bhai Dooj', null, null),
-  ('Eid', null, null),
-  ('Christmas', 12, 25),
-];
-
-/// The next time [month]/[day] comes, from [today].
-DateTime nextDate(int month, int day, DateTime today) {
-  final t = DateTime.utc(today.year, today.month, today.day);
-  final d = DateTime.utc(t.year, month, day);
-  return d.isBefore(t) ? DateTime.utc(t.year + 1, month, day) : d;
-}
-
 /// Adds a holiday: the day (the phone's date picker), its name (typed, or one tap on a common one), saved on
 /// the list. Pops with the holiday added. [day] and [name] are what it starts from (a screenshot).
 class HolidaySheet extends ConsumerStatefulWidget {

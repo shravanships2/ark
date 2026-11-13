@@ -201,6 +201,29 @@ String? holidayProblem(DateTime? day, String name, List<Holiday> existing) {
   return null;
 }
 
+/// The names the holiday sheet offers at a tap, with the date of those that fall on the same day every year.
+const List<(String, int?, int?)> holidayNames = [
+  ('Republic Day', 1, 26),
+  ('Holi', null, null),
+  ('Independence Day', 8, 15),
+  ('Raksha Bandhan', null, null),
+  ('Janmashtami', null, null),
+  ('Gandhi Jayanti', 10, 2),
+  ('Dussehra', null, null),
+  ('Diwali', null, null),
+  ('Govardhan Puja', null, null),
+  ('Bhai Dooj', null, null),
+  ('Eid', null, null),
+  ('Christmas', 12, 25),
+];
+
+/// The next time [month]/[day] comes, from [today].
+DateTime nextDate(int month, int day, DateTime today) {
+  final t = DateTime.utc(today.year, today.month, today.day);
+  final d = DateTime.utc(t.year, month, day);
+  return d.isBefore(t) ? DateTime.utc(t.year + 1, month, day) : d;
+}
+
 /// A note for a holiday that falls on a weekly day off: it changes nothing, but may still be listed.
 String? holidayNote(DateTime? day, List<int> daysOff) {
   if (day == null) return null;
