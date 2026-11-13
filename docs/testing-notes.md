@@ -407,3 +407,22 @@ for the bank, is not something Arka will produce; Claude raised this with Bharat
 2. What the handover waits for on a loan job, and when the customer pays his own share.
 3. The rest of the bank process, when Bharat has it.
 
+
+## 13 Nov 2026, night: Build 15 is split in three parts
+
+Build 15 (everything in these notes plus the rest of sprint 3a and the lead intake) was started on
+13 Nov as a base and seven pieces. All seven were cut off by the usage limit. Every piece is saved on
+GitHub. The full state, piece by piece, is in the project doc `claude/build-15-status.md` (the same file
+is `docs/build-15-status.md` in the repository).
+
+The rest is split in three parts, done one after the other, with one release at the end of Part 3:
+
+1. **Part 1: Leads, roles, Settings and Customers.** The database for roles, View everything, customers,
+   places and the location trail is done and checked (693 tests pass). Left: the Leads database part
+   (written, not running yet), its tests, the lead intake and 12-month erasure functions, the Drive test,
+   and a last check of the Leads and Settings screens (both already pass the analyzer and tests).
+2. **Part 2: Jobs.** The Torrent, DVVNL and loan steps, waits and checks, issues, Give to, trips, the job
+   team, the running job. The database part is about two thirds written; the screens pass the analyzer.
+3. **Part 3: Field phones, Home, then the release.** The location trail, one-tap updates, offline, the
+   Today feed and tabs by rights (written, not compiling yet), then the merge, the Android and Windows
+   builds, and Build 15 on the phones with its test list.
