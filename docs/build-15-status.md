@@ -99,7 +99,7 @@ App: app-day. Then the merge and the release.
 ## 4. Progress log
 
 - 13 Nov, 11:25 pm: Part 1 step 1 done. Part 1 step 2 started.
-- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:58 pm with steps 4 and 7). `build15` now holds the base, the
+- 13 Nov, 11:40 pm: Part 1 steps 2 and 6 done, step 3 mostly done (finished at 11:50 pm with steps 4 and 7). `build15` now holds the base, the
   roles and reach part and the leads and quotes part; 745 database tests pass. What the tests showed about
   the new behaviour: after a Connected call the app can ask what the customer said, and "thinking it
   over" gives a call in 2 days with no visit asked for; quote numbers read Q-0005, Q-0005 B,
