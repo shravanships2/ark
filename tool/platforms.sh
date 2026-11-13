@@ -99,6 +99,12 @@ open(path, 'w').write(text)
 PY
 fi
 
+# One-tap updates (ota_update) need Android 6.0 or later (API 23); the office phones are far newer.
+for g in android/app/build.gradle.kts android/app/build.gradle; do
+  [ -f "$g" ] || continue
+  sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = 23/; s/minSdkVersion flutter\.minSdkVersion/minSdkVersion 23/' "$g"
+done
+
 # flutter_local_notifications needs Java 8+ library desugaring in the app module.
 gradle=android/app/build.gradle.kts
 if [ -f "$gradle" ] && ! grep -q 'isCoreLibraryDesugaringEnabled' "$gradle"; then
