@@ -8,17 +8,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/ui/being_built.dart';
 import '../modules/attendance/check_in_screen.dart';
 import '../modules/calls/calls_routes.dart';
+import '../modules/customers/customers_routes.dart';
 import '../modules/auth/login_screen.dart';
 import '../modules/auth/set_password_screen.dart';
 import '../modules/home/home_screen.dart';
 import '../modules/jobs/jobs_routes.dart';
 import '../modules/leads/leads_routes.dart';
+import '../modules/location/location_routes.dart';
 import '../modules/my_day/my_day_routes.dart';
+import '../modules/outside/outside_routes.dart';
 import '../modules/people/people_routes.dart';
 import '../modules/people/people_screen.dart';
 import '../modules/settings/settings_routes.dart';
 import '../modules/shared/more_screen.dart';
 import '../modules/shared/not_connected_screen.dart';
+import '../modules/updates/updates_routes.dart';
 import 'env.dart';
 import 'shell.dart';
 
@@ -57,6 +61,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ...jobsRoutes,
           ...settingsRoutes,
           ...callsRoutes,
+          ...outsideRoutes,
+          ...customersRoutes,
+          ...locationRoutes,
+          ...updatesRoutes,
           GoRoute(
             path: '/more',
             builder: (context, state) => const MoreScreen(),

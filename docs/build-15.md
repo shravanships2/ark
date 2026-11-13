@@ -61,9 +61,10 @@ checks, never push to `main`). Also:
 | app-platform | `app/lib/modules/settings/*`, `people/*`, `attendance/*`, a new `customers/*`, `shared/more_screen.dart`, `app/lib/core/ui/*` (the polish list only) |
 | app-day | `app/lib/modules/my_day/*`, `home/*`, `calls/*`, new `location/*` and `updates/*`, `app/lib/app/*` (shell, router, app, main), `app/lib/core/data/offline.dart` (the inside) |
 
-The four app parts may each add routes only through their module's routes list; app-day wires new
-modules' route lists (`outsideRoutes`, `customersRoutes`, `locationRoutes`, `updatesRoutes`) into the
-router; each module creates its list in `<module>_routes.dart` (an empty list is fine until it has pages).
+The app parts add routes only through their module's routes list. The base already made the new modules'
+lists, empty and wired into the router: `outsideRoutes` (`modules/outside/outside_routes.dart`, app-jobs),
+`customersRoutes` (`modules/customers/customers_routes.dart`, app-platform), `locationRoutes` and
+`updatesRoutes` (app-day). The routes for the new pages: `/outside`, `/customers`, `/customers/:id`.
 
 ### 3.1 Shared code in the base
 
