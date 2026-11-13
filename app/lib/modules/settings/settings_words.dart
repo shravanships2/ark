@@ -67,6 +67,13 @@ const String ownerKeepsWords = 'The CEO always keeps this, so nobody is locked o
 /// What View everything means on a role that has it with nothing else to change: read only.
 const String viewAllWords = 'Sees every screen and record, with no button that changes anything';
 
+/// The rest of the View everything note on a role: what the role's other ticks still let it change.
+String viewAllMore(Set<String> rights) {
+  final changes = rights.where((r) => r != 'view.all' && r != 'attendance.view_all').length;
+  if (changes == 0) return '$viewAllWords.';
+  return 'It sees every screen and record. Its other ticks are what it may change${rights.contains('attendance.approve') ? ', such as approving attendance' : ''}.';
+}
+
 /// Whether a person with [rights] only reads in the team pages: they see everything (View everything) but may
 /// not change people and roles.
 bool readsOnly(Set<String> rights, {String need = 'people.manage'}) => !rights.contains(need) && rights.contains('view.all');

@@ -183,6 +183,16 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
             text: 'Read only: only someone with People and roles changes a role.',
             margin: wide ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
           );
+    // View everything ticked: the role reads every screen; what else it ticks is what it may change
+    final viewAllNote = _rights.contains('view.all')
+        ? ArkaNote(
+            icon: ArkaIcons.info,
+            kind: ArkaNoteKind.mint,
+            strong: 'View everything is read only.',
+            text: viewAllMore(_rights),
+            margin: wide ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          )
+        : null;
 
     final nameField = ArkaForm(
       margin: wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
@@ -227,6 +237,7 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(title: 'What this role can see and do', children: [
             Text('Everyone sees the leads and jobs they have a step or a task on. The ticks add more.', style: ArkaType.small),
+            if (viewAllNote != null) ...[const SizedBox(height: 10), viewAllNote],
             for (final (area, heading) in rightAreas) ...[
               Padding(padding: const EdgeInsets.only(top: 16, bottom: 2), child: Text(heading.toUpperCase(), style: ArkaType.label)),
               ArkaRows(children: [
@@ -300,6 +311,7 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
           startFrom,
         ],
         const ArkaNote(icon: ArkaIcons.info, text: 'Everyone sees the leads and jobs they have a step or a task on. The ticks add more.'),
+        if (viewAllNote != null) viewAllNote,
         for (final (area, heading) in rightAreas) ...[
           ArkaLabel(heading),
           ArkaGroup(inset: ArkaInset.none, children: [
@@ -335,7 +347,7 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
             if (kept != null) ArkaCaption(kept, center: true),
           ],
         ],
-        if (_isNew)
+        if (_isNew && canManage)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
             child: ArkaButton('Add the role', block: true, onPressed: onSave),
