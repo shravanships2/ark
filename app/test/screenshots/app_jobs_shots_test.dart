@@ -72,7 +72,7 @@ void main() {
       tester,
       'b15_job_loan_phone',
       const AppShell(location: '/jobs/shalini', child: JobScreen(id: 'shalini')),
-      height: 2600,
+      height: 3300,
       overrides: [...demoOverrides(me: demoShravan, rights: _ceoRights), ...b15Overrides()],
     );
   });
@@ -140,9 +140,12 @@ void main() {
       height: 2600,
       overrides: [...demoOverrides(me: demoShravan, rights: _ceoRights), ...b15Overrides()],
       act: (tester) async {
-        // the phone's Team section says Pick, or Change when the rule already names a lead
+        // the phone's Team section, below the stages, says Pick, or Change when the rule already names a lead
         final pick = find.text('Pick');
-        await tester.tap(pick.evaluate().isNotEmpty ? pick.first : find.text('Change').first);
+        final button = pick.evaluate().isNotEmpty ? pick.first : find.text('Change').first;
+        await tester.ensureVisible(button);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(button);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
       },
