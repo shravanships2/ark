@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/access.dart';
 import '../../core/clock.dart';
 import '../../core/data/live.dart';
 import '../../core/location.dart';
@@ -16,6 +17,8 @@ import '../calls/call_tracker.dart';
 import '../calls/calls_models.dart';
 import '../calls/calls_repository.dart';
 import '../leads/leads_repository.dart';
+import '../location/location_screens.dart';
+import '../location/location_trail.dart';
 import '../my_day/my_day_models.dart';
 import '../my_day/my_day_repository.dart';
 import '../my_day/my_day_sections.dart';
@@ -24,12 +27,14 @@ import '../people/people_actions.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
 import 'home_attention.dart';
+import 'home_feed.dart';
 
 /// Home, as the Main board draws it: the date and a hello, today's check-in, the on-time streak,
 /// what comes next from My Day, the day's numbers, the My Day line with the calls to log, and for those
-/// with the rights Needs attention (every lead), Needs you and Team today. On Windows the same in the wide
-/// frame. Live: My Day, the calls to log and Needs attention follow the live feed, and so do the pieces
-/// Home borrows (homeLiveProvider); the minute tick only moves the times.
+/// with the rights Needs attention in its two sides (note 43), the Today feed (note 44), Needs you and Team
+/// today with where the team was last seen (note 46). On Windows the same in the wide frame. Live: My Day,
+/// the calls to log, Needs attention and the feed follow the live feed, and so do the pieces Home borrows
+/// (homeLiveProvider); the minute tick only moves the times. View everything (the Founder) is read only.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -70,29 +75,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     ref.watch(homeLiveProvider);
     final now = ref.watch(clockProvider)();
-    final me = ref.watch(meProvider).valueOrNull;
+    // the signed-in person and their rights as the phone last knew them, so Home opens with no network
+    final me = ref.watch(dayMeProvider).valueOrNull;
     final rights = ref.watch(dayRightsProvider).valueOrNull ?? const <String>{};
+    final roleKeys = ref.watch(myPersonProvider).valueOrNull?.roleKeys ?? const <String>[];
     final name = me?.name ?? '';
     final first = name.trim().split(RegExp(r'\s+')).first;
     final tracked = me?.tracked ?? true;
     final day = ref.watch(myDayProvider).valueOrNull;
     final counts = day == null ? null : countDay(day.tasks, now);
-    final canManage = rights.contains('people.manage');
-    final seesTeam = rights.contains('attendance.view_all');
-    final seesAttention = rights.contains('leads.all');
+    final see = HomeSees.of(rights, roleKeys: roleKeys);
 
     if (ArkaFrame.isWide(context)) {
-      return _WindowsHome(
-        now: now,
-        name: first,
-        tracked: tracked,
-        day: day,
-        counts: counts,
-        canManage: canManage,
-        seesTeam: seesTeam,
-        seesAttention: seesAttention,
-        onRefresh: _refresh,
-      );
+      return _WindowsHome(now: now, name: first, tracked: tracked, day: day, counts: counts, see: see, onRefresh: _refresh);
     }
     return ArkaPage(
       onRefresh: _refresh,
@@ -107,8 +102,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
         if (tracked) const _CheckInCell(),
+        if (tracked) const _TrailProblem(),
         if (tracked) const _StreakNote(),
-        if (day != null) _NextUp(day: day, now: now),
+        if (day != null) _NextUp(day: day, now: now, readOnly: see.readOnly),
         if (rights.contains('leads.assigned') && me != null) _WonThisMonth(me: me, now: now, day: day),
         if (counts != null) ...[
           const ArkaGap(),
@@ -120,22 +116,82 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
         const ArkaGap(),
         _MyDayCell(now: now),
-        if (seesAttention) const _NeedsAttention(),
-        if (canManage) const _NeedsYou(),
-        if (seesTeam) const _TeamToday(),
+        if (see.attention) _NeedsAttention(leads: see.leadsSide, jobs: see.jobsSide),
+        if (see.feed) const TodayFeedCard(),
+        if (see.manage) const _NeedsYou(),
+        if (see.team) _TeamToday(lastSeen: see.lastSeen),
         const ArkaGap(24),
         ArkaQuickActions(children: [
-          ArkaQuickAction(icon: ArkaIcons.addPerson, label: 'Add lead', onTap: () => context.push('/leads/new')),
-          ArkaQuickAction(icon: ArkaIcons.camera, label: 'Check in', onTap: () => context.push('/check-in')),
-          ArkaQuickAction(icon: ArkaIcons.myDay, label: 'My Day', onTap: () => context.go('/my-day')),
-          if (canManage || rights.contains('tasks.watch'))
-            ArkaQuickAction(icon: ArkaIcons.people, label: 'People', onTap: () => context.push('/more/people'))
-          else
+          if (see.readOnly) ...[
+            // View everything: every screen, nothing that changes a record
+            ArkaQuickAction(icon: ArkaIcons.clock, label: 'Today', onTap: () => context.push('/home/today')),
+            ArkaQuickAction(icon: ArkaIcons.attention, label: 'Attention', onTap: () => context.push('/leads/attention')),
+            ArkaQuickAction(icon: ArkaIcons.leads, label: 'Leads', onTap: () => context.go('/leads')),
             ArkaQuickAction(icon: ArkaIcons.jobs, label: 'Jobs', onTap: () => context.go('/jobs')),
+          ] else ...[
+            if (see.leads)
+              ArkaQuickAction(icon: ArkaIcons.addPerson, label: 'Add lead', onTap: () => context.push('/leads/new'))
+            else
+              ArkaQuickAction(icon: ArkaIcons.jobs, label: 'Jobs', onTap: () => context.go('/jobs')),
+            ArkaQuickAction(icon: ArkaIcons.camera, label: 'Check in', onTap: () => context.push('/check-in')),
+            ArkaQuickAction(icon: ArkaIcons.myDay, label: 'My Day', onTap: () => context.go('/my-day')),
+            if (see.manage || rights.contains('tasks.watch'))
+              ArkaQuickAction(icon: ArkaIcons.people, label: 'People', onTap: () => context.push('/more/people'))
+            else if (see.leads)
+              ArkaQuickAction(icon: ArkaIcons.jobs, label: 'Jobs', onTap: () => context.go('/jobs'))
+            else
+              ArkaQuickAction(icon: ArkaIcons.attention, label: 'Attention', onTap: () => context.push('/leads/attention')),
+          ],
         ]),
       ],
     );
   }
+}
+
+/// What Home shows a person, from their rights (app/access.dart): the cards, the sides of Needs attention,
+/// the Today feed, the team and whether anything may change.
+class HomeSees {
+  const HomeSees({
+    this.readOnly = false,
+    this.leads = true,
+    this.leadsSide = false,
+    this.jobsSide = false,
+    this.feed = false,
+    this.manage = false,
+    this.team = false,
+    this.lastSeen = false,
+  });
+
+  factory HomeSees.of(Set<String> rights, {Iterable<String> roleKeys = const []}) => HomeSees(
+        readOnly: readOnlyRights(rights),
+        leads: opensLeads(rights),
+        leadsSide: seesLeadsAttention(rights),
+        jobsSide: seesJobsAttention(rights),
+        feed: seesTodayFeed(rights, roleKeys: roleKeys),
+        manage: rights.contains('people.manage'),
+        team: rights.contains('attendance.view_all') || rights.contains(viewAllRight),
+        lastSeen: seesLastSeen(rights),
+      );
+
+  /// View everything and nothing that changes a record.
+  final bool readOnly;
+
+  /// Opens the Leads section (Add lead).
+  final bool leads;
+  final bool leadsSide;
+  final bool jobsSide;
+  final bool feed;
+
+  /// People and roles (the password requests).
+  final bool manage;
+
+  /// Team today.
+  final bool team;
+
+  /// Last seen and the day of stops (note 46).
+  final bool lastSeen;
+
+  bool get attention => leadsSide || jobsSide;
 }
 
 String _clock(DateTime t) => DateFormat('h:mm a').format(t).toLowerCase();
@@ -194,11 +250,14 @@ class _CheckInCellState extends ConsumerState<_CheckInCell> {
     if (_busy) return;
     // Taken before any wait: the cell may be gone by the time the phone answers.
     final repo = ref.read(attendanceRepositoryProvider);
+    final trail = ref.read(locationTrailProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       final position = await currentPosition();
+      // the last stop and what waits go while the database still takes them (only while checked in)
+      await trail.beforeCheckOut();
       await repo.checkOut(lat: position.latitude, lng: position.longitude);
       container.invalidate(todayProvider);
     } catch (e) {
@@ -266,6 +325,27 @@ class _CheckInCellState extends ConsumerState<_CheckInCell> {
   }
 }
 
+/// While checked in, a gold note when the location trail cannot run (note 46): the phone's location is off,
+/// or Arka may not use it. A tap asks again, with the short why.
+class _TrailProblem extends ConsumerWidget {
+  const _TrailProblem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!trailOnThisDevice) return const SizedBox.shrink();
+    final trail = ref.watch(locationTrailProvider);
+    return ValueListenableBuilder<TrailState>(
+      valueListenable: trail.state,
+      builder: (context, state, _) => TrailNote(
+        state: state,
+        onTap: () async {
+          if (await showTrailWhy(context, always: true)) await trail.askPermission();
+        },
+      ),
+    );
+  }
+}
+
 /// "On time 15 days in a row. Thank you." in a mint note, when there is a streak.
 class _StreakNote extends ConsumerWidget {
   const _StreakNote();
@@ -286,10 +366,13 @@ class _StreakNote extends ConsumerWidget {
 /// The next thing on My Day as the board's Next visit card: the time, who, where, the call before
 /// it if one is due, and the buttons.
 class _NextUp extends ConsumerWidget {
-  const _NextUp({required this.day, required this.now});
+  const _NextUp({required this.day, required this.now, this.readOnly = false});
 
   final MyDayData day;
   final DateTime now;
+
+  /// View everything: the card opens the task but never dials (a call ends in an outcome to save).
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -326,7 +409,7 @@ class _NextUp extends ConsumerWidget {
     final whoFirst = who.trim().split(RegExp(r'\s+')).first;
     // on the phone the call goes through Arka, so its outcome sheet opens after it (CallTracker)
     final tracker = ref.watch(callTrackerProvider);
-    final phone = tracker.canDial && t.leadId != null ? ref.watch(leadPhoneByLeadProvider)[t.leadId] : null;
+    final phone = !readOnly && tracker.canDial && t.leadId != null ? ref.watch(leadPhoneByLeadProvider)[t.leadId] : null;
     Future<void> call() async {
       final ok = phone != null && await tracker.dial(phone: phone, leadId: t.leadId!, taskId: callBefore?.id ?? t.id);
       if (!ok && route != null && context.mounted) await context.push(route);
@@ -381,9 +464,9 @@ class _NextUp extends ConsumerWidget {
             padding: const EdgeInsets.only(top: 12),
             child: ArkaActions(columns: 2, children: [
               ArkaButton(
-                isCall || isVisit ? 'Call $whoFirst' : 'Open',
-                icon: isCall || isVisit ? ArkaIcons.call : ArkaIcons.chevron,
-                onPressed: route == null && phone == null ? null : ((isCall || isVisit) ? call : () => context.push(route!)),
+                (isCall || isVisit) && !readOnly ? 'Call $whoFirst' : 'Open',
+                icon: (isCall || isVisit) && !readOnly ? ArkaIcons.call : ArkaIcons.chevron,
+                onPressed: route == null && phone == null ? null : ((isCall || isVisit) && !readOnly ? call : () => context.push(route!)),
               ),
               ArkaButton('My Day', icon: ArkaIcons.myDay, kind: ArkaButtonKind.tint, onPressed: () => context.go('/my-day')),
             ]),
@@ -516,49 +599,43 @@ class _MyDayCell extends ConsumerWidget {
   }
 }
 
-/// Needs attention, for those who see every lead: what broke its time limit, by kind, each opening the
-/// Needs attention page.
+/// The words when a side has nothing late.
+const String leadsClearWords = 'Nothing is late: first calls, follow-ups and call outcomes are on time';
+const String jobsClearWords = 'No step late, no wait past its days, no issue open';
+
+/// Needs attention in its two sides (note 43): Leads (needs_attention) for the CEO, the Founder and Anjali
+/// for the sales team; Jobs (job_attention) for the CEO, the Founder, the Operations manager and the
+/// Document coordinator. Each side is one cell with its count and its kinds, opening the Needs attention page.
 class _NeedsAttention extends ConsumerWidget {
-  const _NeedsAttention();
+  const _NeedsAttention({required this.leads, required this.jobs});
+
+  final bool leads;
+  final bool jobs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(homeAttentionProvider).valueOrNull;
-    if (rows == null) return const SizedBox.shrink();
-    final groups = attentionGroups(rows);
+    final leadRows = leads ? ref.watch(homeAttentionProvider).valueOrNull : null;
+    final jobRows = jobs ? ref.watch(homeJobAttentionProvider).valueOrNull : null;
+    if (leadRows == null && jobRows == null) return const SizedBox.shrink();
+    final l = leadRows == null ? null : leadsSide(leadRows);
+    final j = jobRows == null ? null : jobsSide(jobRows);
+    final total = (l?.count ?? 0) + (j?.count ?? 0);
     void open() => context.push('/leads/attention');
+    ArkaCell side(AttentionSide s, IconData icon, String title, String clear) => ArkaCell(
+          leading: ArkaTile(icon: icon, color: s.clear ? ArkaTileColor.soft : ArkaTileColor.softRed),
+          title: title,
+          subtitle: s.line(clear),
+          subtitleStyle: s.clear ? null : ArkaType.sub.copyWith(color: ArkaColors.late),
+          value: '${s.count}',
+          strongValue: !s.clear,
+          chevron: true,
+          onTap: open,
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaLabel(
-        'Needs attention',
-        color: groups.isEmpty ? null : ArkaColors.late,
-        action: groups.isEmpty ? null : 'See all',
-        onAction: open,
-      ),
+      ArkaLabel('Needs attention', color: total == 0 ? null : ArkaColors.late, action: 'See all', onAction: open),
       ArkaGroup(children: [
-        if (groups.isEmpty)
-          const ArkaCell(
-            leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft),
-            title: 'Nothing is late',
-            subtitle: 'First calls, follow-ups and call outcomes are all on time',
-            dense: true,
-          ),
-        for (final (kind, n, list) in groups.take(4))
-          ArkaCell(
-            leading: ArkaTile(icon: kind == 'outcome_missing' || kind == 'unlogged_calls' ? ArkaIcons.call : ArkaIcons.attention, color: ArkaTileColor.softRed),
-            title: attentionTitle(kind, n),
-            subtitle: attentionLine(list),
-            dense: true,
-            chevron: true,
-            onTap: open,
-          ),
-        if (groups.length > 4)
-          ArkaCell(
-            leading: const ArkaTile(icon: ArkaIcons.attention, color: ArkaTileColor.softGray),
-            title: '${groups.length - 4} more kinds',
-            dense: true,
-            chevron: true,
-            onTap: open,
-          ),
+        if (l != null) side(l, ArkaIcons.leads, 'Leads', leadsClearWords),
+        if (j != null) side(j, ArkaIcons.jobs, 'Jobs', jobsClearWords),
       ]),
     ]);
   }
@@ -608,9 +685,12 @@ class _NeedsYou extends ConsumerWidget {
   return (words: parts.join(', '), tag: 'In', status: ArkaStatus.ok);
 }
 
-/// Who checked in today, when and where, for those who see everyone's attendance.
+/// Who checked in today, when and where, for those who see everyone's attendance; with [lastSeen], the
+/// way to where each tracked person was last seen and their day of stops (note 46).
 class _TeamToday extends ConsumerWidget {
-  const _TeamToday();
+  const _TeamToday({this.lastSeen = false});
+
+  final bool lastSeen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -619,6 +699,19 @@ class _TeamToday extends ConsumerWidget {
     final inCount = rows?.where((t) => t.day?.checkedIn ?? false).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ArkaLabel('Team today', trailing: rows == null ? null : Text('$inCount of ${rows.length} in', style: ArkaType.label)),
+      if (lastSeen) ...[
+        ArkaGroup(children: [
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.green),
+            title: 'Last seen',
+            subtitle: 'Where each person in the field was last, and their day of stops',
+            dense: true,
+            chevron: true,
+            onTap: () => context.push('/location'),
+          ),
+        ]),
+        const ArkaGap(),
+      ],
       team.when(
         loading: () => const ArkaGroup(inset: ArkaInset.avatar, children: [
           ArkaCell(leading: ArkaTile(icon: ArkaIcons.team, color: ArkaTileColor.soft), title: 'Looking at the team'),
@@ -647,8 +740,9 @@ class _TeamToday extends ConsumerWidget {
   }
 }
 
-/// Home in the Windows frame: the hello and the date, the day's numbers as KPI cards, then Your day
-/// (with the calls to log) on the left and Needs attention, Needs you and Team today on the right.
+/// Home in the Windows frame: the hello and the date, the day's numbers as KPI cards, then Your day (with
+/// the calls to log) and the Today feed on the left, and Needs attention (its two sides), Needs you and Team
+/// today on the right. View everything shows no button that changes anything.
 class _WindowsHome extends ConsumerWidget {
   const _WindowsHome({
     required this.now,
@@ -656,9 +750,7 @@ class _WindowsHome extends ConsumerWidget {
     required this.tracked,
     required this.day,
     required this.counts,
-    required this.canManage,
-    required this.seesTeam,
-    required this.seesAttention,
+    required this.see,
     required this.onRefresh,
   });
 
@@ -667,9 +759,7 @@ class _WindowsHome extends ConsumerWidget {
   final bool tracked;
   final MyDayData? day;
   final DayCounts? counts;
-  final bool canManage;
-  final bool seesTeam;
-  final bool seesAttention;
+  final HomeSees see;
   final Future<void> Function() onRefresh;
 
   @override
@@ -679,15 +769,20 @@ class _WindowsHome extends ConsumerWidget {
     final outAt = today?.checkOutAt;
     final place = today?.place ?? 'selfie saved';
     final streak = ref.watch(streakProvider).valueOrNull ?? 0;
-    final requests = canManage ? (ref.watch(passwordRequestsProvider).valueOrNull ?? const <PasswordRequest>[]) : const <PasswordRequest>[];
-    final team = seesTeam ? ref.watch(teamTodayProvider).valueOrNull : null;
+    final requests = see.manage ? (ref.watch(passwordRequestsProvider).valueOrNull ?? const <PasswordRequest>[]) : const <PasswordRequest>[];
+    final team = see.team ? ref.watch(teamTodayProvider).valueOrNull : null;
     final teamIn = team?.where((t) => t.day?.checkedIn ?? false).length;
     final teamLate = team?.where((t) => t.day != null && t.day!.lateCountedMinutes > 0 && !t.day!.excused).length;
     final checkedIn = inAt != null;
     final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
-    final attention = seesAttention ? ref.watch(homeAttentionProvider).valueOrNull : null;
-    final attentionGroupsNow = attention == null ? const <(String, int, List<AttentionRow>)>[] : attentionGroups(attention);
-    final attentionCount = attention == null ? null : attentionTotal(attention);
+    final leadRows = see.leadsSide ? ref.watch(homeAttentionProvider).valueOrNull : null;
+    final jobRows = see.jobsSide ? ref.watch(homeJobAttentionProvider).valueOrNull : null;
+    final leadGroups = leadRows == null ? const <(String, int, List<AttentionRow>)>[] : attentionGroups(leadRows);
+    final jobGroups = jobRows == null ? const <(String, int, List<JobAttentionRow>)>[] : jobAttentionGroups(jobRows);
+    final attentionCount = leadRows == null && jobRows == null
+        ? null
+        : (leadRows == null ? 0 : attentionTotal(leadRows)) + (jobRows?.length ?? 0);
+    void openAttention() => context.push('/leads/attention');
     final kpis = <Widget>[
       ArkaKpi(label: 'To do today', number: '${counts?.toDo ?? 0}', small: day == null ? null : _breakdown(filterCounts(day!.tasks, now)), onTap: () => context.go('/my-day')),
       ArkaKpi(
@@ -698,143 +793,178 @@ class _WindowsHome extends ConsumerWidget {
         onTap: () => context.go('/my-day'),
       ),
       ArkaKpi(label: 'Done today', number: '${counts?.done ?? 0}', look: ArkaKpiLook.green, onTap: () => context.go('/my-day')),
-      if (seesAttention)
+      if (see.attention)
         ArkaKpi(
           label: 'Needs attention',
           number: attentionCount == null ? '' : '$attentionCount',
-          small: attentionCount == null ? null : (attentionCount == 0 ? 'nothing late' : 'late on the time limits'),
+          small: attentionCount == null
+              ? null
+              : [
+                  if (leadRows != null) 'leads ${attentionTotal(leadRows)}',
+                  if (jobRows != null) 'jobs ${jobRows.length}',
+                ].join(', '),
           look: (attentionCount ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
-          onTap: () => context.push('/leads/attention'),
+          onTap: openAttention,
         ),
-      if (seesTeam) ArkaKpi(label: 'Team checked in', number: team == null ? '' : '$teamIn of ${team.length}', small: teamLate == null || teamLate == 0 ? 'nobody late' : '$teamLate late'),
-      if (canManage) ArkaKpi(label: 'Needs you', number: '${requests.length}', small: 'forgot the password', look: requests.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold),
+      if (see.team) ArkaKpi(label: 'Team checked in', number: team == null ? '' : '$teamIn of ${team.length}', small: teamLate == null || teamLate == 0 ? 'nobody late' : '$teamLate late'),
+      if (see.manage) ArkaKpi(label: 'Needs you', number: '${requests.length}', small: 'forgot the password', look: requests.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold),
     ];
     final sub = [
       OfficeTime.longDate(now),
       if (tracked && inAt != null) 'checked in ${_clock(inAt)}, $place',
       if (tracked && inAt == null) 'not checked in yet',
+      if (see.readOnly) 'read only',
     ].join(' · ');
     final next = <DayTask>[];
     if (day != null) next.addAll(nextUp(day!.tasks, now, count: 4));
+
+    Widget attentionCard(String title, int? count, List<Widget> rows) => ArkaWinCard(
+          title: title,
+          trailing: count == null || count == 0 ? null : Text('$count', style: ArkaType.small.copyWith(color: ArkaColors.late)),
+          children: [ArkaRows(children: rows)],
+        );
+
+    final right = <Widget>[
+      if (leadRows != null)
+        attentionCard('Needs attention: leads', attentionTotal(leadRows), [
+          if (leadGroups.isEmpty)
+            const ArkaRow(leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft), title: 'Nothing is late', subtitle: 'First calls, follow-ups and call outcomes are all on time'),
+          for (final (kind, n, list) in leadGroups.take(5))
+            ArkaRow(
+              leading: ArkaTile(icon: kind == 'outcome_missing' || kind == 'unlogged_calls' ? ArkaIcons.call : ArkaIcons.attention, color: ArkaTileColor.softRed),
+              title: attentionTitle(kind, n),
+              subtitle: attentionLine(list),
+              trailing: const ArkaChevron(),
+              onTap: openAttention,
+            ),
+        ]),
+      if (jobRows != null)
+        attentionCard('Needs attention: jobs', jobRows.length, [
+          if (jobGroups.isEmpty) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft), title: 'Nothing is stuck', subtitle: jobsClearWords),
+          for (final (kind, n, list) in jobGroups)
+            ArkaRow(
+              leading: ArkaTile(icon: _jobAttentionIcon(kind), color: ArkaTileColor.softRed),
+              title: jobAttentionTitle(kind, n),
+              subtitle: jobAttentionLine(list),
+              trailing: const ArkaChevron(),
+              onTap: openAttention,
+            ),
+        ]),
+      if (see.manage && requests.isNotEmpty)
+        ArkaWinCard(
+          title: 'Needs you',
+          trailing: Text('${requests.length}', style: ArkaType.small),
+          children: [
+            ArkaRows(children: [
+              for (final r in requests)
+                ArkaRow(
+                  leading: const ArkaTile(icon: ArkaIcons.password, color: ArkaTileColor.softGold),
+                  title: '${r.name} forgot the password',
+                  subtitle: 'Set a new one and tell them',
+                  trailing: ArkaButton('Set password', small: true, kind: ArkaButtonKind.tint, onPressed: () => newPasswordFor(context, ref, staffId: r.staffId, name: r.name)),
+                ),
+            ]),
+          ],
+        ),
+      if (see.team)
+        ArkaWinCard(
+          title: 'Team today',
+          trailing: see.lastSeen
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => context.go('/location'),
+                  child: Text('Last seen', style: ArkaType.labelAction),
+                )
+              : (team == null ? null : Text('$teamIn of ${team.length} in', style: ArkaType.small)),
+          children: [
+            ArkaRows(children: [
+              for (final t in team ?? const <TeamDay>[])
+                Builder(builder: (context) {
+                  final line = _teamLine(t);
+                  return ArkaRow(
+                    leading: PersonAvatar(name: t.name, size: ArkaAvatarSize.sm),
+                    title: t.name,
+                    subtitle: line.words,
+                    trailing: ArkaTag(line.tag, status: line.status, small: true),
+                    minHeight: 52,
+                  );
+                }),
+            ]),
+          ],
+        ),
+    ];
+
+    final left = <Widget>[
+      ArkaWinCard(
+        title: 'Your day',
+        trailing: streak > 0 ? Text('On time $streak days in a row', style: ArkaType.small) : null,
+        children: [
+          ArkaRows(children: [
+            if (tracked)
+              ArkaRow(
+                leading: const ArkaTile(icon: ArkaIcons.camera, color: ArkaTileColor.soft),
+                title: inAt != null ? 'Checked in ${_clock(inAt)}, $place' : 'Check in with a selfie',
+                subtitle: inAt == null
+                    ? 'On the phone, from the Home tab'
+                    : (outAt != null ? 'Checked out ${_clock(outAt)}' : 'Location shared until you check out'),
+              ),
+            for (final t in next)
+              ArkaRow(
+                leading: ArkaTile(icon: _kindIcon(t.kind), color: _kindTile(t)),
+                title: t.title,
+                subtitle: [
+                  OfficeTime.whenCapital(t.dueAt, now),
+                  if (t.kind != 'other') kindWord(t.kind),
+                  if (_areaOf(t, day) != null) _areaOf(t, day)!,
+                ].join(' · '),
+                trailing: OfficeTime.dayDiff(now, t.dueAt) == 0 && !t.dueAt.isBefore(now)
+                    ? ArkaTag(OfficeTime.dueIn(t.dueAt, now), status: ArkaStatus.wait, small: true)
+                    : null,
+                onTap: () => context.go('/my-day'),
+              ),
+            if (calls.isNotEmpty && !see.readOnly)
+              ArkaRow(
+                leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.orange),
+                title: callsToLogWords(calls.length),
+                subtitle: callsToLogLine(calls),
+                trailing: const ArkaChevron(),
+                onTap: () => context.push('/calls/to-log'),
+              ),
+            if (next.isEmpty && day != null)
+              const ArkaRow(leading: ArkaTile(icon: ArkaIcons.myDay, color: ArkaTileColor.orange), title: 'Nothing left for today', subtitle: 'New tasks show on My Day as soon as they are yours'),
+          ]),
+        ],
+      ),
+      if (see.feed) const TodayFeedCard(wide: true, count: 8),
+    ];
+
+    List<Widget> spaced(List<Widget> items) => [
+          for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 16), items[i]],
+        ];
+
     return ArkaWinPage(
       onRefresh: onRefresh,
       children: [
         ArkaTop(title: 'Hello, $name', sub: sub, actions: [
-          ArkaButton('Add a lead', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/leads/new')),
+          if (!see.readOnly && see.leads)
+            ArkaButton('Add a lead', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => context.push('/leads/new')),
           if (tracked && !checkedIn) ArkaButton('Check in', icon: ArkaIcons.camera, small: true, onPressed: () => context.push('/check-in')),
         ]),
         ArkaKpiRow(columns: kpis.length < 5 ? 5 : kpis.length, children: kpis),
         ArkaWinColumns(flex: const [3, 2], children: [
-          ArkaWinCard(
-            title: 'Your day',
-            trailing: streak > 0 ? Text('On time $streak days in a row', style: ArkaType.small) : null,
-            children: [
-              ArkaRows(children: [
-                if (tracked)
-                  ArkaRow(
-                    leading: const ArkaTile(icon: ArkaIcons.camera, color: ArkaTileColor.soft),
-                    title: inAt != null ? 'Checked in ${_clock(inAt)}, $place' : 'Check in with a selfie',
-                    subtitle: inAt == null
-                        ? 'On the phone, from the Home tab'
-                        : (outAt != null ? 'Checked out ${_clock(outAt)}' : 'Location shared until you check out'),
-                  ),
-                for (final t in next)
-                  ArkaRow(
-                    leading: ArkaTile(icon: _kindIcon(t.kind), color: _kindTile(t)),
-                    title: t.title,
-                    subtitle: [
-                      OfficeTime.whenCapital(t.dueAt, now),
-                      if (t.kind != 'other') kindWord(t.kind),
-                      if (_areaOf(t, day) != null) _areaOf(t, day)!,
-                    ].join(' · '),
-                    trailing: OfficeTime.dayDiff(now, t.dueAt) == 0 && !t.dueAt.isBefore(now)
-                        ? ArkaTag(OfficeTime.dueIn(t.dueAt, now), status: ArkaStatus.wait, small: true)
-                        : null,
-                    onTap: () => context.go('/my-day'),
-                  ),
-                if (calls.isNotEmpty)
-                  ArkaRow(
-                    leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.orange),
-                    title: callsToLogWords(calls.length),
-                    subtitle: callsToLogLine(calls),
-                    trailing: const ArkaChevron(),
-                    onTap: () => context.push('/calls/to-log'),
-                  ),
-                if (next.isEmpty && day != null)
-                  const ArkaRow(leading: ArkaTile(icon: ArkaIcons.myDay, color: ArkaTileColor.orange), title: 'Nothing left for today', subtitle: 'New tasks show on My Day as soon as they are yours'),
-              ]),
-            ],
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (seesAttention && attention != null) ...[
-              ArkaWinCard(
-                title: 'Needs attention',
-                trailing: attentionCount == null || attentionCount == 0 ? null : Text('$attentionCount', style: ArkaType.small.copyWith(color: ArkaColors.late)),
-                children: [
-                  ArkaRows(children: [
-                    if (attentionGroupsNow.isEmpty)
-                      const ArkaRow(
-                        leading: ArkaTile(icon: ArkaIcons.badgeCheck, color: ArkaTileColor.soft),
-                        title: 'Nothing is late',
-                        subtitle: 'First calls, follow-ups and call outcomes are all on time',
-                      ),
-                    for (final (kind, n, list) in attentionGroupsNow.take(5))
-                      ArkaRow(
-                        leading: ArkaTile(icon: kind == 'outcome_missing' || kind == 'unlogged_calls' ? ArkaIcons.call : ArkaIcons.attention, color: ArkaTileColor.softRed),
-                        title: attentionTitle(kind, n),
-                        subtitle: attentionLine(list),
-                        trailing: const ArkaChevron(),
-                        onTap: () => context.push('/leads/attention'),
-                      ),
-                  ]),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (canManage && requests.isNotEmpty) ...[
-              ArkaWinCard(
-                title: 'Needs you',
-                trailing: Text('${requests.length}', style: ArkaType.small),
-                children: [
-                  ArkaRows(children: [
-                    for (final r in requests)
-                      ArkaRow(
-                        leading: const ArkaTile(icon: ArkaIcons.password, color: ArkaTileColor.softGold),
-                        title: '${r.name} forgot the password',
-                        subtitle: 'Set a new one and tell them',
-                        trailing: ArkaButton('Set password', small: true, kind: ArkaButtonKind.tint, onPressed: () => newPasswordFor(context, ref, staffId: r.staffId, name: r.name)),
-                      ),
-                  ]),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (seesTeam)
-              ArkaWinCard(
-                title: 'Team today',
-                trailing: team == null ? null : Text('$teamIn of ${team.length} in', style: ArkaType.small),
-                children: [
-                  ArkaRows(children: [
-                    for (final t in team ?? const <TeamDay>[])
-                      Builder(builder: (context) {
-                        final line = _teamLine(t);
-                        return ArkaRow(
-                          leading: PersonAvatar(name: t.name, size: ArkaAvatarSize.sm),
-                          title: t.name,
-                          subtitle: line.words,
-                          trailing: ArkaTag(line.tag, status: line.status, small: true),
-                          minHeight: 52,
-                        );
-                      }),
-                  ]),
-                ],
-              ),
-          ]),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(left)),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: spaced(right)),
         ]),
       ],
     );
   }
 }
+
+IconData _jobAttentionIcon(String kind) => switch (kind) {
+      'wait_overdue' => ArkaIcons.clock,
+      'issue_open' => ArkaIcons.problem,
+      _ => ArkaIcons.attention,
+    };
 
 /// The title of the oldest late task, for the Late number.
 String? oldestLateTitle(MyDayData? day, DateTime now) {

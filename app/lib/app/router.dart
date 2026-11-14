@@ -11,6 +11,7 @@ import '../modules/calls/calls_routes.dart';
 import '../modules/customers/customers_routes.dart';
 import '../modules/auth/login_screen.dart';
 import '../modules/auth/set_password_screen.dart';
+import '../modules/home/home_feed.dart';
 import '../modules/home/home_screen.dart';
 import '../modules/jobs/jobs_routes.dart';
 import '../modules/leads/leads_routes.dart';
@@ -55,7 +56,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
         routes: [
-          GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+          GoRoute(
+            path: '/home',
+            builder: (context, state) => const HomeScreen(),
+            routes: [
+              // the Today feed (note 44): /home/today, with ?staff=<id> to start on one person
+              GoRoute(path: 'today', builder: (context, state) => TodayFeedScreen(staffId: state.uri.queryParameters['staff'])),
+            ],
+          ),
           ...myDayRoutes,
           ...leadsRoutes,
           ...jobsRoutes,

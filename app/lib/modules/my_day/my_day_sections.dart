@@ -196,6 +196,8 @@ List<DayTask> nextUp(Iterable<DayTask> tasks, DateTime now, {int count = 2, bool
 // (job_refund_paid), which also closes its task.
 // Build 14's lead tasks (a WhatsApp, an office meeting, finding the number) close with what happened, on the
 // lead page's Log sheet (lead_log with the task).
+// Build 15: an issue closes when it is resolved (issue_resolve) and a check with its answer (job_step_check),
+// both on the job; a passed message closes here with what was done about it.
 const Set<String> _ownAction = {
   'assign_visit',
   'site_check',
@@ -206,6 +208,8 @@ const Set<String> _ownAction = {
   'whatsapp',
   'meeting',
   'find_number',
+  'issue',
+  'check',
 };
 
 /// True when My Day may close the task with task_done.
@@ -216,15 +220,34 @@ bool canMarkDone(DayTask t) =>
     !_ownAction.contains(t.kind) &&
     !(t.kind == 'visit' && t.refId != null);
 
-/// Where a tap on the task goes: the technical check or the help request in My Day, else the job or the lead.
-/// A job task whose job the person cannot open goes nowhere.
+/// Where a tap on the task goes: the technical check or the help request in My Day, else where its work is
+/// done: the job (at the step or issue it is about) or the lead. A job task whose job the person cannot open
+/// goes nowhere.
 String? routeFor(DayTask t) {
   if (!t.canOpen) return null;
   if (t.kind == 'site_check' && t.refId != null) return '/my-day/site-check/${t.refId}';
   if (t.kind == 'help_request' && t.refId != null) return '/my-day/help/${t.refId}';
-  if (t.jobId != null) return '/jobs/${t.jobId}';
+  if (t.jobId != null) return jobRouteFor(t);
   if (t.leadId != null) return '/leads/${t.leadId}';
   return null;
+}
+
+/// A job task's page (docs/build-15.md, 5.4). A job step opens the job with that step's sheet, and so do a
+/// check (the step whose wait it checks: Waiting, Issue, Done) and a passed message about a step (the
+/// current step's owner answers it there); an issue opens the job with that issue. The job page opens the
+/// sheet named in the query (`step=<job_steps id>` or `issue=<issues id>`) once; the rest open the job.
+String jobRouteFor(DayTask t) {
+  final base = '/jobs/${t.jobId}';
+  final ref = t.refId;
+  if (ref == null) return base;
+  final table = t.refTable;
+  return switch (t.kind) {
+    'job_step' || 'check' when table == null || table == 'job_steps' => '$base?step=$ref',
+    'message' when table == 'job_steps' => '$base?step=$ref',
+    'issue' when table == null || table == 'issues' => '$base?issue=$ref',
+    'issue' when table == 'job_steps' => '$base?step=$ref',
+    _ => base,
+  };
 }
 
 /// The small words under a task's title: its kind, the customer, the area, the job number and the reason,
@@ -299,6 +322,10 @@ String? attemptWords(DayTask t) {
   };
 }
 
+/// The kinds that belong to a job's stage, so their row says the stage: a step, the check of a step's wait,
+/// an issue on a step.
+const Set<String> _stageKinds = {'job_step', 'check', 'issue'};
+
 /// The small words under a row's title, after the tag, the lead score and the payment: the stage of a job
 /// step, the area, the cadence step, the unanswered tries and the reason, each only once and only when the
 /// title does not say it.
@@ -307,7 +334,7 @@ List<String> rowDetails(DayTask t, {String? title, String? area, String? stage})
   final parts = <String>[];
   bool fresh(String? s) =>
       s != null && s.isNotEmpty && !shown.contains(s.toLowerCase()) && !parts.any((p) => p.toLowerCase() == s.toLowerCase());
-  if (t.kind == 'job_step' && fresh(stage)) parts.add(stage!);
+  if (_stageKinds.contains(t.kind) && fresh(stage)) parts.add(stage!);
   final where = area ?? t.leadArea;
   if (fresh(where)) parts.add(where!);
   final step = attemptWords(t);
