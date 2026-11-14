@@ -1,0 +1,104 @@
+
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), phone (Aryan): design/boards/Profile.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/more_shots_test.dart: more (profile), windows (Shravan): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a person, phone: Anjali with the two watch switches and a backup
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a person, windows: Anjali
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: archive a person, phone: Aryan, his open work to Gaurav
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the backup for leave cover, phone: for Aryan
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: an archived person, phone: Deepak, with Restore
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: people, phone: the archived apart
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the owner role, phone: the kept rights locked on, no person rights
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the owner role, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a step with its proof, phone: Install, the installed kW locked
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a proof field, phone: the after photos
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a locked proof field, phone: the installed kW
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: one of the team's own steps, phone: its kind can change
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: roles and settings, phone: the settings group
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: sales settings, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: sales settings, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a follow-up sheet, phone: a new lead
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: a WhatsApp message with its preview, phone: visit confirmed
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the default telecaller, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the office pin, phone: a new place just found
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: the office pin, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: company details, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: more, phone on Android: Anjali, with People and Calls on this phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: check in, phone: at the office
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: check in, phone: away, with the area
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_people_shots_test.dart: no dashes in the settings words
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, phone (Aryan, sales executive): design/boards/Main.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/home_shots_test.dart: home, windows (Shravan, owner): no board, the Windows pieces
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, phone (Anjali, telecaller): design/boards/LeadQueue.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: my leads, phone (Aryan, sales executive): design/boards/LeadQueueExec.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, phone, Team (Anjali with leads.watch): the sales team's leads, read only
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: add a lead, phone, a known number: design/boards/AddLead.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, windows (Shravan): the queues as a table, design/boards/Pipeline.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: leads, windows (Shravan): the Pipeline, a column per stage
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: needs attention, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_queue_shots_test.dart: needs attention, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/components_shots_test.dart: components sheet
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: roles and settings, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: roles and settings, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a role, phone: the telecaller
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a role, windows: the document coordinator, with her steps
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new role, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: people, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: people, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a person, phone: Saurav
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a person, windows: Saurav
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new person, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: steps of each stage, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: steps of each stage, windows
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a step, phone: the agreement stamp, one of Arka's steps
+✅ /home/runner/work/ark/ark/app/test/screenshots/settings_shots_test.dart: a new step, phone: in Registration
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, windows (Shravan): design/boards/Jobs.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs board, windows (Shravan): design/boards/Board.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: jobs, phone (Aryan): the list by stage, in the style of design/boards/Leads.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, phone (Aryan): design/boards/Job.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: job, windows (Shravan): design/boards/JobWin.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: stage, phone (Akansha): design/boards/Stage.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: installation, phone (Saurav): design/boards/Installation.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: collect, phone (Aryan): design/boards/Collect.png, with 50,000 by cheque typed in
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: cancel, windows (Shravan): design/boards/CancelJob.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: dispatch, phone (Pankaj): design/boards/Dispatch.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_shots_test.dart: serials, phone (Saurav): design/boards/SerialScanner.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: step done, phone (Pankaj): the confirm sheet of Estimate paid with its proof, the date still missing
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: undo bar, phone (Pankaj): Estimate paid just done, the 10 seconds running
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: step history, phone (Pankaj): Estimate paid done, reopened with the reason, done again; Reopen offered
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: money, phone (Shravan): the receipts ledger of Anil Bansal
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: money, windows (Shravan): the receipts ledger in the look of design/boards/Money.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: receipt, phone (Aryan): Record a receipt, a milestone payment by cheque with its photo
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: job, phone (Pankaj): Name correction from 3 DISCOM approval, open at Registration
+✅ /home/runner/work/ark/ark/app/test/screenshots/jobs_money_shots_test.dart: add a step, phone (Shravan): Load enhancement by hand, from the job menu
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: loan job, phone (Shravan): the bank approval waiting on the branch, a small issue, the team
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: loan job, windows (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: Payment stage of a loan job, phone (Aryan): the application, the bank file, its submission, the approval
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: check of a wait, phone (Aryan): Still waiting with a new day, Bank asked for something, Approved, Rejected
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: the DVVNL file, phone (Akansha): its 10 documents, the ones already in Arka marked
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: the installation lead for this job, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: Give to, phone (Akansha): the person, a one-tap reason, this task or all the bank tasks of the job
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: outside work, phone (Pankaj): his DISCOM tasks by place, the trip for tomorrow
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: outside work, windows (Akansha): everyone's, grouped by place
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: plan a trip, phone (Pankaj): the Torrent office tomorrow, one carry list
+✅ /home/runner/work/ark/ark/app/test/screenshots/app_jobs_shots_test.dart: add a running job, phone (Shravan)
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: my day, phone (Aryan): calls to log, tags, covering: design/boards/MyDayExec.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: my day, windows (Aryan): the same day in the wide frame
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: my day, phone (Anjali, watcher): help request, the sales team: design/boards/MyDay.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: my day of Aryan, phone (Anjali watches): read only, a job task as one line
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: calls to log, phone (Aryan): design/boards/CallNotice.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: calls on this phone, phone (Aryan): the permissions, the office SIM, the last look
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: calls on this phone, windows (Shravan): no calls on a PC
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: home, phone (Aryan): a call to log on the My Day line: design/boards/Main.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: home, phone (Shravan): Needs attention
+✅ /home/runner/work/ark/ark/app/test/screenshots/calls_day_shots_test.dart: home, windows (Shravan): Needs attention
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: lead page, phone (Aryan): design/boards/LeadPage.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: lead details, phone (Aryan): design/boards/LeadDetails.png, after tapping Details
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: after the call, phone (Aryan): design/boards/CallDone.png, the 11:40 call from the call log
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: log, phone (Aryan): design/boards/LogSheet.png, an office visit
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: next action, phone (Aryan): design/boards/NextAction.png, moved to Thursday at her asking
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: lead page, windows (Shravan): design/boards/LeadWin.png
+✅ /home/runner/work/ark/ark/app/test/screenshots/leads_page_shots_test.dart: lead page, phone, watch mode (Anjali): no board, read only with Remind and Give to
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, phone
+✅ /home/runner/work/ark/ark/app/test/screenshots/login_shots_test.dart: login, windows
+
+🎉 101 tests passed.
