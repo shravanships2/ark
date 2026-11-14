@@ -283,6 +283,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
         if (p.active && p.isTelecaller) p.name,
     ];
     final telecaller = telecallers.isEmpty ? 'the telecaller' : namesInWords(telecallers);
+    if (s.rights.viewOnly) return 'Every lead as it stands, read only. Open one to see its activity, quotes, visits and details.';
     if (s.queue == LeadQueue.team && _query.isEmpty) {
       return 'The sales team\'s leads, read only. Open one to remind whoever has it${s.rights.canAssign ? ', or give it to someone else' : ''}.';
     }

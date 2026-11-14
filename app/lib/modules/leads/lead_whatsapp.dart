@@ -63,7 +63,8 @@ List<LeadMessage> pageMessages(LeadPage page, CrmSettings settings) {
     if (page.visits.any((v) => v.isOpen)) 'visit_confirm',
     if (page.latestQuote != null && lead.status != 'won') 'quote_follow_up',
     if (lead.billPhotoPath == null && lead.status != 'won') 'bill_ask',
-    if (stage >= 3 || lead.status == 'won') 'documents_list',
+    // the documents list is for the booking (note 36): from the quote on, when booking is near
+    if (stage >= 5 || lead.status == 'won') 'documents_list',
     if (lead.status != 'won') 'intro',
   ];
   return [
@@ -73,14 +74,15 @@ List<LeadMessage> pageMessages(LeadPage page, CrmSettings settings) {
 }
 
 /// The Do now messages after a connected call: the bill (when there is no bill photo), the documents list
-/// (from the survey on, so booking day is quick) and the brochure (before the quote).
+/// once the quote is out (what to keep ready for the booking; before that only the bill is asked, note
+/// 36) and the brochure (before the quote).
 List<LeadMessage> doNowMessages(LeadPage page, CrmSettings settings) {
   final lead = page.lead;
   final stage = LeadRowStages.position(lead.stage);
   return [
     for (final k in [
       if (lead.billPhotoPath == null) 'bill_ask',
-      if (stage >= 3) 'documents_list',
+      if (stage >= 5) 'documents_list',
       if (stage <= 2) 'intro',
     ])
       if (settings.whatsapp.containsKey(k)) leadMessages[k]!,

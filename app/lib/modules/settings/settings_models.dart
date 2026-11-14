@@ -94,14 +94,17 @@ const Map<String, dynamic> crmDefaults = {
     'nurture': {'whatsapp_days_before': 2},
   },
   'limits': {'attempts_per_day': 3, 'min_gap_minutes': 60, 'whatsapp_quiet_from': '21:00', 'whatsapp_quiet_to': '08:00'},
-  'sla': {'first_call_minutes': 30, 'attempt_overdue_minutes': 120, 'outcome_missing_minutes': 30},
+  // Build 15 (note 27): the quote and technical check limits, in office minutes (540 is one working day)
+  'sla': {'first_call_minutes': 30, 'attempt_overdue_minutes': 120, 'outcome_missing_minutes': 30, 'quote_late_minutes': 540, 'check_late_minutes': 540},
 };
 
-/// `settings.crm` with its defaults, read by path.
-class SalesSettings {
-  SalesSettings(Map<String, dynamic> crm) : raw = withDefaults(crmDefaults, crm);
+/// A setting's values read by path with their defaults filled in, and the patch for settings_update that
+/// makes some edits: what a settings sheet works on (the sales settings, the office hours).
+abstract class SettingValues {
+  Map<String, dynamic> get raw;
 
-  final Map<String, dynamic> raw;
+  /// The length of the office day in minutes (10 am to 7 pm is 540), for limits counted in office time.
+  int get officeDayMinutes;
 
   Object? at(List<String> path) => valueAt(raw, path);
 
@@ -121,6 +124,20 @@ class SalesSettings {
     return v is String ? v : '';
   }
 
+  /// The settings_update patch for [edits].
+  Map<String, dynamic> patch(Map<List<String>, Object?> edits);
+}
+
+/// `settings.crm` with its defaults, read by path. [officeDayMinutes] is the length of the office day
+/// (Settings, Office hours), so a limit in office time reads as working days.
+class SalesSettings extends SettingValues {
+  SalesSettings(Map<String, dynamic> crm, {this.officeDayMinutes = 540}) : raw = withDefaults(crmDefaults, crm);
+
+  @override
+  final Map<String, dynamic> raw;
+  @override
+  final int officeDayMinutes;
+
   /// The telecaller new leads go to when the person adding one does not take new leads; null for whoever has
   /// the fewest new leads open.
   String? get defaultTelecaller {
@@ -134,9 +151,53 @@ class SalesSettings {
     return t is String ? t : '';
   }
 
-  /// The settings_update patch for [edits].
+  @override
   Map<String, dynamic> patch(Map<List<String>, Object?> edits) => patchWith(raw, edits, defaults: crmDefaults);
 }
+
+/// The office rules in `settings.attendance` as the foundation migration reads them when a key is missing
+/// (private.att_*): office 10 am to 7 pm, 10 minutes of grace, a late check-in counted at least 2 hours,
+/// Sunday off, a plain notice at the 3rd late day of a month and an alert from the 5th.
+const Map<String, dynamic> attendanceDefaults = {
+  'office_start': '10:00',
+  'office_end': '19:00',
+  'grace_minutes': 10,
+  'late_counts_minutes': 120,
+  'weekly_off': [0],
+  'notice_after_late_days': 3,
+  'alert_after_late_days': 5,
+};
+
+/// `settings.attendance` with its defaults, read by path: the office hours, the late rule and the days off.
+/// The office pin in it is changed with office_set, never here.
+class AttendanceSettings extends SettingValues {
+  AttendanceSettings(Map<String, dynamic> attendance) : raw = withDefaults(attendanceDefaults, attendance);
+
+  @override
+  final Map<String, dynamic> raw;
+
+  int get startMinutes => clockMinutes(clock(const ['office_start'])) ?? 600;
+  int get endMinutes => clockMinutes(clock(const ['office_end'])) ?? 1140;
+
+  @override
+  int get officeDayMinutes => endMinutes > startMinutes ? endMinutes - startMinutes : 540;
+
+  /// The weekly days off, 0 Sunday to 6 Saturday, as the database numbers them.
+  List<int> get daysOff => numbers(const ['weekly_off']);
+
+  @override
+  Map<String, dynamic> patch(Map<List<String>, Object?> edits) => patchWith(raw, edits, defaults: attendanceDefaults);
+}
+
+/// Minutes after midnight of "10:30", or null when it is not a time.
+int? clockMinutes(String hhmm) {
+  final m = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$').firstMatch(hhmm.trim());
+  if (m == null) return null;
+  return int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+}
+
+/// "10:30" for 630 minutes after midnight, as settings_update takes a time.
+String clockOf(int minutes) => '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
 /// The WhatsApp messages of `settings.crm.whatsapp`: the key, its name and when it goes.
 const List<(String, String, String)> whatsappTemplates = [

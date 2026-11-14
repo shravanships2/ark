@@ -1,10 +1,13 @@
 # People
 
 Everyone in the team: their photo, roles, the rights given to them alone, attendance with the backup for
-leave cover, their login, and leaving the team. Those with `people.manage` (Shravan, CEO) add people, give
+leave cover, their login, and leaving the team. Those with `people.manage` (the CEO) add people, give
 roles, switch the person rights, set backups, change names, phone numbers and photos, make logins, set new
 passwords, turn logins off, and archive, restore or delete people; the others see the team (from Profile,
-with `tasks.watch` or `leads.watch`). Changes go through the database functions (`staff_set_roles`,
+with `tasks.watch`, `leads.watch` or View everything). View everything (`view.all`, the Founder) opens every
+person read only: the switches show their state and save nothing, and no login, archive or delete action
+shows. The Operations manager holds neither People and roles nor View everything: he changes no role, right or
+login (Build 15, "13 Nov 2026: roles and their powers"). Changes go through the database functions (`staff_set_roles`,
 `staff_add`, `staff_update`, `staff_set_photo`, `staff_set_right`, `staff_set_backup`, `staff_archive`,
 `staff_restore`, `staff_delete`); logins through the `staff-admin` server function, which holds the server key.
 
@@ -12,7 +15,7 @@ with `tasks.watch` or `leads.watch`). Changes go through the database functions 
 
 | Path | Screen |
 | --- | --- |
-| `/more/people` | `PeopleScreen`: the list (a table on Windows) with photo, roles, phone, check-in and login; archived people apart at the bottom |
+| `/more/people` | `PeopleScreen`: the list (a table on Windows) with photo, roles, phone, check-in and login; archived people apart at the bottom; read only without `people.manage` |
 | `/more/people/new`, `/settings/people/new` | `PersonScreen` without an id: a new person (name, phone, roles, checks in, the person rights, a backup) |
 | `/more/people/:id`, `/settings/people/:id` | `PersonScreen`: the photo, name, roles, For this person only, attendance and the backup, login, leaving the team |
 
@@ -67,3 +70,10 @@ good for a day (`staffPhotosProvider`) and shows the initials while a photo load
 `peopleProvider` watches `staff` and `staff_roles`, `personRightsProvider` `staff_rights`, `myRightsProvider`
 the signed-in person's `staff_roles` and `staff_rights`, `passwordRequestsProvider` the password
 notifications. `roles` is not in the live feed.
+
+## The roles of Build 15
+
+The role names come from the database: CEO (key `owner`, the "Shravan (Manager)" login archived), Founder
+(`founder`: View everything, Everyone's attendance, Approve attendance), Operations manager (`manager`: the
+jobs, the money and the approvals, no leads). The error words name the CEO (`owner_keeps_rights`,
+`owner_needed`); `lockedOn` still reads the CEO role by its key.

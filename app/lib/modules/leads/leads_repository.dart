@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/data/live.dart';
+import '../../core/data/photos.dart';
 import '../attendance/attendance_repository.dart';
 import 'leads_models.dart';
 import 'leads_time.dart';
@@ -41,9 +44,11 @@ class LeadsRepository {
       _db.from('timeline').select().eq('lead_id', id).order('at', ascending: false).limit(300),
       _db.from('help_requests').select().eq('lead_id', id).order('created_at', ascending: false),
       _db.from('lead_helpers').select('staff_id').eq('lead_id', id),
-      // The job line and the survey are extras: the page still opens when either cannot be read.
+      // The job line, the survey and the documents are extras: the page still opens when one cannot be
+      // read (the documents of a lead need Build 15's lead_id, and only some people see them).
       _rows(() async => await _db.rpc('lead_jobs', params: {'p_lead': id})),
       _rows(() async => await _db.from('surveys').select().eq('lead_id', id).order('done_at', ascending: false)),
+      _rows(() async => await _db.from('documents').select().eq('lead_id', id).order('received_at', ascending: false)),
     ]);
     final timeline = [for (final m in r[5]) TimelineLine.fromMap(m)]..sort(TimelineLine.newestFirst);
     return LeadPage(
@@ -58,7 +63,14 @@ class LeadsRepository {
       helperIds: [for (final m in r[7]) if (m['staff_id'] is String) m['staff_id'] as String],
       jobs: [for (final m in r[8]) if (m['job_id'] is String || m['id'] is String) JobLink.fromLeadJobs(m)],
       surveys: [for (final m in r[9]) if (m['id'] is String) SurveyFacts.fromMap(m)],
+      documents: [for (final m in r[10]) if (m['id'] is String) LeadDocument.fromMap(m)],
     );
+  }
+
+  /// What a customer may know of the job a won lead became (lead_job_status): none when it cannot be read.
+  Future<List<LeadJobStatus>> jobStatus(String lead) async {
+    final rows = await _rows(() async => await _db.rpc('lead_job_status', params: {'p_lead': lead}));
+    return [for (final m in rows) if (m['job_id'] is String) LeadJobStatus.fromMap(m)];
   }
 
   /// Rows from a read that may fail without failing the page: none when it does.
@@ -88,6 +100,18 @@ class LeadsRepository {
     final signed = await _db.storage.from('lead-files').createSignedUrl(path, 60 * 60 * 24);
     return signed.isEmpty ? null : signed;
   }
+
+  /// Signed links for several files of lead-files at once (the survey photos); those that fail are left out.
+  Future<Map<String, String>> fileLinks(List<String> paths) => signedPhotoUrls('lead-files', paths);
+
+  /// Puts a file in the lead's folder of lead-files (a quote's PDF or photo, a document's photo).
+  Future<String> uploadLeadFile(String path, Uint8List bytes, {required String contentType}) async {
+    await _db.storage.from('lead-files').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: contentType, upsert: false));
+    return path;
+  }
+
+  /// A file of lead-files, to share it.
+  Future<Uint8List> downloadLeadFile(String path) => _db.storage.from('lead-files').download(path);
 
   /// Everyone in the team with their role keys and rights, for names and pickers.
   Future<StaffDirectory> staff() async {
@@ -323,9 +347,10 @@ class LeadsRepository {
     return TimelineLine.fromMap(row);
   }
 
-  /// What the follow-up plan proposes after this outcome (or now, without a result).
-  Future<NextProposal> nextProposal(String lead, {String? result, String? task}) async {
-    final row = await _call('lead_next_proposal', {'p_lead': lead, 'p_result': result, 'p_task': task});
+  /// What the follow-up plan proposes after this outcome (or now, without a result). [said] is the quick
+  /// pick after a connected call (note 24): `wants_visit` `thinking` `call_later` `not_interested`.
+  Future<NextProposal> nextProposal(String lead, {String? result, String? task, String? said}) async {
+    final row = await _call('lead_next_proposal', {'p_lead': lead, 'p_result': result, 'p_task': task, 'p_said': said});
     return NextProposal.fromMap(row);
   }
 
@@ -349,6 +374,44 @@ class LeadsRepository {
   /// A Lost, Disqualified or Nurture lead opens again, with no owner, back with the telecaller.
   Future<void> reopen(String lead, String reason) => _call('lead_reopen', {'p_lead': lead, 'p_reason': reason});
 
+  // ------------------------------------------------------------------ Build 15 (docs/build-15.md, 4.3)
+
+  /// Records a quote, not sent yet, for a requirement line (note 32): [option] is the letter when two
+  /// choices go together, [replaces] the sent quote it changes (note 31; Arka numbers it R2 and writes what
+  /// changed). [data] holds `system_kw` `kit` `price` `discount` `net_cost` `note`.
+  Future<QuoteRow> addQuote(String lead, Map<String, dynamic> data, {String? line, String? option, String? replaces}) async {
+    final row = await _call('quote_add', {'p_lead': lead, 'p_data': data, 'p_line': line, 'p_option': option, 'p_replaces': replaces});
+    return QuoteRow.fromMap(row);
+  }
+
+  /// The quote's PDF or photo, uploaded first to `lead-files/<lead id>/quotes/` (note 30).
+  Future<QuoteRow> attachQuote(String quote, String path) async {
+    final row = await _call('quote_attach', {'p_quote': quote, 'p_path': path});
+    return QuoteRow.fromMap(row);
+  }
+
+  /// The quote went to the customer: `whatsapp` or `by_hand`. It holds from today, and the follow-ups start.
+  Future<QuoteRow> markQuoteSent(String quote, {String how = 'by_hand'}) async {
+    final row = await _call('quote_mark_sent', {'p_quote': quote, 'p_how': how});
+    return QuoteRow.fromMap(row);
+  }
+
+  /// A document the customer offered before booking (note 36), uploaded first into the lead's folder.
+  Future<LeadDocument> addLeadDocument(String lead, String kind, String path) async {
+    final row = await _call('lead_document_add', {'p_lead': lead, 'p_kind': kind, 'p_path': path});
+    return LeadDocument.fromMap(row);
+  }
+
+  Future<void> removeLeadDocument(String doc) => _call('lead_document_remove', {'p_doc': doc});
+
+  /// Pass a message: the customer's question or complaint, as a task for whoever has the job's step now.
+  Future<void> passMessage(String job, String text) => _call('job_message', {'p_job': job, 'p_text': text});
+
+  /// The survey with "How did it go?" (survey_record): [data] holds the surveys columns, the photos'
+  /// paths among them; [quoteBy] is `me`, `office` or `none`.
+  Future<void> recordSurvey(String booking, Map<String, dynamic> data, {String quoteBy = 'me'}) =>
+      _call('survey_record', {'p_booking': booking, 'p_data': data, 'p_quote_by': quoteBy});
+
   // ------------------------------------------------------------------ words for errors
 
   /// The open lead that already has this number, from a duplicate_phone error.
@@ -361,7 +424,19 @@ class LeadsRepository {
   }
 
   static const _words = {
-    // Build 14 (docs/build-14.md, section 4.6), first: a longer code must match before a shorter one in it
+    // Build 15 (docs/build-15.md, 4.5), first: a longer code must match before a shorter one in it
+    'quote_not_found': 'That quote is no longer on this lead. Refresh and try again.',
+    'not_a_lead_document': 'That document is not on this lead any more: it has joined the job, or it was taken off.',
+    'file_required': 'Add the file first.',
+    'issue_open': 'An issue is open on this step. It is done once the issue is resolved.',
+    'next_check_required': 'Pick the next check date.',
+    'not_a_check_step': 'That step is not a wait to check.',
+    'not_an_outside_task': 'That task is not one done at a DISCOM office, a bank or a portal.',
+    'trip_not_open': 'That trip is already done.',
+    'stage_unknown': 'That stage is not one Arka knows.',
+    'not_tracked': 'This person is not tracked, so there is no trail.',
+    'not_checked_in': 'Check in first.',
+    // Build 14 (docs/build-14.md, section 4.6): a longer code must match before a shorter one in it
     'reminded_recently': 'A reminder already went on this lead in the last hour. It is on their My Day.',
     'call_not_yours': 'That call is on someone else\'s phone. Log it from the phone it was made on.',
     'call_logged': 'That call is already logged. Its outcome is on the activity.',
@@ -465,8 +540,8 @@ final leadListProvider = FutureProvider.autoDispose.family<List<LeadRow>, String
   return ref.watch(leadsRepositoryProvider).list(status);
 });
 
-/// The tables the lead page shows (docs/build-14.md, 5.1).
-const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records'};
+/// The tables the lead page shows (docs/build-14.md, 5.1), with the lead's documents (Build 15).
+const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records', 'documents'};
 
 /// One lead with everything on it; null when it is not there or not the person's to see. Live: a change
 /// to this lead on any phone or PC reloads it.
@@ -482,10 +557,32 @@ final callRecordProvider = FutureProvider.autoDispose.family<CallRecord?, String
   return ref.watch(leadsRepositoryProvider).callRecord(id);
 });
 
-/// Which proposal to ask for: the lead, the call's result (or none), and the task it answers.
-typedef ProposalKey = ({String lead, String? result, String? task});
+/// Which proposal to ask for: the lead, the call's result (or none), the task it answers, and what the
+/// customer said after a connected call (note 24).
+typedef ProposalKey = ({String lead, String? result, String? task, String? said});
 
 /// What the follow-up plan proposes next (lead_next_proposal).
 final leadProposalProvider = FutureProvider.autoDispose.family<NextProposal, ProposalKey>((ref, key) async {
-  return ref.watch(leadsRepositoryProvider).nextProposal(key.lead, result: key.result, task: key.task);
+  return ref.watch(leadsRepositoryProvider).nextProposal(key.lead, result: key.result, task: key.task, said: key.said);
+});
+
+/// The status card of a won lead (lead_job_status): live on the job, its steps and its tasks.
+final leadJobStatusProvider = FutureProvider.autoDispose.family<List<LeadJobStatus>, String>((ref, leadId) async {
+  final jobs = <String>{};
+  watchLive(
+    ref,
+    {'jobs', 'job_steps', 'tasks', 'leads'},
+    where: (c) => c['lead_id'] == leadId || jobs.contains(c['job_id']) || (c.table == 'jobs' && jobs.contains(c['id'])),
+  );
+  await ref.watch(meProvider.future);
+  final rows = await ref.watch(leadsRepositoryProvider).jobStatus(leadId);
+  jobs.addAll([for (final r in rows) r.jobId]);
+  return rows;
+});
+
+/// Signed links for files of lead-files, keyed by their paths one per line (a list is not a key).
+final leadFileLinksProvider = FutureProvider.autoDispose.family<Map<String, String>, String>((ref, paths) async {
+  final list = [for (final p in paths.split('\n')) if (p.trim().isNotEmpty) p.trim()];
+  if (list.isEmpty) return const {};
+  return ref.watch(leadsRepositoryProvider).fileLinks(list);
 });

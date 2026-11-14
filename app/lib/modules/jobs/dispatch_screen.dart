@@ -92,6 +92,8 @@ class _DispatchBody extends StatelessWidget {
     final step = c.detail.steps.where((s) => s.recipeKey == 'dispatch').firstOrNull;
     final mine = step != null && c.canDoStep(step);
     final doneAlready = step != null && step.isDone;
+    // View everything sees the list as it is, and nothing on it changes
+    final edit = c.acts && !doneAlready;
     final packer = c.name(step?.ownerId);
     final team = c.detail.people.where((p) => p.role == 'installation_lead').firstOrNull;
     final outAt = step == null || !step.isDone ? null : step.doneAt;
@@ -125,17 +127,22 @@ class _DispatchBody extends StatelessWidget {
         ]),
       ),
       const ArkaLabel('From the quote'),
-      ArkaGroup(children: [for (final i in fromQuote) _itemCell(context, i)]),
-      ArkaLabel('Standard items', action: 'Edit the list', onAction: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shravan edits the standard list in Settings. Add an item to this job below.')))),
+      ArkaGroup(children: [for (final i in fromQuote) _itemCell(context, i, edit: edit)]),
+      ArkaLabel(
+        'Standard items',
+        action: edit ? 'Edit the list' : null,
+        onAction: edit ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shravan edits the standard list in Settings. Add an item to this job below.'))) : null,
+      ),
       ArkaGroup(children: [
-        for (final i in standard) _itemCell(context, i),
-        ArkaCell(
-          leading: const ArkaTile(icon: ArkaIcons.add, color: ArkaTileColor.soft),
-          title: 'Add an item to this job',
-          titleStyle: ArkaType.titleSmall.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600),
-          dense: true,
-          onTap: () => _addItem(context),
-        ),
+        for (final i in standard) _itemCell(context, i, edit: edit),
+        if (edit)
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.add, color: ArkaTileColor.soft),
+            title: 'Add an item to this job',
+            titleStyle: ArkaType.titleSmall.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600),
+            dense: true,
+            onTap: () => _addItem(context),
+          ),
       ]),
       const ArkaCaption('Tap an item to tick it, tap its number to change it. This is a starting list; Shravan edits the standard list in Settings.'),
       const ArkaLabel('Proof'),
@@ -144,7 +151,7 @@ class _DispatchBody extends StatelessWidget {
           leading: ArkaTile(icon: ArkaIcons.camera, color: list.vehiclePhoto == null ? ArkaTileColor.gray : ArkaTileColor.green),
           title: 'Photo of the loaded vehicle',
           subtitle: list.vehiclePhoto == null ? 'Needed before dispatch' : 'Added, kept with the Dispatch step',
-          trailing: ArkaButton(list.vehiclePhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)),
+          trailing: edit ? ArkaButton(list.vehiclePhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)) : null,
         ),
       ]),
       const ArkaNote(icon: ArkaIcons.truck, text: 'Saved on the job as what went to the customer. When the inventory module comes, each dispatch takes these items out of stock.'),
@@ -164,19 +171,21 @@ class _DispatchBody extends StatelessWidget {
       line: doneAlready
           ? 'Already dispatched'
           : (leftCount == 0 ? 'Everything is packed and the photo is in' : '$leftCount ${leftCount == 1 ? 'item' : 'items'} left before dispatch'),
-      child: ArkaButton(
-        'Dispatch ${list.total} items',
-        icon: ArkaIcons.truck,
-        block: true,
-        onPressed: !doneAlready && mine && complete ? () => _dispatch(context, step) : null,
-      ),
+      child: c.readOnly
+          ? Text('Read only: the list as it is packed', style: ArkaType.sub, textAlign: TextAlign.center)
+          : ArkaButton(
+              'Dispatch ${list.total} items',
+              icon: ArkaIcons.truck,
+              block: true,
+              onPressed: !doneAlready && mine && complete ? () => _dispatch(context, step) : null,
+            ),
     );
 
     if (wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...children, footer]);
     return FooterPage(navBar: ArkaNavBar(back: 'Job', title: 'Dispatch list', onBack: onBack), footer: footer, children: [const ArkaGap(8), ...children]);
   }
 
-  Widget _itemCell(BuildContext context, DispatchItem i) {
+  Widget _itemCell(BuildContext context, DispatchItem i, {required bool edit}) {
     final j = c.job;
     final String? line;
     final ArkaCheckState check;
@@ -201,8 +210,8 @@ class _DispatchBody extends StatelessWidget {
       lineStyle: partial ? ArkaType.subOrange : null,
       value: i.quantity,
       chevron: i.serials,
-      onTap: i.serials ? () => context.push('/jobs/${j.id}/serials') : () => onChange(list.toggle(i.key)),
-      onValueTap: i.serials ? null : () => _quantity(context, i),
+      onTap: i.serials ? () => context.push('/jobs/${j.id}/serials') : (edit ? () => onChange(list.toggle(i.key)) : null),
+      onValueTap: i.serials || !edit ? null : () => _quantity(context, i),
     );
   }
 

@@ -29,6 +29,11 @@ import 'my_day_time.dart';
         'fix' || 'service' => ArkaIcons.service,
         'stock_return' => ArkaIcons.truck,
         'find_number' => ArkaIcons.search,
+        // Build 15: a problem found at a bank, the DISCOM or the portal (note 42), an outside wait to check on
+        // its date (note 41), a customer's message passed on from the status card
+        'issue' => ArkaIcons.problem,
+        'check' => ArkaIcons.calendarCheck,
+        'message' => LucideIcons.messageSquare,
         _ => ArkaIcons.myDay,
       },
   };
@@ -41,9 +46,13 @@ import 'my_day_time.dart';
     'quote' => ArkaTileColor.indigo,
     _ => switch (t.kind) {
         'collection' || 'refund' => ArkaTileColor.yellow,
-        'cheque_bounced' => ArkaTileColor.red,
+        'cheque_bounced' || 'issue' => ArkaTileColor.red,
         'document' => ArkaTileColor.purple,
         'job_step' || 'fix' || 'service' => ArkaTileColor.orange,
+        // a check waits on an office or a bank: the blue of an outside party
+        'check' => ArkaTileColor.blue,
+        // a customer's own words, passed on: apart from the team's WhatsApp teal
+        'message' => ArkaTileColor.pink,
         _ => ArkaTileColor.gray,
       },
   };
@@ -164,12 +173,16 @@ class DayTaskRow extends StatelessWidget {
     this.onCall,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     this.color = ArkaColors.card,
+    this.savedOnPhone = false,
   });
 
   final DayTask task;
   final DaySection section;
   final DateTime now;
   final JobFacts? job;
+
+  /// Done on this phone with no network: it waits in the outbox and goes when the network returns.
+  final bool savedOnPhone;
 
   /// Whose task it is, when this person only helps on it.
   final String? ownerName;
@@ -240,6 +253,7 @@ class DayTaskRow extends StatelessWidget {
 
   (String, TextStyle)? _status(DayTask t, {required bool late, required bool done}) {
     if (done) return null;
+    if (savedOnPhone) return ('Done on this phone, waiting to send', ArkaType.subOrange);
     if (late) return ('Was due ${OfficeTime.when(t.dueAt, now)}, ${OfficeTime.lateBy(t.dueAt, now)}', ArkaType.subRed);
     // due in the next few minutes: the Now of the boards, whichever group the task is in
     if (t.dueAt.difference(now) <= soonWindow) {
@@ -254,6 +268,8 @@ class DayTaskRow extends StatelessWidget {
     Widget? w;
     if (done) {
       w = const ArkaCheck(state: ArkaCheckState.done);
+    } else if (savedOnPhone) {
+      w = const ArkaCheck(state: ArkaCheckState.part);
     } else if (onCall != null) {
       final first = (t.leadName ?? '').trim().split(RegExp(r'\s+')).first;
       // a call back waits for the time the customer gave: its button stays soft until then

@@ -122,7 +122,7 @@ class _LeadLogSheetState extends ConsumerState<LeadLogSheet> {
 
   NextProposal? _proposal() {
     if (_current != null || !_needsNext) return null;
-    return ref.watch(leadProposalProvider((lead: _lead.id, result: null, task: null))).valueOrNull;
+    return ref.watch(leadProposalProvider((lead: _lead.id, result: null, task: null, said: null))).valueOrNull;
   }
 
   NextChoice? _choice(NextProposal? p) {

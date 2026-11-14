@@ -22,6 +22,43 @@ List<String> readTexts(Object? v) => v is List ? [for (final x in v) if (x != nu
 
 Map<String, dynamic> readMap(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
+/// File paths from a stored list: plain paths, or photo objects with a `path` (photos.dart's StoredPhoto).
+List<String> readPaths(Object? v) => v is List
+    ? [
+        for (final x in v)
+          if (x is String && x.isNotEmpty)
+            x
+          else if (x is Map && x['path'] is String && (x['path'] as String).isNotEmpty)
+            x['path'] as String,
+      ]
+    : const [];
+
+/// A quote's number as people say it (note 31): "Q-0118", "Q-0118 A" when two choices go together,
+/// "Q-0118 R2" once a sent one changes. Older quotes keep theirs ("R-118"); one with no number is
+/// "Quote 2". The database may write the letter and the revision into the number itself or apart from
+/// it: either way they show once, and [option] and [revision] given here win over what the number says.
+String quoteNumber({String? no, String? option, int? revision, int version = 1}) {
+  final raw = (no ?? '').trim();
+  if (raw.isEmpty) return 'Quote $version';
+  final words = raw.split(RegExp(r'\s+'));
+  final root = <String>[words.first];
+  String? letter;
+  int? rev;
+  for (final w in words.skip(1)) {
+    final r = RegExp(r'^R(\d+)$').firstMatch(w);
+    if (r != null) {
+      rev = int.parse(r.group(1)!);
+    } else if (RegExp(r'^[A-Z]$').hasMatch(w)) {
+      letter = w;
+    } else {
+      root.add(w);
+    }
+  }
+  final o = (option ?? '').trim().isNotEmpty ? option!.trim() : letter;
+  final n = revision ?? rev;
+  return [...root, if (o != null) o, if (n != null && n > 1) 'R$n'].join(' ');
+}
+
 T? firstOr<T>(Iterable<T> items, bool Function(T) test) {
   for (final x in items) {
     if (test(x)) return x;
@@ -138,6 +175,14 @@ class LeadRow {
     this.quoteValidUntil,
     this.access,
     this.billPhotoPath,
+    this.missing,
+    this.checkId,
+    this.checkAt,
+    this.checkOwnerName,
+    this.checkLate = false,
+    this.nextOwnerName,
+    this.landmark,
+    this.bestTime,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -226,6 +271,14 @@ class LeadRow {
       quoteValidUntil: readDay(m['quote_valid_until']),
       access: readText(m['access']),
       billPhotoPath: readText(m['bill_photo_path']),
+      missing: m['missing'] is List ? readTexts(m['missing']) : null,
+      checkId: readText(m['check_id']),
+      checkAt: readMoment(m['check_at']),
+      checkOwnerName: readText(m['check_owner_name']),
+      checkLate: m['check_late'] == true,
+      nextOwnerName: readText(m['next_owner_name']),
+      landmark: readText(m['landmark']),
+      bestTime: readText(m['best_time']),
     );
   }
 
@@ -331,6 +384,27 @@ class LeadRow {
   /// The electricity bill photo in the `lead-files` bucket.
   final String? billPhotoPath;
 
+  // Build 15, from lead_list (docs/build-15.md, 4.3).
+
+  /// The qualifying answers still empty (note 25), in the order a call asks them; null from a database
+  /// before Build 15 (then the page works them out, missingAnswers).
+  final List<String>? missing;
+
+  /// The open technical check that runs beside the quote (note 26): its id, its time, whose it is and
+  /// whether it is past its limit.
+  final String? checkId;
+  final DateTime? checkAt;
+  final String? checkOwnerName;
+  final bool checkLate;
+
+  /// The name of whoever holds the next action (note 28).
+  final String? nextOwnerName;
+
+  /// Something near the house that helps find it ("Near the water tank"), and when the customer likes to
+  /// be called ("After 6 pm").
+  final String? landmark;
+  final String? bestTime;
+
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';
   bool get isHot => temperature == 'hot';
@@ -342,6 +416,9 @@ class LeadRow {
 
   /// Read only, with Remind and Give to someone else.
   bool get isWatched => access == 'watch';
+
+  /// View everything (read only, docs/build-15.md section 2): no button that changes anything.
+  bool get isViewOnly => access == 'view';
 
   /// "Ritu" for Ritu Agrawal: the customer as the team says the name on a call.
   String get firstName {
@@ -453,6 +530,7 @@ class LeadTask {
     this.coverUntil,
     this.callId,
     this.createdAt,
+    this.progress,
   });
 
   factory LeadTask.fromMap(Map<String, dynamic> m) => LeadTask(
@@ -478,6 +556,7 @@ class LeadTask {
         coverUntil: readMoment(m['cover_until']),
         callId: readText(m['call_id']),
         createdAt: readMoment(m['created_at']),
+        progress: readText(m['progress']),
       );
 
   final String id;
@@ -513,6 +592,13 @@ class LeadTask {
   /// The call that closed it.
   final String? callId;
   final DateTime? createdAt;
+
+  /// Where a quote task stands (note 32), as the database keeps it: "Requirement saved, quote to send".
+  final String? progress;
+
+  /// A quote task brought back because the requirement changed after a sent quote, or because the
+  /// technical check asked for a change (notes 26 and 32).
+  bool get isRevise => kind == 'quote' && (title.trim().toLowerCase().startsWith('revise') || progress == 'revise');
 
   /// The tasks a call closes through the outcome sheet (lead_log with p_task).
   static const callKinds = ['first_call', 'understand_call', 'follow_up', 'call_back', 'call_before_visit', 'find_number'];
@@ -762,6 +848,14 @@ class QuoteRow {
     this.madeBy,
     this.madeAt,
     this.validUntil,
+    this.option,
+    this.revision,
+    this.replaces,
+    this.changes,
+    this.state,
+    this.beforeCheck = false,
+    this.filePath,
+    this.linkUrl,
   });
 
   factory QuoteRow.fromMap(Map<String, dynamic> m) => QuoteRow(
@@ -785,6 +879,14 @@ class QuoteRow {
         madeBy: readText(m['made_by']),
         madeAt: readMoment(m['made_at']),
         validUntil: readDay(m['valid_until']),
+        option: readText(m['option']),
+        revision: readInt(m['revision']),
+        replaces: readText(m['replaces']),
+        changes: readText(m['changes']),
+        state: readText(m['state']),
+        beforeCheck: m['before_check'] == true,
+        filePath: readText(m['file_path']),
+        linkUrl: readText(m['link_url']),
       );
 
   final String id;
@@ -810,8 +912,41 @@ class QuoteRow {
   /// The last day the price holds (set when the quote is sent: the day sent plus quote_valid_days).
   final DateTime? validUntil;
 
-  /// "R-041" or "Quote 2".
-  String get label => quoteNo ?? 'Quote $version';
+  // Build 15 (notes 26, 30 and 31).
+
+  /// The option letter when two choices go together ("A", "B").
+  final String? option;
+
+  /// 2 and up once a sent quote was changed ("R2").
+  final int? revision;
+
+  /// The quote this one replaces.
+  final String? replaces;
+
+  /// What changed from the one before, written by Arka ("4 kW to 5 kW").
+  final String? changes;
+
+  /// `current`, `replaced` or `booked`; null on quotes from before Build 15.
+  final String? state;
+
+  /// Sent while a technical check was still open.
+  final bool beforeCheck;
+
+  /// The quote's PDF or photo in lead-files, and a Quote Maker link.
+  final String? filePath;
+  final String? linkUrl;
+
+  /// "Q-0118", "Q-0118 A", "Q-0118 R2", an older "R-118", or "Quote 2".
+  String get label => quoteNumber(no: quoteNo, option: option, revision: revision, version: version);
+
+  /// "R2" for a revision, else the whole number: how a replaced quote names the one after it.
+  String get shortLabel => (revision ?? 1) > 1 ? 'R$revision' : label;
+
+  bool get isSent => sentAt != null || status == 'sent' || status == 'booked';
+  bool get isBooked => state == 'booked' || status == 'booked';
+  bool get isReplaced => state == 'replaced';
+  bool get hasFile => (filePath ?? '').isNotEmpty;
+  bool get hasLink => (linkUrl ?? '').isNotEmpty;
 }
 
 /// Ask Anjali to help: a help request on the lead.
@@ -1011,12 +1146,21 @@ class SurveyFacts {
     this.structure,
     this.doneBy,
     this.sanctionedKw,
+    this.photos = const {},
+    this.bookingId,
+    this.keen,
+    this.notes,
   });
 
   factory SurveyFacts.fromMap(Map<String, dynamic> m) {
+    final photos = <String, List<String>>{};
+    readMap(m['photos']).forEach((k, v) {
+      final paths = readPaths(v);
+      if (paths.isNotEmpty) photos[k] = paths;
+    });
     var count = 0;
-    for (final v in readMap(m['photos']).values) {
-      if (v is List) count += v.length;
+    for (final v in photos.values) {
+      count += v.length;
     }
     final eligibility = <String, bool>{};
     readMap(m['eligibility']).forEach((k, v) {
@@ -1035,12 +1179,28 @@ class SurveyFacts {
       structure: readText(m['structure']),
       doneBy: readText(m['done_by']),
       sanctionedKw: readNum(m['sanctioned_kw']),
+      photos: photos,
+      bookingId: readText(m['booking_id']),
+      keen: readText(m['keen']),
+      notes: readText(m['notes']),
     );
   }
 
   final String id;
   final DateTime doneAt;
   final int photoCount;
+
+  /// The survey photos in lead-files (`<lead id>/survey/`), by group: `house_front` `roof_corners`
+  /// `shade_objects` `meter_bill` `board_inverter` `earthing_cable`.
+  final Map<String, List<String>> photos;
+  final String? bookingId;
+
+  /// `hot`, `warm`, `cold`.
+  final String? keen;
+  final String? notes;
+
+  /// Every photo path, group by group.
+  List<String> get photoPaths => [for (final v in photos.values) ...v];
 
   /// `names_match` `own_name` `no_dues` `load_ok` `phase_ok` `domestic` `no_earlier_subsidy` and the rest.
   final Map<String, bool> eligibility;
@@ -1118,6 +1278,9 @@ class LeadRights {
 
   /// May open a Lost, Disqualified or Nurture lead again (lead_reopen).
   bool get canReopen => rights.contains('leads.new') || canAssign || seesAll;
+
+  /// View everything (read only): sees every lead and changes nothing (docs/build-15.md, section 2).
+  bool get viewsAll => rights.contains('view.all');
 }
 
 /// Everyone in the team, by id, for names and pickers.
@@ -1253,6 +1416,70 @@ class CrmSettings {
   }
 }
 
+/// A document the customer gave before booking (note 36): the bill, and Aadhaar, PAN or the passbook only
+/// when the customer offers them. It joins the job when the job is made.
+class LeadDocument {
+  const LeadDocument({required this.id, required this.kind, this.label, this.filePath, this.status, this.receivedBy, this.receivedAt, this.jobId});
+
+  factory LeadDocument.fromMap(Map<String, dynamic> m) => LeadDocument(
+        id: m['id'] as String,
+        kind: readText(m['kind']) ?? 'photo',
+        label: readText(m['label']),
+        filePath: readText(m['file_path']),
+        status: readText(m['status']),
+        receivedBy: readText(m['received_by']),
+        receivedAt: readMoment(m['received_at']),
+        jobId: readText(m['job_id']),
+      );
+
+  final String id;
+
+  /// `aadhaar_front` `aadhaar_back` `pan` `passbook` `bill` and the other document kinds.
+  final String kind;
+  final String? label;
+  final String? filePath;
+  final String? status;
+  final String? receivedBy;
+  final DateTime? receivedAt;
+
+  /// Set once the document has joined the job.
+  final String? jobId;
+}
+
+/// What a customer may know of the job a won lead became, for the status card (lead_job_status): the
+/// stage, what is happening now, who has it and their phone, and the next expected date.
+class LeadJobStatus {
+  const LeadJobStatus({required this.jobId, required this.jobNo, this.stage, this.stageName, this.nowText, this.ownerId, this.ownerName, this.ownerPhone, this.nextOn});
+
+  factory LeadJobStatus.fromMap(Map<String, dynamic> m) => LeadJobStatus(
+        jobId: readText(m['job_id']) ?? '',
+        jobNo: readText(m['job_no']) ?? '',
+        stage: readText(m['stage']),
+        stageName: readText(m['stage_name']),
+        nowText: readText(m['now_text']),
+        ownerId: readText(m['owner_id']),
+        ownerName: readText(m['owner_name']),
+        ownerPhone: readText(m['owner_phone']),
+        nextOn: readDay(m['next_on']),
+      );
+
+  final String jobId;
+  final String jobNo;
+  final String? stage;
+
+  /// "Net meter".
+  final String? stageName;
+
+  /// "Waiting for the Torrent inspection".
+  final String? nowText;
+  final String? ownerId;
+  final String? ownerName;
+  final String? ownerPhone;
+
+  /// When the next thing is expected (a plain day).
+  final DateTime? nextOn;
+}
+
 /// Everything the lead page shows, read in one go.
 class LeadPage {
   const LeadPage({
@@ -1267,6 +1494,7 @@ class LeadPage {
     required this.helperIds,
     required this.jobs,
     this.surveys = const [],
+    this.documents = const [],
   });
 
   final LeadRow lead;
@@ -1282,6 +1510,15 @@ class LeadPage {
 
   /// The site surveys, newest first.
   final List<SurveyFacts> surveys;
+
+  /// The documents the customer gave before booking (note 36), newest first.
+  final List<LeadDocument> documents;
+
+  /// The technical check that is still open, the earliest first (note 26).
+  SiteCheck? get openCheck {
+    final open = [for (final c in checks) if (c.isOpen) c]..sort((a, b) => a.checkAt.compareTo(b.checkAt));
+    return open.isEmpty ? null : open.first;
+  }
 
   VisitBooking? get openVisit => firstOr(visits, (v) => v.isOpen || v.status == 'met');
   HelpRequest? get openHelp => firstOr(help, (h) => h.isOpen);

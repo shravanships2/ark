@@ -68,3 +68,65 @@ class MonthSummary {
   /// Late hours as the salary sheet counts them, in whole hours (2 hours a late day to start).
   int get lateHours => (lateMinutes / 60).round();
 }
+
+/// A request about one day (attendance_requests): coming late, leaving early, or checking in away (an away
+/// check-in nobody approved in advance becomes one by itself). Those who approve attendance decide it; nobody
+/// decides their own.
+class AttendanceRequest {
+  const AttendanceRequest({
+    required this.id,
+    required this.staffId,
+    required this.kind,
+    required this.day,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+    this.atTime,
+    this.place,
+    this.decidedBy,
+    this.decidedAt,
+  });
+
+  factory AttendanceRequest.fromMap(Map<String, dynamic> m) {
+    DateTime? time(Object? v) => v is String ? DateTime.tryParse(v)?.toUtc() : null;
+    final d = m['day'];
+    final day = d is String ? DateTime.tryParse(d.length >= 10 ? d.substring(0, 10) : d) : null;
+    return AttendanceRequest(
+      id: m['id'] as String,
+      staffId: m['staff_id'] as String,
+      kind: m['kind'] as String? ?? 'late',
+      day: day == null ? DateTime.utc(1970) : DateTime.utc(day.year, day.month, day.day),
+      atTime: m['at_time'] as String?,
+      place: m['place'] as String?,
+      reason: (m['reason'] as String? ?? '').trim(),
+      status: m['status'] as String? ?? 'pending',
+      decidedBy: m['decided_by'] as String?,
+      decidedAt: time(m['decided_at']),
+      createdAt: time(m['created_at']) ?? DateTime.utc(1970),
+    );
+  }
+
+  final String id;
+  final String staffId;
+
+  /// `late`, `early_leave`, `away`.
+  final String kind;
+
+  /// The office date it is about (midnight, UTC fields).
+  final DateTime day;
+
+  /// Early leave: leaving from; late: the expected arrival ("17:00:00").
+  final String? atTime;
+
+  /// Away: where they check in.
+  final String? place;
+  final String reason;
+
+  /// `pending`, `approved`, `declined`.
+  final String status;
+  final String? decidedBy;
+  final DateTime? decidedAt;
+  final DateTime createdAt;
+
+  bool get pending => status == 'pending';
+}

@@ -31,14 +31,28 @@ class LeadView {
   /// Watch mode: read only, with Remind, Help when asked and Give to someone else.
   bool get watching => lead.isWatched;
 
+  /// View everything (read only, Build 15): every screen and record, and no button that changes anything,
+  /// not even Remind.
+  bool get viewOnly => lead.isViewOnly || (lead.access == null && rights.viewsAll && !rights.canWork);
+
   String name(String? id, {String nobody = 'Nobody yet'}) => id == null ? nobody : staff.nameOf(id, nobody: nobody);
 
   /// The person who owns the next action (or the lead), for Remind.
   String get ownerName => name(page.nextTask?.ownerId ?? lead.ownerId, nobody: lead.ownerName ?? 'the owner');
+
+  /// The name of whoever holds [task]: the directory's, else the one lead_list sends (note 28).
+  String? whoHas(LeadTask task) {
+    final id = task.ownerId;
+    if (id == null) return null;
+    final known = staff.byId(id)?.name;
+    if (known != null) return known;
+    if (id == lead.ownerId && lead.ownerName != null) return lead.ownerName;
+    return lead.nextOwnerName;
+  }
 }
 
-/// The words of the lead's status for its tag: On track, Our delay, No next action, Help asked, Nurture,
-/// Lost, Disqualified, Won.
+/// The words of the lead's status for its tag: On track, whose late work and how late ("Aryan, 2 days
+/// late"), Waiting on customer, No next action, Help asked, Nurture, Lost, Disqualified, Won.
 ({String text, ArkaStatus status}) leadStatusTag(LeadView v) {
   final lead = v.lead;
   switch (lead.status) {
@@ -54,8 +68,42 @@ class LeadView {
   if (lead.helpOpen || v.page.openHelp != null) return (text: 'Help asked', status: ArkaStatus.out);
   final next = v.page.nextTask;
   if (next == null) return (text: 'No next action', status: ArkaStatus.cust);
-  if (OfficeTime.late(next.dueAt, now: v.now) != null) return (text: 'Our delay', status: ArkaStatus.late);
-  return (text: 'On track', status: ArkaStatus.ok);
+  final tag = nextStatusTag(next, who: v.whoHas(next), now: v.now);
+  return (text: tag.text, status: ArkaStatus.values.byName(tag.status));
+}
+
+/// Whose the lead is, in a phrase: "with Aryan", or "with Anjali" while it is with the telecaller (note 25:
+/// no "not given yet"; the header names what is missing instead).
+String ownerWords(LeadView v) {
+  final lead = v.lead;
+  final id = lead.ownerId;
+  if (id != null) return 'with ${lead.ownerName ?? v.name(id)}';
+  final tele = lead.telecallerName ?? v.name(lead.telecallerId, nobody: '');
+  return tele.isEmpty ? 'with nobody yet' : 'with $tele';
+}
+
+/// "Still to ask: the bill, the DISCOM and how they pay": what the header names as missing (note 25).
+String? missingLine(LeadView v) {
+  final keys = headerMissing(v.page);
+  return keys.isEmpty ? null : 'Still to ask: ${missingWords(keys)}';
+}
+
+/// The missing line under the header, in amber.
+class MissingLine extends StatelessWidget {
+  const MissingLine(this.v, {super.key, this.wide = false});
+
+  final LeadView v;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = missingLine(v);
+    if (words == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(words, style: (wide ? ArkaType.winSub : ArkaType.sub).copyWith(color: ArkaColors.cust, fontWeight: FontWeight.w500)),
+    );
+  }
 }
 
 /// "Sikandra · 4 kW on-grid · since 29 Oct".
@@ -102,7 +150,7 @@ class OwnerMark extends StatelessWidget {
     final lead = v.lead;
     final id = lead.ownerId;
     final name = id == null ? (lead.telecallerName ?? v.name(lead.telecallerId, nobody: '')) : (lead.ownerName ?? v.name(id));
-    final words = id == null ? (name.isEmpty ? 'Not given to anyone yet' : 'with $name, not given yet') : 'with $name';
+    final words = ownerWords(v);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (name.isNotEmpty) ...[
         ArkaAvatar(name, size: ArkaAvatarSize.xs, color: (id ?? lead.telecallerId) == v.meId ? ArkaAvatarColor.dark : null),
@@ -146,6 +194,7 @@ class LeadHeader extends StatelessWidget {
               OwnerMark(v),
               if (!lead.isOpen) ArkaTag(status.text, status: status.status, small: true),
             ]),
+            MissingLine(v),
           ]),
         ),
       ]),
@@ -190,7 +239,7 @@ class LeadQuickActions extends StatelessWidget {
     final lead = v.lead;
     if (!v.works) {
       final watch = [
-        if (lead.isOpen) ArkaQuickAction(icon: LeadIcons.remind, label: 'Remind', onTap: () => remindLead(context, page, owner: v.ownerName)),
+        if (lead.isOpen && !v.viewOnly) ArkaQuickAction(icon: LeadIcons.remind, label: 'Remind', onTap: () => remindLead(context, page, owner: v.ownerName)),
         if (v.rights.canAssign && lead.status != 'won') ArkaQuickAction(icon: ArkaIcons.addPerson, label: 'Give to', onTap: () => openAssign(context, page)),
         if (lead.mainPhone != null) ArkaQuickAction(icon: LeadIcons.copy, label: 'Number', onTap: () => showNumberToDial(context, phone: lead.mainPhone!, name: lead.name)),
       ];
@@ -233,7 +282,15 @@ Color standColor(String tone) => switch (tone) {
       'ok' => ArkaColors.ok,
       'cust' => ArkaColors.tileYellow,
       'out' => ArkaColors.out,
+      'late' => ArkaColors.late,
       _ => ArkaColors.ink3,
+    };
+
+/// The colour of a "where it stands" value: amber when it waits on the customer, red when it is late.
+Color standValueColor(String tone) => switch (tone) {
+      'cust' => ArkaColors.cust,
+      'late' => ArkaColors.late,
+      _ => ArkaColors.ink,
     };
 
 /// Last contact and Waiting on, under the next action.
@@ -258,7 +315,7 @@ class StandLines extends StatelessWidget {
             child: Text(
               lines[i].value,
               textAlign: TextAlign.right,
-              style: ArkaType.valueStrong.copyWith(fontSize: 14, height: 19 / 14, color: lines[i].tone == 'cust' ? ArkaColors.cust : ArkaColors.ink),
+              style: ArkaType.valueStrong.copyWith(fontSize: 14, height: 19 / 14, color: standValueColor(lines[i].tone)),
             ),
           ),
         ]),
@@ -266,6 +323,9 @@ class StandLines extends StatelessWidget {
     ]);
   }
 }
+
+/// The words under Change on the next action card (note 25).
+const String changeHint = 'Set another time or type';
 
 /// The next action card, first on the page: the type's tile, when and what, why and whose, Call now and
 /// Change, then where it stands. A closed lead shows how it closed instead.
@@ -292,14 +352,21 @@ class NextActionCard extends StatelessWidget {
       final owner = v.name(task.ownerId, nobody: 'the office queue');
       final cover = task.coverId == null ? null : v.name(task.coverId);
       final action = task.actionKey;
+      final quote = task.kind == 'quote' || action == 'quote';
       final primary = switch (action) {
         'whatsapp' => ArkaButton('WhatsApp now', icon: ArkaIcons.whatsapp, small: wide, onPressed: () => whatsappLead(context, page)),
-        'quote' => ArkaButton('Requirement', icon: ArkaIcons.list, small: wide, onPressed: () => openRequirement(context, page)),
+        // the task says make the quote, and so does its button (note 32)
+        'quote' => ArkaButton(quoteButtonWords(page, task), icon: ArkaIcons.quotes, small: wide, onPressed: () => openMakeQuote(context, page, task: task, revise: task.isRevise ? currentQuote(page) : null)),
         _ => ArkaButton('Call now', icon: ArkaIcons.call, small: wide, onPressed: lead.mainPhone == null ? null : () => callLead(context, page, task: task.isCall ? task : null)),
       };
       final buttons = v.works
           ? [primary, ArkaButton('Change', icon: ArkaIcons.visits, kind: ArkaButtonKind.tint, small: wide, onPressed: () => changeNextAction(context, page))]
-          : [if (lead.isOpen) ArkaButton('Remind $owner', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: wide, onPressed: () => remindLead(context, page, owner: owner))];
+          : [if (lead.isOpen && !v.viewOnly) ArkaButton('Remind $owner', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: wide, onPressed: () => remindLead(context, page, owner: owner))];
+      // what Change does, in a few words under it (note 25)
+      final hint = SizedBox(
+        width: wide ? null : double.infinity,
+        child: Text(wide || quote ? 'Change sets another time or type.' : changeHint, style: leadTiny, textAlign: wide ? TextAlign.left : TextAlign.center),
+      );
       top = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: ArkaEyebrow('Next action', color: ArkaColors.tint)),
@@ -313,6 +380,8 @@ class NextActionCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(nextWhen(task.dueAt, now: v.now), style: whenStyle),
               Text(nextActionTitle(task, lead), style: wide ? ArkaType.rowName : ArkaType.titleBold.copyWith(fontSize: 15, height: 20 / 15)),
+              // where the quote stands (note 32): "Requirement saved, quote to send"
+              if (quote) Text(quoteProgressWords(page, task), style: leadSub.copyWith(color: ArkaColors.tintDark, fontWeight: FontWeight.w600)),
               if (wide) Text(nextWhose(task, owner: owner, cover: cover), style: ArkaType.tiny),
             ]),
           ),
@@ -332,7 +401,12 @@ class NextActionCard extends StatelessWidget {
           if (wide)
             Wrap(spacing: 8, runSpacing: 8, children: buttons)
           else
-            ArkaActions(columns: buttons.length == 1 ? 1 : 2, children: buttons),
+            // the quote's words are long: one button over the other, so neither is cut
+            ArkaActions(columns: buttons.length == 1 || quote ? 1 : 2, children: buttons),
+          if (v.works) ...[
+            const SizedBox(height: 6),
+            if (wide || quote) hint else Row(children: [const Expanded(child: SizedBox.shrink()), const SizedBox(width: 10), Expanded(child: hint)]),
+          ],
         ],
       ]);
     } else if (lead.isOpen) {
@@ -431,20 +505,52 @@ ArkaStepState _stageState(LeadRow lead, int i) {
   return ArkaStepState.next;
 }
 
-/// The stepper with the stage names under it.
+/// The small wrench on the Survey done circle while a technical check is open (note 26): no words, the
+/// stage labels stay short.
+class CheckMark extends StatelessWidget {
+  const CheckMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 17,
+      height: 17,
+      decoration: BoxDecoration(color: ArkaColors.tileOrange, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+      alignment: Alignment.center,
+      child: const Icon(LeadIcons.wrench, size: 9, color: Colors.white),
+    );
+  }
+}
+
+/// The stepper with the stage names under it; [checkOpen] puts the wrench on Survey done.
 class LeadStepper extends StatelessWidget {
-  const LeadStepper(this.lead, {super.key});
+  const LeadStepper(this.lead, {super.key, this.checkOpen = false});
 
   final LeadRow lead;
+  final bool checkOpen;
 
   @override
   Widget build(BuildContext context) {
     final order = LeadWords.stageOrder;
     final pos = lead.stagePosition;
+    Widget icon(int i) {
+      final step = ArkaStepIcon(icon: leadStageIcon(order[i]), state: _stageState(lead, i));
+      if (!checkOpen || order[i] != 'survey_done') return step;
+      return Stack(clipBehavior: Clip.none, children: [
+        step,
+        const Positioned(top: -6, right: -6, child: CheckMark()),
+      ]);
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaStepper(steps: [
-        for (var i = 0; i < order.length; i++) ArkaStep(icon: leadStageIcon(order[i]), state: _stageState(lead, i)),
-      ]),
+      // as ArkaStepper draws it: the thin line behind, the stages spread across
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Stack(alignment: Alignment.center, children: [
+          const Positioned(left: 18, right: 18, child: SizedBox(height: 2, child: ColoredBox(color: ArkaColors.stepLine))),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (var i = 0; i < order.length; i++) icon(i)]),
+        ]),
+      ),
       const SizedBox(height: 10),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < order.length; i++)
@@ -491,7 +597,7 @@ class StageCard extends StatelessWidget {
     final nextItem = firstOr(items, (i) => !i.done);
     final showWin = !wide && (lead.isOpen || lead.isNurture);
     final body = <Widget>[
-      LeadStepper(lead),
+      LeadStepper(lead, checkOpen: lead.isOpen && (v.page.openCheck != null || lead.checkId != null)),
       if (showWin) ...[
         const SizedBox(height: 14),
         Material(

@@ -38,7 +38,7 @@ class PlainFields extends StatelessWidget {
 /// The status colour of the words on the right of a row.
 ArkaStatus statusOfTone(DueTone tone) => switch (tone) {
       DueTone.late || DueTone.lost => ArkaStatus.late,
-      DueTone.soon => ArkaStatus.cust,
+      DueTone.soon || DueTone.customer => ArkaStatus.cust,
       DueTone.help => ArkaStatus.out,
       DueTone.won => ArkaStatus.ok,
       DueTone.paused || DueTone.plain => ArkaStatus.wait,

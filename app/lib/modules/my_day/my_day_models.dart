@@ -501,6 +501,11 @@ const Map<String, String> kindWords = {
   'whatsapp': 'WhatsApp',
   'meeting': 'Office meeting',
   'find_number': 'Find the number',
+  // Build 15 (docs/build-15.md, 4.0): an issue to fix (note 42), an outside wait to check on its date
+  // (note 41), a customer's message passed on from the status card
+  'issue': 'Issue',
+  'check': 'Check',
+  'message': 'Message',
   'other': 'Task',
 };
 

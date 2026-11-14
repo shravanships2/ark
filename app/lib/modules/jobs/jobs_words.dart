@@ -1,4 +1,5 @@
 import '../../core/ui/arka_ui.dart';
+import 'job_waits.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 
@@ -27,8 +28,10 @@ const healthWords = {
   JobHealth.cancelled: 'Cancelled',
 };
 
-/// The outside party a Check step waits on: Torrent, DVVNL, SBI, the portal.
-String partyOf(JobStep s, JobRow job, {String? bank}) {
+/// The outside party a Check step waits on: Torrent, DVVNL, SBI, the portal. [place] is the recipe's
+/// place of the step (Build 15), which says it best.
+String partyOf(JobStep s, JobRow job, {String? bank, String? place}) {
+  if (place != null && place.isNotEmpty) return placeParty(place, bank: bank, discom: job.discom);
   switch (s.recipeKey) {
     case 'loan_sanctioned':
       return bank ?? 'The bank';
@@ -182,13 +185,13 @@ String stepPhrase(JobStep s, JobRow job, {String? bank}) {
     case 'portal_upload':
       return 'upload the installation on the portal';
     case 'dvvnl_file':
-      return 'file at DVVNL by hand';
+      return 'make the DVVNL file';
     case 'estimate_paid':
       return 'pay the $discom estimate';
     case 'net_meter':
-      return 'inspection and net meter';
+      return 'the net meter fitted by $discom';
     case 'switch_on':
-      return 'switch on after the DISCOM survey';
+      return 'switch the plant on';
     case 'handover':
       return 'handover, $first signs';
     case 'cash_last_15':
@@ -204,7 +207,15 @@ String stepPhrase(JobStep s, JobRow job, {String? bank}) {
     case 'referral_ask':
       return 'ask $first for referrals';
   }
-  return s.title.toLowerCase();
+  return phraseOf(s.title);
+}
+
+/// A step's title inside a sentence: the first letter small, unless the title starts with a name or
+/// a short form (Torrent, DVVNL, JCR, PM Surya Ghar).
+String phraseOf(String title) {
+  final first = title.trim().split(RegExp(r'\s+')).first;
+  const names = {'Torrent', 'DVVNL', 'JanSamarth', 'Jan', 'PM', 'UP', 'JCR', 'WCR', 'DCR', 'CFA', 'SBI', 'JE', 'E-token'};
+  return names.contains(first) ? title.trim() : lowerFirst(title.trim());
 }
 
 /// The same phrase with a capital, for a line of its own.
@@ -389,6 +400,7 @@ String nowLine({
   required DateTime now,
   String? bank,
   String? nextStage,
+  String? place,
 }) {
   final s = waiting;
   if (job.isCancelled) return 'Cancelled: nothing more is done on this job';
@@ -409,11 +421,12 @@ String nowLine({
         _ => '$first: ${stepThing(s, job, bank: bank).toLowerCase()}',
       };
     case 'check':
-      final usual = usualDays ?? 15;
-      final day = Ist.daysBetween(Ist.dayOf(job.stageSince), Ist.dayOf(now));
-      final party = partyOf(s, job, bank: bank);
+      // a wait of its own (Build 15) counts from when it started, with its expected days
+      final usual = s.waitDays ?? usualDays ?? 15;
+      final day = Ist.daysBetween(Ist.dayOf(s.waitSince ?? job.stageSince), Ist.dayOf(now));
+      final party = partyOf(s, job, bank: bank, place: place);
       final thing = stepThing(s, job, bank: bank);
-      final short = thing.toLowerCase().startsWith(party.toLowerCase()) ? thing.substring(party.length).trim() : thing.toLowerCase();
+      final short = thing.toLowerCase().startsWith(party.toLowerCase()) ? thing.substring(party.length).trim() : phraseOf(thing);
       return '$party: $short, day $day of $usual';
   }
   final who = ownerName(s, staff);
@@ -475,7 +488,8 @@ String doneStageLine({
         if (approved != null) 'approved ${momentShort(approved.doneAt, now: now)}',
       ].join(' · ');
     case 'net_meter':
-      what = job.netMeterNo == null ? 'net meter fitted' : 'net meter ${job.netMeterNo} fitted';
+      final dvvnl = discomShort(job.discom) == 'DVVNL';
+      what = job.netMeterNo != null ? 'net meter ${job.netMeterNo} fitted' : (dvvnl ? 'the signed file submitted at DVVNL' : 'net meter fitted');
     case 'solar_on':
       what = 'switched on, handover signed';
     case 'subsidy':
@@ -519,14 +533,17 @@ String futureStageLine({
         'then the approval',
       ].join(' · ');
     case 'net_meter':
-      return 'DCR number, the portal upload, the estimate, then $discom fits the meter';
+      return discom == 'DVVNL'
+          ? 'DCR number, the portal upload, then the DVVNL file: made, signed by the JE and submitted'
+          : 'DCR number, the portal upload, the $discom survey, the estimate, then $discom fits the meter';
     case 'solar_on':
       final on = owner('switch_on');
       final hand = owner('handover');
       return [
-        if (on.isNotEmpty) '$on switches on after the DISCOM survey' else 'Switch on after the DISCOM survey',
-        if (hand.isNotEmpty) "handover by $hand's team",
-      ].join('; ');
+        if (on.isNotEmpty) '$on switches the plant on' else 'The plant is switched on',
+        'the JCR, the last 15%',
+        if (hand.isNotEmpty) 'then the handover by $hand' else 'then the handover',
+      ].join(', ');
     case 'subsidy':
       return job.isLoan ? 'Central then UP subsidy · to the loan account' : 'Central subsidy, then the UP subsidy';
     case 'service':
@@ -546,7 +563,8 @@ String stepLine({
 }) {
   String name(String? id) => id == null ? '' : staff[id]?.name ?? 'someone';
   if (s.isDone) {
-    final photos = valuePhotos(s.values).length + (s.proofPath != null && !valuePhotos(s.values).contains(s.proofPath) ? 1 : 0);
+    final kept = valuePhotos(s.values, skip: checklistKeys(s.proof));
+    final photos = kept.length + (s.proofPath != null && !kept.contains(s.proofPath) ? 1 : 0);
     final summary = proofSummary(s.proof, s.values, now: now);
     return [
       momentShort(s.doneAt, now: now),
@@ -700,29 +718,29 @@ StepGuide stepGuide(JobStep s, JobRow job, {String? bank, String? sales}) {
     case 'portal_upload':
       return const StepGuide(what: 'Upload the installation on PM Surya Ghar. It opens once the customer has approved the agreement.', doneWords: 'Done, uploaded');
     case 'dvvnl_file':
-      return const StepGuide(what: 'DVVNL takes the whole file by hand, at the division office.', doneWords: 'Done, filed');
+      return const StepGuide(what: 'Every document on the checklist collected or made, printed and ticked present; done when the file is handed over for the JE.', doneWords: 'Done, the file is handed over');
     case 'estimate_paid':
       return StepGuide(what: 'Pay the $discom estimate at the office and keep the receipt: its photo, the estimate number, the amount and the day it was paid.', doneWords: 'Done, paid', proofLabel: 'Receipt photo');
     case 'net_meter':
       return StepGuide(
-        what: '$discom inspects the site and fits the net meter, normally within 15 days of the estimate.',
+        what: '$discom fits the net meter or smart meter, about 4 to 5 days after the estimate is paid.',
         doneWords: 'Fitted: save the meter number',
         valueLabel: 'Net meter number',
         proofLabel: 'Photo of the meter with its number',
         proofRequired: true,
       );
     case 'switch_on':
-      return const StepGuide(what: 'Switch the system on after the DISCOM survey.', doneWords: 'Switched on');
+      return StepGuide(what: discom == 'DVVNL' ? 'Switch the plant on, once the signed file is submitted at DVVNL.' : 'Switch the plant on, once $discom has fitted the meter.', doneWords: 'Switched on');
     case 'handover':
-      return StepGuide(what: '$first signs the handover sheet; the app fills it in.', doneWords: 'Done, signed', proofLabel: 'Photo of the signed handover sheet', proofRequired: true);
+      return StepGuide(what: 'The warranty cards and the remaining papers to $first, who signs the handover sheet. It comes after the last 15% is received.', doneWords: 'Done, signed', proofLabel: 'Photo of the signed handover sheet', proofRequired: true);
     case 'cash_last_15':
       return const StepGuide(what: 'The last 15%, if still due, at handover. It clears by itself once the money is in.');
     case 'jcr_submitted':
-      return const StepGuide(what: 'Submit the JCR on the portal.', doneWords: 'Done, submitted');
+      return StepGuide(what: 'Submit the JCR to $discom. The subsidy redeem on the portal starts from it.', doneWords: 'Done, submitted');
     case 'central_subsidy':
-      return const StepGuide(what: 'The central subsidy, normally within 45 days of the JCR.', doneWords: 'Credited today');
+      return const StepGuide(what: 'The central subsidy (CFA), normally 15 to 20 days after the redeem on the portal.', doneWords: 'Credited today');
     case 'state_subsidy':
-      return const StepGuide(what: 'The UP subsidy, normally within 90 days.', doneWords: 'Credited today');
+      return const StepGuide(what: 'The UP subsidy, checked about 75 days after the central subsidy is credited.', doneWords: 'Credited today');
     case 'closure':
       return const StepGuide(what: 'Money and the first bill checked: export units visible and the bill down.', doneWords: 'Closed');
     case 'referral_ask':
@@ -757,6 +775,11 @@ String proofValueWords(ProofField f, Object? v, {DateTime? now}) {
       return d == null ? '$v' : fullDate(d);
     case 'yesno':
       return v == true ? 'Yes' : (v == false ? 'No' : '');
+    case 'checklist':
+      final ticked = checkedKeys(v).toSet();
+      final n = f.items.where((i) => ticked.contains(i.key)).length;
+      if (f.items.isEmpty) return ticked.isEmpty ? '' : '${ticked.length} ticked';
+      return n == f.items.length ? 'All ${f.items.length} ticked' : '$n of ${f.items.length} ticked';
   }
   return '$v'.trim();
 }
@@ -781,8 +804,12 @@ List<({String label, String words})> proofLines(List<ProofField> proof, Map<Stri
   return out;
 }
 
-/// Every photo in a step's values: its proof photos and the extra ones.
-List<String> valuePhotos(Map<String, dynamic> values) => [for (final v in values.values) ...photoPathsOf(v)];
+/// Every photo in a step's values: its proof photos and the extra ones. [skip] leaves out the fields
+/// that hold something else as a list (a checklist's ticked keys).
+List<String> valuePhotos(Map<String, dynamic> values, {Set<String> skip = const {}}) => [
+      for (final e in values.entries)
+        if (!skip.contains(e.key)) ...photoPathsOf(e.value),
+    ];
 
 /// A step's values on one line: "4471 · ₹2,500 · 24 Oct 2026".
 String proofSummary(List<ProofField> proof, Map<String, dynamic> values, {DateTime? now}) => [for (final l in proofLines(proof, values, now: now)) l.words].join(' · ');

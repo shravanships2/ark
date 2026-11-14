@@ -1,6 +1,7 @@
 # Build 15: where it stands, and the rest split in three parts
 
-Written 13 Nov 2026, 11:45 pm; updated 14 Nov 2026, 11:25 am (Part 2 done). Read this first in the next session.
+Written 13 Nov 2026, 11:45 pm; updated 14 Nov 2026, 11:25 am (Part 2 done) and in the afternoon (Part 3).
+Read this first in the next session.
 The contract is `docs/build-15.md`. The requirements are `docs/testing-notes.md`.
 
 ## 1. In short
@@ -27,18 +28,18 @@ Nothing of Build 15 is on `main`. The phones still run Build 14 and the live dat
 | db-platform (roles, View everything, customers, places, location trail) | merged into `build15` | Done and merged. 693 database tests pass (78 new) | Its part of SCHEMA.md. The Drive test function and the Drive steps (`docs/ACCOUNTS.md`, section 7) are written (13 Nov) |
 | db-leads (notes 23 to 28, 30 to 32, 36, Today feed, lead intake) | merged into `build15` | Runs and is merged (13 Nov, 11:40 pm). 753 database tests pass (60 new, one group for every item of section 4.3). The edge functions `lead-intake` and `retention` are written, type-checked and tried locally. Its SCHEMA.md part and demo data were written in Part 2 | Nothing |
 | db-jobs (Torrent, DVVNL and loan steps, waits, issues, give, trips, team) | merged into `build15` (f4766c4) | Done and merged (14 Nov). All 16 sections (about 2,450 lines). 829 database tests pass on `build15` (73 new for the job process; the old ones updated for the new steps). Running jobs re-laid on a copy of the Build 14 demo: no done step lost | Nothing |
-| app-leads | `check/app-leads` (107a50e) | 33 files. Analyzer, tests and screenshots pass | Go through section 5.1 once and confirm every item; check the calls against the final database |
-| app-platform (roles, Settings, attendance approvals, Customers, polish) | `check/app-platform` (b274781) | 42 files. Analyzer, tests and screenshots pass | Go through sections 5.3 and 5.6 once and confirm every item |
-| app-jobs (new steps, checklist, waits, issues, Give to, Team, running job, Outside work, trips) | `check/app-jobs` (dc4f1a1) | Done (14 Nov). Analyzer, tests and 11 new screenshot tests pass (CI run 43563354404); every database call matches the final database (`tool/rpc_check.py`: 96 calls, 0 problems); every item of section 5.2 found in the code | Nothing until the merge (Part 3 step 2) |
-| app-day (My Day, Home, tabs by rights, location trail, one-tap updates, offline) | `check/app-day` (7628f66) | 26 files. Does not compile yet (analyzer and screenshots fail). No tests | Fix the analyzer errors, add tests and screenshot tests, confirm against section 5.4 |
-| Merge, fix-ups, release | | Not started | All of it (Part 3) |
+| app-leads | merged into `check/b15-app` | Done; its Quotes screenshot on Windows now shows the Quotes tab | Nothing |
+| app-platform (roles, Settings, attendance approvals, Customers, polish) | merged into `check/b15-app` | Done | Nothing |
+| app-jobs (new steps, checklist, waits, issues, Give to, Team, running job, Outside work, trips) | merged into `check/b15-app` | Done (14 Nov); the DVVNL places of 14 Nov added | Nothing |
+| app-day (My Day, Home, tabs by rights, location trail, one-tap updates, offline) | merged into `check/b15-app` | Done (14 Nov): the 9 analyzer errors fixed; 17 unit tests (`test/app_day_test.dart`) and 10 screenshot tests; every item of section 5.4 found in the code | Nothing |
+| The four app pieces together | `check/b15-app` | Merged with no conflict (14 Nov); 112 database calls, 0 problems; 363 unit tests and 168 screenshot tests pass | The Android and Windows builds, then the release (Part 3 steps 3 and 4) |
 
 Known first failures, to start from:
 
 - db-leads: fixed on 13 Nov (the old `lead_next_proposal` is dropped before the new one is made).
 - db-jobs: fixed on 14 Nov (the handover now waits for the last 15%, so the old test pays and verifies
   it before Solar ON closes).
-- app-day: the analyzer fails (CI run 43477090071, job 132063603329).
+- app-day: fixed on 14 Nov (the update controller is typed, so it is never null).
 
 ## 3. The three parts
 
@@ -114,15 +115,21 @@ passing; `check/app-jobs` green.
 
 App: app-day. Then the merge and the release.
 
-1. app-day: fix the analyzer errors; tests and screenshot tests; confirm against section 5.4 (the new
-   task kinds, the Today feed, Needs attention in two sides, tabs by rights, the location trail,
-   one-tap updates, offline).
-2. Merge the four app parts into `build15`; `python3 tool/rpc_check.py` with 0 problems.
+1. Done, 14 Nov: app-day compiles and is checked: the 9 analyzer errors fixed; 17 unit tests (tabs by
+   rights, the trail's stops and queue, the release and the Windows script, the outbox through a restart
+   and a refusal, where the new task kinds open); 10 screenshot tests (Home for the CEO and the Founder,
+   Pankaj's My Day with a check, an issue, a message and a Done waiting on the phone, the phone's copy,
+   Last seen, a day of stops, the update strip, its sheet and the Updates page). Found while checking: a
+   My Day task named its step or issue in the link, but the job page did not open it; it does now (a
+   check opens its check for the person who answers it).
+2. Done, 14 Nov: the four app parts merged into `check/b15-app` with no conflict; `tool/rpc_check.py`:
+   112 calls, 0 problems. The screenshot data now calls the roles CEO and Operations manager.
 3. CI with `[native]` in the commit message (the Android and Windows builds).
 4. One merge to `main`; watch `db.yml` (migrations, edge functions) and `app.yml` (Build 15 in the
    "test-latest" release).
-5. Update the testing notes (statuses and the Build 15 test list); send Bharat the test list and the
-   setup steps (the Android signing key, the Drive connection).
+5. Testing notes updated on 14 Nov (every note Build 15 builds marked built; the DVVNL answers of 14 Nov;
+   "Build 15: what to test", 28 checks with the setup steps). Left: send Bharat the list once Build 15
+   is on the test build.
 
 ## 4. Progress log
 
@@ -140,6 +147,12 @@ App: app-day. Then the merge and the release.
 - 14 Nov, 10:17 am: Part 2 started.
 - 14 Nov, 11:25 am: Part 2 finished (steps 1 to 5). `build15` holds the whole Build 15 database; 829
   database tests pass. Next: Part 3 step 1 (app-day: fix the analyzer errors first).
+- 14 Nov, 12:16 pm: Bharat's DVVNL answers: no estimate and no survey on DVVNL jobs; the file is signed by
+  the JE of the customer's subdivision and submitted at the division office, Kamla Nagar; the last 15%
+  before the handover. Built the same hour (836 database tests). Also fixed: a running job entered at a
+  later stage had its installation upload locked.
+- 14 Nov, afternoon: Part 3 steps 1, 2 and 5 done (see above). Next: step 3 (the native builds) and
+  step 4 (the release).
 
 ## 5. How to continue
 
@@ -161,14 +174,14 @@ App: app-day. Then the merge and the release.
   section 7; project doc `claude/arka-drive-connection.md`). He can do them any time before Build 15.
 - The price list (note 35) and the website (note 34).
 - Torrent: days from the installation upload to the survey (default 7).
-- DVVNL: where "Estimate paid" comes, the switch-on, the meter and the last 15% (defaults in
-  `docs/build-15.md` section 1).
-- The JCR: on Torrent jobs it is made after the switch-on and submitted at the Torrent office; on DVVNL
-  jobs it goes inside the DVVNL file, so there is no separate submission step.
+- DVVNL: settled on 14 Nov (no estimate, no survey; signed at the customer's subdivision, submitted at
+  Kamla Nagar; the last 15% before the handover; the JCR is inside the DVVNL file). Bharat mentioned a small
+  open point in the DVVNL process, kept as built until he describes it.
 - The days given to the new steps (each one can be changed in Settings, Jobs, Steps of each stage): JanSamarth
   application 1, bank file 2, bank file submitted 2, DVVNL file signed by the JE 3, signed file
   submitted 2, WCR file at the bank 3, JCR made 1; subsidy redeemed checked after 7 days on Torrent and
   15 on DVVNL. An issue is due in 3 days unless a date is picked.
-- Loan jobs: what the handover waits for; the rest of the bank process.
+- Loan jobs: what the handover waits for; the rest of the bank process. Bharat, 14 Nov: the loan process
+  is incomplete or partly wrong and he will correct it later; Build 15 keeps the defaults.
 - Confirm that the Operations manager verifies, reverses and refunds money.
 - Anjali's status card is built as proposed unless he says otherwise.

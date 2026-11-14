@@ -6,8 +6,11 @@ import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
 import '../people/people_photo.dart';
 import 'job_access.dart';
+import 'job_issues.dart';
+import 'job_outbox.dart';
 import 'job_sections.dart';
 import 'job_sheets.dart';
+import 'job_waits.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
@@ -29,6 +32,7 @@ class StageScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final detail = ref.watch(jobDetailProvider(id));
     final names = ref.watch(jobStageNamesProvider).valueOrNull ?? StageNames.fallback;
+    ref.watch(jobStepOutboxProvider);
     final wide = ArkaFrame.isWide(context);
     final title = names.numbered(stage);
     Future<void> refresh() async {
@@ -124,13 +128,19 @@ class _StageBody {
       else
         ArkaGroup(children: [
           for (final s in steps)
-            StepCell(
-              check: s.isDone ? ArkaCheckState.done : (c.openNow(s) ? ArkaCheckState.part : ArkaCheckState.open),
-              title: s.title,
-              line: stepLine(s: s, staff: c.staff, now: c.now, current: c.openNow(s), extra: c.openNow(s) && !s.isDone ? 'can be done now' : null),
-              trailing: c.canDoStep(s) && !c.locked(s) ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
-              onTap: () => showStepSheet(context, c, s),
-            ),
+            Builder(builder: (context) {
+              final open = s.isTodo && c.openNow(s);
+              final view = c.viewOf(s, open: open);
+              return StepCell(
+                check: view.check,
+                title: s.title,
+                line: open && view.tag == null && s.kind != 'check' ? stepLine(s: s, staff: c.staff, now: c.now, current: true, extra: 'can be done now') : view.line,
+                lineStyle: view.red ? ArkaType.subRed : null,
+                above: view.tag == null ? null : Row(children: [Flexible(child: ArkaTag(view.tag!, status: view.tagStatus, small: true))]),
+                trailing: view.button ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
+                onTap: () => showStepSheet(context, c, s),
+              );
+            }),
         ]),
       if (stage == 'discom_approval' && c.addableSteps.isNotEmpty)
         ArkaGroup(margin: const EdgeInsets.fromLTRB(16, 12, 16, 0), children: [
@@ -190,6 +200,33 @@ class _StageBody {
       }
       return out;
     }
+    final hold = c.detail.holdOf(s.id);
+    if (hold != null) {
+      final due = hold.dueOn == null ? '' : ' by ${dayIn(hold.dueOn!, c.now)}';
+      out.add(ArkaCard(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('On hold: ${lowerFirst(wordFor(issueTypeWords, hold.type))}', style: ArkaType.titleBold),
+          Padding(padding: const EdgeInsets.only(top: 2), child: Text('${c.name(hold.fixerId)} fixes it$due. ${s.title} can be done once it is resolved.', style: ArkaType.sub)),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: ArkaActions(children: [ArkaButton('Open the issue', icon: ArkaIcons.problem, kind: ArkaButtonKind.tint, onPressed: () => showIssueSheet(context, c, hold))]),
+          ),
+        ]),
+      ));
+      return out;
+    }
+    final queued = c.outbox[s.id];
+    if (queued != null && !queued.refused) {
+      out.add(ArkaCard(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Waiting to send', style: ArkaType.titleBold),
+          Padding(padding: const EdgeInsets.only(top: 2), child: Text('${s.title} was done on this phone ${momentWords(queued.createdAt, now: c.now)}. It goes up by itself when the network returns.', style: ArkaType.sub)),
+        ]),
+      ));
+      return out;
+    }
     final guide = stepGuide(s, j, bank: c.bank, sales: c.salesName);
     final mine = c.canDoStep(s) && !c.locked(s);
     final first = firstName(j.customerName);
@@ -203,6 +240,11 @@ class _StageBody {
       if (c.seesMoney) {
         buttons.add(ArkaButton('Open the money page', icon: ArkaIcons.rupee, kind: ArkaButtonKind.tint, onPressed: () => context.push('/jobs/${j.id}/money')));
       }
+    } else if (mine && s.kind == 'check') {
+      final w = c.waitOfStep(s);
+      title = 'Check: ${s.title}';
+      line = 'Waiting on ${w.party} · ${w.words(c.now, withParty: false)}. One tap ends the check: still waiting with the next date, an issue, or done.';
+      buttons.add(ArkaButton('Check now', icon: ArkaIcons.later, onPressed: () => doStep(context, c, s)));
     } else if (mine) {
       title = guide.actionTitle ?? capital(stepPhrase(s, j, bank: c.bank));
       line = guide.actionLine ?? guide.what ?? 'Tick it when it is done.';

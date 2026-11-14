@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/contact.dart';
+import '../../core/data/offline.dart';
 import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
+import '../outside/outside_widgets.dart';
 import 'job_access.dart';
+import 'job_issues.dart';
+import 'job_outbox.dart';
 import 'job_proof.dart';
 import 'job_sections.dart';
 import 'job_sheets.dart';
+import 'job_waits.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
@@ -26,13 +32,18 @@ const undoSeconds = 10;
 
 /// Done on a step: the confirm sheet with its proof. Once saved, the Undo bar shows for 10 seconds;
 /// when it was the stage's last required step the job moves on after the bar, so Undo stays possible.
-/// [photos] taken on the step's own page (the loading photo, the labels) start in its first photo
-/// field; [note] starts the note (the dispatch list, the serials).
+/// With no network the Done is saved on the phone (the outbox) and goes up by itself later; the step
+/// shows "Waiting to send" until then. [photos] taken on the step's own page (the loading photo, the
+/// labels) start in its first photo field; [note] starts the note (the dispatch list, the serials).
 Future<bool> openStepDone(BuildContext context, JobContext c, JobStep s, {String? note, List<StoredPhoto> photos = const []}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  final ok = await showArkaSheet<bool>(context, builder: (_) => StepDoneSheet(c: c, step: s, note: note, photos: photos));
-  if (ok != true) return false;
+  final result = await showArkaSheet<Object>(context, builder: (_) => StepDoneSheet(c: c, step: s, note: note, photos: photos));
+  if (result == stepQueued) {
+    messenger.showSnackBar(SnackBar(content: Text('${s.title}: saved on this phone. It goes up by itself when the network returns.'), duration: const Duration(seconds: 6)));
+    return true;
+  }
+  if (result != true) return false;
   reloadJob(container, c.job.id);
   showUndoBarOn(messenger, container, detail: c.detail, step: s, names: c.names);
   return true;
@@ -160,17 +171,57 @@ class _StepDoneSheetState extends ConsumerState<StepDoneSheet> with SavingState<
     super.dispose();
   }
 
-  void _save() {
+  Map<String, String> get _words => {
+        if (widget.step.recipeKey == 'install_approve') 'not_allowed': 'Only the manager or the owner gives the final approval.',
+        'value_required': 'This step needs its values and photos: fill in the ones marked Required.',
+        'issue_open': 'An open issue holds this step. Once the issue is resolved, the step can be done.',
+      };
+
+  /// Sends the Done; with no network (or a photo kept on the phone) it waits in the outbox instead.
+  Future<void> _save() async {
     final wrong = _draft.problem();
     if (wrong != null) return refuse(wrong);
+    if (saving) return;
+    setState(() {
+      saving = true;
+      problem = null;
+    });
     final s = widget.step;
-    save(
-      () => widget.c.repo.stepDone(s.id, note: _note.text, values: _draft.values()),
-      words: {
-        if (s.recipeKey == 'install_approve') 'not_allowed': 'Only the manager or the owner gives the final approval.',
-        'value_required': 'This step needs its values and photos: fill in the ones marked Required.',
-      },
-    );
+    try {
+      if (_draft.hasPhotosOnPhone) return await _queue();
+      await widget.c.repo.stepDone(s.id, note: _note.text, values: _draft.values());
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (isOfflineError(e)) return await _queue();
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        problem = JobsRepository.explain(e, _words);
+      });
+    }
+  }
+
+  /// The Done saved on the phone: the photos in the outbox's folder, the rest as it would be sent.
+  Future<void> _queue() async {
+    final s = widget.step;
+    try {
+      await queueStepDone(
+        ref.read(jobStepOutboxProvider),
+        jobId: widget.c.job.id,
+        stepId: s.id,
+        title: s.title,
+        values: _draft.values(),
+        photos: _draft.photosOnPhone(),
+        note: _note.text,
+      );
+      if (mounted) Navigator.of(context).pop(stepQueued);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        problem = 'There is no network, and the Done could not be kept on this phone either. Try again.';
+      });
+    }
   }
 
   @override
@@ -188,7 +239,7 @@ class _StepDoneSheetState extends ConsumerState<StepDoneSheet> with SavingState<
           sheetWords('Applied ${kw(applied)}: the installed kW must be within ${plainNumber(tolerance)}%, '
               '${plainNumber(applied * (1 - tolerance / 100))} to ${plainNumber(applied * (1 + tolerance / 100))} kW.'),
         if (s.recipeKey == 'referral_ask') ReferralCard(c: c),
-        ProofFields(draft: _draft, now: c.now, onProblem: refuse),
+        ProofFields(draft: _draft, now: c.now, onProblem: refuse, inArka: c.inArkaKinds),
         const ArkaLabel('Note'),
         ArkaForm(children: [textField('Note (optional)', _note)]),
         ProblemNote(problem),
@@ -201,7 +252,8 @@ class _StepDoneSheetState extends ConsumerState<StepDoneSheet> with SavingState<
 // ------------------------------------------------------------------ the step's own sheet
 
 /// A step's own sheet, from a tap on it anywhere: where it stands, what was given when it was done
-/// (the values and the photos), its history from the step lines, and what the person may do now.
+/// (the values and the photos), its wait and its issues, its history from the step lines, and what the
+/// person may do now: Done (Check now on a check), Report an issue, Give to, Reopen, Not applicable.
 Future<void> showStepSheet(BuildContext context, JobContext c, JobStep s) => showArkaSheet<void>(
       context,
       builder: (sheet) {
@@ -211,10 +263,22 @@ Future<void> showStepSheet(BuildContext context, JobContext c, JobStep s) => sho
         }
 
         final mine = c.canDoStep(s) && !c.locked(s);
+        final task = c.taskOf(s);
         return StepSheet(
           c: c,
           step: s,
           onDone: mine ? () => then(() => doStep(context, c, s)) : null,
+          onIssue: c.canRaiseIssue(s)
+              ? () => then(() => openJobSheet(context, c.job.id, (_) => RaiseIssueSheet(c: c, step: s), done: 'Issue raised. Whoever fixes it has the task.'))
+              : null,
+          onGive: c.canGive(s) && task != null
+              ? () => then(() => openGiveSheet(
+                    context,
+                    GiveTarget(taskId: task.id, title: s.title, ownerId: task.ownerId ?? s.ownerId, jobLine: '${c.job.customerName} · ${c.job.jobNoText}', place: c.placeOf(s), jobId: c.job.id),
+                    c.staff,
+                  ))
+              : null,
+          onPlanTrip: mine && task != null && c.placeOf(s) != null ? () => then(() => GoRouter.of(context).push(planTripPath(task: task.id))) : null,
           onReopen: c.canReopen(s)
               ? () => then(() => openJobSheet(context, c.job.id, (_) => ReopenSheet(c: c, step: s), done: '${s.title}: back to to do. ${c.name(s.ownerId)} has its task again.'))
               : null,
@@ -225,11 +289,14 @@ Future<void> showStepSheet(BuildContext context, JobContext c, JobStep s) => sho
     );
 
 class StepSheet extends ConsumerWidget {
-  const StepSheet({super.key, required this.c, required this.step, this.onDone, this.onReopen, this.onSkip, this.onClose});
+  const StepSheet({super.key, required this.c, required this.step, this.onDone, this.onIssue, this.onGive, this.onPlanTrip, this.onReopen, this.onSkip, this.onClose});
 
   final JobContext c;
   final JobStep step;
   final VoidCallback? onDone;
+  final VoidCallback? onIssue;
+  final VoidCallback? onGive;
+  final VoidCallback? onPlanTrip;
   final VoidCallback? onReopen;
   final VoidCallback? onSkip;
   final VoidCallback? onClose;
@@ -240,8 +307,15 @@ class StepSheet extends ConsumerWidget {
     final lines = ref.watch(jobStepLinesProvider(c.job.id)).valueOrNull ?? const <TimelineLine>[];
     final events = stepHistory(s, lines);
     final values = proofLines(s.proof, s.values, now: c.now);
-    final photos = [...valuePhotos(s.values), if (s.proofPath != null && !valuePhotos(s.values).contains(s.proofPath)) s.proofPath!];
+    final kept = valuePhotos(s.values, skip: checklistKeys(s.proof));
+    final photos = [...kept, if (s.proofPath != null && !kept.contains(s.proofPath)) s.proofPath!];
     final guide = stepGuide(s, c.job, bank: c.bank, sales: c.salesName);
+    final issues = [for (final i in c.detail.issues) if (i.stepId == s.id && i.isOpen) i];
+    final waiting = c.outbox[s.id];
+    final task = c.taskOf(s);
+    final isCheck = s.kind == 'check';
+    final w = isCheck && s.isTodo && c.openNow(s) ? c.waitOfStep(s) : null;
+    final required = [for (final f in s.proof) if (f.required) lowerFirst(f.label)];
     return ArkaSheet(
       title: s.title,
       subtitle: '${c.names.numbered(s.stage)} · ${c.name(s.ownerId)}',
@@ -249,6 +323,23 @@ class StepSheet extends ConsumerWidget {
         const ArkaGap(14),
         ArkaGroup(children: [_status(s)]),
         if (s.isTodo && guide.what != null) Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: Text(guide.what!, style: ArkaType.sub)),
+        if (waiting != null && s.isTodo) ...[
+          const ArkaGap(),
+          _OutboxCell(item: waiting, now: c.now),
+        ],
+        if (w != null) ...[
+          const ArkaLabel('The wait'),
+          ArkaGroup(inset: ArkaInset.none, children: [
+            ArkaKeyValue(label: 'Waiting on', value: capitalFirst(w.party)),
+            if (w.since != null) ArkaKeyValue(label: 'Since', value: '${dayWords(w.since, now: c.now)} · day ${w.days}${w.expected == null ? '' : ' of ${w.expected}'}'),
+            ArkaKeyValue(label: 'Next check', value: w.nextCheck == null ? 'Not set' : dayWords(w.nextCheck, now: c.now)),
+          ]),
+        ],
+        if (issues.isNotEmpty) ...[
+          ArkaLabel('Issues', trailing: Text('${issues.length} open', style: ArkaType.label)),
+          ArkaGroup(children: [for (final i in issues) IssueCell(c: c, issue: i)]),
+        ],
+        if (task != null && s.isTodo && c.placeOf(s) != null && c.meId != null && task.ownerId == c.meId) TakeAlongHint(taskId: task.id, onPlan: onPlanTrip),
         if (s.isDone && (values.isNotEmpty || photos.isNotEmpty)) ...[
           ArkaLabel('What was given', trailing: Text(momentShort(s.doneAt, now: c.now), style: ArkaType.label)),
           if (values.isNotEmpty) ArkaGroup(inset: ArkaInset.none, children: [for (final v in values) AccountRow(label: v.label, amount: v.words, strong: true)]),
@@ -261,16 +352,34 @@ class StepSheet extends ConsumerWidget {
           ArkaLabel('History', trailing: Text('${events.length}', style: ArkaType.label)),
           ArkaGroup(children: [for (final e in events) _event(e)]),
         ],
-        if (onDone != null || onReopen != null || onSkip != null) ...[
+        if (onDone != null || onIssue != null || onGive != null || onReopen != null || onSkip != null) ...[
           const ArkaGap(14),
           ArkaGroup(children: [
             if (onDone != null)
               ArkaCell(
-                leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.green),
-                title: guide.doneWords,
-                subtitle: s.proof.isEmpty ? 'Tick it as done' : 'With its proof: ${joinAnd([for (final f in s.proof) if (f.required) lowerFirst(f.label)])}',
+                leading: ArkaTile(icon: isCheck ? ArkaIcons.later : ArkaIcons.check, color: ArkaTileColor.green),
+                title: isCheck ? 'Check now' : guide.doneWords,
+                subtitle: isCheck
+                    ? 'Still waiting with the next date, an issue, or done'
+                    : (required.isEmpty ? 'Tick it as done' : 'With its proof: ${joinAnd(required)}'),
                 chevron: true,
                 onTap: onDone,
+              ),
+            if (onIssue != null)
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.problem, color: ArkaTileColor.red),
+                title: 'Report an issue',
+                subtitle: 'Something wrong at the bank, the DISCOM or the portal: who fixes it, by when',
+                chevron: true,
+                onTap: onIssue,
+              ),
+            if (onGive != null)
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.addPerson, color: ArkaTileColor.blue),
+                title: 'Give to someone else',
+                subtitle: 'The task moves to their My Day, with a one-tap reason',
+                chevron: true,
+                onTap: onGive,
               ),
             if (onReopen != null)
               ArkaCell(
@@ -315,6 +424,7 @@ class StepSheet extends ConsumerWidget {
         subtitle: [if (s.doneBy != null) c.name(s.doneBy), if (s.note != null) s.note!].join(' · '),
       );
     }
+    final hold = c.detail.holdOf(s.id);
     final String line;
     if (s.clearsByLedger) {
       line = 'Clears by itself when the money is in · $who follows it up';
@@ -322,12 +432,16 @@ class StepSheet extends ConsumerWidget {
       line = stepLine(s: s, staff: c.staff, now: c.now, current: true);
     } else if (c.locked(s)) {
       line = 'Locked until the agreement is approved · $who';
+    } else if (hold != null) {
+      line = 'On hold: issue open · ${c.name(hold.fixerId)} fixes it${hold.dueOn == null ? '' : ' by ${dayIn(hold.dueOn!, c.now)}'}';
+    } else if (!c.started(s)) {
+      line = 'Starts after ${joinAnd([for (final b in c.waitsFor(s)) b.title])} · $who';
     } else if (!c.openNow(s)) {
       line = 'Opens at ${c.names.numbered(c.startStageOf(s))} · $who';
     } else {
-      line = '$who does it${s.optional ? ' · Optional' : ''}';
+      line = s.kind == 'check' ? '$who checks it on the check date' : '$who does it${s.optional ? ' · Optional' : ''}';
     }
-    return ArkaCell(leading: const ArkaCheck(state: ArkaCheckState.part), title: 'To do', subtitle: line);
+    return ArkaCell(leading: ArkaCheck(state: hold != null ? ArkaCheckState.warn : ArkaCheckState.part), title: hold != null ? 'On hold' : 'To do', subtitle: line);
   }
 
   Widget _event(StepEvent e) {
@@ -364,6 +478,34 @@ class StepSheet extends ConsumerWidget {
         ),
       ]),
     );
+  }
+}
+
+/// A Done kept on this phone: waiting to send, with Send now; or refused by the database, with the
+/// reason and Remove, so the step can be done again.
+class _OutboxCell extends ConsumerWidget {
+  const _OutboxCell({required this.item, required this.now});
+
+  final OutboxItem item;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final box = ref.watch(jobStepOutboxProvider);
+    final refused = item.refused;
+    return ArkaGroup(children: [
+      ArkaCell(
+        leading: ArkaTile(icon: ArkaIcons.offline, color: refused ? ArkaTileColor.softRed : ArkaTileColor.softGold),
+        title: refused ? 'Done on this phone, not sent' : 'Waiting to send',
+        subtitle: refused
+            ? JobsRepository.explain(item.error ?? '')
+            : 'Done on this phone ${momentWords(item.createdAt, now: now)}; it goes up by itself when the network returns',
+        subtitleStyle: refused ? ArkaType.subRed : null,
+        trailing: refused
+            ? ArkaButton('Remove', kind: ArkaButtonKind.tint, small: true, onPressed: () => box.dismiss(item.id))
+            : ArkaButton('Send now', kind: ArkaButtonKind.tint, small: true, onPressed: () => box.flush()),
+      ),
+    ]);
   }
 }
 
