@@ -631,11 +631,14 @@ ok('Booking: the token is done, the documents wait with Aryan and Akansha', step
 ok('a Torrent job has no DVVNL hand file; a residential one has its subsidy stage', !(await one(`select count(*)::int as n from public.job_steps where job_id = $1 and recipe_key = 'dvvnl_file'`, [J1.id])).n
   && (await one(`select count(*)::int as n from public.job_steps where job_id = $1 and stage = 'subsidy'`, [J1.id])).n === 3);
 ok('the documents checklist starts Missing', (await one(`select count(*) filter (where status = 'missing' and required)::int as n from public.documents where job_id = $1`, [J1.id])).n === 7);
-// Build 14 (note 15): the survey's unmet load check is the Load enhancement step from booking day, not a fix task
-ok('the survey\'s unmet load check is the Load enhancement step, with Pankaj\'s task on booking day',
-  (await one(`select t.owner_id from public.tasks t join public.job_steps s on s.id = t.ref_id
-              where t.job_id = $1 and s.recipe_key = 'load_enhancement' and t.status = 'open'`, [J1.id]))?.owner_id === who.Pankaj.staff
-  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'fix'`, [J1.id])).length === 0);
+// Build 14 (note 15): the survey's unmet load check is the Load enhancement step, not a fix task
+// Build 15 (12 Nov): it sits in Registration, after the portal registration and before the agreement
+const le1 = await one(`select stage, owner_id from public.job_steps where job_id = $1 and recipe_key = 'load_enhancement'`, [J1.id]);
+ok('the survey\'s unmet load check is the Load enhancement step: Pankaj\'s, in Registration, after the portal registration',
+  le1?.owner_id === who.Pankaj.staff && le1.stage === 'registration'
+  && (await all(`select 1 from public.tasks t join public.job_steps s on s.id = t.ref_id
+                  where t.job_id = $1 and s.recipe_key = 'load_enhancement' and t.status = 'open'`, [J1.id])).length === 0
+  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'fix'`, [J1.id])).length === 0, JSON.stringify(le1));
 const wonLead = await one(`select status, stage, customer_id from public.leads where id = $1`, [L1.id]);
 ok('the lead is Won and the customer record is made from it', wonLead.status === 'won' && wonLead.stage === 'won'
   && (await one(`select name, phones from public.customers where id = $1`, [wonLead.customer_id])).phones[0] === '9811120001'
@@ -681,17 +684,22 @@ const updStep = (await one(`select id from public.job_steps where job_id = $1 an
 ok('nobody else does a step that is not theirs', /not_allowed/.test(await err('Pankaj', `select public.job_step_done($1)`, [updStep])));
 await asOne('Aryan', `select * from public.job_step_done($1, null, 'Saved on his phone')`, [updStep]);
 const reg = await asOne('Aryan', `select * from public.job_next_stage($1, 'Documents verified')`, [J1.id]);
-ok('Booking done: the job moves to Registration and the document coordinator gets her 5 steps', reg.stage === 'registration'
-  && (await all(`select 1 from public.tasks where job_id = $1 and kind = 'job_step' and status = 'open' and owner_id = $2`, [J1.id, who.Akansha.staff])).length === 5
+const regOpen = async () => (await all(`select s.recipe_key from public.tasks t join public.job_steps s on s.id = t.ref_id
+  where t.job_id = $1 and t.kind = 'job_step' and t.status = 'open' and s.stage = 'registration' order by s.position`, [J1.id])).map(r => r.recipe_key).join(',');
+ok('Booking done: the job moves to Registration, which starts with the portal registration (the steps follow their order)', reg.stage === 'registration'
+  && await regOpen() === 'portal_register'
   && (await one(`select count(*)::int as n from public.job_stage_history where job_id = $1`, [J1.id])).n === 2);
 ok('Registration runs: register, agreement made, stamped by Pankaj, uploaded, feasibility report, approved last',
   (await all(`select recipe_key, owner_id from public.job_steps where job_id = $1 and stage = 'registration' order by position`, [J1.id]))
     .map(r => r.recipe_key + (r.owner_id === who.Pankaj.staff ? '*' : '')).join(',')
-    === 'portal_register,agreement_made,agreement_stamped*,agreement_sent,feasibility_report,agreement_approved');
+    === 'portal_register,load_enhancement*,agreement_made,agreement_stamped*,agreement_sent,feasibility_report,agreement_approved');
 const stepId = async (job, key) => (await one(`select id from public.job_steps where job_id = $1 and recipe_key = $2`, [job, key])).id;
 ok('registration needs the application number', /value_required/.test(await err('Akansha', `select public.job_step_done($1)`, [await stepId(J1.id, 'portal_register')])));
 await asOne('Akansha', `select * from public.job_step_done($1, 'PMSG/UP/2026/100045')`, [await stepId(J1.id, 'portal_register')]);
 ok('registered: the portal age clock starts', (await asOne('Akansha', `select portal_app_no, portal_age_days from public.job_list where id = $1`, [J1.id])).portal_age_days === 0);
+ok('registered: the load enhancement comes to Pankaj, and the agreement waits for it', await regOpen() === 'load_enhancement'
+  && (await as('Akansha', async () => { try { await db.query(`select public.job_step_done($1)`, [await stepId(J1.id, 'agreement_made')]); return {}; }
+                                          catch (e) { return e; } })).detail === 'load_enhancement', await regOpen());
 
 console.log('\njobs: payments, collections and cheques');
 const VALUES = { portal_register: 'PMSG/UP/2026/100099', install: '3', dcr_number: '1234567890123456', net_meter: 'TP-NM-55012' };
@@ -760,6 +768,14 @@ ok('the net meter needs its number and photo', /value_required/.test(await err('
 const solarOn = await finishStage(J1.id);
 ok('Net meter done: Solar ON, and the last 15% falls due', solarOn.stage === 'solar_on' && (await one(`select dcr_cert_no, net_meter_no from public.jobs where id = $1`, [J1.id])).net_meter_no === 'TP-NM-55012'
   && (await one(`select is_due from public.payment_steps where job_id = $1 and kind = 'after_installation'`, [J1.id])).is_due === true);
+const hoErr = await as('Pankaj', async () => { try { await db.query(`select public.job_step_done($1, null, null, null, $2::jsonb)`,
+  [await stepId(J1.id, 'handover'), JSON.stringify({ signed_sheet: [{ path: 'p/handover.jpg' }] })]); return {}; } catch (e) { return e; } });
+ok('the handover is Pankaj\'s now, and waits for the last 15%', hoErr.message === 'step_not_now' && hoErr.detail === 'cash_last_15'
+  && (await one(`select owner_id from public.job_steps where job_id = $1 and recipe_key = 'handover'`, [J1.id])).owner_id === who.Pankaj.staff, hoErr.message);
+// Build 15 (12 Nov): the last 15% comes in before the handover
+await asOne('Aryan', `select * from public.payment_collect($1, 25500, 'upi', '{"reference": "UPI-778990"}')`, [await stepOf(J1.id, 'after_installation')]);
+for (const c of await all(`select id from public.collections where job_id = $1 and state = 'collected'`, [J1.id])) await asOne('Shravan', `select * from public.collection_verify($1)`, [c.id]);
+ok('the last 15% verified: the ledger marks it received', (await one(`select status from public.job_steps where job_id = $1 and recipe_key = 'cash_last_15'`, [J1.id])).status === 'done');
 for (let i = 0; i < 2; i++) await finishStage(J1.id);
 ok('Solar ON, Subsidy, then Service, the last stage', (await one(`select stage, solar_on_at is not null as on, central_subsidy_on is not null as sub from public.jobs where id = $1`, [J1.id])).stage === 'service'
   && /last_stage/.test(await err('Shravan', `select public.job_next_stage($1)`, [J1.id])));
@@ -1001,6 +1017,13 @@ const openRecipeCopies = (key) => all(`select st.id, st.owner_id, st.title, j.st
   from public.job_steps st join public.jobs j on j.id = st.job_id
   where st.recipe_key = $1 and st.status = 'todo' and j.state <> 'cancelled'`, [key]);
 ok('only Settings changes the steps', /not_allowed/.test(await asFails('Akansha', `select public.recipe_step_update('agreement_stamped', 'x', 'inventory', null, 2, false)`)));
+// Build 15 (12 Nov): the agreement is stamped once it is made; the demo's jobs in Registration have it made now
+for (const j of await all(`select id from public.jobs where stage = 'registration' and state <> 'cancelled'`)) {
+  for (const k of ['portal_register', 'name_correction', 'load_enhancement', 'agreement_made']) {
+    const s = await one(`select id from public.job_steps where job_id = $1 and recipe_key = $2 and status = 'todo'`, [j.id, k]);
+    if (s) await one(`select private.job_step_done($1, now(), $2, $3)`, [who.Shravan.staff, s.id, k === 'portal_register' ? 'PMSG/UP/2026/109001' : null]);
+  }
+}
 const stamped0 = await openRecipeCopies('agreement_stamped');
 ok('the demo has open stamp steps, Pankaj\'s, with his task on the job in Registration',
   stamped0.length >= 2 && stamped0.every(s => s.owner_id === who.Pankaj.staff) && stamped0.some(s => s.task_owner === who.Pankaj.staff), JSON.stringify(stamped0));
@@ -1029,7 +1052,8 @@ const callStep = await asOne('Shravan', `select * from public.recipe_step_add('r
 const regKeys = async () => (await all(`select key from public.job_step_recipe where stage = 'registration' and applies_to <> 'off' order by position`)).map(r => r.key).join(',');
 ok('a new step gets its own key and goes after the step picked; the rest move down',
   callStep.key === 'custom_call_the_customer_about_the_agreement' && callStep.custom &&
-  await regKeys() === ['portal_register', 'agreement_made', callStep.key, 'agreement_stamped', 'agreement_sent', 'feasibility_report', 'agreement_approved'].join(','),
+  await regKeys() === ['portal_register', 'name_correction', 'load_enhancement', 'agreement_made', callStep.key, 'agreement_stamped', 'agreement_sent',
+                       'feasibility_report', 'agreement_approved'].join(','),
   await regKeys());
 const callCopies = await all(`select st.id, st.status, st.owner_id, j.stage,
     (select count(*)::int from public.tasks t where t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open') as tasks
@@ -1042,7 +1066,8 @@ ok('running jobs that have not passed the stage get it; those in it get the task
 ok('the copies on jobs keep the recipe\'s order', (await one(`select count(*)::int as n from public.job_steps st
   join public.job_step_recipe r on r.key = st.recipe_key where st.stage = 'registration' and st.position <> r.position`)).n === 0);
 const callStep2 = await asOne('Shravan', `select * from public.recipe_step_add('registration', 'Call the customer about the agreement', 'do', 'telecaller', null, 1)`);
-ok('the same words again get a second key, at the end of the stage', callStep2.key === callStep.key + '_2' && callStep2.position === 8, JSON.stringify(callStep2));
+ok('the same words again get a second key, at the end of the stage', callStep2.key === callStep.key + '_2'
+  && callStep2.position === (await one(`select max(position)::int as p from public.job_step_recipe where stage = 'registration'`)).p, JSON.stringify(callStep2));
 const loanStep = await asOne('Shravan', `select * from public.recipe_step_add('payment', 'Bank file checked by the branch manager', 'check', 'sales_exec', null, 7, false, 'bank_loan')`);
 const loanCopies = await all(`select j.pay_way, st.owner_id,
     (select p.staff_id from public.job_people p where p.job_id = j.id and p.role = 'sales_executive' limit 1) as exec
@@ -1158,9 +1183,10 @@ ok('Estimate paid asks for the receipt photo, the estimate number, the amount in
 const instProof = await proofOf('install');
 ok('Install asks for at least 5 after photos and the inverter serial, beside the locked kW',
   instProof.map(f => `${f.key}:${f.type}`).join(' ') === 'installed_kw:number after_photos:photo inverter_serial:text' && instProof[1].min === 5);
-ok('every field has the same keys: key, label, type, required, min, unit, options, pattern, locked',
+ok('every field has the same keys: key, label, type, required, min, unit, options, pattern, locked (and a checklist its items)',
   (await all(`select proof from public.job_step_recipe where proof <> '[]'`)).every(r => r.proof.every(f =>
-    Object.keys(f).sort().join(',') === 'key,label,locked,min,options,pattern,required,type,unit')));
+    Object.keys(f).sort().join(',') === (f.type === 'checklist' ? 'items,key,label,locked,min,options,pattern,required,type,unit'
+                                                                 : 'key,label,locked,min,options,pattern,required,type,unit'))));
 
 console.log('\nBuild 14: proof_missing for each kind of field');
 const proofFields = [
@@ -1257,6 +1283,11 @@ for (const k of ['install_check', 'install_approve']) await one(`select private.
 await one(`select * from private.job_next_stage($1, now(), $2)`, [who.Mukesh.staff, JO.id]);
 
 console.log('\nBuild 14: Estimate paid asks for its proof (note 16)');
+// Build 15 (13 Nov): on Torrent the estimate comes after Torrent's survey of the uploaded plant
+for (const [k, v] of [['dcr_number', '1234567890123499'], ['portal_upload', null], ['torrent_survey', null]]) {
+  const s = await stepRow(JO, k);
+  if (s.status === 'todo') await one(`select private.job_step_done($1, now(), $2, $3)`, [who.Mukesh.staff, s.id, v]);
+}
 const oEst = await stepRow(JO, 'estimate_paid');
 const estTry = (vals) => errOf('Pankaj', `select public.job_step_done($1, null, null, null, $2::jsonb)`, [oEst.id, JSON.stringify(vals)]);
 ok('Done is refused until the receipt photo is in: "Needs the receipt photo"', (await estTry({})).detail === 'receipt_photo' && (await estTry({})).hint === 'Receipt photo');
@@ -1354,13 +1385,13 @@ ok('the sanctioned load below the planned kW (the booked quote): Load enhancemen
 ok('both fine: neither', await condOf(JF) === '');
 const nStep = await stepRow(JN, 'name_correction');
 const nTask = await stepTask(nStep.id);
-ok('the step is Pankaj\'s, in DISCOM approval, with its task at once (21 days), while the job is at Booking',
-  nStep.owner_id === who.Pankaj.staff && nStep.stage === 'discom_approval' && nStep.proof.length === 3 && nTask.status === 'open'
-  && nTask.owner_id === who.Pankaj.staff && (await one(`select stage from public.jobs where id = $1`, [JN.id])).stage === 'booking'
-  && (await one(`select (due_at - created_at) = interval '21 days' as v from public.tasks where id = $1`, [nTask.id])).v);
+// Build 15 (12 Nov): the corrections sit in Registration, after the portal registration and before the agreement
+ok('the step is Pankaj\'s, in Registration, with no task while the job is at Booking',
+  nStep.owner_id === who.Pankaj.staff && nStep.stage === 'registration' && nStep.proof.length === 3 && !(nTask && nTask.status === 'open')
+  && (await one(`select stage from public.jobs where id = $1`, [JN.id])).stage === 'booking', JSON.stringify([nStep.stage, nTask]));
 ok('Won makes no fix task for the name or the load any more', (await all(`select 1 from public.tasks where job_id = any ($1::uuid[]) and kind = 'fix'`, [[JN.id, JS.id, JF.id]])).length === 0);
-ok('the work starts at booking: Pankaj does it from Booking with its proof', (await asOne('Pankaj', `select * from public.job_step_done($1, null, null, null, $2::jsonb)`,
-  [nStep.id, JSON.stringify({ application_no: 'TP/NC/1001', fee_receipt: photos(1, 'fee'), new_bill: photos(1, 'bill') })])).status === 'done');
+ok('the work waits for the portal registration: Pankaj cannot do it at Booking', /step_not_now/.test(await err('Pankaj', `select public.job_step_done($1, null, null, null, $2::jsonb)`,
+  [nStep.id, JSON.stringify({ application_no: 'TP/NC/1001', fee_receipt: photos(1, 'fee'), new_bill: photos(1, 'bill') })])));
 ok('a step of a later stage still waits for its stage', /step_not_now/.test(await err('Akansha', `select public.job_step_done($1)`, [(await stepRow(JN, 'discom_feasibility')).id])));
 
 console.log('\nBuild 14: adding a step by hand');
@@ -1369,8 +1400,8 @@ ok('only a step with a condition is added by hand', /invalid_value/.test(await e
 ok('with a reason', /reason_required/.test(await err('Pankaj', `select public.job_step_add($1, 'load_enhancement', '')`, [JA.id])));
 ok('by the office, the sales executive or the step\'s role, nobody else', /not_allowed/.test(await err('Saurav', `select public.job_step_add($1, 'load_enhancement', 'Load is short')`, [JA.id])));
 const aStep = await asOne('Pankaj', `select * from public.job_step_add($1, 'load_enhancement', 'The new bill shows 2 kW sanctioned')`, [JA.id]);
-ok('Pankaj adds Load enhancement: to do, with its proof, his task and an added line', aStep.status === 'todo' && aStep.proof.length === 4
-  && (await stepTask(aStep.id)).owner_id === who.Pankaj.staff
+ok('Pankaj adds Load enhancement: his, to do, with its proof and an added line (its task comes after the portal registration)', aStep.status === 'todo'
+  && aStep.proof.length === 4 && aStep.owner_id === who.Pankaj.staff
   && (await one(`select detail->>'reason' as r from public.timeline where ref_id = $1 and detail->>'action' = 'added'`, [aStep.id])).r === 'The new bill shows 2 kW sanctioned');
 ok('a second time: already_on_job', /already_on_job/.test(await err('Pankaj', `select public.job_step_add($1, 'load_enhancement', 'Again')`, [JA.id])));
 ok('the job\'s sales executive adds Name correction', (await asOne('Aryan', `select * from public.job_step_add($1, 'name_correction', 'Bill in the father''s name')`, [JA.id])).owner_id === who.Pankaj.staff);

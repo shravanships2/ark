@@ -452,7 +452,6 @@ language sql stable security definer set search_path = public as $$
     when 'dvvnl_file_submitted' then 'The DVVNL file signed by the JE'
     when 'bank_file_submitted' then 'The bank file'
     when 'wcr_bank' then 'The WCR file'
-    when 'discom_feasibility' then 'Application ' || (select j.portal_app_no from public.jobs j where j.id = p_job)
     when 'torrent_survey' then 'Application ' || (select j.portal_app_no from public.jobs j where j.id = p_job) end
 $$;
 
@@ -734,7 +733,8 @@ begin
     insert into public.job_people (job_id, staff_id, role, added_by, added_at)
     select j.id, p_by, x.role, p_by, p_at
       from (values ('scan_documents', 'documents'), ('install', 'installation_lead'), ('install_check', 'checker'),
-                   ('install_approve', 'approver'), ('dvvnl_file', 'discom'), ('estimate_paid', 'discom'), ('net_meter', 'discom'),
+                   ('install_approve', 'approver'), ('dvvnl_file', 'documents'), ('bank_file', 'documents'),
+                   ('jansamarth_apply', 'documents'), ('jcr_made', 'documents'), ('estimate_paid', 'discom'), ('net_meter', 'discom'),
                    ('name_correction', 'discom'), ('load_enhancement', 'discom'), ('closure', 'closer'),
                    ('torrent_survey', 'discom'), ('dvvnl_file_signed', 'discom'), ('dvvnl_file_submitted', 'discom'),
                    ('jcr_submitted', 'discom'), ('bank_file_submitted', 'bank'), ('loan_sanctioned', 'bank'),
@@ -1633,3 +1633,770 @@ begin
   end loop;
   return tr;
 end $$;
+
+-- ============================================================ 11. the recipe: Torrent, DVVNL and bank loan jobs (12 and 13 Nov 2026)
+-- The steps as Bharat laid them out (docs/testing-notes.md), with the defaults of docs/build-15.md section 1.
+--   Registration: registered on the portal; the name correction and the load enhancement, when needed, after
+--     the registration; the agreement made once they are finished; stamped at the DISCOM; uploaded; the
+--     feasibility report; approved from the consumer login.
+--   Payment, bank loan jobs: the loan application on JanSamarth right after the feasibility report; the bank
+--     file of 12 documents once the application is in and the feasibility is approved; submitted at the bank
+--     by the executive who won the lead; the loan approval checked at the branch (first check after 7 days,
+--     30 days expected) until the bank approves.
+--   Net meter: the DCR number; the installation details uploaded from both logins. Torrent: Torrent's survey
+--     (checked 7 days after the upload), the estimate paid (about 5 days after the survey), the meter fitted
+--     by Torrent (about 5 days after the estimate). DVVNL: the file of 10 documents made and handed over,
+--     signed by the Junior Engineer, submitted at DVVNL, then the estimate paid; no DVVNL survey and no meter
+--     step. Bank loan jobs: the WCR file submitted at the bank once the WCR is signed.
+--   Solar ON: the plant switched on; Torrent: the JCR made and submitted to Torrent; the last 15% (own
+--     funds); the handover with the warranty cards and remaining papers, after the last 15%; referrals.
+--   Subsidy: redeemed on the portal (Torrent: first check a week after the JCR is submitted; DVVNL: 15 days
+--     after the file is submitted); the central subsidy (CFA) 15 to 20 days after the redeem; the UP subsidy
+--     75 days after the central one.
+-- A value the team has changed in Settings since Build 14 (a title, a role or a named person, the days, a
+-- step turned off) is kept: each change below touches a field only while it holds what Build 14 shipped.
+-- Positions go in tens, so the team's own steps (added in Settings) keep their place between them. A Check
+-- step's first check is its days (Settings) unless the first check comes before the expected days.
+
+-- 11.1 the new steps, at the end of their stage for now (11.2 places every step)
+insert into public.job_step_recipe (key, stage, position, kind, title, role_key, applies_to, optional, due_days, skip_for, proof)
+select v.key, v.stage, 900 + v.n, v.kind, v.title, v.role_key, v.applies_to, false, v.due_days, v.skip_for, v.proof
+  from (values
+    (1, 'jansamarth_apply', 'payment', 'do', 'Loan application made on JanSamarth', 'doc_coordinator', 'bank_loan', 1,
+     '{}'::text[], '[]'::jsonb),
+    (2, 'bank_file', 'payment', 'do', 'Bank file made and printed', 'doc_coordinator', 'bank_loan', 2, '{}',
+     jsonb_build_array(private.proof_checklist('documents', 'The 12 documents of the bank file, each present', jsonb_build_array(
+       jsonb_build_object('key', 'digital_approval_letter', 'label', 'Digital approval letter (JanSamarth)', 'document_kind', 'digital_approval_letter'),
+       jsonb_build_object('key', 'quotation', 'label', 'Quotation', 'document_kind', 'quotation'),
+       jsonb_build_object('key', 'aadhaar', 'label', 'Aadhaar', 'document_kind', 'aadhaar_front'),
+       jsonb_build_object('key', 'pan', 'label', 'PAN', 'document_kind', 'pan'),
+       jsonb_build_object('key', 'bill', 'label', 'Electricity bill', 'document_kind', 'bill'),
+       jsonb_build_object('key', 'empanelment_letter', 'label', 'Empanelment letter', 'document_kind', 'empanelment_letter'),
+       jsonb_build_object('key', 'e_token', 'label', 'E-token (PM Surya Ghar portal)', 'document_kind', 'e_token'),
+       jsonb_build_object('key', 'acknowledgement_letter', 'label', 'Acknowledgement letter', 'document_kind', 'acknowledgement_letter'),
+       jsonb_build_object('key', 'feasibility_report', 'label', 'Feasibility report', 'document_kind', 'feasibility_report'),
+       jsonb_build_object('key', 'pre_photo', 'label', 'Pre-photo of the site', 'document_kind', 'pre_photo'),
+       jsonb_build_object('key', 'feasibility_approval', 'label', 'Approval of feasibility', 'document_kind', 'feasibility_approval'),
+       jsonb_build_object('key', 'margin_receipt', 'label', 'Receipt of the customer''s own share', 'document_kind', 'margin_receipt'))))),
+    (3, 'bank_file_submitted', 'payment', 'do', 'Bank file submitted at the bank', 'sales_exec', 'bank_loan', 2, '{}', '[]'),
+    (1, 'torrent_survey', 'net_meter', 'check', 'Torrent survey', 'inventory', 'torrent', 7, '{}', '[]'),
+    (2, 'dvvnl_file_signed', 'net_meter', 'do', 'DVVNL file signed by the Junior Engineer', 'inventory', 'dvvnl', 3, '{}', '[]'),
+    (3, 'dvvnl_file_submitted', 'net_meter', 'do', 'Signed file submitted at DVVNL', 'inventory', 'dvvnl', 2, '{}', '[]'),
+    (4, 'wcr_bank', 'net_meter', 'do', 'WCR file submitted at the bank', 'sales_exec', 'bank_loan', 3, '{}', '[]'),
+    (1, 'jcr_made', 'solar_on', 'do', 'JCR made', 'doc_coordinator', 'torrent', 1, '{give_it_up,commercial}', '[]'),
+    (1, 'subsidy_redeem', 'subsidy', 'check', 'Subsidy redeemed on the portal', 'doc_coordinator', 'torrent', 7,
+     '{give_it_up,commercial}', '[]'),
+    (2, 'subsidy_redeem_dvvnl', 'subsidy', 'check', 'Subsidy redeemed on the portal', 'doc_coordinator', 'dvvnl', 15,
+     '{give_it_up,commercial}', '[]')
+  ) as v(n, key, stage, kind, title, role_key, applies_to, due_days, skip_for, proof)
+ where not exists (select 1 from public.job_step_recipe r where r.key = v.key);
+
+-- 11.2 every shipped step's stage, place in it, the step it waits for, where it happens, when it can start
+create temporary table b15_layout (key text primary key, stage text not null, pos int not null, start_stage text,
+  after_keys text[] not null, place text);
+insert into b15_layout (key, stage, pos, start_stage, after_keys, place) values
+  ('site_survey',          'booking',         10, null, '{}', null),
+  ('token',                'booking',         20, null, '{}', null),
+  ('scan_documents',       'booking',         30, null, '{}', null),
+  ('updates_number',       'booking',         40, null, '{}', null),
+  ('verify_documents',     'booking',         50, null, '{}', null),
+  ('portal_register',      'registration',    10, null, '{}', 'pm_portal'),
+  ('name_correction',      'registration',    20, null, '{portal_register}', 'torrent_office'),
+  ('load_enhancement',     'registration',    30, null, '{portal_register}', 'torrent_office'),
+  ('agreement_made',       'registration',    40, null, '{portal_register,name_correction,load_enhancement}', null),
+  ('agreement_stamped',    'registration',    50, null, '{agreement_made}', 'torrent_office'),
+  ('agreement_sent',       'registration',    60, null, '{agreement_stamped}', 'pm_portal'),
+  ('feasibility_report',   'registration',    70, null, '{agreement_made}', 'pm_portal'),
+  ('agreement_approved',   'registration',    80, null, '{agreement_sent}', 'pm_portal'),
+  ('discom_feasibility',   'discom_approval', 10, null, '{}', 'pm_portal'),
+  ('discom_fixes',         'discom_approval', 20, null, '{}', null),
+  ('cash_before_dispatch', 'payment',         10, null, '{}', null),
+  ('jansamarth_apply',     'payment',         20, 'registration', '{feasibility_report}', 'jansamarth'),
+  ('bank_file',            'payment',         30, 'registration', '{jansamarth_apply,discom_feasibility}', null),
+  ('bank_file_submitted',  'payment',         40, 'registration', '{bank_file}', 'bank'),
+  ('loan_sanctioned',      'payment',         50, 'registration', '{bank_file_submitted}', 'bank'),
+  ('loan_balance',         'payment',         60, null, '{}', null),
+  ('dispatch',             'installation',    10, null, '{}', null),
+  ('serials',              'installation',    20, null, '{}', null),
+  ('install',              'installation',    30, null, '{}', null),
+  ('install_check',        'installation',    40, null, '{}', null),
+  ('install_approve',      'installation',    50, null, '{}', null),
+  ('wcr_signed',           'installation',    60, null, '{}', null),
+  ('dcr_number',           'net_meter',       10, null, '{}', null),
+  ('portal_upload',        'net_meter',       20, null, '{dcr_number}', 'pm_portal'),
+  ('torrent_survey',       'net_meter',       30, null, '{portal_upload}', 'torrent_office'),
+  ('dvvnl_file',           'net_meter',       40, null, '{portal_upload}', null),
+  ('dvvnl_file_signed',    'net_meter',       50, null, '{dvvnl_file}', 'dvvnl_office'),
+  ('dvvnl_file_submitted', 'net_meter',       60, null, '{dvvnl_file_signed}', 'dvvnl_office'),
+  ('estimate_paid',        'net_meter',       70, null, '{torrent_survey,dvvnl_file_submitted}', 'torrent_office'),
+  ('net_meter',            'net_meter',       80, null, '{estimate_paid}', 'torrent_office'),
+  ('wcr_bank',             'net_meter',       90, 'installation', '{wcr_signed}', 'bank'),
+  ('switch_on',            'solar_on',        10, null, '{}', null),
+  ('jcr_made',             'solar_on',        20, null, '{switch_on}', null),
+  ('jcr_submitted',        'solar_on',        30, null, '{jcr_made}', 'torrent_office'),
+  ('cash_last_15',         'solar_on',        40, null, '{}', null),
+  ('handover',             'solar_on',        50, null, '{cash_last_15}', null),
+  ('referral_ask',         'solar_on',        60, null, '{}', null),
+  ('subsidy_redeem',       'subsidy',         10, 'solar_on', '{jcr_submitted}', 'pm_portal'),
+  ('subsidy_redeem_dvvnl', 'subsidy',         20, 'net_meter', '{dvvnl_file_submitted}', 'pm_portal'),
+  ('central_subsidy',      'subsidy',         30, 'net_meter', '{subsidy_redeem,subsidy_redeem_dvvnl}', 'pm_portal'),
+  ('state_subsidy',        'subsidy',         40, 'net_meter', '{central_subsidy}', null),
+  ('closure',              'service',         10, null, '{}', null);
+
+-- the team's own steps keep their place: right after the shipped step that came before them in their stage
+create temporary table b15_custom as
+with c as (
+  select r.key, r.stage, r.position,
+         (select l.pos from public.job_step_recipe p join b15_layout l on l.key = p.key and l.stage = r.stage
+           where p.stage = r.stage and p.position < r.position order by p.position desc limit 1) as anchor
+    from public.job_step_recipe r
+   where not exists (select 1 from b15_layout l where l.key = r.key))
+select key, coalesce(anchor, 0) + (row_number() over (partition by stage, coalesce(anchor, 0) order by position))::int as pos from c;
+
+update public.job_step_recipe set position = position + 100000;   -- out of the way of the new places
+update public.job_step_recipe r set stage = l.stage, position = l.pos, start_stage = l.start_stage, after_keys = l.after_keys, place = l.place
+  from b15_layout l where l.key = r.key;
+update public.job_step_recipe r set position = c.pos from b15_custom c where c.key = r.key;
+drop table b15_custom;
+drop table b15_layout;
+
+-- 11.3 what changed on the shipped steps, each kept where the team has changed it since Build 14
+update public.job_step_recipe r set title = v.title
+  from (values ('loan_sanctioned', 'The loan sanctioned and checked by the bank', 'Loan approved by the bank'),
+               ('portal_upload', 'Upload the installation on the portal', 'Installation details uploaded on the portal'),
+               ('dvvnl_file', 'DVVNL: the file by hand (Torrent gets it automatically)', 'DVVNL file made and handed over'),
+               ('estimate_paid', 'Estimate paid', 'Estimate paid at the DISCOM'),
+               ('net_meter', 'Inspection and net meter', 'Net meter fitted by Torrent'),
+               ('switch_on', 'Switch on after the DISCOM survey', 'Plant switched on'),
+               ('jcr_submitted', 'JCR submitted', 'JCR submitted to Torrent'),
+               ('cash_last_15', 'The last 15% if still due', 'Last 15% received'),
+               ('handover', 'Handover, the customer signs', 'Handover: warranty cards and remaining papers'),
+               ('central_subsidy', 'Central subsidy credited', 'Central subsidy (CFA) credited'),
+               ('state_subsidy', 'UP subsidy credited', 'UP state subsidy credited')) as v(key, old, title)
+ where r.key = v.key and r.title = v.old;
+
+-- the DVVNL file is the document coordinator's now; the JCR submission and the handover are the DISCOM work
+-- person's (Pankaj: the inventory role)
+update public.job_step_recipe r set role_key = v.role
+  from (values ('dvvnl_file', 'inventory', 'doc_coordinator'), ('jcr_submitted', 'doc_coordinator', 'inventory'),
+               ('handover', 'installation_lead', 'inventory')) as v(key, old, role)
+ where r.key = v.key and r.role_key = v.old and r.staff_id is null;
+
+-- the days: the expected days, and a first check where it comes earlier
+update public.job_step_recipe r set due_days = v.days, wait_days = v.first_check
+  from (values ('estimate_paid', 2, 5, null::int), ('net_meter', 15, 5, null), ('loan_sanctioned', 7, 30, 7),
+               ('central_subsidy', 45, 20, 15), ('state_subsidy', 90, 75, null)) as v(key, old, days, first_check)
+ where r.key = v.key and r.due_days = v.old;
+
+-- the meter step is Torrent's only (DVVNL does no survey and no meter step); the last 15% is needed now
+-- (the handover waits for it)
+update public.job_step_recipe set applies_to = 'torrent' where key = 'net_meter' and applies_to = 'all';
+update public.job_step_recipe set optional = false where key = 'cash_last_15' and optional;
+
+-- the installation details from both logins; the DVVNL file of 10 documents
+update public.job_step_recipe set proof = jsonb_build_array(private.proof_checklist('uploaded', 'Uploaded from both logins', jsonb_build_array(
+    jsonb_build_object('key', 'vendor_login', 'label', 'From the vendor login', 'document_kind', null),
+    jsonb_build_object('key', 'consumer_login', 'label', 'From the consumer login (the customer''s one-time code)', 'document_kind', null))))
+ where key = 'portal_upload' and proof = '[]'::jsonb;
+update public.job_step_recipe set proof = jsonb_build_array(private.proof_checklist('documents', 'The 10 documents of the DVVNL file, each present', jsonb_build_array(
+    jsonb_build_object('key', 'jcr', 'label', 'JCR', 'document_kind', 'jcr'),
+    jsonb_build_object('key', 'e_token', 'label', 'E-token', 'document_kind', 'e_token'),
+    jsonb_build_object('key', 'feasibility_letter', 'label', 'Feasibility letter', 'document_kind', 'feasibility_approval'),
+    jsonb_build_object('key', 'agreement', 'label', 'Agreement', 'document_kind', 'agreement'),
+    jsonb_build_object('key', 'aadhaar', 'label', 'Aadhaar', 'document_kind', 'aadhaar_front'),
+    jsonb_build_object('key', 'empanelment_letter', 'label', 'Empanelment letter', 'document_kind', 'empanelment_letter'),
+    jsonb_build_object('key', 'dcr', 'label', 'DCR certificate', 'document_kind', 'dcr_certificate'),
+    jsonb_build_object('key', 'acknowledgement_letter', 'label', 'Acknowledgement letter', 'document_kind', 'acknowledgement_letter'),
+    jsonb_build_object('key', 'post_photo', 'label', 'Post photo of the site', 'document_kind', 'post_photo'),
+    jsonb_build_object('key', 'bill', 'label', 'Electricity bill', 'document_kind', 'bill'))))
+ where key = 'dvvnl_file' and proof = '[]'::jsonb;
+
+-- 11.4 the running jobs, laid again with care: no step done before is lost; a moved step keeps its state;
+-- the new steps join the jobs that have not passed their stage, done already where a later step is done (or
+-- the loan record shows it); a step that now waits has its task closed until it can start; a wait already
+-- running gets its wait (since its task came); every step that can start now gets its task.
+do $relay$
+declare
+  j       public.jobs%rowtype;
+  l       public.loans%rowtype;
+  s       record;
+  v_at    timestamptz := now();
+  v_to    uuid;
+  v_new   uuid[];
+  v_keys  text[] := array['jansamarth_apply', 'bank_file', 'bank_file_submitted', 'torrent_survey', 'dvvnl_file_signed',
+                          'dvvnl_file_submitted', 'wcr_bank', 'jcr_made', 'subsidy_redeem', 'subsidy_redeem_dvvnl'];
+  v_done  text := 'Done before this step came to Arka';
+  n_jobs  int := 0;
+  n_steps int := 0;
+begin
+  -- every copy takes its step's stage and place (done ones too: a job's history reads in the new order)
+  update public.job_steps st set stage = r.stage, position = r.position
+    from public.job_step_recipe r
+   where r.key = st.recipe_key and (st.stage, st.position) is distinct from (r.stage, r.position);
+  -- the copies still to do read as the recipe does now (as Settings keeps them): words, proof, whether needed
+  update public.job_steps st set title = r.title, proof = r.proof, optional = r.optional
+    from public.job_step_recipe r
+   where r.key = st.recipe_key and st.status = 'todo'
+     and (st.title, st.proof, st.optional) is distinct from (r.title, r.proof, r.optional);
+  update public.tasks t set title = st.title || ': ' || jb.job_no || ', ' || c.name
+    from public.job_steps st join public.jobs jb on jb.id = st.job_id join public.customers c on c.id = jb.customer_id
+   where t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open'
+     and st.recipe_key in ('loan_sanctioned', 'portal_upload', 'dvvnl_file', 'estimate_paid', 'net_meter', 'switch_on',
+                           'jcr_submitted', 'cash_last_15', 'handover', 'central_subsidy', 'state_subsidy')
+     and t.title is distinct from st.title || ': ' || jb.job_no || ', ' || c.name;
+  -- the steps whose role changed go to the new role's person, with their open tasks
+  for s in select st.id, st.job_id, st.owner_id, r.role_key, r.staff_id
+             from public.job_steps st join public.job_step_recipe r on r.key = st.recipe_key join public.jobs jb on jb.id = st.job_id
+            where st.status = 'todo' and jb.state <> 'cancelled' and st.recipe_key in ('dvvnl_file', 'jcr_submitted', 'handover') loop
+    v_to := private.step_owner_for(s.job_id, s.role_key, s.staff_id);
+    if v_to is distinct from s.owner_id then
+      update public.job_steps set owner_id = v_to where id = s.id;
+      update public.tasks set owner_id = v_to where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
+    end if;
+  end loop;
+  -- the meter step on DVVNL jobs still to do: not in their process
+  if (select r.applies_to from public.job_step_recipe r where r.key = 'net_meter') = 'torrent' then
+    for s in update public.job_steps st set status = 'skipped', note = 'Not on DVVNL jobs', done_at = v_at
+               from public.jobs jb
+              where jb.id = st.job_id and st.recipe_key = 'net_meter' and st.status = 'todo' and jb.discom = 'DVVNL' and jb.state <> 'cancelled'
+             returning st.id loop
+      update public.tasks set status = 'cancelled', outcome = 'Not on DVVNL jobs', done_at = v_at
+       where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
+    end loop;
+  end if;
+
+  for j in select * from public.jobs where state <> 'cancelled' order by booked_at, id loop
+    -- the new steps that fit the job, on jobs that have not passed their stage
+    with added as (
+      insert into public.job_steps (job_id, recipe_key, stage, position, kind, title, optional, owner_id, proof)
+      select j.id, r.key, r.stage, r.position, r.kind, r.title, r.optional, private.step_owner_for(j.id, r.role_key, r.staff_id), r.proof
+        from public.job_step_recipe r
+       where r.key = any (v_keys) and r.applies_to <> 'off' and r.condition is null and private.step_fits(j, r)
+         and private.job_stage_pos(j.stage) <= private.job_stage_pos(r.stage)
+         and not exists (select 1 from public.job_steps x where x.job_id = j.id and x.recipe_key = r.key)
+      returning id)
+    select coalesce(array_agg(id), '{}') into v_new from added;
+    if cardinality(v_new) > 0 then
+      -- done already: what the loan record shows, and every step a done step waits for
+      select * into l from public.loans where job_id = j.id;
+      if found then
+        update public.job_steps set status = 'done', note = v_done, done_at = v_at
+         where id = any (v_new) and status = 'todo' and (
+               (recipe_key = 'jansamarth_apply' and l.step in ('branch_visit', 'sanction', 'wcr_bank_visit', 'bank_payments', 'done'))
+            or (recipe_key in ('bank_file', 'bank_file_submitted') and l.step in ('sanction', 'wcr_bank_visit', 'bank_payments', 'done'))
+            or (recipe_key = 'wcr_bank' and l.step in ('bank_payments', 'done')));
+      end if;
+      loop
+        update public.job_steps n set status = 'done', note = v_done, done_at = v_at
+         where n.id = any (v_new) and n.status = 'todo'
+           and exists (select 1 from public.job_steps o join public.job_step_recipe r on r.key = o.recipe_key
+                        where o.job_id = n.job_id and o.status = 'done' and n.recipe_key = any (r.after_keys));
+        exit when not found;
+      end loop;
+      n_steps := n_steps + cardinality(v_new);
+    end if;
+    -- a step that waits now has its task closed until it can start
+    perform private.steps_hold(null, v_at, j.id);
+    -- a wait already running (its check task open): who it waits on, since its task came, its next check
+    update public.job_steps st set wait_since = t.created_at, wait_days = coalesce(r.wait_days, r.due_days),
+           next_check_on = coalesce(st.next_check_on, private.local_day(t.due_at)),
+           waiting_on = private.wait_on_words(st.job_id, r.place)
+      from public.tasks t, public.job_step_recipe r
+     where st.job_id = j.id and st.kind = 'check' and st.status = 'todo' and st.wait_since is null
+       and t.ref_table = 'job_steps' and t.ref_id = st.id and t.status = 'open' and r.key = st.recipe_key;
+    update public.tasks t set kind = 'check'
+      from public.job_steps st
+     where st.job_id = j.id and st.kind = 'check' and t.ref_table = 'job_steps' and t.ref_id = st.id
+       and t.status = 'open' and t.kind = 'job_step';
+    -- and every step that can start now
+    perform private.steps_start(null, v_at, j.id);
+    n_jobs := n_jobs + 1;
+  end loop;
+  insert into public.activity_log (at, by_staff, action, ref_table, detail)
+  values (v_at, null, 'recipe.relaid', 'job_step_recipe', jsonb_build_object('build', 15, 'jobs', n_jobs, 'steps_added', n_steps));
+end
+$relay$;
+
+-- ============================================================ 12. the job's team (note 29)
+-- The installation lead of a job, picked by Every job before the installation is done: an active person who
+-- holds the installation lead or installer role. The installation steps still to do go to him with their open
+-- tasks; whoever was picked before comes off. A person line on the job and a push to him.
+create or replace function private.job_set_installation_lead(p_by uuid, p_at timestamptz, p_job uuid, p_staff uuid)
+returns public.job_people
+language plpgsql security definer set search_path = public as $$
+declare
+  j     public.jobs%rowtype;
+  p     public.job_people%rowtype;
+  s     record;
+  v_old uuid;
+begin
+  perform private.need(private.can(p_by, 'jobs.all'), 'not_allowed');
+  j := private.job_for_work(p_by, p_job);
+  perform private.need(exists (select 1 from public.staff where id = p_staff and active), 'not_staff');
+  perform private.need(private.has_role(p_staff, array['installation_lead', 'installer']), 'invalid_value');
+  perform private.need(not exists (select 1 from public.job_steps where job_id = j.id and recipe_key = 'install' and status = 'done'),
+                       'locked');
+  v_old := private.job_installation_lead(j.id);
+  delete from public.job_people where job_id = j.id and role = 'installation_lead' and staff_id <> p_staff;
+  insert into public.job_people (job_id, staff_id, role, added_by, added_at)
+  values (j.id, p_staff, 'installation_lead', p_by, p_at)
+  on conflict (job_id, staff_id, role) do update set added_by = excluded.added_by, added_at = excluded.added_at
+  returning * into p;
+  for s in select st.id from public.job_steps st join public.job_step_recipe r on r.key = st.recipe_key
+            where st.job_id = j.id and st.status = 'todo' and r.role_key = 'installation_lead' and r.staff_id is null
+              and st.owner_id is distinct from p_staff loop
+    update public.job_steps set owner_id = p_staff where id = s.id;
+    update public.tasks set owner_id = p_staff where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
+  end loop;
+  if v_old is distinct from p_staff then
+    perform private.log_event(p_by, p_at, 'person', 'Installation lead: ' || private.staff_name(p_staff) || ', picked by '
+              || private.staff_name(p_by), p_job => j.id,
+              p_detail => jsonb_build_object('role', 'installation_lead', 'staff_id', p_staff, 'before', v_old));
+    perform private.notify(p_by, p_staff, 'task', 'Installation lead: ' || j.job_no, 'Picked by ' || private.staff_name(p_by), 'jobs', j.id);
+  end if;
+  return p;
+end $$;
+
+-- Each stage's people ahead of time: one row for every role with steps on the job in a stage (skipped ones
+-- left out), with who does them: the owner of its first step still to do, else whoever did its last one,
+-- else who the rule gives now. source: job (picked or given for this job: its own sales executive, its
+-- installation lead, a task given to someone), rule (the role's first holder), ceo (nobody holds the role).
+create or replace function private.job_team(p_job uuid)
+returns table (stage text, stage_name text, role_key text, staff_id uuid, staff_name text, source text)
+language sql stable security definer set search_path = public as $$
+  with steps as (
+    select st.stage, r.role_key, r.staff_id as r_staff, st.status, st.owner_id, st.done_by, st.done_at, st.position
+      from public.job_steps st join public.job_step_recipe r on r.key = st.recipe_key
+     where st.job_id = p_job and st.status <> 'skipped'),
+  groups as (
+    select g.stage, g.role_key, min(g.position) as pos, (array_agg(g.r_staff) filter (where g.r_staff is not null))[1] as r_staff,
+           (select x.owner_id from steps x where x.stage = g.stage and x.role_key = g.role_key and x.status = 'todo'
+              and x.owner_id is not null order by x.position limit 1) as todo_owner,
+           (select x.done_by from steps x where x.stage = g.stage and x.role_key = g.role_key and x.status = 'done'
+              and x.done_by is not null order by x.done_at desc nulls last limit 1) as done_by
+      from steps g group by g.stage, g.role_key)
+  select g.stage, private.stage_label('job', g.stage), g.role_key, w.staff, s.name,
+         case when w.staff is null then 'rule'
+              when g.r_staff is not null and w.staff = g.r_staff then 'rule'
+              when (g.role_key = 'sales_exec' and private.on_job_as(w.staff, p_job, 'sales_executive'))
+                or (g.role_key = 'installation_lead' and w.staff = private.job_installation_lead(p_job)) then 'job'
+              when w.staff = private.role_holder(g.role_key) then 'rule'
+              when private.role_holder(g.role_key) is null and w.staff = private.ceo() then 'ceo'
+              else 'job' end
+    from groups g
+    cross join lateral (select coalesce(g.todo_owner, g.done_by, private.step_owner_for(p_job, g.role_key, g.r_staff)) as staff) w
+    left join public.staff s on s.id = w.staff
+   order by private.job_stage_pos(g.stage), g.pos
+$$;
+
+-- ============================================================ 13. Anjali's status card, and passing a message (13 Nov 2026)
+-- What is happening on a job now, in one line, with whose it is and the next date: an open issue holding a
+-- step first ("On hold: ..."); else the first step in the job's order that has started (a wait: who we wait
+-- on and the next check; a step to do: whose it is and its do-by day); else the job's stage.
+create or replace function private.job_now(p_job uuid, p_at timestamptz default now())
+returns table (now_text text, owner_id uuid, next_on date, step_id uuid)
+language sql stable security definer set search_path = public as $$
+  select x.now_text, x.owner_id, x.next_on, x.step_id
+    from (
+      select 1 as rank, 'On hold: ' || lower(private.issue_type_words(i.type)) || ' (' || lower(private.issue_source_words(i.source)) || ')'
+               || coalesce(', ' || st.title, '') as now_text,
+             i.fixer_id as owner_id, i.due_on as next_on, i.step_id, 0 as stage_pos, 0 as pos, i.raised_at as at
+        from public.issues i left join public.job_steps st on st.id = i.step_id
+       where i.job_id = p_job and i.status = 'open' and i.holds_step
+      union all
+      select 2, case when st.kind = 'check' and st.wait_since is not null
+                     then st.title || ': waiting' || coalesce(' on ' || st.waiting_on, '') || ' since '
+                          || to_char(private.local_day(st.wait_since), 'FMDD Mon')
+                     else st.title end,
+             coalesce(t.owner_id, st.owner_id),
+             case when st.kind = 'check' then coalesce(st.next_check_on, private.local_day(t.due_at)) else private.local_day(t.due_at) end,
+             st.id, private.job_stage_pos(st.stage), st.position, null
+        from public.job_steps st
+        left join lateral (select tk.owner_id, tk.due_at from public.tasks tk
+                            where tk.ref_table = 'job_steps' and tk.ref_id = st.id and tk.status = 'open'
+                            order by tk.due_at limit 1) t on true
+       where st.job_id = p_job and st.status = 'todo' and (t.due_at is not null or st.wait_since is not null)
+      union all
+      select 3, private.stage_label('job', j.stage), null, null, null, 0, 0, null
+        from public.jobs j where j.id = p_job
+    ) x
+   order by x.rank, x.stage_pos, x.pos, x.at limit 1
+$$;
+
+-- The status card on a won lead: its job's stage, what is happening now and whose it is (with the phone to
+-- call), and the next date. Anyone who sees the lead, without opening the job.
+create or replace function private.lead_job_status(p_by uuid, p_at timestamptz, p_lead uuid)
+returns table (job_id uuid, job_no text, stage text, stage_name text, now_text text, owner_id uuid, owner_name text,
+               owner_phone text, next_on date)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform private.need(private.lead_access(p_by, p_lead) is not null or private.can(p_by, 'view.all'), 'not_allowed');
+  return query
+  select j.id, j.job_no, j.stage, private.stage_label('job', j.stage),
+         case j.state when 'cancelled' then 'Cancelled' when 'cancel_asked' then 'Cancel asked; ' || n.now_text else n.now_text end,
+         case when j.state = 'cancelled' then null else n.owner_id end, s.name, s.phone,
+         case when j.state = 'cancelled' then null else n.next_on end
+    from public.jobs j
+    cross join lateral private.job_now(j.id, p_at) n
+    left join public.staff s on s.id = n.owner_id and j.state <> 'cancelled'
+   where j.lead_id = p_lead
+   order by j.booked_at desc;
+end $$;
+
+-- A message for whoever has the job now (the owner of what is happening now; else its sales executive; else
+-- the CEO), from anyone who sees the job or its lead: a message task for today and a message line on the
+-- job and the lead, in the sender's words (1 to 500 characters).
+create or replace function private.job_message(p_by uuid, p_at timestamptz, p_job uuid, p_text text) returns public.tasks
+language plpgsql security definer set search_path = public as $$
+declare
+  j      public.jobs%rowtype;
+  t      public.tasks%rowtype;
+  v_text text := btrim(coalesce(p_text, ''));
+  v_to   uuid;
+  v_task uuid;
+  v_cust text;
+begin
+  select * into j from public.jobs where id = p_job;
+  if not found then raise exception 'not_found'; end if;
+  perform private.need(private.job_access(p_by, j.id) or private.lead_access(p_by, j.lead_id) is not null, 'not_allowed');
+  perform private.need(j.state <> 'cancelled', 'job_not_active');
+  perform private.need(length(v_text) > 0, 'note_required');
+  perform private.need(length(v_text) <= 500, 'invalid_value');
+  v_to := coalesce((select n.owner_id from private.job_now(j.id, p_at) n),
+                   (select p.staff_id from public.job_people p join public.staff s on s.id = p.staff_id
+                     where p.job_id = j.id and p.role = 'sales_executive' and s.active order by p.added_at limit 1),
+                   private.ceo());
+  v_cust := (select c.name from public.customers c where c.id = j.customer_id);
+  v_task := private.task_new(p_by, p_at, 'message', 'Message from ' || private.staff_name(p_by) || ': ' || j.job_no || ', ' || v_cust,
+              p_at, v_to, p_job => j.id, p_reason => v_text);
+  perform private.log_event(p_by, p_at, 'message', 'Message from ' || private.staff_name(p_by) || ' to ' || private.staff_name(v_to),
+            p_lead => j.lead_id, p_job => j.id, p_note => v_text, p_ref_table => 'tasks', p_ref_id => v_task);
+  select * into t from public.tasks where id = v_task;
+  return t;
+end $$;
+
+-- ============================================================ 14. the Jobs side of Needs attention (note 43)
+-- step_late: a step's open task past its do-by day (not the money steps, which the Money pages follow, and
+-- not a step on hold, whose issue is listed); wait_overdue: a wait past its expected days, or its check day
+-- missed; issue_open: every open issue, with how long it has been open. Each under its owner's name.
+create or replace function private.job_attention(p_at timestamptz default now())
+returns table (kind text, job_id uuid, job_no text, customer text, step_id uuid, step_title text, owner_id uuid,
+               owner_name text, due_at timestamptz, late_days int, detail text)
+language sql stable security definer set search_path = public as $$
+  with today as (select private.local_day(p_at) as d)
+  select 'step_late'::text, j.id, j.job_no, c.name, st.id, st.title, t.owner_id, o.name, t.due_at,
+         (today.d - private.local_day(t.due_at))::int,
+         'Due ' || to_char(private.local_day(t.due_at), 'Dy FMDD Mon')
+    from public.tasks t
+    join public.job_steps st on st.id = t.ref_id
+    join public.jobs j on j.id = st.job_id
+    join public.customers c on c.id = j.customer_id
+    left join public.staff o on o.id = t.owner_id
+    cross join today
+   where t.ref_table = 'job_steps' and t.status = 'open' and t.kind = 'job_step' and st.status = 'todo' and st.kind <> 'check'
+     and private.local_day(t.due_at) < today.d and not private.ledger_step(st.recipe_key) and not private.step_held(st.id)
+     and j.state <> 'cancelled'
+  union all
+  select 'wait_overdue', j.id, j.job_no, c.name, st.id, st.title, coalesce(t.owner_id, st.owner_id), o.name,
+         private.local_at(w.due_day, coalesce((private.crm()->>'follow_up_time')::time, '11:00')),
+         (today.d - w.due_day)::int,
+         case when w.expected < today.d
+              then 'Waiting' || coalesce(' on ' || st.waiting_on, '') || ' for ' || (today.d - private.local_day(st.wait_since))
+                   || ' days; expected ' || r.due_days
+              else 'Check missed since ' || to_char(st.next_check_on, 'Dy FMDD Mon') end
+    from public.job_steps st
+    join public.job_step_recipe r on r.key = st.recipe_key
+    join public.jobs j on j.id = st.job_id
+    join public.customers c on c.id = j.customer_id
+    cross join today
+    left join lateral (select tk.owner_id from public.tasks tk where tk.ref_table = 'job_steps' and tk.ref_id = st.id
+                        and tk.status = 'open' order by tk.due_at limit 1) t on true
+    cross join lateral (select private.local_day(st.wait_since) + r.due_days as expected) e
+    cross join lateral (select e.expected,
+                               least(case when st.next_check_on < today.d then st.next_check_on end,
+                                     case when e.expected < today.d then e.expected end) as due_day) w
+    left join public.staff o on o.id = coalesce(t.owner_id, st.owner_id)
+   where st.kind = 'check' and st.status = 'todo' and st.wait_since is not null and w.due_day is not null
+     and not private.step_held(st.id) and j.state <> 'cancelled'
+  union all
+  select 'issue_open', j.id, j.job_no, c.name, i.step_id, coalesce(st.title, private.issue_type_words(i.type)), i.fixer_id, f.name,
+         coalesce((select tk.due_at from public.tasks tk where tk.ref_table = 'issues' and tk.ref_id = i.id and tk.status = 'open'
+                    order by tk.due_at limit 1), private.local_at(i.due_on, '18:00')),
+         greatest(today.d - i.due_on, 0)::int,
+         private.issue_type_words(i.type) || ' (' || lower(private.issue_source_words(i.source)) || '), open '
+           || (today.d - private.local_day(i.raised_at)) || ' days: ' || i.note
+    from public.issues i
+    join public.jobs j on j.id = i.job_id
+    join public.customers c on c.id = j.customer_id
+    left join public.job_steps st on st.id = i.step_id
+    left join public.staff f on f.id = i.fixer_id
+    cross join today
+   where i.status = 'open' and j.state <> 'cancelled'
+$$;
+
+-- ============================================================ 15. a job already running on switch-over day (note 49)
+-- Settings only. The lead is won as Won does it (p_won holds what lead_mark_won takes: price, pay_way, token,
+-- token_mode, receipt_path, bank_amount, quote, segment, variant), then the job starts at p_stage: the steps
+-- of the stages before it are marked "Done before Arka" (their tasks, made by the booking, are withdrawn),
+-- the dues up to that stage fall due, a loan job past the Payment stage has the bank's approval, and each
+-- receipt goes in as receipt_record takes it (amount, mode, kind, payer, details) on its received_on day;
+-- cash, UPI and bank transfer receipts are verified at once by someone with All money (money that came in
+-- before Arka). The steps of the stage it starts at get their tasks.
+create or replace function private.job_import(p_by uuid, p_at timestamptz, p_lead uuid, p_stage text, p_won jsonb,
+  p_receipts jsonb default '[]', p_note text default null) returns public.jobs
+language plpgsql security definer set search_path = public as $$
+declare
+  j       public.jobs%rowtype;
+  c       public.collections%rowtype;
+  x       jsonb;
+  v_pos   int := private.job_stage_pos(p_stage);
+  v_price numeric;
+  v_token numeric;
+  v_bank  numeric;
+  v_quote uuid;
+  v_amt   numeric;
+  v_day   date;
+  v_steps uuid[];
+  v_tasks uuid[];
+begin
+  perform private.need(private.can(p_by, 'settings.edit'), 'not_allowed');
+  perform private.need(v_pos is not null, 'stage_unknown');
+  perform private.need(jsonb_typeof(p_won) = 'object', 'invalid_value');
+  perform private.need(jsonb_typeof(coalesce(p_receipts, '[]'::jsonb)) = 'array', 'invalid_value');
+  begin
+    v_price := nullif(p_won->>'price', '')::numeric;
+    v_token := nullif(p_won->>'token', '')::numeric;
+    v_bank := nullif(p_won->>'bank_amount', '')::numeric;
+    v_quote := nullif(p_won->>'quote', '')::uuid;
+  exception when others then
+    raise exception 'invalid_value' using detail = 'won';
+  end;
+  j := private.lead_mark_won(p_by, p_at, p_lead, v_price, p_won->>'pay_way', v_token, nullif(p_won->>'token_mode', ''),
+         nullif(p_won->>'receipt_path', ''), v_bank, v_quote, coalesce(nullif(p_won->>'segment', ''), 'residential'),
+         coalesce(nullif(p_won->>'variant', ''), 'standard'));
+  if v_pos > private.job_stage_pos('booking') then
+    -- the stages before it: done before Arka
+    select coalesce(array_agg(id), '{}') into v_steps from public.job_steps
+     where job_id = j.id and status = 'todo' and private.job_stage_pos(stage) < v_pos;
+    update public.job_steps set status = 'skipped', note = 'Done before Arka', done_by = p_by, done_at = p_at
+     where id = any (v_steps);
+    select coalesce(array_agg(id), '{}') into v_tasks from public.tasks
+     where ref_table = 'job_steps' and ref_id = any (v_steps) and status = 'open';
+    delete from public.notifications where ref_table = 'tasks' and ref_id = any (v_tasks);
+    update public.tasks set status = 'cancelled', outcome = 'Done before Arka', done_by = p_by, done_at = p_at
+     where id = any (v_tasks);
+    update public.job_stage_history set left_at = p_at where job_id = j.id and left_at is null;
+    insert into public.job_stage_history (job_id, stage, entered_at, entered_by, note)
+    values (j.id, p_stage, p_at, p_by, 'Running job entered in Arka');
+    update public.jobs set stage = p_stage, stage_since = p_at where id = j.id returning * into j;
+    update public.payment_steps set is_due = true
+     where job_id = j.id and not is_due and private.stage_pos('job', due_stage) <= v_pos;
+    if j.pay_way = 'bank_loan' and v_pos > private.job_stage_pos('payment') then
+      update public.loans set step = 'wcr_bank_visit', sanctioned_on = coalesce(sanctioned_on, private.local_day(p_at)),
+             updated_by = p_by, updated_at = p_at
+       where job_id = j.id and step in ('pre_check', 'jan_samarth', 'branch_visit', 'sanction');
+    end if;
+  end if;
+  -- the money already received
+  for x in select e from jsonb_array_elements(coalesce(p_receipts, '[]'::jsonb)) e loop
+    perform private.need(jsonb_typeof(x) = 'object', 'invalid_value');
+    begin
+      v_amt := (x->>'amount')::numeric;
+      v_day := (x->>'received_on')::date;
+    exception when others then
+      raise exception 'invalid_value' using detail = 'receipts';
+    end;
+    perform private.need(v_day is not null and v_day <= private.local_day(p_at), 'invalid_value');
+    c := private.receipt_record(p_by, private.local_at(v_day, '12:00'), j.id, v_amt, x->>'mode', coalesce(nullif(x->>'kind', ''), 'milestone'),
+           coalesce(nullif(x->>'payer', ''), 'customer'), coalesce(x->'details', '{}'::jsonb), null);
+    if c.state = 'collected' and private.can(p_by, 'money.all') then
+      perform private.collection_verify(p_by, p_at, c.id);
+    end if;
+  end loop;
+  perform private.ledger_refresh(p_by, p_at, j.id);
+  perform private.stage_tasks(p_by, p_at, j.id);
+  perform private.log_event(p_by, p_at, 'stage', 'Running job entered in Arka at ' || private.stage_label('job', p_stage) || ' by '
+            || private.staff_name(p_by), p_job => j.id, p_note => nullif(btrim(p_note), ''),
+            p_detail => jsonb_build_object('to', p_stage, 'import', true, 'receipts', jsonb_array_length(coalesce(p_receipts, '[]'::jsonb))));
+  select * into j from public.jobs where id = j.id;
+  return j;
+end $$;
+
+-- ============================================================ 16. what the app calls, row security, the live feed, grants
+create or replace function public.job_step_check(p_step uuid, p_answer text, p_note text default null, p_next_on date default null,
+  p_issue jsonb default null) returns public.job_steps
+language sql security definer set search_path = public as $$
+  select private.job_step_check(public.current_staff_id(), now(), p_step, p_answer, p_note, p_next_on, p_issue)
+$$;
+
+create or replace function public.issue_raise(p_job uuid, p_step uuid, p_source text, p_type text, p_note text,
+  p_photos jsonb default '[]', p_fixer uuid default null, p_due_on date default null, p_holds boolean default true)
+returns public.issues
+language sql security definer set search_path = public as $$
+  select private.issue_raise(public.current_staff_id(), now(), p_job, p_step, p_source, p_type, p_note, p_photos, p_fixer,
+                             p_due_on, p_holds)
+$$;
+
+create or replace function public.issue_give(p_issue uuid, p_to uuid, p_reason text) returns public.issues
+language sql security definer set search_path = public as $$
+  select private.issue_give(public.current_staff_id(), now(), p_issue, p_to, p_reason)
+$$;
+
+create or replace function public.issue_resolve(p_issue uuid, p_note text, p_photos jsonb default '[]') returns public.issues
+language sql security definer set search_path = public as $$
+  select private.issue_resolve(public.current_staff_id(), now(), p_issue, p_note, p_photos)
+$$;
+
+create or replace function public.issue_cancel(p_issue uuid, p_reason text) returns public.issues
+language sql security definer set search_path = public as $$
+  select private.issue_cancel(public.current_staff_id(), now(), p_issue, p_reason)
+$$;
+
+create or replace function public.task_give(p_task uuid, p_to uuid, p_reason text, p_scope text default 'task') returns int
+language sql security definer set search_path = public as $$
+  select private.task_give(public.current_staff_id(), now(), p_task, p_to, p_reason, p_scope)
+$$;
+
+-- Outside work: one person's open outside tasks (p_staff), or, with no one named, everyone's the caller may
+-- see: their own, and every person's for Give tasks and plan trips, Every job and View everything.
+create or replace function public.outside_work(p_staff uuid default null)
+returns table (task_id uuid, job_id uuid, job_no text, customer text, step_id uuid, step_title text, place_key text,
+               place_name text, carry text, due_at timestamptz, waiting_days int, owner_id uuid, owner_name text, trip_id uuid)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_me  uuid := public.current_staff_id();
+  v_all boolean;
+begin
+  if v_me is null then raise exception 'not_allowed'; end if;
+  v_all := private.can(v_me, 'tasks.give') or private.can(v_me, 'jobs.all') or private.can(v_me, 'view.all');
+  perform private.need(p_staff is null or p_staff = v_me or v_all, 'not_allowed');
+  return query
+  select o.* from private.outside_rows(now()) o
+   where (p_staff is null or o.owner_id = p_staff) and (v_all or o.owner_id = v_me)
+   order by o.place_name, o.due_at, o.job_no;
+end $$;
+
+-- What else is open at the same place as a task: the take-along hint (for the task's owner, the people who
+-- give tasks, Every job and View everything).
+create or replace function public.outside_along(p_task uuid)
+returns table (task_id uuid, job_id uuid, job_no text, customer text, step_id uuid, step_title text, place_key text,
+               place_name text, carry text, due_at timestamptz, waiting_days int, owner_id uuid, owner_name text, trip_id uuid)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_me    uuid := public.current_staff_id();
+  v_place text := private.task_place_key(p_task);
+  v_owner uuid := (select t.owner_id from public.tasks t where t.id = p_task);
+  v_all   boolean;
+begin
+  if v_me is null then raise exception 'not_allowed'; end if;
+  v_all := private.can(v_me, 'tasks.give') or private.can(v_me, 'jobs.all') or private.can(v_me, 'view.all');
+  perform private.need(v_owner = v_me or v_all, 'not_allowed');
+  perform private.need(v_place is not null, 'not_an_outside_task');
+  return query
+  select o.* from private.outside_rows(now()) o
+   where o.place_key = v_place and o.task_id <> p_task and (v_all or o.owner_id = v_me)
+   order by o.due_at, o.job_no;
+end $$;
+
+create or replace function public.trip_plan(p_staff uuid, p_place_key text, p_day date, p_tasks uuid[]) returns public.trips
+language sql security definer set search_path = public as $$
+  select private.trip_plan(public.current_staff_id(), now(), p_staff, p_place_key, p_day, p_tasks)
+$$;
+
+create or replace function public.trip_done(p_trip uuid) returns public.trips
+language sql security definer set search_path = public as $$
+  select private.trip_done(public.current_staff_id(), now(), p_trip)
+$$;
+
+create or replace function public.job_set_installation_lead(p_job uuid, p_staff uuid) returns public.job_people
+language sql security definer set search_path = public as $$
+  select private.job_set_installation_lead(public.current_staff_id(), now(), p_job, p_staff)
+$$;
+
+create or replace function public.job_team(p_job uuid)
+returns table (stage text, stage_name text, role_key text, staff_id uuid, staff_name text, source text)
+language plpgsql stable security definer set search_path = public as $$
+declare v_me uuid := public.current_staff_id();
+begin
+  perform private.need(v_me is not null and (private.job_access(v_me, p_job) or private.can(v_me, 'view.all')), 'not_allowed');
+  return query select * from private.job_team(p_job);
+end $$;
+
+create or replace function public.lead_job_status(p_lead uuid)
+returns table (job_id uuid, job_no text, stage text, stage_name text, now_text text, owner_id uuid, owner_name text,
+               owner_phone text, next_on date)
+language sql stable security definer set search_path = public as $$
+  select * from private.lead_job_status(public.current_staff_id(), now(), p_lead)
+$$;
+
+create or replace function public.job_message(p_job uuid, p_text text) returns public.tasks
+language sql security definer set search_path = public as $$
+  select private.job_message(public.current_staff_id(), now(), p_job, p_text)
+$$;
+
+create or replace function public.job_attention()
+returns table (kind text, job_id uuid, job_no text, customer text, step_id uuid, step_title text, owner_id uuid,
+               owner_name text, due_at timestamptz, late_days int, detail text)
+language plpgsql stable security definer set search_path = public as $$
+declare v_me uuid := public.current_staff_id();
+begin
+  perform private.need(v_me is not null and (private.can(v_me, 'jobs.all') or private.can(v_me, 'view.all')
+                                             or private.can(v_me, 'tasks.give')), 'not_allowed');
+  return query select * from private.job_attention(now()) a order by a.kind, a.late_days desc, a.due_at;
+end $$;
+
+create or replace function public.job_import(p_lead uuid, p_stage text, p_won jsonb, p_receipts jsonb default '[]',
+  p_note text default null) returns public.jobs
+language sql security definer set search_path = public as $$
+  select private.job_import(public.current_staff_id(), now(), p_lead, p_stage, p_won, p_receipts, p_note)
+$$;
+
+-- Issues: whoever sees the job, and View everything. Trips: the person going, who planned it, and the people
+-- who plan trips, Every job and View everything; a trip's tasks with the trip. Nobody writes them directly.
+alter table public.issues     enable row level security;
+alter table public.trips      enable row level security;
+alter table public.trip_tasks enable row level security;
+create policy issues_read on public.issues for select to authenticated
+  using ((select public.has_right('view.all')) or (public.can_see_job(job_id)));
+create policy trips_read on public.trips for select to authenticated
+  using ((select public.has_right('view.all')) or (select public.has_right('tasks.give')) or (select public.has_right('jobs.all'))
+         or staff_id = (select public.current_staff_id()) or created_by = (select public.current_staff_id()));
+create policy trip_tasks_read on public.trip_tasks for select to authenticated
+  using ((select public.has_right('view.all')) or exists (select 1 from public.trips t where t.id = trip_id));
+revoke all on public.issues, public.trips, public.trip_tasks from anon, authenticated;
+grant select on public.issues, public.trips, public.trip_tasks to authenticated;
+
+do $do$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['issues', 'trips', 'trip_tasks'] loop
+      if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end
+$do$;
+
+-- The new public functions: staff only. Every function in private stays closed to staff, except the
+-- foundation's pure attendance helpers.
+do $do$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname = any (array['job_step_check', 'issue_raise', 'issue_give', 'issue_resolve',
+              'issue_cancel', 'task_give', 'outside_work', 'outside_along', 'trip_plan', 'trip_done', 'job_set_installation_lead',
+              'job_team', 'lead_job_status', 'job_message', 'job_attention', 'job_import'])
+  loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'private' and p.proname <> all (array['att_settings', 'att_tz', 'att_today', 'att_actual_late',
+              'att_counted_late', 'att_early', 'is_working_day', 'distance_m'])
+  loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+  end loop;
+end
+$do$;
