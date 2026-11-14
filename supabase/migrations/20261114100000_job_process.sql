@@ -1788,9 +1788,9 @@ update public.job_step_recipe r set due_days = v.days, wait_days = v.first_check
                ('central_subsidy', 45, 20, 15), ('state_subsidy', 90, 75, null)) as v(key, old, days, first_check)
  where r.key = v.key and r.due_days = v.old;
 
--- the meter step is Torrent's only (DVVNL does no survey and no meter step); the last 15% is needed now
--- (the handover waits for it)
-update public.job_step_recipe set applies_to = 'torrent' where key = 'net_meter' and applies_to = 'all';
+-- the meter step is Torrent's only (DVVNL does no survey and no meter step), and so is the JCR's submission (on
+-- DVVNL the JCR goes in the DVVNL file); the last 15% is needed now (the handover waits for it)
+update public.job_step_recipe set applies_to = 'torrent' where key in ('net_meter', 'jcr_submitted') and applies_to = 'all';
 update public.job_step_recipe set optional = false where key = 'cash_last_15' and optional;
 
 -- the installation details from both logins; the DVVNL file of 10 documents
@@ -1854,6 +1854,19 @@ begin
       update public.tasks set owner_id = v_to where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
     end if;
   end loop;
+  -- the JCR's own submission on DVVNL jobs still to do: it goes in the DVVNL file now (kept where the job's file
+  -- was handed over before this build)
+  if (select r.applies_to from public.job_step_recipe r where r.key = 'jcr_submitted') = 'torrent' then
+    for s in update public.job_steps st set status = 'skipped', note = 'On DVVNL jobs the JCR goes in the DVVNL file', done_at = v_at
+               from public.jobs jb
+              where jb.id = st.job_id and st.recipe_key = 'jcr_submitted' and st.status = 'todo' and jb.discom = 'DVVNL'
+                and jb.state <> 'cancelled'
+                and not exists (select 1 from public.job_steps f where f.job_id = jb.id and f.recipe_key = 'dvvnl_file' and f.status = 'done')
+             returning st.id loop
+      update public.tasks set status = 'cancelled', outcome = 'On DVVNL jobs the JCR goes in the DVVNL file', done_at = v_at
+       where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
+    end loop;
+  end if;
   -- the meter step on DVVNL jobs still to do: not in their process
   if (select r.applies_to from public.job_step_recipe r where r.key = 'net_meter') = 'torrent' then
     for s in update public.job_steps st set status = 'skipped', note = 'Not on DVVNL jobs', done_at = v_at
@@ -1998,7 +2011,7 @@ returns table (now_text text, owner_id uuid, next_on date, step_id uuid)
 language sql stable security definer set search_path = public as $$
   select x.now_text, x.owner_id, x.next_on, x.step_id
     from (
-      select 1 as rank, 'On hold: ' || lower(private.issue_type_words(i.type)) || ' (' || lower(private.issue_source_words(i.source)) || ')'
+      select 1 as rank, 'On hold: ' || private.issue_type_words(i.type) || ' (' || private.issue_source_words(i.source) || ')'
                || coalesce(', ' || st.title, '') as now_text,
              i.fixer_id as owner_id, i.due_on as next_on, i.step_id, 0 as stage_pos, 0 as pos, i.raised_at as at
         from public.issues i left join public.job_steps st on st.id = i.step_id
@@ -2123,7 +2136,7 @@ language sql stable security definer set search_path = public as $$
          coalesce((select tk.due_at from public.tasks tk where tk.ref_table = 'issues' and tk.ref_id = i.id and tk.status = 'open'
                     order by tk.due_at limit 1), private.local_at(i.due_on, '18:00')),
          greatest(today.d - i.due_on, 0)::int,
-         private.issue_type_words(i.type) || ' (' || lower(private.issue_source_words(i.source)) || '), open '
+         private.issue_type_words(i.type) || ' (' || private.issue_source_words(i.source) || '), open '
            || (today.d - private.local_day(i.raised_at)) || ' days: ' || i.note
     from public.issues i
     join public.jobs j on j.id = i.job_id
@@ -2139,9 +2152,9 @@ $$;
 -- token_mode, receipt_path, bank_amount, quote, segment, variant), then the job starts at p_stage: the steps
 -- of the stages before it are marked "Done before Arka" (their tasks, made by the booking, are withdrawn),
 -- the dues up to that stage fall due, a loan job past the Payment stage has the bank's approval, and each
--- receipt goes in as receipt_record takes it (amount, mode, kind, payer, details) on its received_on day;
--- cash, UPI and bank transfer receipts are verified at once by someone with All money (money that came in
--- before Arka). The steps of the stage it starts at get their tasks.
+-- receipt goes in as receipt_record takes it (amount, mode, kind, payer, details) on its received_on day.
+-- All of it came in before Arka, so with All money it is verified at once (the booking amount too; a cheque
+-- or draft still goes through its own states). The steps of the stage it starts at get their tasks.
 create or replace function private.job_import(p_by uuid, p_at timestamptz, p_lead uuid, p_stage text, p_won jsonb,
   p_receipts jsonb default '[]', p_note text default null) returns public.jobs
 language plpgsql security definer set search_path = public as $$
@@ -2209,10 +2222,13 @@ begin
     perform private.need(v_day is not null and v_day <= private.local_day(p_at), 'invalid_value');
     c := private.receipt_record(p_by, private.local_at(v_day, '12:00'), j.id, v_amt, x->>'mode', coalesce(nullif(x->>'kind', ''), 'milestone'),
            coalesce(nullif(x->>'payer', ''), 'customer'), coalesce(x->'details', '{}'::jsonb), null);
-    if c.state = 'collected' and private.can(p_by, 'money.all') then
-      perform private.collection_verify(p_by, p_at, c.id);
-    end if;
   end loop;
+  if private.can(p_by, 'money.all') then
+    for c in select * from public.collections where job_id = j.id and state = 'collected' and kind <> 'refund'
+               and reverses is null and reversed_by is null order by collected_at loop
+      perform private.collection_verify(p_by, p_at, c.id);
+    end loop;
+  end if;
   perform private.ledger_refresh(p_by, p_at, j.id);
   perform private.stage_tasks(p_by, p_at, j.id);
   perform private.log_event(p_by, p_at, 'stage', 'Running job entered in Arka at ' || private.stage_label('job', p_stage) || ' by '
