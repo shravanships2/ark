@@ -40,10 +40,12 @@ class _JobScreenState extends ConsumerState<JobScreen> {
 
   String get id => widget.id;
 
-  /// Opens the step or issue the link names, once, after the page is drawn. A step or issue that is not on
+  /// Opens the step or issue the link names, once, after the page is drawn with who is signed in and the
+  /// team's names (until then the sheet would not know whose the step is). A step or issue that is not on
   /// the job any more (done, resolved) leaves the page as it is.
   void _openNamed(JobContext c) {
     if (_opened || (widget.openStepId == null && widget.openIssueId == null)) return;
+    if (c.meId == null || c.staff.isEmpty || c.recipe.isEmpty) return; // the next build, once they are in
     _opened = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
