@@ -20,7 +20,8 @@ class LeadsQueueRepository {
       'temperature, monthly_bill, suggested_kw, owner_id, owner_name, telecaller_id, telecaller_name, help_open, next_step, '
       'next_step_at, next_step_owner, next_task_id, next_action, next_kind, next_reason, next_is_late, next_cadence, '
       'next_cadence_step, next_cadence_of, next_tries, enquiries, last_source, last_activity_at, visit_id, visit_at, '
-      'visit_status, quote_no, quote_valid_until, access, revive_on, close_reason, won_at, created_at, updated_at';
+      'visit_status, quote_no, quote_valid_until, access, revive_on, close_reason, won_at, created_at, updated_at, '
+      'next_owner_name, check_id, check_at, check_owner_name, check_late';
 
   static List<Map<String, dynamic>> _rows(Object? res) => res is List
       ? [
@@ -113,6 +114,12 @@ class LeadsQueueRepository {
     return [for (final r in _rows(res)) AttentionItem.fromMap(r)];
   }
 
+  /// The jobs side of Needs attention (job_attention): late steps, waits past their days, open issues.
+  Future<List<JobAttentionItem>> jobAttention() async {
+    final res = await _db.rpc('job_attention');
+    return [for (final r in _rows(res)) JobAttentionItem.fromMap(r)];
+  }
+
   /// The person's conversations waiting for an outcome.
   Future<List<CallToLog>> callsToLog() async {
     final res = await _db.rpc('my_calls_to_log');
@@ -173,6 +180,9 @@ class LeadsQueueRepository {
     'call_not_yours': 'That call was made from someone else\'s phone.',
     'call_logged': 'That call already has its outcome.',
     'reminded_recently': 'They were reminded in the last hour. Try again later.',
+    'issue_open': 'An issue is open on that step. It is done once the issue is resolved.',
+    'next_check_required': 'Pick the next check date.',
+    'stage_unknown': 'That stage is not one Arka knows.',
   };
 
   /// The database answers with short codes (docs/build-14.md, 4.6); these are the words people see.
@@ -266,6 +276,16 @@ final needsAttentionProvider = FutureProvider.autoDispose<List<AttentionItem>>((
   ref.onDispose(timer.cancel);
   await ref.watch(meProvider.future);
   return ref.watch(leadsQueueRepositoryProvider).needsAttention();
+});
+
+/// The jobs side of Needs attention (note 43), for jobs.all, view.all and tasks.give: live on jobs, steps,
+/// tasks and issues, and read again every five minutes, since a step becomes late by the clock alone.
+final jobAttentionProvider = FutureProvider.autoDispose<List<JobAttentionItem>>((ref) async {
+  watchLive(ref, {'jobs', 'job_steps', 'tasks', 'issues'});
+  final timer = Timer(const Duration(minutes: 5), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  await ref.watch(meProvider.future);
+  return ref.watch(leadsQueueRepositoryProvider).jobAttention();
 });
 
 /// How many things are on Needs attention, for the red count in the sidebar and the card on Home; null

@@ -19,6 +19,7 @@ import 'lead_page_parts.dart';
 import 'lead_page_tabs.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
+import 'lead_status_card.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 
@@ -244,9 +245,11 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           strong: 'You watch this lead.',
           text: "It is ${v.name(lead.ownerId, nobody: 'the team')}'s. Remind, or give it to someone else; you help when they ask, from My Day.",
         ),
+      if (v.viewOnly) const ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.blue, strong: 'Read only.', text: 'You see every lead as it stands; whoever works it makes the changes.'),
       if (siteOnly) const ArkaNote(icon: ArkaIcons.info, text: 'You see this lead for a technical check: the address and your check.'),
-      if (lead.status == 'won') ...[const ArkaGap(12), JobLine(v)],
-      if (!siteOnly) ...[const ArkaGap(12), NextActionCard(v)],
+      // a won lead: the status card says it all (the job, who has it, the won day)
+      if (lead.status == 'won') ...[const ArkaGap(12), LeadStatusCard(v)],
+      if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
       const SizedBox(height: 16),
     ];
@@ -308,7 +311,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         ArkaButton('Log', icon: LeadIcons.log, kind: ArkaButtonKind.tint, small: true, onPressed: () => openLog(context, page)),
         ArkaButton(open == null ? 'Book a visit' : 'Move the visit', icon: LeadIcons.bookVisit, kind: ArkaButtonKind.tint, small: true, onPressed: lead.isClosed ? null : () => openBookVisit(context, page, booking: open)),
       ] else ...[
-        if (lead.isOpen) ArkaButton('Remind', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: true, onPressed: () => remindLead(context, page, owner: v.ownerName)),
+        if (lead.isOpen && !v.viewOnly) ArkaButton('Remind', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: true, onPressed: () => remindLead(context, page, owner: v.ownerName)),
         if (v.rights.canAssign && lead.status != 'won') ArkaButton('Give to someone else', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => openAssign(context, page)),
       ],
       ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works)),
@@ -327,9 +330,10 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
             Text('·', style: ArkaType.winSub),
             ArkaDots(lead.dotsGrey ? 0 : lead.dots),
             Text('·', style: ArkaType.winSub),
-            Text(lead.ownerId == null ? 'not given yet' : 'with ${lead.ownerName ?? v.name(lead.ownerId)}', style: ArkaType.winSub),
+            Text(ownerWords(v), style: ArkaType.winSub),
             if (!lead.isOpen) ArkaTag(leadStatusTag(v).text, status: leadStatusTag(v).status, small: true),
           ]),
+          MissingLine(v, wide: true),
         ]),
       ),
       const SizedBox(width: 12),
@@ -344,8 +348,15 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           text: "It is ${v.name(lead.ownerId, nobody: 'the team')}'s. Remind, or give it to someone else.",
           margin: EdgeInsets.zero,
         ),
-      if (lead.status == 'won') JobLine(v, wide: true),
-      NextActionCard(v, wide: true),
+      if (v.viewOnly)
+        const ArkaNote(
+          icon: ArkaIcons.info,
+          kind: ArkaNoteKind.blue,
+          strong: 'Read only.',
+          text: 'You see every lead as it stands; whoever works it makes the changes.',
+          margin: EdgeInsets.zero,
+        ),
+      if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
       if (lead.isOpen || lead.isNurture) WinChecklistCard(v),
       WinConnectionCard(v),

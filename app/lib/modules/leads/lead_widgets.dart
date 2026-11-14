@@ -283,7 +283,13 @@ Pill statusPill(LeadRow l, {DateTime? now}) {
   if (l.helpOpen) return const Pill('Help asked', fg: ArkaColors.out, bg: ArkaColors.outBg);
   final at = l.nextStepAt;
   if (at == null) return const Pill('No next action', fg: ArkaColors.cust, bg: ArkaColors.custBg);
-  if (OfficeTime.late(at, now: now) != null) return const Pill('Our delay', fg: ArkaColors.late, bg: ArkaColors.lateBg);
+  final late = OfficeTime.late(at, now: now);
+  if (late != null) {
+    // whose late work it is and how late (note 28), not "Our delay"
+    final who = (l.nextOwnerName ?? '').trim();
+    final words = late == 'Due now' ? 'due now' : late;
+    return Pill(who.isEmpty ? '${words[0].toUpperCase()}${words.substring(1)}' : '$who, $words', fg: ArkaColors.late, bg: ArkaColors.lateBg);
+  }
   return const Pill('On track', fg: ArkaColors.ok, bg: ArkaColors.okBg);
 }
 

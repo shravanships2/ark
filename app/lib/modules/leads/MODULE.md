@@ -1,10 +1,11 @@
 # Leads
 
 The Sales CRM screens (Module 1): the Leads list, Add a lead, and the lead page with every action that
-moves a lead, from the first call to Won. The rules live in the database
-(`supabase/migrations/20261102090000_crm_and_jobs.sql` and the Build 14 migrations, contract in
-`supabase/SCHEMA.md` and `docs/build-14.md`); these screens read tables and views and call the public
-functions. They never write a table.
+moves a lead, from the first call to Won, and Needs attention with its Leads and Jobs sides. The rules
+live in the database (`supabase/migrations/20261102090000_crm_and_jobs.sql`, the Build 14 migrations and
+`20261114110000_leads_and_quotes.sql`; contract in `supabase/SCHEMA.md`, `docs/build-14.md` and
+`docs/build-15.md`); these screens read tables and views and call the public functions. They never write
+a table.
 
 ## Routes
 
@@ -14,6 +15,7 @@ functions. They never write a table.
 | --- | --- |
 | `/leads` | `LeadsScreen`, the list |
 | `/leads/new` | `AddLeadScreen` |
+| `/leads/attention` | `NeedsAttentionScreen`; `?side=jobs` opens its Jobs side |
 | `/leads/:id` | `LeadScreen`, the lead page; `?call=<call_records id>` opens that call's outcome sheet once |
 
 `new` and `:id` nest under `/leads`, so a lead opened from another module (`context.go('/leads/<id>')`)
@@ -51,6 +53,12 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `leads_products.dart` | The stand-in product list for the requirement picks (see below) |
 | `quote_task_sheet.dart` | Make a quote task |
 | `close_lead.dart` | Won (booking amount with the receipt photo, make the job), Nurture, Lost or Disqualified |
+| `quote_make_page.dart` | Make the quote (note 32): the requirement (from the survey, or the line), the quote with its file, send; Revise the quote with `p_replaces` |
+| `lead_quote_files.dart` | A quote's file in `lead-files/<lead id>/quotes/`: attach (`quote_attach`), open, share on WhatsApp (the share sheet on a phone; saved and opened, with the chat, on a PC) |
+| `survey_page.dart` | Record the survey: six groups of photos into `lead-files/<lead id>/survey/`, how it went, who makes the quote (`survey_record`); the survey photos sheet |
+| `lead_documents.dart` | Documents before booking (note 36) on Details: the ones the customer offered (`lead_document_add`, `lead_document_remove`) |
+| `lead_status_card.dart` | The won lead's status card (`lead_job_status`) with the owner's call button and Pass a message (`job_message`) |
+| `needs_attention_screen.dart` | Needs attention in two sides (note 43): Leads (`needs_attention`) and Jobs (`job_attention`) |
 
 ## What each screen reads and calls
 
@@ -60,11 +68,16 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | Add a lead | `staff` with roles (owner picker) | `lead_create`; `duplicate_phone` offers the open lead |
 | Lead page | `lead_list`, `tasks` (open), `survey_bookings`, `site_checks`, `requirement_lines`, `quotes`, `timeline`, `help_requests`, `lead_helpers`, `surveys`, `lead_jobs(p_lead)`; `settings` (crm, company, operations, attendance); live on those tables | `task_done` (tasks that close by hand), `survey_confirm`, `site_check_move`, `lead_remind` (watch mode), `lead_reopen` |
 | Call | `CallTracker.dial`; when it cannot dial, the number with Copy | |
-| Outcome sheet | the call (`CallTracker.pending` and `takeFor`, or `call_records` by id), `lead_next_proposal(p_lead, p_result, p_task)` | first, as picked: `survey_book` (booking page) or the Won page; then `lead_log` with `p_kind` `call` or `whatsapp_call`, `p_result`, `p_tags`, `p_details.answers`, `p_next`, `p_task` when it came from a task, `p_call` when the call is known |
+| Outcome sheet | the call (`CallTracker.pending` and `takeFor`, or `call_records` by id), `lead_next_proposal(p_lead, p_result, p_task, p_said)` | first, as picked: `survey_book` (booking page) or the Won page; then `lead_log` with `p_kind` `call` or `whatsapp_call`, `p_result`, `p_tags`, `p_details.said` and `p_details.answers`, `p_next`, `p_task` when it came from a task, `p_call` when the call is known |
 | Log sheet | the current next action | `lead_log` (`p_kind` and that kind's details); a changed next action of the same type moves the task with `task_move` |
 | Next action sheet | `lead_next_proposal` when the lead has none | the same type: `task_move(p_task, p_at, p_reason, p_owner)`; another type or a close: `lead_log` with `p_next` and `p_task`; a site visit: `survey_book` first |
 | WhatsApp | `settings` crm.whatsapp | opens WhatsApp, then `lead_log` (`p_kind` `whatsapp`, `p_details.sent`) |
-| Details | the lead page's rows | `lead_update`; the bill photo: upload to `lead-files/<lead id>/bill-<millis>.jpg`, then `lead_set_bill` |
+| Details | the lead page's rows, `documents` of the lead | `lead_update` (with `landmark` and `best_time`); the bill photo: upload to `lead-files/<lead id>/bill-<millis>.jpg`, then `lead_set_bill`; a document offered: upload to `lead-files/<lead id>/documents/<kind>-<millis>.jpg`, then `lead_document_add`; `lead_document_remove` |
+| Quotes tab | the lead page's quotes (number, option, revision, state, changes, before check, file) | Open (a signed link), Share, Attach (upload to `lead-files/<lead id>/quotes/`, then `quote_attach`) |
+| Make the quote | the lead page, live | `requirement_save` (the line from the survey), `quote_add` (`status` `not_sent`, `p_line`, `p_option`, `p_replaces`), `quote_attach`, `quote_mark_sent` |
+| Survey | | photos to `lead-files/<lead id>/survey/<group>-<millis>.jpg`, then `survey_record` with their paths in `p_data.photos` by group |
+| Status card | `lead_job_status(p_lead)` | `job_message(p_job, p_text)` |
+| Needs attention | `needs_attention()`; `job_attention()` for Every job, View everything or Give tasks and plan trips | none |
 | Give to someone else | `leads` (open leads per owner), `survey_bookings` today | `lead_assign` |
 | Ask for help | the lead's calls | `help_ask` |
 | Book or move a visit | `survey_bookings` of the day, `settings` crm | `survey_book`, `survey_move`, `survey_cancel`; a new booking offers the documents list on WhatsApp |
@@ -86,6 +99,15 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   line; a missed call from the customer is never folded. Changes and Show everything show the rest.
 - Watch mode (`lead_list.access` = `watch`): read only, with Remind, Help when asked, and Give to someone
   else for `leads.assign`.
+- View everything (`view.all`, `lead_list.access` = `view`, the Founder): every leads screen shows, with
+  no button that changes anything (not Remind, not Share, not Pass a message); Open and the number stay.
+- What the customer said (note 24): after Connected, one pick first (Wants a visit, Thinking about it,
+  Call me later, Not interested); the plan's proposal comes with `p_said`, and the lower part is Next
+  follow-up. The header names what is still to ask (`lead_list.missing`, the bill once); the card names
+  whose late work it is and how late ("Aryan, 2 days late"), or Waiting on customer when the calls go
+  unanswered; an open technical check is its own Waiting on line, the stepper gets a wrench on Survey done.
+- Before booking only the bill is asked (note 36): a new visit offers the bill ask, not the documents list;
+  Aadhaar, PAN and the passbook go on Details only when the customer offers them.
 - Actions show only to those whose rights allow them (`LeadRights`); the database checks again and its
   error codes become plain words in `LeadsRepository.explain`.
 - Glossary: Nurture (not Later), Disqualified (not Not a fit), Connected (not Talked), Tentative (not
@@ -97,7 +119,11 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 
 - The product list for the requirement form is not in the database yet. `leads_products.dart` holds the
   items on the approved designs; anything else is typed and saved as Not in our list.
-- Quotes: Re-quote opens a quote task; the Quote Maker comes later.
+- Quotes: the Quote Maker comes later (note 35). A quote's file is a photo for now (the camera on a phone,
+  a picture file on a PC): choosing a PDF needs a file picker package (`file_selector`) in `pubspec.yaml`;
+  `pickQuoteFile` in `lead_quote_files.dart` is the one place to add it.
+- The survey page records the photos and "How did it go?"; the measurements, connection and access steps
+  of the SiteSurvey board come later.
 - Log, WhatsApp chat: it records who wrote and what we sent; a bill photo the customer sent is added on
   Details.
 - Closing a help request (`help_close`) is on the helper's My Day.

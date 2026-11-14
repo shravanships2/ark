@@ -5,9 +5,12 @@ import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
 import 'lead_icons.dart';
 import 'lead_page_parts.dart';
+import 'lead_quote_files.dart';
+import 'lead_rules.dart';
 import 'leads_models.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
+import 'survey_page.dart';
 
 /// How a quote's validity reads: "Valid until 15 Nov" (gray), amber in its last 3 days, red once past
 /// ("Expired on 15 Nov").
@@ -23,8 +26,11 @@ import 'leads_words.dart';
 
 EdgeInsets _margin(bool wide) => wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16);
 
-/// The Quotes tab: the requirement lines, the open quote tasks, and the quotes with how long each holds,
-/// with Re-quote when one has run out or the requirement changed since.
+/// The Quotes tab (notes 26, 30, 31 and 32): the requirement lines, the quote task with where it stands
+/// and Make the quote, and every quote with its number as the database gives it (Q-0118, Q-0118 A,
+/// Q-0118 R2), its state (Current, Replaced by R2, Booked), what changed, how long it holds, "Before
+/// technical check" when it went before the check, and Open and Share for its file; Attach for one that
+/// has none, Revise once the requirement changed or it ran out.
 class QuotesTab extends ConsumerWidget {
   const QuotesTab({super.key, required this.v, this.wide = false});
 
@@ -38,6 +44,7 @@ class QuotesTab extends ConsumerWidget {
     final canEdit = v.works && (lead.isOpen || lead.isNurture);
     final lines = page.activeLines;
     final tasks = [for (final t in page.tasks) if (t.kind == 'quote') t];
+    final quotes = [...page.quotes]..sort(quoteOrder);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ArkaLabel('Requirement, one quote per line', first: true, action: canEdit ? 'Add a line' : null, onAction: () => openRequirement(context, page)),
       ArkaGroup(margin: _margin(wide), children: [
@@ -51,7 +58,7 @@ class QuotesTab extends ConsumerWidget {
         for (final l in lines)
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.soft),
-            title: l.name,
+            title: [if (lines.length > 1 && quoteOption(page, l) != null) '${quoteOption(page, l)}:', l.name].join(' '),
             subtitle: [
               if (l.summary.isNotEmpty) l.summary,
               '${LeadWords.of(LeadWords.basis, l.basis)}, version ${l.version}',
@@ -62,43 +69,74 @@ class QuotesTab extends ConsumerWidget {
           ),
       ]),
       if (tasks.isNotEmpty) ...[
-        const ArkaLabel('Quote to make'),
+        ArkaLabel(tasks.any((t) => t.isRevise) ? 'Quote to revise' : 'Quote to make'),
         ArkaGroup(margin: _margin(wide), children: [
           for (final t in tasks)
             ArkaCell(
-              leading: const ArkaTile(icon: ArkaIcons.quotes, color: ArkaTileColor.softBlue),
-              title: shortStep(t.title, lead.name),
-              subtitle: [
-                OfficeTime.late(t.dueAt, now: v.now) ?? 'Due ${OfficeTime.dayAndTime(t.dueAt, now: v.now)}',
-                t.ownerId == null ? 'office queue' : v.name(t.ownerId),
-              ].join(' · '),
-              subtitleStyle: OfficeTime.late(t.dueAt, now: v.now) == null ? null : ArkaType.subRed,
-              trailing: v.works ? ArkaButton('Close', kind: ArkaButtonKind.tint, small: true, onPressed: () => closeTaskByHand(context, ref, page, t)) : null,
+              leading: ArkaTile(icon: ArkaIcons.quotes, color: t.isRevise ? ArkaTileColor.softOrange : ArkaTileColor.softBlue),
+              title: t.isRevise ? 'Revise the quote' : shortStep(t.title, lead.name),
+              subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(quoteProgressWords(page, t), style: ArkaType.sub.copyWith(color: ArkaColors.tintDark, fontWeight: FontWeight.w600)),
+                Text(
+                  [
+                    OfficeTime.late(t.dueAt, now: v.now) ?? 'Due ${OfficeTime.dayAndTime(t.dueAt, now: v.now)}',
+                    t.ownerId == null ? 'office queue' : v.name(t.ownerId),
+                    if (t.isRevise && (t.reason ?? '').trim().isNotEmpty) t.reason!.trim(),
+                  ].join(' · '),
+                  style: OfficeTime.late(t.dueAt, now: v.now) == null ? ArkaType.sub : ArkaType.subRed,
+                ),
+                if (v.works)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      ArkaButton(quoteButtonWords(page, t), icon: ArkaIcons.quotes, small: true, onPressed: () => openMakeQuote(context, page, task: t, revise: t.isRevise ? currentQuote(page) : null)),
+                      ArkaButton('Close', kind: ArkaButtonKind.gray, small: true, onPressed: () => closeTaskByHand(context, ref, page, t)),
+                    ]),
+                  ),
+              ]),
             ),
         ]),
+        if (v.works) const ArkaCaption('The task closes by itself once the quote is sent.'),
       ],
-      ArkaLabel('Quotes', action: canEdit ? 'Make a quote task' : null, onAction: () => openQuoteTask(context, page)),
+      ArkaLabel('Quotes', action: canEdit ? 'Make the quote' : null, onAction: () => openMakeQuote(context, page, task: firstOr(tasks, (t) => !t.isRevise))),
       ArkaGroup(margin: _margin(wide), children: [
-        if (page.quotes.isEmpty)
-          const ArkaCell(
-            leading: ArkaTile(icon: ArkaIcons.quotes, color: ArkaTileColor.softGray),
+        if (quotes.isEmpty)
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.quotes, color: ArkaTileColor.softGray),
             title: 'No quote yet',
-            subtitle: 'Quotes are made in Quote Maker. A quote task asks for one now.',
+            subtitle: canEdit ? 'Make the quote: the requirement, the quote with its file, then send' : 'The quote shows here once it is made',
           ),
-        for (final q in page.quotes) _quoteCell(context, q, canEdit),
+        for (final q in quotes) _quoteCell(context, ref, q, quotes, canEdit),
       ]),
-      ArkaCaption('A quote holds for ${v.settings.quoteValidDays} days from the day it is sent. Re-quote makes a quote task.'),
+      ArkaCaption('A quote holds for ${v.settings.quoteValidDays} days from the day it is sent. Revise makes the next number (R2) and says what changed; the one before reads Replaced.'),
     ]);
   }
 
-  Widget _quoteCell(BuildContext context, QuoteRow q, bool canEdit) {
-    final valid = quoteValidity(q, now: v.now);
-    final line = q.lineId == null ? null : firstOr(v.page.lines, (l) => l.id == q.lineId);
+  Widget _quoteCell(BuildContext context, WidgetRef ref, QuoteRow q, List<QuoteRow> all, bool canEdit) {
+    final page = v.page;
+    final state = quoteStateTag(q, all);
+    final current = !q.isReplaced && !q.isBooked && q.status != 'lost';
+    final valid = current ? quoteValidity(q, now: v.now) : null;
+    final line = q.lineId == null ? null : firstOr(page.lines, (l) => l.id == q.lineId);
     final type = line?.text('system_type');
     final expired = valid?.status == ArkaStatus.late;
-    final requote = canEdit && (expired || q.requirementChanged);
+    final change = quoteChangeLine(q);
+    final canFile = q.hasFile || q.hasLink;
+    final buttons = <Widget>[
+      if (canFile) ArkaButton('Open', icon: LeadIcons.open, kind: ArkaButtonKind.tint, small: true, onPressed: () => openQuoteFile(context, q)),
+      if (q.isSent && !v.viewOnly && (canFile || page.lead.mainPhone != null)) ArkaButton('Share', icon: LeadIcons.share, kind: ArkaButtonKind.tint, small: true, onPressed: () => shareQuoteWithWords(context, page, q, now: v.now)),
+      if (!q.hasFile && v.works && q.status != 'lost') ArkaButton('Attach the file', icon: LeadIcons.attach, kind: ArkaButtonKind.gray, small: true, onPressed: () => attachQuoteFile(context, page, q)),
+      if (q.status == 'not_sent' && canEdit && !q.isReplaced) ArkaButton('Send', icon: ArkaIcons.send, small: true, onPressed: () => openMakeQuote(context, page)),
+      if (current && q.isSent && canEdit && (expired || q.requirementChanged)) ArkaButton('Revise', icon: ArkaIcons.edit, small: true, onPressed: () => openMakeQuote(context, page, revise: q, task: firstOr(page.tasks, (t) => t.kind == 'quote'))),
+    ];
+    final tags = <Widget>[
+      if (state != null) ArkaTag(state.text, status: ArkaStatus.values.byName(state.status), small: true),
+      if (valid != null) ArkaTag(valid.text, status: valid.status, small: true),
+      if (q.beforeCheck) const ArkaTag('Before technical check', status: ArkaStatus.cust, small: true),
+      if (q.requirementChanged && current) const ArkaTag('Requirement changed since', status: ArkaStatus.cust, small: true),
+    ];
     return ArkaCell(
-      leading: ArkaTile(icon: ArkaIcons.quotes, color: q.status == 'lost' ? ArkaTileColor.softGray : ArkaTileColor.indigo),
+      leading: ArkaTile(icon: ArkaIcons.quotes, color: current ? ArkaTileColor.indigo : ArkaTileColor.softGray),
       title: [
         q.label,
         if (q.systemKw != null) [('${plainNumber(q.systemKw)} kW'), if (type != null) LeadWords.of(LeadWords.systemTypes, type).toLowerCase()].join(' '),
@@ -109,23 +147,26 @@ class QuotesTab extends ConsumerWidget {
             if (q.isEstimate) 'Estimate, before survey',
             if (q.sentAt != null) 'Sent ${OfficeTime.dayAndTime(q.sentAt!, now: v.now)} ${LeadWords.sentHow[q.sentHow] ?? ''}'.trim() else LeadWords.of(LeadWords.quoteStatuses, q.status),
             if (q.price != null) rupees(q.price! - q.discount),
-            if (q.status == 'booked') 'booked',
-            if (q.status == 'lost') 'lost',
+            if (!q.hasFile && !q.hasLink) 'no file',
           ].join(' · '),
           style: ArkaType.sub,
         ),
-        if (valid != null || q.requirementChanged)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Wrap(spacing: 6, runSpacing: 4, children: [
-              if (valid != null) ArkaTag(valid.text, status: valid.status, small: true),
-              if (q.requirementChanged) const ArkaTag('Requirement changed since', status: ArkaStatus.cust, small: true),
-            ]),
-          ),
+        if (change != null) Text(change, style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w500)),
+        if (tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Wrap(spacing: 6, runSpacing: 4, children: tags)),
+        if (buttons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 8, children: buttons)),
       ]),
-      trailing: requote ? ArkaButton('Re-quote', kind: ArkaButtonKind.tint, small: true, onPressed: () => openQuoteTask(context, v.page)) : null,
     );
   }
+}
+
+/// The newest first: the current quote, then those not sent, then booked, replaced and lost, each by its
+/// number.
+int quoteOrder(QuoteRow a, QuoteRow b) {
+  int rank(QuoteRow q) => q.isBooked ? 1 : (q.isReplaced || q.status == 'lost' ? 2 : 0);
+  final r = rank(a).compareTo(rank(b));
+  if (r != 0) return r;
+  final at = (b.sentAt ?? b.madeAt ?? DateTime(2000)).compareTo(a.sentAt ?? a.madeAt ?? DateTime(2000));
+  return at != 0 ? at : b.version.compareTo(a.version);
 }
 
 /// The words of a visit's status, with the glossary's Tentative: "Tentative: held for Aryan, not confirmed
@@ -165,7 +206,25 @@ class VisitsTab extends ConsumerWidget {
             subtitle: 'Book it with Visit: the day, the slot and who goes',
             onTap: canBook ? () => openBookVisit(context, page) : null,
           ),
-        for (final b in page.visits) _visitCell(context, ref, b),
+        for (final b in page.visits) ...[
+          _visitCell(context, ref, b),
+          if (_canSurvey(b))
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.camera, color: ArkaTileColor.green),
+              title: 'Record the survey',
+              subtitle: 'The photos in six groups, then how it went',
+              chevron: true,
+              onTap: () => openSurvey(context, page, b),
+            ),
+          if (_surveyOf(b) case final s? when s.photoCount > 0)
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.gallery, color: ArkaTileColor.softBlue),
+              title: '${s.photoCount} survey photos',
+              subtitle: s.photoPaths.isEmpty ? 'Taken before Arka kept them' : 'By ${v.name(s.doneBy, nobody: 'the executive')}, ${OfficeTime.dayAndTime(s.doneAt, now: v.now)}',
+              chevron: s.photoPaths.isNotEmpty,
+              onTap: s.photoPaths.isEmpty ? null : () => showSurveyPhotos(context, s, name: lead.name),
+            ),
+        ],
       ]),
       ArkaLabel('Technical checks', action: canAsk ? 'Ask for one' : null, onAction: () => openSiteCheck(context, page)),
       ArkaGroup(margin: _margin(wide), children: [
@@ -193,6 +252,12 @@ class VisitsTab extends ConsumerWidget {
       ]),
     ]);
   }
+
+  /// Whoever goes on the visit (or holds Every lead) records its survey, while it is open or met.
+  bool _canSurvey(VisitBooking b) =>
+      v.works && const ['pencilled', 'confirmed', 'met'].contains(b.status) && b.executiveId != null && (b.executiveId == v.meId || v.rights.seesAll);
+
+  SurveyFacts? _surveyOf(VisitBooking b) => firstOr(v.page.surveys, (s) => s.bookingId == b.id) ?? (b.status == 'done' && v.page.surveys.length == 1 ? v.page.surveys.first : null);
 
   Widget _visitCell(BuildContext context, WidgetRef ref, VisitBooking b) {
     final canMove = v.works && b.isOpen && (v.rights.canAssign || b.executiveId == v.meId);

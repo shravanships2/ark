@@ -87,6 +87,10 @@ class QueueLead {
     this.wonAt,
     this.createdAt,
     this.updatedAt,
+    this.nextOwnerName,
+    this.checkOwnerName,
+    this.checkAt,
+    this.checkLate = false,
   });
 
   factory QueueLead.fromMap(Map<String, dynamic> m) => QueueLead(
@@ -135,6 +139,10 @@ class QueueLead {
         wonAt: _moment(m['won_at']),
         createdAt: _moment(m['created_at']),
         updatedAt: _moment(m['updated_at']),
+        nextOwnerName: _text(m['next_owner_name']),
+        checkOwnerName: _text(m['check_owner_name']),
+        checkAt: _moment(m['check_at']),
+        checkLate: m['check_late'] == true,
       );
 
   final String id;
@@ -197,15 +205,36 @@ class QueueLead {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  /// Build 15: whose the next action is, by name (note 28), and the open technical check beside the quote,
+  /// with whose it is and whether it is past its limit (note 26).
+  final String? nextOwnerName;
+  final String? checkOwnerName;
+  final DateTime? checkAt;
+  final bool checkLate;
+
   bool get isOpen => status == 'open';
   bool get isNurture => status == 'later';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';
   bool get isWatched => access == 'watch';
+
+  /// View everything (read only): the lead is shown, nothing on it changes.
+  bool get isViewOnly => access == 'view';
   bool get hasOpenVisit => visitId != null && (visitStatus == 'pencilled' || visitStatus == 'confirmed');
 
   /// Who works it now: the owner, or the telecaller while it has none.
   String? get workerId => ownerId ?? telecallerId;
   String? get workerName => ownerId != null ? ownerName : telecallerName;
+
+  /// The name of whoever holds the next action: the database's own (Build 15), else the owner's or the
+  /// telecaller's when the next action is theirs.
+  String? get nextWho {
+    if (nextOwnerName != null) return nextOwnerName;
+    final id = nextOwnerId;
+    if (id == null) return null;
+    if (id == ownerId) return ownerName;
+    if (id == telecallerId) return telecallerName;
+    return null;
+  }
 
   /// What the next action is about: call, whatsapp, visit, meeting, quote, help or other (null: none).
   String? get what {
@@ -281,11 +310,23 @@ class QueueRights {
   /// Works the leads given to them (a sales executive).
   bool get worksOwn => rights.contains('leads.assigned');
 
+  /// View everything (read only): every lead shows, nothing changes (Build 15).
+  bool get viewsAll => rights.contains('view.all');
+
+  /// Views everything and works no lead (the Founder): every screen read only, no button that changes.
+  bool get viewOnly => viewsAll && !(takesNew || seesAll || canAssign || worksOwn || watches);
+
   /// Leads opens as the work queues (New, Follow-ups, ...); otherwise it is My leads.
-  bool get queueView => takesNew || seesAll;
-  bool get showsTeam => watches || seesAll;
+  bool get queueView => takesNew || seesAll || viewsAll;
+  bool get showsTeam => watches || seesAll || viewsAll;
   bool get canAdd => takesNew || seesAll || canAssign || worksOwn;
   bool get canReopen => takesNew || canAssign || seesAll;
+
+  /// The Leads side of Needs attention: whoever works leads, watches them or views everything (note 43).
+  bool get readsLeadAttention => seesAll || watches || takesNew || canAssign || worksOwn || viewsAll;
+
+  /// The Jobs side of Needs attention (job_attention): every job, view everything, or give tasks.
+  bool get readsJobAttention => rights.contains('jobs.all') || viewsAll || rights.contains('tasks.give');
 }
 
 /// The queues on the Leads tab.
@@ -317,6 +358,7 @@ bool isWorked(QueueLead l) => !l.isWatched;
 bool isTeamLead(QueueLead l, QueueViewer v) {
   if (!v.rights.showsTeam || l.isClosed) return false;
   if (l.isWatched) return true;
+  if (l.isViewOnly) return l.ownerId != null;
   return v.rights.seesAll && l.ownerId != null && l.ownerId != v.meId;
 }
 
@@ -646,6 +688,7 @@ const attentionKinds = [
   'outcome_missing',
   'survey_unassigned',
   'quote_late',
+  'check_late',
   'no_next_action',
   'unlogged_calls',
 ];
@@ -670,6 +713,99 @@ List<MapEntry<String, List<AttentionItem>>> attentionGroups(List<AttentionItem> 
           ..sort((a, b) {
             final c = b.lateMinutes.compareTo(a.lateMinutes);
             return c != 0 ? c : (a.leadName ?? a.ownerName ?? '').compareTo(b.leadName ?? b.ownerName ?? '');
+          }),
+      ),
+  ];
+}
+
+// ------------------------------------------------------------------ Needs attention, the jobs side (Build 15)
+
+/// One row of job_attention (note 43): a late step, a wait past its expected days, or an open issue, with
+/// its job, whose it is and how many days.
+class JobAttentionItem {
+  const JobAttentionItem({
+    required this.kind,
+    this.jobId,
+    this.jobNo,
+    this.customer,
+    this.stepId,
+    this.stepTitle,
+    this.ownerId,
+    this.ownerName,
+    this.dueAt,
+    this.lateDays = 0,
+    this.detail,
+  });
+
+  factory JobAttentionItem.fromMap(Map<String, dynamic> m) => JobAttentionItem(
+        kind: _text(m['kind']) ?? 'other',
+        jobId: _text(m['job_id']),
+        jobNo: _text(m['job_no']),
+        customer: _text(m['customer']),
+        stepId: _text(m['step_id']),
+        stepTitle: _text(m['step_title']),
+        ownerId: _text(m['owner_id']),
+        ownerName: _text(m['owner_name']),
+        dueAt: _moment(m['due_at']),
+        lateDays: _int(m['late_days']) ?? 0,
+        detail: m['detail'],
+      );
+
+  /// `step_late`, `wait_overdue`, `issue_open`.
+  final String kind;
+  final String? jobId;
+  final String? jobNo;
+  final String? customer;
+  final String? stepId;
+  final String? stepTitle;
+  final String? ownerId;
+  final String? ownerName;
+  final DateTime? dueAt;
+
+  /// How many days late, past its expected days, or open (an issue).
+  final int lateDays;
+
+  /// The database's words on it: plain text, or an object with `words`.
+  final Object? detail;
+
+  /// The detail in words, when it says something.
+  String? get detailWords {
+    final d = detail;
+    if (d is String && d.trim().isNotEmpty) return d.trim();
+    if (d is Map) {
+      final w = d['words'] ?? d['note'] ?? d['waiting_on'];
+      if (w is String && w.trim().isNotEmpty) return w.trim();
+    }
+    return null;
+  }
+
+  /// The job page.
+  String? get path => jobId == null ? null : '/jobs/$jobId';
+}
+
+/// The kinds of job_attention, in the page's order.
+const jobAttentionKinds = ['step_late', 'wait_overdue', 'issue_open'];
+
+/// The rows grouped by kind, the most days first in each.
+List<MapEntry<String, List<JobAttentionItem>>> jobAttentionGroups(List<JobAttentionItem> items) {
+  final by = <String, List<JobAttentionItem>>{};
+  for (final i in items) {
+    by.putIfAbsent(i.kind, () => []).add(i);
+  }
+  final kinds = [
+    for (final k in jobAttentionKinds)
+      if (by.containsKey(k)) k,
+    for (final k in by.keys)
+      if (!jobAttentionKinds.contains(k)) k,
+  ];
+  return [
+    for (final k in kinds)
+      MapEntry(
+        k,
+        by[k]!
+          ..sort((a, b) {
+            final c = b.lateDays.compareTo(a.lateDays);
+            return c != 0 ? c : (a.customer ?? '').compareTo(b.customer ?? '');
           }),
       ),
   ];
