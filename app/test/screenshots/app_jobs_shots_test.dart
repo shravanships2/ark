@@ -114,12 +114,14 @@ void main() {
   });
 
   testWidgets('a check task from My Day opens the job at its check, phone (Aryan)', (tester) async {
-    await shoot(
+    await _after(
       tester,
       'b15_check_from_my_day_phone',
       const AppShell(location: '/jobs/shalini', child: JobScreen(id: 'shalini', openStepId: 'shalini_loan_sanctioned')),
       height: 1800,
       overrides: [...demoOverrides(me: demoAryan), ...b15Overrides()],
+      // the sheet opens by itself once the job is in; the frames after it draw it
+      act: (tester) async => tester.pump(const Duration(milliseconds: 300)),
     );
   });
 

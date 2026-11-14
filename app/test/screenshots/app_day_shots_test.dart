@@ -73,7 +73,7 @@ void main() {
       const AppShell(location: '/home', child: HomeScreen()),
       size: windows,
       height: 1400,
-      overrides: [...demoOverrides(me: demoSonveer, rights: dayFounderRights), ...dayOverrides()],
+      overrides: [...demoOverrides(me: demoSonveer, rights: dayFounderRights, myDay: demoOwnerMyDay), ...dayOverrides()],
     );
   });
 

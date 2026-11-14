@@ -305,6 +305,9 @@ List<Override> demoOverrides({
     clockProvider.overrideWithValue(() => demoNow),
     meProvider.overrideWith((ref) async => me),
     myRightsProvider.overrideWith((ref) async => rights ?? (isOwner ? demoOwnerRights : demoExecutiveRights)),
+    // the day's screens read the person and the rights through the phone's copy; the same values here
+    dayMeProvider.overrideWith((ref) async => me),
+    dayRightsProvider.overrideWith((ref) async => rights ?? (isOwner ? demoOwnerRights : demoExecutiveRights)),
     rulesProvider.overrideWith((ref) async => const AttendanceRules()),
     todayProvider.overrideWith((ref) async => day),
     streakProvider.overrideWith((ref) async => streak),
