@@ -61,7 +61,7 @@ class UpdateBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = controller ?? ref.watch(updateControllerProvider);
+    final UpdateController c = controller ?? ref.watch(updateControllerProvider);
     return ValueListenableBuilder<bool>(
       valueListenable: c.dismissed,
       builder: (context, dismissed, _) => ValueListenableBuilder<UpdateState>(
@@ -237,7 +237,7 @@ class UpdateBody {
               onPressed: () {
                 if (canInstall && s.step == UpdateStep.ready) controller.dismiss();
                 if (failedHere) controller.forgetLastResult();
-                onClose!();
+                onClose();
               },
             ),
         ]),
@@ -255,7 +255,7 @@ class UpdatesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = controller ?? ref.watch(updateControllerProvider);
+    final UpdateController c = controller ?? ref.watch(updateControllerProvider);
     return ValueListenableBuilder<UpdateState>(
       valueListenable: c.state,
       builder: (context, s, _) {

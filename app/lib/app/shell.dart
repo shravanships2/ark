@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../core/ui/arka_ui.dart';
-import '../modules/attendance/attendance_repository.dart';
 import '../modules/calls/call_tracker.dart';
 import '../modules/calls/phone_calls.dart';
 import '../modules/home/home_attention.dart';
