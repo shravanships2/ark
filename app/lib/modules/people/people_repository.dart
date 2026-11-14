@@ -119,8 +119,8 @@ class Role {
   final String name;
   final List<String> rights;
 
-  /// The rules name this role (owner, manager, sales executive, installation lead): it is renamed,
-  /// never removed.
+  /// The rules name this role (owner, shown as CEO; manager, shown as Operations manager; sales executive,
+  /// installation lead): it is renamed, never removed.
   final bool isSystem;
   final int position;
 
@@ -159,7 +159,7 @@ class RightInfo {
   /// `role`: ticked on a role in the roles editor. `person`: switched on for one person on their page.
   final String scope;
 
-  /// The owner role always keeps it (note 3): locked on in the editor, and role_save refuses dropping it.
+  /// The CEO role (key `owner`) always keeps it (note 3): locked on in the editor, and role_save refuses dropping it.
   final bool ownerLocked;
 
   bool get forPerson => scope == 'person';
@@ -173,12 +173,12 @@ const List<(String, String)> rightAreas = [
   ('team', 'Team and Settings'),
 ];
 
-/// The rights the owner role always keeps, so nobody locks the team out of the leads, the jobs, the money,
-/// People and Settings. The database marks them (`rights.owner_locked`); this is the same list for a catalogue
-/// read without the mark.
+/// The rights the CEO role (key `owner`) always keeps, so nobody locks the team out of the leads, the jobs, the
+/// money, People and Settings. The database marks them (`rights.owner_locked`); this is the same list for a
+/// catalogue read without the mark.
 const Set<String> ownerKeeps = {'leads.all', 'jobs.all', 'money.all', 'people.manage', 'settings.edit'};
 
-/// Whether [right] is locked on for [role]: only the owner role, only its kept rights.
+/// Whether [right] is locked on for [role]: only the CEO role, only its kept rights.
 bool lockedOn(Role? role, RightInfo right) => role != null && role.isOwner && (right.ownerLocked || ownerKeeps.contains(right.key));
 
 /// One step of the job recipe, for the role page: which stage, what, whose, in how many days.
@@ -598,7 +598,7 @@ class PeopleRepository {
       final code = details is Map ? details['error'] : null;
       switch (code) {
         case 'not_allowed':
-          return 'Only Shravan (CEO) can change logins.';
+          return 'Only someone with People and roles (the CEO) changes logins.';
         case 'phone_missing':
           return 'Add a phone number first.';
         case 'login_exists':
@@ -622,10 +622,10 @@ class PeopleRepository {
         'name_required' => 'Give it a name.',
         'name_taken' => 'Another role already has this name.',
         'unknown_right' => 'That is not a right Arka knows here. Refresh and try again.',
-        'owner_keeps_people' => 'The owner role always keeps People and roles, and Settings.',
-        'owner_keeps_rights' => 'The owner role always keeps Every lead, Every job, All money, People and roles, and Settings.',
-        'owner_needed' => 'Someone in the team must keep the owner role.',
-        'keep_your_own' => 'You would lose People and roles yourself. Ask another owner to do this.',
+        'owner_keeps_people' => 'The CEO role always keeps People and roles, and Settings.',
+        'owner_keeps_rights' => 'The CEO role always keeps the rights with a lock, so nobody is locked out.',
+        'owner_needed' => 'Someone in the team must keep the CEO role.',
+        'keep_your_own' => 'You would lose People and roles yourself. Ask another person with People and roles to do this.',
         'role_required' => 'Give everyone at least one role.',
         'system_role' => 'Arka\'s rules need this role. You can rename it, not remove it.',
         'role_in_use' => 'Take this role off the people who hold it first.',

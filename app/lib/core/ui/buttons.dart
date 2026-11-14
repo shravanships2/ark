@@ -10,6 +10,8 @@ enum ArkaButtonKind { filled, tint, gray, white, gold, plain, red }
 
 /// .bt: 50 high, radius 14, 16 semibold, an icon before the words if you give one. [small] is
 /// .bt.sm (34 high, round, 14). [block] fills the width. A null [onPressed] draws it disabled (.dis).
+/// The words stay on one line, as the boards draw them (white-space: nowrap), and are never cut: where
+/// the room is short they get a little smaller instead.
 class ArkaButton extends StatelessWidget {
   const ArkaButton(
     this.label, {
@@ -46,10 +48,14 @@ class ArkaButton extends StatelessWidget {
     final height = plain ? 44.0 : (small ? 34.0 : 50.0);
     final radius = BorderRadius.circular(small ? 17 : ArkaRadius.button);
     final style = (small ? ArkaType.buttonSmall : ArkaType.button).copyWith(color: foreground);
-    final content = Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-      if (icon != null) ...[Icon(icon, size: small ? 16 : 18, color: foreground), const SizedBox(width: 8)],
-      Flexible(child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
-    ]);
+    // laid out at its own width, then made smaller only when the room is short: the words are never cut
+    final content = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (icon != null) ...[Icon(icon, size: small ? 16 : 18, color: foreground), const SizedBox(width: 8)],
+        Text(label, style: style, maxLines: 1, softWrap: false),
+      ]),
+    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -164,7 +170,8 @@ class ArkaQuickActions extends StatelessWidget {
   }
 }
 
-/// One square of ArkaQuickActions: 66 high, an icon over a word, both in the tint.
+/// One square of ArkaQuickActions: 66 high, an icon over a word, both in the tint. A null [onTap] draws it
+/// disabled, as ArkaButton does (.dis): the icon and the word in the disabled gray, nothing to tap.
 class ArkaQuickAction extends StatelessWidget {
   const ArkaQuickAction({super.key, required this.icon, required this.label, this.onTap, this.child});
 
@@ -177,19 +184,25 @@ class ArkaQuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: ArkaColors.card,
-      borderRadius: BorderRadius.circular(ArkaRadius.panel),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 66,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconTheme(data: const IconThemeData(color: ArkaColors.tint, size: 21), child: child ?? Icon(icon, size: 21, color: ArkaColors.tint)),
-            const SizedBox(height: 6),
-            Text(label, style: ArkaType.quickAction, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
+    final enabled = onTap != null;
+    final color = enabled ? ArkaColors.tint : ArkaColors.disabledText;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: ArkaColors.card,
+        borderRadius: BorderRadius.circular(ArkaRadius.panel),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 66,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconTheme(data: IconThemeData(color: color, size: 21), child: child ?? Icon(icon, size: 21, color: color)),
+              const SizedBox(height: 6),
+              Text(label, style: ArkaType.quickAction.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
         ),
       ),
     );
