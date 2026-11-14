@@ -2944,8 +2944,8 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   console.log('\nBuild 15: issues found at the bank (note 42), and a rejected loan');
   await chk('Aryan', JL, 'loan_sanctioned', 'issue', { issue: { source: 'bank', type: 'co_applicant', note: 'The branch wants a co-applicant' } });
   const i1 = await one(`select *, due_on::text as due from public.issues where step_id = $1`, [(await stepRow(JL, 'loan_sanctioned')).id]);
-  ok('the bank asked for something: an issue for the executive who gets it from the customer, due in 2 days (a working day), holding the step',
-    i1.fixer_id === who.Aryan.staff && i1.holds_step && i1.status === 'open' && i1.due === await workIST(2) && i1.source === 'bank'
+  ok('the bank asked for something: an issue for the executive who gets it from the customer, due in 3 days (a working day), holding the step',
+    i1.fixer_id === who.Aryan.staff && i1.holds_step && i1.status === 'open' && i1.due === await workIST(3) && i1.source === 'bank'
     && !(await openTaskOf(JL, 'loan_sanctioned')), JSON.stringify(i1));
   ok('the fixer has it as a task', (await one(`select owner_id, kind from public.tasks where ref_table = 'issues' and ref_id = $1 and status = 'open'`, [i1.id]))?.kind === 'issue');
   ok('on hold: no Still waiting, no Done (issue_open)', /issue_open/.test(await err('Aryan', `select public.job_step_check($1, 'waiting', null, $2::date)`,

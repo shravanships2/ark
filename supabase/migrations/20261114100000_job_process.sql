@@ -1201,9 +1201,9 @@ end $$;
 -- Raise an issue on a job (and one of its steps) for anyone who sees the job: where it came from, its type, a
 -- line in the person's own words (note_required), photos, who fixes it (proposed from the type: what the
 -- customer must give or fix goes to the job's sales executive, a wrong document to the document coordinator,
--- anything else to the step's owner) and by when (two days by default, moved to a working day). It holds its step unless marked small:
--- the step's open task closes ("On hold: issue open") and Done is refused (issue_open). The fixer gets an
--- issue task due that day at the end of office hours.
+-- anything else to the step's owner) and by when (in three days by default, as the app's sheet offers, on a
+-- working day). It holds its step unless marked small: the step's open task closes ("On hold: issue open")
+-- and Done is refused (issue_open). The fixer gets an issue task due that day at the end of office hours.
 create or replace function private.issue_raise(p_by uuid, p_at timestamptz, p_job uuid, p_step uuid, p_source text, p_type text,
   p_note text, p_photos jsonb default '[]', p_fixer uuid default null, p_due_on date default null, p_holds boolean default true)
 returns public.issues
@@ -1214,7 +1214,7 @@ declare
   i        public.issues%rowtype;
   v_photos jsonb := private.photo_list(coalesce(p_photos, '[]'::jsonb));
   v_fixer  uuid;
-  v_due    date := coalesce(p_due_on, private.working_day_from(private.local_day(p_at) + 2));
+  v_due    date := coalesce(p_due_on, private.working_day_from(private.local_day(p_at) + 3));
   v_holds  boolean;
   v_name   text := (select c.name from public.customers c where c.id = j.customer_id);
 begin
