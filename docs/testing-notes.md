@@ -437,11 +437,13 @@ The rest is split in three parts, done one after the other, with one release at 
 
 Before starting:
 
-1. Once, before installing Build 15 (so every later build installs over it with one tap): the Android
-   signing key, `docs/ACCOUNTS.md` section 6. Without it Build 15 still installs, but the first update
-   after it asks to uninstall Arka once.
-2. Install Build 15 from "Latest test build" on the phones and the PC (Build 14 has no updater, so this one
-   is by hand). From Build 15 on, Arka offers each new build itself.
+1. Once, first: the Android signing key, `docs/ACCOUNTS.md` section 6. Build 15 was made before the key
+   existed, so then, in GitHub, Actions, App, Run workflow: it makes the same build signed with the key
+   (numbered one higher). Install that one; every build after it installs over it with one tap. Skipping
+   this works too, but the first update after the key is set asks to uninstall Arka once more.
+2. Install it from "Latest test build" on the phones (uninstall Build 14 first: it was signed with another
+   key) and on the PC. Build 14 has no updater, so this one is by hand; from then on Arka offers each new
+   build itself.
 3. In GitHub, Actions, run "Load demo data (test database only)": the Build 15 story is in it (Rajendra's
    loan file at SBI Kamla Nagar, Brijesh's agreement stamp on Pankaj's trip, Saurav leading Kamlesh's
    installation).
