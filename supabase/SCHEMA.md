@@ -799,9 +799,9 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | owner_id | uuid |  |
 | status | text not null | `todo`, `done`, `skipped`; to do in a stage already passed when reopened or added late |
 | next_check_on | date | Check steps: when someone looks again |
-| waiting_on | text | Check steps (Build 15): who we wait on, in words ("SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)", "Torrent Power", "PM Surya Ghar portal") |
+| waiting_on | text | Check steps (Build 15): who we wait on, in words ("SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)", "Torrent Power", "PM Surya Ghar portal"). A running bank wait follows the loan: a change of bank, branch or officer on `loans` rewrites it (trigger `loans_wait_words`); a branch typed with its bank ("SBI Khandari") does not repeat the bank |
 | wait_since | timestamptz | Check steps: when the wait started (the step became current, or an issue holding it was resolved) |
-| wait_days | integer | Check steps: the days the wait is expected to take (its recipe's days; past them it goes to Needs attention); the first check may come sooner (`next_check_on`) |
+| wait_days | integer | Check steps: the days the wait is expected to take (its recipe's days; past them it goes to Needs attention); the first check may come sooner (`next_check_on`). The first check falls on a working day (Settings, attendance: days off and holidays) |
 | value | text | the first text or number field's value (application, DCR or meter number, installed kW), for Build 13 |
 | proof_path | text | the first photo field's first path, for Build 13 |
 | note | text |  |
@@ -1331,7 +1331,7 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
 | `job_step_check(p_step uuid, p_answer text, p_note text = null, p_next_on date = null, p_issue jsonb = null)` | job_steps | the step's owner, a helper on its task, `jobs.all` | The answer of a check on a wait (`not_a_check_step` for another step): `waiting` with the next check day (`next_check_required`, a later day), the check task moves; `issue` with `p_issue` as `issue_raise` takes it; `done`; `rejected` on `loan_sanctioned` only, with the reason (`reason_required`): the application, the bank file and its submission open again and the loan record goes back to JanSamarth. Each writes a `wait` line |
-| `issue_raise(p_job uuid, p_step uuid, p_source text, p_type text, p_note text, p_photos jsonb = '[]', p_fixer uuid = null, p_due_on date = null, p_holds boolean = true)` | issues | whoever works the job | The fixer, unless named: the job's sales executive for what the customer must give or fix, the document coordinator for a wrong document, else the step's owner; due in 2 days unless named; an `issue` task for the fixer at the end of office hours. Holding its step (unless marked small), the step's task closes: "On hold: issue open" |
+| `issue_raise(p_job uuid, p_step uuid, p_source text, p_type text, p_note text, p_photos jsonb = '[]', p_fixer uuid = null, p_due_on date = null, p_holds boolean = true)` | issues | whoever works the job | The fixer, unless named: the job's sales executive for what the customer must give or fix, the document coordinator for a wrong document, else the step's owner; due in 3 days (on a working day) unless named, as the app's sheet offers; an `issue` task for the fixer at the end of office hours. Holding its step (unless marked small), the step's task closes: "On hold: issue open" |
 | `issue_give(p_issue uuid, p_to uuid, p_reason text)` | issues | `tasks.give` | To another fixer with a one-tap reason (as `task_give`) |
 | `issue_resolve(p_issue uuid, p_note text, p_photos jsonb = '[]')` | issues | the fixer, `tasks.give`, `jobs.all` | With a note or a photo (`note_required`); the step comes back to its owner: submit again, or check again now |
 | `issue_cancel(p_issue uuid, p_reason text)` | issues | who raised it, `tasks.give`, `jobs.all` | Raised by mistake, with the reason; the step comes back as when resolved |

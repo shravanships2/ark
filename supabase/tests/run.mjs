@@ -311,6 +311,8 @@ const err = async (name, sql, params = []) => (await as(name, () => fails(sql, p
 const asOne = (name, sql, params = []) => as(name, () => one(sql, params));
 const asAll = (name, sql, params = []) => as(name, () => all(sql, params));
 const dayIST = async (n = 0) => (await one(`select (private.local_day(now()) + $1::int)::text as d`, [n])).d;
+// n days from today, or the next working day after it (Settings, attendance), as the first check of a wait falls
+const workIST = async (n = 0) => (await one(`select private.working_day_from(private.local_day(now()) + $1::int)::text as d`, [n])).d;
 const atDay = async (n, t) => (await one(`select private.local_at(private.local_day(now()) + $1::int, $2::time)::text as t`, [n, t])).t;
 const addPerson = async (name, roleKey) => {
   const s = await one(`insert into public.staff (name) values ($1) returning id`, [name]);
@@ -2876,13 +2878,18 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   ok('the bank file waits for the approval of feasibility, one of its 12 documents',
     (await errAs('Akansha', `select public.job_step_done($1)`, [bFile.id])).detail === 'discom_feasibility');
   for (const k of ['agreement_stamped', 'agreement_sent', 'agreement_approved']) await done(JL, k);
+  // a holiday on the day the first check would fall on: the check moves to the next working day
+  const hol = await dayIST(15);
+  const holNew = !(await one(`select exists (select 1 from public.holidays where day = $1::date) as x`, [hol])).x;
+  if (holNew) await db.query(`insert into public.holidays (day, name) values ($1::date, 'Test holiday for a first check')`, [hol]);
   await one(`select * from private.job_next_stage($1, now(), $2)`, [CEO, JL.id]);
   const fz = await stepText(JL, 'discom_feasibility');
   const fzTask = await openTaskOf(JL, 'discom_feasibility');
-  ok('a check starts as a wait: on the portal, since now, first check in its days, a check task on that day',
-    fz.waiting && fz.waiting_on === 'PM Surya Ghar portal' && fz.wait_days === 15 && fz.next === await dayIST(15)
-    && fzTask?.kind === 'check' && (await istOf(fzTask.due_at)).startsWith(await dayIST(15))
+  ok('a check starts as a wait: on the portal, since now, first check in its days on a working day, a check task on that day',
+    fz.waiting && fz.waiting_on === 'PM Surya Ghar portal' && fz.wait_days === 15 && fz.next === await workIST(15) && fz.next > hol
+    && fzTask?.kind === 'check' && (await istOf(fzTask.due_at)).startsWith(await workIST(15))
     && (await all(`select 1 from public.timeline where job_id = $1 and kind = 'wait'`, [JL.id])).length === 1, JSON.stringify([fz, fzTask?.kind]));
+  if (holNew) await db.query(`delete from public.holidays where day = $1::date`, [hol]);
   ok('only a check step takes a check', /not_a_check_step/.test(await err('Akansha', `select public.job_step_check($1, 'waiting')`, [bFile.id])));
   ok('still waiting needs the next check day, a later one', /next_check_required/.test(await err('Akansha', `select public.job_step_check($1, 'waiting')`,
     [(await stepRow(JL, 'discom_feasibility')).id])) && /date_in_past/.test(await err('Akansha', `select public.job_step_check($1, 'waiting', null, $2::date)`,
@@ -2908,6 +2915,9 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   const subRow = aryanOut.find(r => r.task_id === subTask?.id);
   ok('the submission is Aryan\'s outside task at the branch, with what to carry', subRow?.place_key === 'bank:SBI|Kamla Nagar' && subRow.place_name === 'SBI, Kamla Nagar'
     && subRow.carry === 'The bank file' && aryanOut.every(r => r.owner_id === who.Aryan.staff), JSON.stringify(subRow));
+  const bw = await one(`select private.bank_branch_words('SBI', 'SBI Khandari') a, private.bank_branch_words('SBI', 'Kamla Nagar') b,
+                               private.bank_branch_words(' SBI ', ' ') c, private.bank_branch_words(null, null) d`);
+  ok('a branch typed with its bank is not said twice', bw.a === 'SBI Khandari' && bw.b === 'SBI, Kamla Nagar' && bw.c === 'SBI' && bw.d === null, JSON.stringify(bw));
   ok('Give to is for the three roles only', /not_allowed/.test(await err('Aryan', `select public.task_give($1, $2, 'busy')`, [subTask.id, who.Gaurav.staff])));
   ok('with a reason from the list', /invalid_value/.test(await err('Akansha', `select public.task_give($1, $2, 'lazy')`, [subTask.id, who.Gaurav.staff])));
   ok('and only an outside task', /not_an_outside_task/.test(await err('Akansha', `select public.task_give($1, $2, 'busy')`,
@@ -2923,14 +2933,19 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   await asOne('Gaurav', `select * from public.job_step_done($1)`, [(await stepRow(JL, 'bank_file_submitted')).id]);
   const ls = await stepText(JL, 'loan_sanctioned');
   ok('submitted: the loan approval is a wait on the branch and its officer, expected to take up to 30 days, first check in 7, with Aryan',
-    ls.waiting && ls.waiting_on === 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)' && ls.wait_days === 30 && ls.next === await dayIST(7) && ls.owner_id === who.Aryan.staff
+    ls.waiting && ls.waiting_on === 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)' && ls.wait_days === 30 && ls.next === await workIST(7) && ls.owner_id === who.Aryan.staff
     && (await one(`select step from public.loans where job_id = $1`, [JL.id])).step === 'sanction', JSON.stringify(ls));
+  await asOne('Aryan', `select * from public.loan_save($1, $2::jsonb)`, [JL.id, JSON.stringify({ officer_name: 'Mrs. Saxena', officer_phone: '9837030002' })]);
+  ok('the loan\'s officer changes: the running wait names the new one; the lines already written keep the old',
+    (await stepText(JL, 'loan_sanctioned')).waiting_on === 'SBI, Kamla Nagar (Mrs. Saxena, 9837030002)'
+    && (await all(`select 1 from public.timeline where job_id = $1 and kind = 'wait' and summary like '%Mr. Bhardwaj%'`, [JL.id])).length === 1);
+  await asOne('Aryan', `select * from public.loan_save($1, $2::jsonb)`, [JL.id, JSON.stringify({ officer_name: 'Mr. Bhardwaj', officer_phone: '9837030001' })]);
 
   console.log('\nBuild 15: issues found at the bank (note 42), and a rejected loan');
   await chk('Aryan', JL, 'loan_sanctioned', 'issue', { issue: { source: 'bank', type: 'co_applicant', note: 'The branch wants a co-applicant' } });
   const i1 = await one(`select *, due_on::text as due from public.issues where step_id = $1`, [(await stepRow(JL, 'loan_sanctioned')).id]);
-  ok('the bank asked for something: an issue for the executive who gets it from the customer, due in 2 days, holding the step',
-    i1.fixer_id === who.Aryan.staff && i1.holds_step && i1.status === 'open' && i1.due === await dayIST(2) && i1.source === 'bank'
+  ok('the bank asked for something: an issue for the executive who gets it from the customer, due in 3 days (a working day), holding the step',
+    i1.fixer_id === who.Aryan.staff && i1.holds_step && i1.status === 'open' && i1.due === await workIST(3) && i1.source === 'bank'
     && !(await openTaskOf(JL, 'loan_sanctioned')), JSON.stringify(i1));
   ok('the fixer has it as a task', (await one(`select owner_id, kind from public.tasks where ref_table = 'issues' and ref_id = $1 and status = 'open'`, [i1.id]))?.kind === 'issue');
   ok('on hold: no Still waiting, no Done (issue_open)', /issue_open/.test(await err('Aryan', `select public.job_step_check($1, 'waiting', null, $2::date)`,

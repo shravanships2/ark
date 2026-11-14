@@ -411,6 +411,15 @@ language sql stable security definer set search_path = public as $$
     else p_place end
 $$;
 
+-- The bank and branch in words, without the bank twice when the branch was typed with it ("SBI Khandari").
+create or replace function private.bank_branch_words(p_bank text, p_branch text) returns text
+language sql immutable as $$
+  select case
+    when nullif(btrim(p_branch), '') is null then nullif(btrim(p_bank), '')
+    when nullif(btrim(p_bank), '') is null or starts_with(lower(btrim(p_branch)), lower(btrim(p_bank))) then btrim(p_branch)
+    else btrim(p_bank) || ', ' || btrim(p_branch) end
+$$;
+
 create or replace function private.place_name(p_key text) returns text
 language sql immutable as $$
   select case
@@ -418,8 +427,8 @@ language sql immutable as $$
     when p_key = 'dvvnl_office' then 'DVVNL office'
     when p_key = 'pm_portal' then 'PM Surya Ghar portal'
     when p_key = 'jansamarth' then 'JanSamarth portal'
-    when p_key like 'bank:%' then coalesce(nullif(concat_ws(', ', nullif(split_part(substr(p_key, 6), '|', 1), ''),
-                                                            nullif(split_part(substr(p_key, 6), '|', 2), '')), ''), 'Bank')
+    when p_key like 'bank:%' then coalesce(private.bank_branch_words(split_part(substr(p_key, 6), '|', 1),
+                                                                     split_part(substr(p_key, 6), '|', 2)), 'Bank')
     else p_key end
 $$;
 
@@ -430,13 +439,31 @@ language sql stable security definer set search_path = public as $$
     when p_place in ('torrent_office', 'dvvnl_office') then
       case (select j.discom from public.jobs j where j.id = p_job) when 'DVVNL' then 'DVVNL' else 'Torrent Power' end
     when p_place = 'bank' then
-      coalesce((select coalesce(nullif(concat_ws(', ', nullif(btrim(l.bank), ''), nullif(btrim(l.branch), '')), ''), 'The bank')
+      coalesce((select coalesce(private.bank_branch_words(l.bank, l.branch), 'The bank')
                        || coalesce(' (' || nullif(concat_ws(', ', nullif(btrim(l.officer_name), ''), nullif(btrim(l.officer_phone), '')), '')
                                    || ')', '')
                   from public.loans l where l.job_id = p_job), 'The bank')
     when p_place = 'pm_portal' then 'PM Surya Ghar portal'
     when p_place = 'jansamarth' then 'JanSamarth portal' end
 $$;
+
+-- A running bank wait names the bank, branch and officer as the loan has them now: the loan's details are
+-- often filled in after the file reaches the bank, so a change on the loan rewrites the words on the job's
+-- waiting bank steps (the lines already written keep what was true then).
+create or replace function private.loan_wait_words() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.job_steps st set waiting_on = private.wait_on_words(st.job_id, r.place)
+    from public.job_step_recipe r
+   where r.key = st.recipe_key and r.place = 'bank' and st.job_id = new.job_id and st.status = 'todo' and st.wait_since is not null
+     and st.waiting_on is distinct from private.wait_on_words(st.job_id, r.place);
+  return null;
+end $$;
+
+create trigger loans_wait_words after update of bank, branch, officer_name, officer_phone on public.loans
+  for each row when (old.bank is distinct from new.bank or old.branch is distinct from new.branch
+                     or old.officer_name is distinct from new.officer_name or old.officer_phone is distinct from new.officer_phone)
+  execute function private.loan_wait_words();
 
 -- What to carry for an outside task (the trip's carry list joins them).
 create or replace function private.step_carry(p_key text, p_job uuid) returns text
@@ -499,7 +526,7 @@ $$;
 
 -- One step starts, when it can: to do, the job at its stage (or its start), nothing it waits for still to do,
 -- no issue holding it, and no task open for it. A Check step's wait starts (who we wait on, since now, the
--- first check after its wait_days, a wait line) and its task is a check on the next check date at the
+-- first check after its wait_days on a working day, a wait line) and its task is a check on the next check date at the
 -- follow-up time; a Do or Ask step's task is due in its days. Returns what it made, for Undo: {task,
 -- notification, step (the step's old fields), line}, or null.
 create or replace function private.step_start(p_by uuid, p_at timestamptz, p_step uuid) returns jsonb
@@ -532,7 +559,8 @@ begin
   if s.kind = 'check' then
     if s.wait_since is null then
       v_days := s.r_due;                                                    -- the days it is expected to take
-      v_check := private.local_day(p_at) + coalesce(s.r_wait, s.r_due);   -- its first check, sooner where the recipe says
+      -- its first check, sooner where the recipe says, on a working day (Settings, attendance: days off, holidays)
+      v_check := private.working_day_from(private.local_day(p_at) + coalesce(s.r_wait, s.r_due));
       v_wait := private.wait_on_words(s.job_id, s.r_place);
       v_old := jsonb_build_object('id', s.id, 'status', s.status, 'value', s.value, 'note', s.note, 'proof_path', s.proof_path,
                  'values', s."values", 'done_by', s.done_by, 'done_at', s.done_at, 'waiting_on', s.waiting_on,
@@ -1173,9 +1201,9 @@ end $$;
 -- Raise an issue on a job (and one of its steps) for anyone who sees the job: where it came from, its type, a
 -- line in the person's own words (note_required), photos, who fixes it (proposed from the type: what the
 -- customer must give or fix goes to the job's sales executive, a wrong document to the document coordinator,
--- anything else to the step's owner) and by when (two days by default). It holds its step unless marked small:
--- the step's open task closes ("On hold: issue open") and Done is refused (issue_open). The fixer gets an
--- issue task due that day at the end of office hours.
+-- anything else to the step's owner) and by when (in three days by default, as the app's sheet offers, on a
+-- working day). It holds its step unless marked small: the step's open task closes ("On hold: issue open")
+-- and Done is refused (issue_open). The fixer gets an issue task due that day at the end of office hours.
 create or replace function private.issue_raise(p_by uuid, p_at timestamptz, p_job uuid, p_step uuid, p_source text, p_type text,
   p_note text, p_photos jsonb default '[]', p_fixer uuid default null, p_due_on date default null, p_holds boolean default true)
 returns public.issues
@@ -1186,7 +1214,7 @@ declare
   i        public.issues%rowtype;
   v_photos jsonb := private.photo_list(coalesce(p_photos, '[]'::jsonb));
   v_fixer  uuid;
-  v_due    date := coalesce(p_due_on, private.local_day(p_at) + 2);
+  v_due    date := coalesce(p_due_on, private.working_day_from(private.local_day(p_at) + 3));
   v_holds  boolean;
   v_name   text := (select c.name from public.customers c where c.id = j.customer_id);
 begin
@@ -2134,7 +2162,7 @@ language sql stable security definer set search_path = public as $$
   union all
   select 'issue_open', j.id, j.job_no, c.name, i.step_id, coalesce(st.title, private.issue_type_words(i.type)), i.fixer_id, f.name,
          coalesce((select tk.due_at from public.tasks tk where tk.ref_table = 'issues' and tk.ref_id = i.id and tk.status = 'open'
-                    order by tk.due_at limit 1), private.local_at(i.due_on, '18:00')),
+                    order by tk.due_at limit 1), private.local_at(i.due_on, coalesce((private.att_settings()->>'office_end')::time, '19:00'))),
          greatest(today.d - i.due_on, 0)::int,
          private.issue_type_words(i.type) || ' (' || private.issue_source_words(i.source) || '), open '
            || (today.d - private.local_day(i.raised_at)) || ' days: ' || i.note
