@@ -801,7 +801,7 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | next_check_on | date | Check steps: when someone looks again |
 | waiting_on | text | Check steps (Build 15): who we wait on, in words ("SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)", "Torrent Power", "PM Surya Ghar portal") |
 | wait_since | timestamptz | Check steps: when the wait started (the step became current, or an issue holding it was resolved) |
-| wait_days | integer | Check steps: the days to its first check |
+| wait_days | integer | Check steps: the days the wait is expected to take (its recipe's days; past them it goes to Needs attention); the first check may come sooner (`next_check_on`) |
 | value | text | the first text or number field's value (application, DCR or meter number, installed kW), for Build 13 |
 | proof_path | text | the first photo field's first path, for Build 13 |
 | note | text |  |
