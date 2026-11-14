@@ -27,8 +27,13 @@
 -- ============================================================ 1. the recipe's order, place and first check; waits on steps
 alter table public.job_step_recipe
   add column after_keys text[] not null default '{}',     -- the steps it waits for (done, skipped or not on the job)
-  add column place text check (place in ('torrent_office', 'dvvnl_office', 'bank', 'pm_portal', 'jansamarth')),
+  add column place text check (place in ('torrent_office', 'dvvnl_office', 'dvvnl_subdivision', 'dvvnl_division', 'bank',
+                                         'pm_portal', 'jansamarth')),
   add column wait_days int check (wait_days between 0 and 365);   -- a Check step's first check, in days
+
+-- DVVNL jobs: the customer's subdivision, where its JE signs the DVVNL file (asked of the customer when the
+-- file is made); the signed file then goes to the division office at Kamla Nagar.
+alter table public.jobs add column discom_subdivision text;
 
 alter table public.job_steps
   add column waiting_on text,                                       -- who we wait on, in words
@@ -66,7 +71,7 @@ create index issues_fixer_idx on public.issues (fixer_id) where status = 'open';
 create table public.trips (
   id          uuid primary key default gen_random_uuid(),
   staff_id    uuid not null references public.staff(id),
-  place_key   text not null check (place_key ~ '^(torrent_office|dvvnl_office|pm_portal|jansamarth|bank:.*)$'),
+  place_key   text not null check (place_key ~ '^(torrent_office|dvvnl_office|dvvnl_division|dvvnl_sub:.*|pm_portal|jansamarth|bank:.*)$'),
   place_name  text not null,
   day         date not null,
   status      text not null default 'planned' check (status in ('planned', 'done')),
@@ -398,13 +403,16 @@ end $$;
 
 -- ============================================================ 5. helpers: places, waits, what to carry
 -- Where an outside task happens, as the Outside work list groups it: a DISCOM step at the office of the job's
--- own DISCOM (a recipe place of torrent_office or dvvnl_office reads as the DISCOM office), a bank step at
--- the job's bank and branch (bank:<bank>|<branch>), and the two portals.
+-- own DISCOM (a recipe place of torrent_office or dvvnl_office reads as the DISCOM office); on DVVNL jobs the
+-- JE's sign at the customer's subdivision (dvvnl_sub:<subdivision>) and the submission at the division office
+-- (dvvnl_division, Kamla Nagar); a bank step at the job's bank and branch (bank:<bank>|<branch>); the two portals.
 create or replace function private.place_key(p_job uuid, p_place text) returns text
 language sql stable security definer set search_path = public as $$
   select case
     when p_place in ('torrent_office', 'dvvnl_office') then
       case (select j.discom from public.jobs j where j.id = p_job) when 'DVVNL' then 'dvvnl_office' else 'torrent_office' end
+    when p_place = 'dvvnl_subdivision' then
+      'dvvnl_sub:' || coalesce((select nullif(btrim(j.discom_subdivision), '') from public.jobs j where j.id = p_job), '')
     when p_place = 'bank' then
       'bank:' || coalesce((select nullif(btrim(l.bank), '') from public.loans l where l.job_id = p_job), '') || '|'
               || coalesce((select nullif(btrim(l.branch), '') from public.loans l where l.job_id = p_job), '')
@@ -425,6 +433,9 @@ language sql immutable as $$
   select case
     when p_key = 'torrent_office' then 'Torrent office'
     when p_key = 'dvvnl_office' then 'DVVNL office'
+    when p_key = 'dvvnl_division' then 'DVVNL division office, Kamla Nagar'
+    when p_key like 'dvvnl_sub:%' then coalesce('DVVNL ' || nullif(btrim(substr(p_key, 11)), '') || ' subdivision',
+                                                'DVVNL subdivision (ask the customer)')
     when p_key = 'pm_portal' then 'PM Surya Ghar portal'
     when p_key = 'jansamarth' then 'JanSamarth portal'
     when p_key like 'bank:%' then coalesce(private.bank_branch_words(split_part(substr(p_key, 6), '|', 1),
@@ -438,6 +449,7 @@ language sql stable security definer set search_path = public as $$
   select case
     when p_place in ('torrent_office', 'dvvnl_office') then
       case (select j.discom from public.jobs j where j.id = p_job) when 'DVVNL' then 'DVVNL' else 'Torrent Power' end
+    when p_place in ('dvvnl_subdivision', 'dvvnl_division') then 'DVVNL'
     when p_place = 'bank' then
       coalesce((select coalesce(private.bank_branch_words(l.bank, l.branch), 'The bank')
                        || coalesce(' (' || nullif(concat_ws(', ', nullif(btrim(l.officer_name), ''), nullif(btrim(l.officer_phone), '')), '')
@@ -737,6 +749,7 @@ begin
     when 'portal_register' then jsonb_build_object('portal_app_no', v_vals->>'application_no', 'portal_registered_on', v_day)
     when 'discom_feasibility' then jsonb_build_object('discom_approved_on', v_day)
     when 'dcr_number' then jsonb_build_object('dcr_cert_no', v_vals->>'dcr_no')
+    when 'dvvnl_file' then jsonb_strip_nulls(jsonb_build_object('discom_subdivision', nullif(btrim(v_vals->>'subdivision'), '')))
     when 'install' then jsonb_build_object('installed_kw', (v_vals->>'installed_kw')::numeric)
     when 'net_meter' then jsonb_build_object('net_meter_no', v_vals->>'meter_no')
     when 'switch_on' then jsonb_build_object('solar_on_at', p_at)
@@ -1531,7 +1544,8 @@ begin
                where t.ref_table = 'job_steps' and s.id = t.ref_id);
   perform private.need(t.job_id is not null and v_place is not null, 'not_an_outside_task');
   perform private.job_for_work(p_by, t.job_id);
-  v_group := case when v_place = 'bank' then 'bank' when v_place in ('torrent_office', 'dvvnl_office') then 'discom' else 'portal' end;
+  v_group := case when v_place = 'bank' then 'bank'
+                  when v_place in ('torrent_office', 'dvvnl_office', 'dvvnl_subdivision', 'dvvnl_division') then 'discom' else 'portal' end;
   perform private.need(coalesce(p_scope, 'task') = 'task' or (p_scope = 'job_bank' and v_group = 'bank')
                        or (p_scope = 'job_discom' and v_group = 'discom'), 'invalid_value');
   for x in select tk.id, tk.owner_id, tk.ref_id
@@ -1542,7 +1556,7 @@ begin
               and case coalesce(p_scope, 'task')
                     when 'task' then tk.id = t.id
                     when 'job_bank' then tk.job_id = t.job_id and r.place = 'bank'
-                    else tk.job_id = t.job_id and r.place in ('torrent_office', 'dvvnl_office') end
+                    else tk.job_id = t.job_id and r.place in ('torrent_office', 'dvvnl_office', 'dvvnl_subdivision', 'dvvnl_division') end
             for update of tk loop
     update public.tasks set owner_id = p_to where id = x.id;
     update public.job_steps set owner_id = p_to where id = x.ref_id;
@@ -1708,8 +1722,8 @@ select v.key, v.stage, 900 + v.n, v.kind, v.title, v.role_key, v.applies_to, fal
        jsonb_build_object('key', 'margin_receipt', 'label', 'Receipt of the customer''s own share', 'document_kind', 'margin_receipt'))))),
     (3, 'bank_file_submitted', 'payment', 'do', 'Bank file submitted at the bank', 'sales_exec', 'bank_loan', 2, '{}', '[]'),
     (1, 'torrent_survey', 'net_meter', 'check', 'Torrent survey', 'inventory', 'torrent', 7, '{}', '[]'),
-    (2, 'dvvnl_file_signed', 'net_meter', 'do', 'DVVNL file signed by the Junior Engineer', 'inventory', 'dvvnl', 3, '{}', '[]'),
-    (3, 'dvvnl_file_submitted', 'net_meter', 'do', 'Signed file submitted at DVVNL', 'inventory', 'dvvnl', 2, '{}', '[]'),
+    (2, 'dvvnl_file_signed', 'net_meter', 'do', 'DVVNL file signed by the JE at the subdivision', 'inventory', 'dvvnl', 3, '{}', '[]'),
+    (3, 'dvvnl_file_submitted', 'net_meter', 'do', 'Signed file submitted at DVVNL Kamla Nagar', 'inventory', 'dvvnl', 2, '{}', '[]'),
     (4, 'wcr_bank', 'net_meter', 'do', 'WCR file submitted at the bank', 'sales_exec', 'bank_loan', 3, '{}', '[]'),
     (1, 'jcr_made', 'solar_on', 'do', 'JCR made', 'doc_coordinator', 'torrent', 1, '{give_it_up,commercial}', '[]'),
     (1, 'subsidy_redeem', 'subsidy', 'check', 'Subsidy redeemed on the portal', 'doc_coordinator', 'torrent', 7,
@@ -1754,9 +1768,9 @@ insert into b15_layout (key, stage, pos, start_stage, after_keys, place) values
   ('portal_upload',        'net_meter',       20, null, '{dcr_number}', 'pm_portal'),
   ('torrent_survey',       'net_meter',       30, null, '{portal_upload}', 'torrent_office'),
   ('dvvnl_file',           'net_meter',       40, null, '{portal_upload}', null),
-  ('dvvnl_file_signed',    'net_meter',       50, null, '{dvvnl_file}', 'dvvnl_office'),
-  ('dvvnl_file_submitted', 'net_meter',       60, null, '{dvvnl_file_signed}', 'dvvnl_office'),
-  ('estimate_paid',        'net_meter',       70, null, '{torrent_survey,dvvnl_file_submitted}', 'torrent_office'),
+  ('dvvnl_file_signed',    'net_meter',       50, null, '{dvvnl_file}', 'dvvnl_subdivision'),
+  ('dvvnl_file_submitted', 'net_meter',       60, null, '{dvvnl_file_signed}', 'dvvnl_division'),
+  ('estimate_paid',        'net_meter',       70, null, '{torrent_survey}', 'torrent_office'),
   ('net_meter',            'net_meter',       80, null, '{estimate_paid}', 'torrent_office'),
   ('wcr_bank',             'net_meter',       90, 'installation', '{wcr_signed}', 'bank'),
   ('switch_on',            'solar_on',        10, null, '{}', null),
@@ -1793,7 +1807,7 @@ update public.job_step_recipe r set title = v.title
   from (values ('loan_sanctioned', 'The loan sanctioned and checked by the bank', 'Loan approved by the bank'),
                ('portal_upload', 'Upload the installation on the portal', 'Installation details uploaded on the portal'),
                ('dvvnl_file', 'DVVNL: the file by hand (Torrent gets it automatically)', 'DVVNL file made and handed over'),
-               ('estimate_paid', 'Estimate paid', 'Estimate paid at the DISCOM'),
+               ('estimate_paid', 'Estimate paid', 'Estimate paid at Torrent'),
                ('net_meter', 'Inspection and net meter', 'Net meter fitted by Torrent'),
                ('switch_on', 'Switch on after the DISCOM survey', 'Plant switched on'),
                ('jcr_submitted', 'JCR submitted', 'JCR submitted to Torrent'),
@@ -1818,7 +1832,9 @@ update public.job_step_recipe r set due_days = v.days, wait_days = v.first_check
 
 -- the meter step is Torrent's only (DVVNL does no survey and no meter step), and so is the JCR's submission (on
 -- DVVNL the JCR goes in the DVVNL file); the last 15% is needed now (the handover waits for it)
-update public.job_step_recipe set applies_to = 'torrent' where key in ('net_meter', 'jcr_submitted') and applies_to = 'all';
+-- Torrent only: the estimate and the meter it pays for (on DVVNL jobs the signed file submitted at Kamla Nagar
+-- ends the stage: no survey, no estimate), and the JCR submitted at the office (on DVVNL it goes in the file)
+update public.job_step_recipe set applies_to = 'torrent' where key in ('estimate_paid', 'net_meter', 'jcr_submitted') and applies_to = 'all';
 update public.job_step_recipe set optional = false where key = 'cash_last_15' and optional;
 
 -- the installation details from both logins; the DVVNL file of 10 documents
@@ -1826,7 +1842,9 @@ update public.job_step_recipe set proof = jsonb_build_array(private.proof_checkl
     jsonb_build_object('key', 'vendor_login', 'label', 'From the vendor login', 'document_kind', null),
     jsonb_build_object('key', 'consumer_login', 'label', 'From the consumer login (the customer''s one-time code)', 'document_kind', null))))
  where key = 'portal_upload' and proof = '[]'::jsonb;
-update public.job_step_recipe set proof = jsonb_build_array(private.proof_checklist('documents', 'The 10 documents of the DVVNL file, each present', jsonb_build_array(
+update public.job_step_recipe set proof = jsonb_build_array(
+  private.proof_field('subdivision', 'The customer''s DVVNL subdivision, where the JE signs (ask the customer)', 'text'),
+  private.proof_checklist('documents', 'The 10 documents of the DVVNL file, each present', jsonb_build_array(
     jsonb_build_object('key', 'jcr', 'label', 'JCR', 'document_kind', 'jcr'),
     jsonb_build_object('key', 'e_token', 'label', 'E-token', 'document_kind', 'e_token'),
     jsonb_build_object('key', 'feasibility_letter', 'label', 'Feasibility letter', 'document_kind', 'feasibility_approval'),
@@ -1895,11 +1913,12 @@ begin
        where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
     end loop;
   end if;
-  -- the meter step on DVVNL jobs still to do: not in their process
+  -- the estimate and the meter step on DVVNL jobs still to do: not in their process
   if (select r.applies_to from public.job_step_recipe r where r.key = 'net_meter') = 'torrent' then
     for s in update public.job_steps st set status = 'skipped', note = 'Not on DVVNL jobs', done_at = v_at
                from public.jobs jb
-              where jb.id = st.job_id and st.recipe_key = 'net_meter' and st.status = 'todo' and jb.discom = 'DVVNL' and jb.state <> 'cancelled'
+              where jb.id = st.job_id and st.recipe_key in ('estimate_paid', 'net_meter') and st.status = 'todo' and jb.discom = 'DVVNL'
+                and jb.state <> 'cancelled'
              returning st.id loop
       update public.tasks set status = 'cancelled', outcome = 'Not on DVVNL jobs', done_at = v_at
        where ref_table = 'job_steps' and ref_id = s.id and status = 'open';
@@ -2219,7 +2238,8 @@ begin
     -- the stages before it: done before Arka
     select coalesce(array_agg(id), '{}') into v_steps from public.job_steps
      where job_id = j.id and status = 'todo' and private.job_stage_pos(stage) < v_pos;
-    update public.job_steps set status = 'skipped', note = 'Done before Arka', done_by = p_by, done_at = p_at
+    -- done, not skipped: what follows may need them done (the installation upload waits for the consumer's approval)
+    update public.job_steps set status = 'done', note = 'Done before Arka', done_by = p_by, done_at = p_at
      where id = any (v_steps);
     select coalesce(array_agg(id), '{}') into v_tasks from public.tasks
      where ref_table = 'job_steps' and ref_id = any (v_steps) and status = 'open';

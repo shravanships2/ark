@@ -2840,16 +2840,17 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   const LD = await b14Lead('DVVNL Steps');
   await db.query(`update public.leads set discom = 'DVVNL' where id = $1`, [LD.id]);
   const JD = await b14Won(LD);
-  ok('DVVNL: the file made, signed by the Junior Engineer and submitted, then the estimate; no Torrent survey, no meter step',
-    await keysOf(JD, 'net_meter') === 'dcr_number,portal_upload,dvvnl_file,dvvnl_file_signed,dvvnl_file_submitted,estimate_paid', await keysOf(JD, 'net_meter'));
+  ok('DVVNL: the file made, signed by the JE at the customer\'s subdivision and submitted at Kamla Nagar; no survey, no estimate, no meter step',
+    await keysOf(JD, 'net_meter') === 'dcr_number,portal_upload,dvvnl_file,dvvnl_file_signed,dvvnl_file_submitted', await keysOf(JD, 'net_meter'));
   ok('DVVNL: no JCR steps in Solar ON (the JCR is in the file); its redeem check comes from the file',
     await keysOf(JD, 'solar_on') === 'switch_on,cash_last_15,handover,referral_ask' && await keysOf(JD, 'subsidy') === 'subsidy_redeem_dvvnl,central_subsidy,state_subsidy',
     [await keysOf(JD, 'solar_on'), await keysOf(JD, 'subsidy')].join(' | '));
   const dFile = await stepRow(JD, 'dvvnl_file');
-  ok('the DVVNL file is Akansha\'s: a checklist of its 10 documents, each with its kind of document',
-    dFile.owner_id === who.Akansha.staff && dFile.proof[0].type === 'checklist' && dFile.proof[0].required
-    && dFile.proof[0].items.map(i => i.key).join(',') === 'jcr,e_token,feasibility_letter,agreement,aadhaar,empanelment_letter,dcr,acknowledgement_letter,post_photo,bill'
-    && dFile.proof[0].items.find(i => i.key === 'feasibility_letter').document_kind === 'feasibility_approval', JSON.stringify(dFile.proof));
+  ok('the DVVNL file is Akansha\'s: the customer\'s subdivision first, then a checklist of its 10 documents, each with its kind of document',
+    dFile.owner_id === who.Akansha.staff && dFile.proof[0].key === 'subdivision' && dFile.proof[0].type === 'text' && dFile.proof[0].required
+    && dFile.proof[1].type === 'checklist' && dFile.proof[1].required
+    && dFile.proof[1].items.map(i => i.key).join(',') === 'jcr,e_token,feasibility_letter,agreement,aadhaar,empanelment_letter,dcr,acknowledgement_letter,post_photo,bill'
+    && dFile.proof[1].items.find(i => i.key === 'feasibility_letter').document_kind === 'feasibility_approval', JSON.stringify(dFile.proof));
   ok('the JE\'s signature and the submission are Pankaj\'s', await own(JD, 'dvvnl_file_signed') === who.Pankaj.staff && await own(JD, 'dvvnl_file_submitted') === who.Pankaj.staff);
 
   const LL = await b14Lead('Loan Steps');
@@ -3090,6 +3091,36 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
     && (await one(`select private.dues_clear($1, 'payment') as v`, [JI.id])).v, iPlan);
   ok('the installation steps are open with their tasks; nothing from the booking was left open', (await openTaskOf(JI, 'dispatch'))?.status === 'open'
     && (await all(`select 1 from public.tasks t join public.job_steps s on s.id = t.ref_id where t.job_id = $1 and t.status = 'open' and s.stage <> 'installation'`, [JI.id])).length === 0);
+
+  console.log('\nBuild 15: the DVVNL file, from the subdivision\'s JE to the division office at Kamla Nagar (14 Nov)');
+  const LDV = await b14Lead('DVVNL File Trip');
+  await db.query(`update public.leads set discom = 'DVVNL' where id = $1`, [LDV.id]);
+  const JDV = await asOne('Shravan', `select * from public.job_import($1, 'net_meter', $2::jsonb, '[]'::jsonb, 'Installed in October')`,
+    [LDV.id, JSON.stringify({ price: 180000, pay_way: 'own_funds', token: 5000, token_mode: 'cash', receipt_path: 'r/dv-token.jpg' })]);
+  await done(JDV, 'dcr_number', '1234567890123477');
+  await done(JDV, 'portal_upload', null, { uploaded: ['vendor_login', 'consumer_login'] });
+  const dvDocs = ['jcr', 'e_token', 'feasibility_letter', 'agreement', 'aadhaar', 'empanelment_letter', 'dcr', 'acknowledgement_letter', 'post_photo', 'bill'];
+  const noSub = await errAs('Akansha', `select public.job_step_done($1, null, null, null, $2::jsonb)`, [(await stepRow(JDV, 'dvvnl_file')).id,
+    JSON.stringify({ documents: dvDocs })]);
+  ok('the file is not done without the customer\'s subdivision', /proof_missing|value_required/.test(noSub.message ?? ''), noSub.message);
+  await done(JDV, 'dvvnl_file', null, { subdivision: ' Shahganj ', documents: dvDocs }, who.Akansha.staff);
+  ok('done: the job keeps the subdivision', (await one(`select discom_subdivision from public.jobs where id = $1`, [JDV.id])).discom_subdivision === 'Shahganj');
+  const signTask = await openTaskOf(JDV, 'dvvnl_file_signed');
+  const signRow = (await asAll('Pankaj', `select * from public.outside_work()`)).find(r => r.task_id === signTask?.id);
+  ok('the JE\'s sign is Pankaj\'s outside task at that subdivision, with the file to carry', signRow?.place_key === 'dvvnl_sub:Shahganj'
+    && signRow.place_name === 'DVVNL Shahganj subdivision' && signRow.carry === 'The DVVNL file', JSON.stringify(signRow));
+  await done(JDV, 'dvvnl_file_signed', null, null, who.Pankaj.staff);
+  const submitTask = await openTaskOf(JDV, 'dvvnl_file_submitted');
+  const subRowDv = (await asAll('Pankaj', `select * from public.outside_work()`)).find(r => r.task_id === submitTask?.id);
+  ok('signed: the submission is at the division office, Kamla Nagar, with the signed file', subRowDv?.place_key === 'dvvnl_division'
+    && subRowDv.place_name === 'DVVNL division office, Kamla Nagar' && subRowDv.carry === 'The DVVNL file signed by the JE', JSON.stringify(subRowDv));
+  ok('Give to takes the DVVNL places as DISCOM work', (await asOne('Akansha', `select public.task_give($1, $2, 'going_there', 'job_discom') as n`,
+    [(await openTaskOf(JDV, 'dvvnl_file_submitted')).id, who.Gaurav.staff])).n === 1);
+  await done(JDV, 'dvvnl_file_submitted', null, null, who.Gaurav.staff);
+  ok('submitted: nothing left in Net meter (no survey, no estimate), and the redeem check on the portal starts',
+    (await one(`select count(*)::int as n from public.job_steps where job_id = $1 and stage = 'net_meter' and status = 'todo'`, [JDV.id])).n === 0
+    && (await stepText(JDV, 'subsidy_redeem_dvvnl')).waiting_on === 'PM Surya Ghar portal');
+  ok('a subdivision not known yet reads as such', (await one(`select private.place_name('dvvnl_sub:') as n`)).n === 'DVVNL subdivision (ask the customer)');
 
   console.log('\nBuild 15: View everything changes nothing in the job process');
   const voWrites = [
