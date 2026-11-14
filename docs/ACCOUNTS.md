@@ -106,12 +106,67 @@ build installs over the old one. Do this once, before the app goes onto staff ph
 4. Save `arka.jks` and the password in the password manager, then delete the downloaded files.
    Never run the workflow again: a new key means everyone reinstalls.
 
+### 7. Google Drive: the connection for documents and photos
+
+Arka writes to the Drive of developerstgreen@gmail.com through four values kept in GitHub. Do these
+steps in a browser signed in as developerstgreen@gmail.com only; a private window is the safe way.
+Google renames these pages now and then: the words to look for are in bold.
+
+1. **The folder.** In Google Drive, make a folder named `Arka` and open it. The part of the address
+   after `/folders/` is the folder id.
+2. **The project.** Open console.cloud.google.com, make a project named `Arka` and select it.
+3. **The Drive API.** Type **Google Drive API** in the console's search box, open it and press
+   **Enable**.
+4. **The consent screen.** Open **Google Auth Platform** (older screens say **OAuth consent screen**)
+   and start the setup: app name `Arka`, support email developerstgreen@gmail.com, audience
+   **External**, the same email as the contact.
+5. **In production.** On the **Audience** page press **Publish app** and confirm, so the status reads
+   **In production**. Left in **Testing**, Google ends the connection every 7 days. No verification is
+   needed: only this one account ever signs in.
+6. **The client.** On the **Clients** page (older screens: **Credentials**, **Create credentials**,
+   **OAuth client ID**) make a client: application type **Web application**, name `Arka`, and under
+   **Authorized redirect URIs** add `https://developers.google.com/oauthplayground`. Save the client ID
+   and the client secret in the password manager.
+7. **The refresh token.** Open developers.google.com/oauthplayground.
+   - Press the gear icon at the top right, tick **Use your own OAuth credentials**, set **OAuth flow**
+     to **Server-side** and **Access type** to **Offline**, and enter the client ID and client secret.
+   - In **Step 1**, type `https://www.googleapis.com/auth/drive` in the box for your own scopes and
+     press **Authorize APIs**. Sign in as developerstgreen@gmail.com. Google may warn that it has not
+     verified the app: choose **Advanced**, follow the link that goes on to Arka, and allow.
+   - In **Step 2**, press **Exchange authorization code for tokens**. Save the **Refresh token** in the
+     password manager.
+   - If Google answers `redirect_uri_mismatch`, wait a few minutes after step 6 and try again.
+8. **Close the door.** Back on the client's page, replace `https://developers.google.com/oauthplayground`
+   with `http://localhost` under **Authorized redirect URIs** and save. The refresh token keeps working.
+9. **Into GitHub.** In the `ark` repository: Settings, Secrets and variables, Actions, then New
+   repository secret, four times:
+
+| Name | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | The client ID from step 6 |
+| `GOOGLE_CLIENT_SECRET` | The client secret from step 6 |
+| `GOOGLE_REFRESH_TOKEN` | The refresh token from step 7 |
+| `DRIVE_FOLDER_ID` | The folder id from step 1 |
+
+10. **Test.** Once Build 15 is out: Actions, Database, Run workflow (it passes the four values to the
+    server). Then in Arka open Settings, the Google Drive page, and run the test. A small text file
+    appears in the `Arka` folder and Arka shows its link.
+
+The scope in step 7 lets Arka write into the folder made by hand in step 1. This account is used for
+Arka only, so nothing else is exposed. If the test says Google did not accept the refresh token, do
+step 7 again and replace the `GOOGLE_REFRESH_TOKEN` secret.
+
 ## Needed later, each before its sprint
 
 - **Firebase** (before sprint 3c, for phone notifications): a Firebase project on the new Google
   account, with an Android app whose package name is `in.stgreenenergy.arka`.
 - **Make.com and Agentive's Telephony API** (before sprint 3b): the website form webhook, and call
   history with click-to-call.
+- **The lead intake token** (before the website or Make.com sends leads to Arka): a long random token,
+  40 or more letters and digits from the password manager's generator, saved as the GitHub secret
+  `LEAD_INTAKE_TOKEN`. The sender posts each enquiry to
+  `https://<project ref>.supabase.co/functions/v1/lead-intake` with the token in the header
+  `x-arka-token`. Until the secret is set the intake stays off.
 - **WhatsApp Business on Meta, with the updates SIM; access to the domain's DNS** (before sprint 3d):
   customer messages and the tracking page.
 - **Google Play Console** (optional, before the pilot): a one-time registration fee; an organization
