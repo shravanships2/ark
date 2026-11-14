@@ -30,6 +30,10 @@ dependencies:
   pdf: ^3.11.1                  # receipts as PDF
   share_plus: ^10.1.4           # share a receipt PDF on WhatsApp
   path_provider: ^2.1.5         # a place to write the PDF before sharing
+  # Build 15
+  ota_update: ^7.0.2            # Android: download a new build and open the installer (one-tap updates; needs Android 6.0, minSdk 23)
+  http: any                     # Windows updates: download the new build (the version supabase uses)
+  archive: any                  # Windows updates: unzip the new build (the version image uses)
 
 dev_dependencies:
   flutter_test:

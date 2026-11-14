@@ -27,7 +27,26 @@ class LeadIcons {
   static const IconData house = LucideIcons.home;
   static const IconData remind = LucideIcons.bellRing;
   static const IconData contacts = LucideIcons.users;
+
+  // Build 15
+  static const IconData wrench = LucideIcons.wrench;
+  static const IconData attach = LucideIcons.paperclip;
+  static const IconData share = LucideIcons.share2;
+  static const IconData open = LucideIcons.externalLink;
+  static const IconData message = LucideIcons.messageSquare;
+  static const IconData landmark = LucideIcons.flag;
+  static const IconData bestTime = LucideIcons.clock;
 }
+
+/// The icon of each group of survey photos (SiteSurvey board).
+IconData surveyGroupIcon(String group) => switch (group) {
+      'house_front' => ArkaIcons.home,
+      'roof_corners' => ArkaIcons.gallery,
+      'shade_objects' => LucideIcons.sun,
+      'meter_bill' => ArkaIcons.netMeter,
+      'board_inverter' => ArkaIcons.discom,
+      _ => ArkaIcons.salesTeam,
+    };
 
 /// The icon tile of a kind of thing, the same everywhere (docs/build-14.md, 6.6): a connected call green, a
 /// call that did not connect grey with the missed arrow, WhatsApp teal, a visit or survey blue (house), an

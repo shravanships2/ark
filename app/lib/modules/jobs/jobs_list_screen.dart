@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../people/people_repository.dart';
 import 'jobs_format.dart';
 import 'jobs_models.dart';
 import 'jobs_repository.dart';
@@ -67,6 +68,7 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
     final list = ref.watch(jobListProvider);
     final names = ref.watch(jobStageNamesProvider).valueOrNull ?? StageNames.fallback;
     final staff = ref.watch(jobStaffProvider).valueOrNull ?? const <String, StaffInfo>{};
+    ref.watch(myRightsProvider);
     final wide = ArkaFrame.isWide(context);
     return list.when(
       loading: () => wide ? _WinFrame(title: 'Jobs', sub: 'Looking at the jobs', onRefresh: _refresh, child: const _WinWords('Looking at the jobs')) : _phoneShell(const [LoadingCell('Looking at the jobs')]),
@@ -143,9 +145,36 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
         ] else
           ...groups,
         const ArkaCaption('Each job says what it waits for and who has it. "Day 6 of 15" is the usual time for that office, set in Settings.'),
+        const ArkaGap(14),
+        ArkaGroup(children: [
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.teal),
+            title: 'Outside work',
+            subtitle: 'Tasks at the DISCOM offices, the banks and the portals, by place, and trips',
+            chevron: true,
+            onTap: () => context.push('/outside'),
+          ),
+          if (_canImport)
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.add, color: ArkaTileColor.purple),
+              title: 'Add a running job',
+              subtitle: 'A customer already in progress: at the stage reached, with the money received',
+              chevron: true,
+              onTap: () => context.push('/jobs/running'),
+            ),
+        ]),
       ],
     );
   }
+
+  /// Outside work and, for the CEO, Add a running job: at the end of the filters on Windows.
+  List<Widget> _winLinks() => [
+        ArkaChip('Outside work', icon: ArkaIcons.place, onTap: () => context.push('/outside')),
+        if (_canImport) ArkaChip('Add a running job', icon: ArkaIcons.add, onTap: () => context.push('/jobs/running')),
+      ];
+
+  /// Add a running job: the CEO (Settings).
+  bool get _canImport => (ref.read(myRightsProvider).valueOrNull ?? const <String>{}).contains('settings.edit');
 
   // ---------------------------------------------------------------- Windows
 
@@ -213,11 +242,13 @@ class _JobsListScreenState extends ConsumerState<JobsListScreen> {
             _MenuChip(label: '', value: _payWay, allWords: 'Own funds and loan', options: const [('own_funds', 'Own funds'), ('bank_loan', 'Bank loan')], onPick: (v) => setState(() => _payWay = v)),
             _MenuChip(label: 'Owner', value: _owner, allWords: 'all', options: [for (final o in ownerNames) (o.key, o.value)], onPick: (v) => setState(() => _owner = v)),
             if (_health != null) ArkaChip(healthWords[_health] ?? '', state: ArkaChipState.on, trailing: ArkaIcons.close, onTap: () => setState(() => _health = null)),
+            ..._winLinks(),
           ])
         else
           ArkaChips(padding: EdgeInsets.zero, children: [
             for (final h in [JobHealth.late, JobHealth.outside, JobHealth.customer, JobHealth.waiting, JobHealth.onTrack])
               _DotChip('${healthWords[h]} ${h == JobHealth.onTrack ? of(h) + of(JobHealth.ready) + of(JobHealth.service) : of(h)}', color: statusOf(h).foreground, selected: _health == h, onTap: () => setState(() => _health = _health == h ? null : h)),
+            ..._winLinks(),
           ]),
         if (shown.items.isEmpty)
           const _WinWords('No jobs yet. A job starts when a lead is marked Won.')

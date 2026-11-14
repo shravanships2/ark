@@ -268,12 +268,13 @@ class _CancelBodyState extends State<_CancelBody> {
           ],
         ),
         ProblemNote(_problem, margin: EdgeInsets.zero),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          ArkaButton('Keep the job', kind: ArkaButtonKind.gray, small: true, onPressed: canDecide && !_busy ? () => _decide(false) : null),
-          const SizedBox(width: 12),
-          RedButton(_busy ? 'Saving' : 'Cancel the job and save the refund', onPressed: canDecide && !_busy ? () => _decide(true) : null),
-        ]),
-        if (!canDecide) Text(j.cancelAsked ? 'Only the owner decides a cancel.' : 'Nobody has asked to cancel this job; flag it from the job page first.', style: ArkaType.tiny),
+        if (!c.readOnly)
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            ArkaButton('Keep the job', kind: ArkaButtonKind.gray, small: true, onPressed: canDecide && !_busy ? () => _decide(false) : null),
+            const SizedBox(width: 12),
+            RedButton(_busy ? 'Saving' : 'Cancel the job and save the refund', onPressed: canDecide && !_busy ? () => _decide(true) : null),
+          ]),
+        if (!canDecide) Text(c.readOnly ? 'Read only: the owner decides a cancel.' : (j.cancelAsked ? 'Only the owner decides a cancel.' : 'Nobody has asked to cancel this job; flag it from the job page first.'), style: ArkaType.tiny),
       ]);
     }
 
@@ -304,14 +305,15 @@ class _CancelBodyState extends State<_CancelBody> {
         ArkaLabel('What happens when you cancel', trailing: Text('Never deleted', style: ArkaType.label)),
         ArkaGroup(children: [for (final h in happens) ArkaCell(leading: ArkaTile(icon: h.icon, color: h.color), title: h.title, subtitle: h.line)]),
         ProblemNote(_problem),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-          child: ArkaActions(children: [
-            RedButton(_busy ? 'Saving' : 'Cancel the job and save the refund', small: false, block: true, onPressed: canDecide && !_busy ? () => _decide(true) : null),
-            ArkaButton('Keep the job', kind: ArkaButtonKind.gray, block: true, onPressed: canDecide && !_busy ? () => _decide(false) : null),
-          ]),
-        ),
-        if (!canDecide) ArkaCaption(j.cancelAsked ? 'Only the owner decides a cancel.' : 'Nobody has asked to cancel this job; flag it from the job page first.', center: true),
+        if (!c.readOnly)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: ArkaActions(children: [
+              RedButton(_busy ? 'Saving' : 'Cancel the job and save the refund', small: false, block: true, onPressed: canDecide && !_busy ? () => _decide(true) : null),
+              ArkaButton('Keep the job', kind: ArkaButtonKind.gray, block: true, onPressed: canDecide && !_busy ? () => _decide(false) : null),
+            ]),
+          ),
+        if (!canDecide) ArkaCaption(c.readOnly ? 'Read only: the owner decides a cancel.' : (j.cancelAsked ? 'Only the owner decides a cancel.' : 'Nobody has asked to cancel this job; flag it from the job page first.'), center: true),
         const ArkaGap(20),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'icons.dart';
+import 'inputs.dart';
 import 'type.dart';
 
 /// The state of a chip (.chip): plain white, on (green, for a filter that is active), or sel (mint with
@@ -178,15 +179,7 @@ class ArkaSearchField extends StatelessWidget {
             autofocus: autofocus,
             style: ArkaType.search,
             cursorColor: ArkaColors.tint,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              isDense: true,
-              border: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.zero,
-              hintText: hint,
-              hintStyle: ArkaType.search.copyWith(color: ArkaColors.muted),
-            ),
+            decoration: arkaBareDecoration(hint: hint, hintStyle: ArkaType.search.copyWith(color: ArkaColors.muted)),
           ),
         ),
       ]),
@@ -221,15 +214,7 @@ class ArkaWinSearch extends StatelessWidget {
             onSubmitted: onSubmitted,
             style: ArkaType.winSearch,
             cursorColor: ArkaColors.tint,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              isDense: true,
-              border: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.zero,
-              hintText: hint,
-              hintStyle: ArkaType.winSearch.copyWith(color: ArkaColors.muted),
-            ),
+            decoration: arkaBareDecoration(hint: hint, hintStyle: ArkaType.winSearch.copyWith(color: ArkaColors.muted)),
           ),
         ),
       ]),

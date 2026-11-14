@@ -88,6 +88,15 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   NextChoice? _choice;
   DateTime? _callBackAt;
   final Set<String> _doNow = {};
+
+  // What the customer said after a connected call (note 24), and what each pick still needs: the day for
+  // Call me later; Nurture until a day, or Lost with its reason, for Not interested.
+  String? _said;
+  DateTime? _laterAt;
+  String _notClose = 'nurture';
+  DateTime? _nurtureUntil;
+  String? _lostReason;
+  final _lostTyped = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -124,6 +133,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   @override
   void dispose() {
     _note.dispose();
+    _lostTyped.dispose();
     for (final c in _typed.values) {
       c.dispose();
     }
@@ -135,7 +145,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   NextProposal? _proposal() {
     final r = _result;
     if (r == null || !_needsNext) return null;
-    return ref.watch(leadProposalProvider((lead: _lead.id, result: r, task: _taskId))).valueOrNull;
+    final said = r == 'talked' ? _said : null;
+    return ref.watch(leadProposalProvider((lead: _lead.id, result: r, task: _taskId, said: said))).valueOrNull;
   }
 
   NextChoice? _effective(NextProposal? p) {
@@ -144,7 +155,28 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       final at = _callBackAt;
       return at == null ? null : NextChoice(type: 'call', at: at, ownerId: p?.ownerId, reason: 'Customer asked to be called then');
     }
+    final said = _said;
+    if (_result == 'talked' && said != null) {
+      final now = ref.read(clockProvider)();
+      final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
+      return saidChoice(
+        said,
+        proposal: p,
+        now: now,
+        followUp: settings.followUp,
+        callAt: _laterAt,
+        close: _notClose,
+        until: _nurtureUntil,
+        reason: _notClose == 'lost' ? _lostWords : null,
+      );
+    }
     return p == null ? null : NextChoice.fromProposal(p);
+  }
+
+  /// The reason a Lost after Not interested gives: a pick, or typed.
+  String? get _lostWords {
+    final typed = _lostTyped.text.trim();
+    return typed.isNotEmpty ? typed : _lostReason;
   }
 
   void _setResult(String r) {
@@ -152,7 +184,29 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       _result = r;
       _choice = null;
       _error = null;
+      if (r != 'talked') _said = null;
     });
+  }
+
+  void _setSaid(String said) {
+    setState(() {
+      _said = _said == said ? null : said;
+      _choice = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _pickLater() async {
+    final now = ref.read(clockProvider)();
+    final at = await pickMoment(context, now: now, initial: _laterAt);
+    if (at != null && mounted) setState(() => _laterAt = at);
+  }
+
+  Future<void> _pickUntil() async {
+    final now = ref.read(clockProvider)();
+    final today = OfficeTime.todayOf(now);
+    final d = await pickDate(context, now: now, initial: _nurtureUntil, first: DateTime(today.year, today.month, today.day + 1));
+    if (d != null && mounted) setState(() => _nurtureUntil = d);
   }
 
   Map<String, dynamic> _answerValues() {
@@ -201,9 +255,11 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     String? problem;
     if (_result == null) {
       problem = 'Pick how the call went.';
+    } else if (_needsNext && _result == 'talked' && _said == null && _choice == null) {
+      problem = 'Pick what ${_lead.firstName} said.';
     } else if (_needsNext) {
       if (choice == null) {
-        problem = _result == 'call_back' ? 'Pick when to call back.' : 'Pick the next action.';
+        problem = _result == 'call_back' || _said == 'call_later' ? 'Pick when to call back.' : 'Pick the next action.';
       } else {
         problem = nextProblem(choice, now: now, proposal: _result == 'call_back' ? null : proposal);
       }
@@ -240,7 +296,10 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         result: _result,
         note: note.isEmpty ? null : note,
         tags: _result == 'talked' ? _tags.toList() : const [],
-        details: answers.isEmpty ? const {} : {'answers': answers},
+        details: {
+          if (_result == 'talked' && _said != null) 'said': _said,
+          if (answers.isNotEmpty) 'answers': answers,
+        },
         next: next,
         task: _taskId,
         call: widget.call.callId,
@@ -266,11 +325,13 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final call = widget.call;
     final proposal = _proposal();
-    final loading = _result != null && _needsNext && _result != 'call_back' && proposal == null && _choice == null;
+    final picked = _result == 'talked' ? _said : null;
+    final loading = _result != null && _needsNext && _result != 'call_back' && picked == null && proposal == null && _choice == null;
     final choice = _effective(proposal);
     final talked = _result == 'talked';
     final missing = talked ? missingAnswers(lead) : const <String>[];
-    final doNow = talked ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
+    // nothing to send someone who is not interested
+    final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
     final started = call.startedAt;
     final ended = started?.add(Duration(seconds: call.seconds ?? 0));
@@ -294,7 +355,20 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         for (final r in LeadWords.pickableResults) pickChip(LeadWords.callResults[r]!, on: _result == r, onTap: () => _setResult(r)),
       ]),
       if (talked) ...[
+        // one quick pick first: what the customer said decides the next follow-up (note 24)
         ArkaLabel('What ${lead.firstName} said'),
+        ArkaGroup(children: [
+          for (final k in LeadWords.saidPicks)
+            ArkaCell(
+              leading: ArkaCheck(state: _said == k ? ArkaCheckState.done : ArkaCheckState.open),
+              title: LeadWords.said[k]!,
+              titleStyle: ArkaType.titleSmall,
+              subtitle: LeadWords.saidLines[k],
+              dense: true,
+              onTap: () => _setSaid(k),
+            ),
+        ]),
+        const ArkaLabel('Talked about'),
         ArkaChips(children: [
           for (final t in [...LeadWords.connectedPicks, if (lead.stagePosition < 5) 'asked_quote_or_visit'])
             pickChip(LeadWords.of(LeadWords.tags, t), on: _tags.contains(t), onTap: () => setState(() => _tags.contains(t) ? _tags.remove(t) : _tags.add(t))),
@@ -314,8 +388,39 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         const ArkaCaption('Answered here, they fill the details. Anything left is asked on the next call.'),
       ],
       if (_result != null && _needsNext) ...[
-        const ArkaLabel('Next action'),
-        if (_result == 'call_back' && _choice == null) ...[
+        const ArkaLabel('Next follow-up'),
+        if (picked == 'call_later' && _choice == null) ...[
+          ArkaChips(children: [
+            for (final q in quickTimes(now: now, time: settings.followUp))
+              pickChip(q.label, on: _laterAt != null && q.at.difference(_laterAt!).inMinutes.abs() < 1, onTap: () => setState(() => _laterAt = q.at)),
+            pickChip('Pick a day', on: false, onTap: _pickLater),
+          ]),
+          DueField(text: _laterAt == null ? 'The day ${lead.firstName} asked for' : OfficeTime.dayAndTime(_laterAt!, now: now), onTap: _pickLater),
+          Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
+        ] else if (picked == 'not_interested' && _choice == null) ...[
+          ArkaChips(children: [
+            pickChip('Nurture for later', on: _notClose == 'nurture', onTap: () => setState(() => _notClose = 'nurture')),
+            pickChip('Lost', on: _notClose == 'lost', onTap: () => setState(() => _notClose = 'lost')),
+          ]),
+          if (_notClose == 'nurture') ...[
+            const ArkaGap(10),
+            ArkaChips(children: [
+              for (final m in _nurtureTimes(now))
+                pickChip(m.label, on: choice?.until == m.day, onTap: () => setState(() => _nurtureUntil = m.day)),
+              pickChip('Pick a date', on: false, onTap: _pickUntil),
+            ]),
+            DueField(text: 'Until ${OfficeTime.date(choice?.until ?? _nurtureTimes(now).last.day, now: now)}', onTap: _pickUntil),
+          ] else ...[
+            const ArkaGap(10),
+            ArkaChips(children: [
+              for (final r in LeadWords.lostReasons) pickChip(r, on: _lostReason == r && _lostTyped.text.trim().isEmpty, onTap: () => setState(() => _lostReason = r)),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: ArkaTextArea(hint: 'Or the reason in your words', controller: _lostTyped, lines: 2, onChanged: (_) => setState(() {})),
+            ),
+          ],
+        ] else if (_result == 'call_back' && _choice == null) ...[
           ArkaChips(children: [
             for (final q in _callBackTimes(now, settings))
               pickChip(q.label, on: _callBackAt != null && q.at.difference(_callBackAt!).inMinutes.abs() < 1, onTap: () => setState(() => _callBackAt = q.at)),
@@ -323,7 +428,18 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
           ]),
           DueField(text: _callBackAt == null ? 'When ${lead.firstName} asked to be called' : OfficeTime.dayAndTime(_callBackAt!, now: now), onTap: _pickCallBack),
           Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
-        ] else
+        ] else if (talked && picked == null && _choice == null)
+          // the pick comes first: a Connected call no longer jumps to a visit by itself (note 24)
+          ArkaGroup(children: [
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray),
+              title: 'Pick what ${lead.firstName} said first',
+              titleStyle: ArkaType.titleSmall,
+              subtitle: 'The next follow-up follows from it',
+              trailing: LeadLink('Change', onTap: () => _change(proposal)),
+            ),
+          ])
+        else
           ArkaGroup(children: [
             ArkaCell(
               leading: LeadTile.action(choice?.type ?? 'call').build(),
@@ -333,12 +449,21 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
               trailing: LeadLink('Change', onTap: () => _change(proposal)),
             ),
           ]),
-        ArkaCaption([
-          if (_choice == null && (proposal?.why ?? '').isNotEmpty && !talked) '${proposal!.why}.',
-          _choice == null
-              ? 'Proposed by the follow-up plan. Change picks another type and time: WhatsApp, site visit, office meeting or quote; or Nurture or Lost, with a reason.'
-              : 'Your choice. Change again, or go back to what the plan proposed.',
-        ].join(' ')),
+        ArkaCaption(_choice != null
+            ? 'Your choice. Change again, or go back to what the plan proposed.'
+            : switch (picked) {
+                'wants_visit' => 'Save opens the booking: the day, the slot and who goes.',
+                'thinking' => proposal != null && proposalFitsSaid('thinking', proposal)
+                    ? 'The follow-up plan\'s next call. Change picks another time or type.'
+                    : 'A follow-up call in 2 days. Change picks another time or type.',
+                'call_later' => 'The day ${lead.firstName} asked for. Nothing goes to ${lead.firstName} by itself.',
+                'not_interested' => 'Nurture brings the lead back that day with one call. Lost keeps the history, and the lead can open again.',
+                null when talked => 'Wants a visit opens the booking; Thinking about it calls again in 2 days; Call me later asks the day.',
+                _ => [
+                    if ((proposal?.why ?? '').isNotEmpty && !talked) '${proposal!.why}.',
+                    'Proposed by the follow-up plan. Change picks another type and time: WhatsApp, site visit, office meeting or quote; or Nurture or Lost, with a reason.',
+                  ].join(' '),
+              }),
       ],
       if (doNow.isNotEmpty) ...[
         const ArkaLabel('Do now'),
@@ -393,6 +518,16 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       if (label != null && label.isNotEmpty) capital(label),
       if (c.timed && owner != null && owner.isNotEmpty) owner,
     ].join(' · ');
+  }
+
+  /// Nurture for a month, two or three, as the Next action sheet offers it.
+  List<({String label, DateTime day})> _nurtureTimes(DateTime now) {
+    final today = OfficeTime.todayOf(now);
+    return [
+      (label: 'A month', day: DateTime(today.year, today.month + 1, today.day)),
+      (label: '2 months', day: DateTime(today.year, today.month + 2, today.day)),
+      (label: '3 months', day: DateTime(today.year, today.month + 3, today.day)),
+    ];
   }
 
   List<({String label, DateTime at})> _callBackTimes(DateTime now, CrmSettings settings) {

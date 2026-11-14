@@ -78,7 +78,7 @@ class InstallationScreen extends ConsumerWidget {
     final steps = c.detail.stepsOf('installation');
     final current = j.stage == 'installation';
     final done = steps.where((s) => !s.isTodo).length;
-    final waiting = current ? waitingStep(steps) : null;
+    final waiting = current ? waitingStep(steps, started: c.started) : null;
     final team = peopleWords(c).where((p) => p.words.contains('installation')).toList();
     final lead = c.detail.people.where((p) => p.role == 'installation_lead').firstOrNull;
     final leadName = lead == null ? (team.isEmpty ? null : team.first.name) : c.name(lead.staffId);

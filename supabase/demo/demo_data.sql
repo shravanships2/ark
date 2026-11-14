@@ -43,7 +43,10 @@ declare
   pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
   saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
   ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
-  mgr     uuid := (select id from public.staff where name = 'Shravan (Manager)' and active);
+  -- the Operations manager (the "Shravan (Manager)" login is archived in Build 15), else the CEO
+  mgr     uuid := coalesce((select s.id from public.staff s join public.staff_roles sr on sr.staff_id = s.id
+                             join public.roles r on r.id = sr.role_id
+                            where s.active and r.key = 'manager' order by s.name, s.id limit 1), ceo);
   d0      date := private.local_day(now());
   docs    text[] := array['aadhaar_front', 'aadhaar_back', 'pan', 'bill', 'passbook', 'photo', 'ownership_proof'];
   r       record;
@@ -70,7 +73,7 @@ declare
   k       text;
 begin
   if anjali is null or aryan is null or gaurav is null or akansha is null or pankaj is null or saurav is null or ceo is null or mgr is null then
-    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav, Shravan (CEO) and Shravan (Manager))';
+    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav and Shravan (CEO))';
   end if;
 
   for r in select * from (values
@@ -313,9 +316,12 @@ begin
                jsonb_build_object('receipt_path', 'demo/' || r.n || '/receipt3.jpg'));
         perform private.collection_verify(ceo, tc + v_gap * 0.3, c.id);
       end if;
-      for s in select st.id, st.recipe_key, st.owner_id, st.position from public.job_steps st
+      -- the stage's steps in their order across the second half of the stage's time (share: 1/n .. 1)
+      for s in select st.id, st.recipe_key, st.owner_id,
+                      (row_number() over (order by st.position))::numeric / count(*) over () as share
+                 from public.job_steps st
                 where st.job_id = j.id and st.stage = j.stage and st.status = 'todo' and not st.optional order by st.position loop
-        perform private.job_step_done(coalesce(s.owner_id, mgr), tc + v_gap * (0.5 + s.position * 0.06), s.id,
+        perform private.job_step_done(coalesce(s.owner_id, mgr), tc + v_gap * (0.5 + s.share * 0.45), s.id,
                   case s.recipe_key when 'portal_register' then 'PMSG/UP/2026/' || (104000 + r.n * 37)
                                     when 'dcr_number' then '2026' || lpad((r.n * 104729)::text, 12, '0')
                                     when 'install' then j.system_kw::text when 'net_meter' then 'NM-' || (66000 + r.n) end,
@@ -396,9 +402,10 @@ select (select count(*) from public.leads where form_answers->>'demo' = 'true') 
 -- Build 14: jobs and money
 -- Step proof and the receipts ledger on the demo jobs (contract 4.3), made with the same functions:
 --   * Brijesh Kumar Singh (Registration): the survey found the load short, so Won added the Load enhancement;
---     Pankaj has done it at the Torrent office from booking on, with the application number, the fee receipt,
---     the new sanctioned load and the new bill.
---   * Seema Khandelwal (Net meter): the estimate paid with its receipt photo, number, amount and date; the
+--     Akansha registered him on the portal, then Pankaj did it at the Torrent office, with the application
+--     number, the fee receipt, the new sanctioned load and the new bill (Build 15: after the registration).
+--   * Seema Khandelwal (Net meter): the DCR number, the installation details from both logins, Torrent's
+--     survey, then the estimate paid with its receipt photo, number, amount and date (Build 15 order); the
 --     bank's first loan disbursement came in and is verified.
 --   * Ramesh Chandra Saxena (Booking): an advance by UPI, and a cash receipt entered twice, reversed.
 --   * Rajendra Prasad Bhatt (Payment): the margin money by UPI, waiting for verification.
@@ -408,19 +415,25 @@ select (select count(*) from public.leads where form_answers->>'demo' = 'true') 
 -- receipt (section 2). Photos point at job-files paths; the files themselves are not in the demo.
 do $demo$
 declare
-  pankaj uuid := (select id from public.staff where name = 'Pankaj' and active);
-  aryan  uuid := (select id from public.staff where name = 'Aryan' and active);
-  gaurav uuid := (select id from public.staff where name = 'Gaurav' and active);
-  ceo    uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
-  d0     date := private.local_day(now());
-  j      public.jobs%rowtype;
-  s      public.job_steps%rowtype;
-  ps     public.payment_steps%rowtype;
-  c      public.collections%rowtype;
+  pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
+  aryan   uuid := (select id from public.staff where name = 'Aryan' and active);
+  gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
+  akansha uuid := (select id from public.staff where name = 'Akansha' and active);
+  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  d0      date := private.local_day(now());
+  j       public.jobs%rowtype;
+  s       public.job_steps%rowtype;
+  ps      public.payment_steps%rowtype;
+  c       public.collections%rowtype;
 begin
-  -- 1. Brijesh Kumar Singh: the load enhancement with its proof
+  -- 1. Brijesh Kumar Singh: registered on the portal, then the load enhancement with its proof
   select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
    where l.phones[1] = '9837010023' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'portal_register' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '2 days', s.id, null, null, null,
+      jsonb_build_object('application_no', 'PMSG/UP/2026/104851'));
+  end if;
   select * into s from public.job_steps where job_id = j.id and recipe_key = 'load_enhancement' and status = 'todo';
   if found then
     perform private.job_step_done(pankaj, now() - interval '5 hours', s.id, null, 'New load approved at the Torrent office', null,
@@ -432,9 +445,24 @@ begin
                                                          'at', now() - interval '6 hours', 'lat', 27.2160, 'lng', 77.9500))));
   end if;
 
-  -- 2. Seema Khandelwal: the estimate paid with its proof, and the bank's first disbursement
+  -- 2. Seema Khandelwal: the DCR number, the upload from both logins, Torrent's survey, then the estimate paid
+  --    with its proof; and the bank's first disbursement
   select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
    where l.phones[1] = '9837010027' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'dcr_number' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '9 days', s.id, null, null, null,
+      jsonb_build_object('dcr_no', '2026000002827683'));
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'portal_upload' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '8 days', s.id, null, null, null,
+      jsonb_build_object('uploaded', jsonb_build_array('vendor_login', 'consumer_login')));
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'torrent_survey' and status = 'todo';
+  if found then
+    perform private.job_step_check(pankaj, now() - interval '1 day', s.id, 'done', 'Torrent surveyed the plant');
+  end if;
   select * into s from public.job_steps where job_id = j.id and recipe_key = 'estimate_paid' and status = 'todo';
   if found then
     perform private.job_step_done(pankaj, now() - interval '3 hours', s.id, null, null, null,
@@ -479,3 +507,83 @@ begin
             jsonb_build_object('reference', 'UPI 603011229001', 'note', 'Sent twice by mistake'), null);
 end
 $demo$;
+
+-- Build 15: the job process of 12 and 13 Nov 2026 on the demo jobs, made with the same functions:
+--   * Rajendra Prasad Bhatt (Payment, DVVNL, bank loan): the pre-check at SBI Kamla Nagar; Akansha's loan
+--     application on JanSamarth and the bank file of 12 documents; the submission, given by Akansha to Gaurav
+--     (already going to the branch) and done by him; the bank's approval a wait on the branch, checked by
+--     Aryan yesterday: still waiting, the manager on leave; and a small issue the branch raised.
+--   * Brijesh Kumar Singh (Registration): the agreement made after the load enhancement, so the stamp at the
+--     Torrent office is Pankaj's now; Pankaj's trip there tomorrow takes it along with Seema Khandelwal's
+--     meter check.
+--   * Kamlesh Yadav (Installation): Saurav picked as the installation lead of this job.
+do $demo15$
+declare
+  pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
+  aryan   uuid := (select id from public.staff where name = 'Aryan' and active);
+  gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
+  akansha uuid := (select id from public.staff where name = 'Akansha' and active);
+  saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
+  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  j       public.jobs%rowtype;
+  s       public.job_steps%rowtype;
+  t       uuid;
+  v_tasks uuid[];
+begin
+  -- 1. Rajendra Prasad Bhatt: the loan file at the bank
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010025' and l.form_answers->>'demo' = 'true';
+  -- the branch and the loan officer, as the executive learns them at the bank
+  if found and (select l.branch from public.loans l where l.job_id = j.id) is null then
+    perform private.loan_save(ceo, now() - interval '12 days', j.id, jsonb_build_object('branch', 'Kamla Nagar',
+              'officer_name', 'Mr. Bhardwaj', 'officer_phone', '9837030001'));
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'jansamarth_apply' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '10 days', s.id, null, 'Digital approval letter received', null, '{}'::jsonb);
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'bank_file' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '8 days', s.id, null, null, null,
+              jsonb_build_object('documents', (select jsonb_agg(i->>'key') from jsonb_array_elements(s.proof->0->'items') i)));
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'bank_file_submitted' and status = 'todo';
+  if found then
+    t := (select id from public.tasks where ref_table = 'job_steps' and ref_id = s.id and status = 'open');
+    if t is not null and gaurav is not null and akansha is not null then
+      perform private.task_give(akansha, now() - interval '8 days', t, gaurav, 'going_there', 'task');
+    end if;
+    perform private.job_step_done(coalesce(gaurav, ceo), now() - interval '7 days', s.id, null, 'Handed to the loan desk', null, '{}'::jsonb);
+  end if;
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'loan_sanctioned' and status = 'todo' and wait_since is not null;
+  if found then
+    perform private.job_step_check(coalesce(aryan, ceo), now() - interval '1 day', s.id, 'waiting', 'Branch manager on leave for two days',
+              private.working_day_from(private.local_day(now()) + 2));
+    perform private.issue_raise(coalesce(aryan, ceo), now() - interval '1 day', j.id, s.id, 'bank', 'co_applicant',
+              'The branch wants the son added as co-applicant; the file keeps moving', '[]'::jsonb, null,
+              private.working_day_from(private.local_day(now()) + 1), false);
+  end if;
+
+  -- 2. Brijesh Kumar Singh: the agreement made, its stamp on Pankaj's trip to the Torrent office on the next working day
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010023' and l.form_answers->>'demo' = 'true';
+  select * into s from public.job_steps where job_id = j.id and recipe_key = 'agreement_made' and status = 'todo';
+  if found then
+    perform private.job_step_done(coalesce(akansha, ceo), now() - interval '3 hours', s.id, null, null, null, '{}'::jsonb);
+  end if;
+  select array_agg(o.task_id order by o.due_at) into v_tasks
+    from private.outside_rows(now()) o join public.leads l on l.id = (select x.lead_id from public.jobs x where x.id = o.job_id)
+   where o.place_key = 'torrent_office' and o.owner_id = pankaj and o.trip_id is null and l.form_answers->>'demo' = 'true';
+  if pankaj is not null and coalesce(cardinality(v_tasks), 0) > 0 then
+    perform private.trip_plan(pankaj, now() - interval '1 hour', pankaj, 'torrent_office',
+              private.working_day_from(private.local_day(now()) + 1), v_tasks);
+  end if;
+
+  -- 3. Kamlesh Yadav: Saurav picked as this job's installation lead
+  select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
+   where l.phones[1] = '9837010026' and l.form_answers->>'demo' = 'true';
+  if found and saurav is not null and ceo is not null then
+    perform private.job_set_installation_lead(ceo, now() - interval '2 hours', j.id, saurav);
+  end if;
+end
+$demo15$;

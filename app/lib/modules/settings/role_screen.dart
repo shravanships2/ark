@@ -9,9 +9,11 @@ import '../people/people_repository.dart';
 import 'settings_words.dart';
 import 'step_sheet.dart';
 
-/// One role: its name, what it can see and do (the ticks, in four areas), who holds it and the steps
-/// it does on jobs. [roleId] null makes a new role, starting from the ticks of another if wanted.
-/// [base] is the Roles and Settings page this one opens from; [peopleBase] where a person opens.
+/// One role: its name, what it can see and do (the ticks, in four areas, each with its meaning line), who holds
+/// it and the steps it does on jobs. [roleId] null makes a new role, starting from the ticks of another if
+/// wanted. The CEO role's kept rights show a lock. Someone without People and roles (View everything) reads it
+/// with no Save and no Remove. [base] is the Roles and Settings page this one opens from; [peopleBase] where a
+/// person opens.
 class RoleScreen extends ConsumerStatefulWidget {
   const RoleScreen({super.key, this.roleId, this.base = '/settings', this.peopleBase = '/settings/people'});
 
@@ -123,7 +125,10 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
     final catalogueAsync = ref.watch(rightsCatalogueProvider);
     final people = ref.watch(peopleProvider).valueOrNull ?? const <Person>[];
     final recipe = ref.watch(recipeStepsProvider).valueOrNull ?? const <RecipeStepInfo>[];
-    final canManage = (ref.watch(myRightsProvider).valueOrNull ?? const <String>{}).contains('people.manage');
+    final myRights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
+    final canManage = myRights.contains('people.manage');
+    // View everything opens the people with the role to read
+    final canOpenPeople = canManage || myRights.contains('view.all');
     final roles = rolesAsync.valueOrNull;
     // rights given to one person (scope person) are switched on their page in People, not ticked on a role
     final catalogue = catalogueAsync.valueOrNull == null ? null : [for (final r in catalogueAsync.valueOrNull!) if (!r.forPerson) r];
@@ -170,14 +175,33 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
       );
     }
 
-    String detailOf(RightInfo r) => lockedOn(role, r) ? 'The owner role always keeps this, so nobody is locked out' : r.detail;
+    String detailOf(RightInfo r) => lockedOn(role, r) ? ownerKeepsWords : r.detail;
+    final readOnlyNote = canManage
+        ? null
+        : ArkaNote(
+            icon: ArkaIcons.lock,
+            text: 'Read only: only someone with People and roles changes a role.',
+            margin: wide ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          );
+    // View everything ticked: the role reads every screen; what else it ticks is what it may change
+    final viewAllNote = _rights.contains('view.all')
+        ? ArkaNote(
+            icon: ArkaIcons.info,
+            kind: ArkaNoteKind.mint,
+            strong: 'View everything is read only.',
+            text: viewAllMore(_rights),
+            margin: wide ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          )
+        : null;
 
     final nameField = ArkaForm(
       margin: wide ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
       children: [
         ArkaField(
           label: 'Role name',
-          child: ArkaFieldText(controller: _name, hint: 'Bank coordinator', onChanged: (_) => setState(() {})),
+          child: canManage
+              ? ArkaFieldText(controller: _name, hint: 'Bank coordinator', onChanged: (_) => setState(() {}))
+              : Text(_name.text, style: ArkaType.fieldValue),
         ),
       ],
     );
@@ -206,12 +230,14 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
           sub: _isNew ? 'Name it, tick what it can see and do, then give it to people' : '${holdersLine(role!, people)} · ${ticksWords(_rights.length)}',
           actions: [
             if (!_isNew && kept == null && canManage) ArkaButton('Remove this role', kind: ArkaButtonKind.red, small: true, onPressed: onRemove),
-            ArkaButton(_isNew ? 'Add the role' : 'Save', small: true, onPressed: onSave),
+            if (canManage) ArkaButton(_isNew ? 'Add the role' : 'Save', small: true, onPressed: onSave),
           ],
         ),
+        if (readOnlyNote != null) readOnlyNote,
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(title: 'What this role can see and do', children: [
             Text('Everyone sees the leads and jobs they have a step or a task on. The ticks add more.', style: ArkaType.small),
+            if (viewAllNote != null) ...[const SizedBox(height: 10), viewAllNote],
             for (final (area, heading) in rightAreas) ...[
               Padding(padding: const EdgeInsets.only(top: 16, bottom: 2), child: Text(heading.toUpperCase(), style: ArkaType.label)),
               ArkaRows(children: [
@@ -236,8 +262,8 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
                       leading: PersonAvatar(staffId: p.id, name: p.name, size: ArkaAvatarSize.sm),
                       title: p.name,
                       subtitle: p.roles.join(', '),
-                      trailing: const ArkaChevron(),
-                      onTap: canManage ? () => openPerson(p) : null,
+                      trailing: canOpenPeople ? const ArkaChevron() : null,
+                      onTap: canOpenPeople ? () => openPerson(p) : null,
                       minHeight: 48,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
@@ -274,16 +300,18 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
       navBar: ArkaNavBar(
         title: title,
         back: 'Settings',
-        actions: [_SaveWord(label: _isNew ? 'Add' : 'Save', onTap: onSave)],
+        actions: [if (canManage) _SaveWord(label: _isNew ? 'Add' : 'Save', onTap: onSave)],
       ),
       children: [
-        const ArkaLabel('Name', first: true),
+        if (readOnlyNote != null) readOnlyNote,
+        ArkaLabel('Name', first: readOnlyNote == null),
         nameField,
         if (startFrom != null) ...[
           const ArkaLabel('Start from the ticks of'),
           startFrom,
         ],
         const ArkaNote(icon: ArkaIcons.info, text: 'Everyone sees the leads and jobs they have a step or a task on. The ticks add more.'),
+        if (viewAllNote != null) viewAllNote,
         for (final (area, heading) in rightAreas) ...[
           ArkaLabel(heading),
           ArkaGroup(inset: ArkaInset.none, children: [
@@ -300,8 +328,8 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
                 leading: PersonAvatar(staffId: p.id, name: p.name),
                 title: p.name,
                 subtitle: p.roles.join(', '),
-                chevron: canManage,
-                onTap: canManage ? () => openPerson(p) : null,
+                chevron: canOpenPeople,
+                onTap: canOpenPeople ? () => openPerson(p) : null,
               ),
           ]),
           const ArkaLabel('Steps this role does on jobs'),
@@ -319,7 +347,7 @@ class _RoleScreenState extends ConsumerState<RoleScreen> {
             if (kept != null) ArkaCaption(kept, center: true),
           ],
         ],
-        if (_isNew)
+        if (_isNew && canManage)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
             child: ArkaButton('Add the role', block: true, onPressed: onSave),

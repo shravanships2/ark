@@ -209,11 +209,14 @@ class _OfficeScreenState extends ConsumerState<OfficeScreen> {
         ArkaWinColumns(flex: const [3, 2], children: [
           ArkaWinCard(title: 'The pin', children: [
             ArkaRows(children: [ArkaRow(leading: pinCell.leading, title: pinCell.title, subtitle: pinLine, trailing: pinCell.maps)]),
-            const SizedBox(height: 12),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              ArkaButton(hereLabel, icon: ArkaIcons.place, kind: ArkaButtonKind.tint, small: true, onPressed: canEdit && !_finding ? _here : null),
-              ArkaButton('Type or paste the pin', kind: ArkaButtonKind.gray, small: true, onPressed: canEdit ? _typePin : null),
-            ]),
+            // read only (View everything, or no Settings right): no button that changes anything
+            if (canEdit) ...[
+              const SizedBox(height: 12),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                ArkaButton(hereLabel, icon: ArkaIcons.place, kind: ArkaButtonKind.tint, small: true, onPressed: !_finding ? _here : null),
+                ArkaButton('Type or paste the pin', kind: ArkaButtonKind.gray, small: true, onPressed: _typePin),
+              ]),
+            ],
             if (rough) roughNote,
             const SizedBox(height: 10),
             Text(howTo, style: ArkaType.tiny),
@@ -240,10 +243,11 @@ class _OfficeScreenState extends ConsumerState<OfficeScreen> {
         ArkaLabel('The pin', first: canEdit),
         ArkaGroup(children: [ArkaCell(leading: pinCell.leading, title: pinCell.title, subtitle: pinLine, trailing: pinCell.maps)]),
         if (rough) roughNote,
-        ArkaActions(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), children: [
-          ArkaButton(hereLabel, icon: ArkaIcons.place, block: true, onPressed: canEdit && !_finding ? _here : null),
-          ArkaButton('Type or paste the pin', kind: ArkaButtonKind.white, block: true, onPressed: canEdit ? _typePin : null),
-        ]),
+        if (canEdit)
+          ArkaActions(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), children: [
+            ArkaButton(hereLabel, icon: ArkaIcons.place, block: true, onPressed: !_finding ? _here : null),
+            ArkaButton('Type or paste the pin', kind: ArkaButtonKind.white, block: true, onPressed: _typePin),
+          ]),
         const ArkaCaption(howTo),
         const ArkaLabel('Counts as the office within'),
         radiusChips,

@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import 'check_sheets.dart';
 import 'job_access.dart';
+import 'job_issues.dart';
+import 'job_outbox.dart';
 import 'job_sections.dart';
 import 'job_sheets.dart';
+import 'job_team.dart';
 import 'jobs_format.dart';
 import 'jobs_repository.dart';
 import 'jobs_widgets.dart';
@@ -17,16 +21,56 @@ import 'step_sheets.dart';
 /// stages, the stage now with one line and its steps, money, the loan track, all stages, people,
 /// documents, service, cancelling and the activity. On Windows as the JobWin board: the header card
 /// with the wide stepper, the stages and steps on the left, money, the loan and people on the right.
-class JobScreen extends ConsumerWidget {
-  const JobScreen({super.key, required this.id});
+class JobScreen extends ConsumerStatefulWidget {
+  const JobScreen({super.key, required this.id, this.openStepId, this.openIssueId});
 
   final String id;
 
+  /// From a task in My Day (`?step=` or `?issue=`): the sheet to open once the job is in. A Check step opens
+  /// its check (Waiting, Issue, Done), any other step its own sheet; an issue opens the issue.
+  final String? openStepId;
+  final String? openIssueId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JobScreen> createState() => _JobScreenState();
+}
+
+class _JobScreenState extends ConsumerState<JobScreen> {
+  bool _opened = false;
+
+  String get id => widget.id;
+
+  /// Opens the step or issue the link names, once, after the page is drawn with who is signed in and the
+  /// team's names (until then the sheet would not know whose the step is). A step or issue that is not on
+  /// the job any more (done, resolved) leaves the page as it is.
+  void _openNamed(JobContext c) {
+    if (_opened || (widget.openStepId == null && widget.openIssueId == null)) return;
+    if (c.meId == null || c.staff.isEmpty || c.recipe.isEmpty) return; // the next build, once they are in
+    _opened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final issue = widget.openIssueId == null ? null : c.detail.issues.where((i) => i.id == widget.openIssueId).firstOrNull;
+      if (issue != null) {
+        showIssueSheet(context, c, issue);
+        return;
+      }
+      final step = widget.openStepId == null ? null : c.detail.steps.where((s) => s.id == widget.openStepId).firstOrNull;
+      if (step == null) return;
+      if (step.kind == 'check' && c.canDoStep(step)) {
+        openCheckSheet(context, c, step);
+      } else {
+        showStepSheet(context, c, step);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
     final detail = ref.watch(jobDetailProvider(id));
     final wide = ArkaFrame.isWide(context);
+    // Dones kept on this phone go up from here too (the outbox's sender for job steps)
+    ref.watch(jobStepOutboxProvider);
     Future<void> refresh() async {
       ref.invalidate(jobDetailProvider(id));
       try {
@@ -66,6 +110,7 @@ class JobScreen extends ConsumerWidget {
               : phoneShell(const [ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray), title: 'Not on your list', subtitle: words)])]);
         }
         final c = JobContext.watch(ref, d, now);
+        _openNamed(c);
         return wide ? _WindowsJob(c: c, onRefresh: refresh) : _PhoneJob(c: c, onRefresh: refresh, onBack: back);
       },
     );
@@ -104,14 +149,21 @@ class _PhoneJob extends StatelessWidget {
           ArkaQuickAction(icon: ArkaIcons.call, label: 'Call', onTap: phone == null ? null : () => dialOrCopy(context, phone, who: j.customerName)),
           ArkaQuickAction(icon: ArkaIcons.whatsapp, label: 'WhatsApp', onTap: phone == null ? null : () => whatsappOrCopy(context, phone, who: j.customerName)),
           ArkaQuickAction(icon: ArkaIcons.badgeCheck, label: 'Tracking', onTap: () => copyWords(context, j.trackingCode, 'The page code is copied.')),
-          ArkaQuickAction(icon: ArkaIcons.note, label: 'Add a note', onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.')))),
+          ArkaQuickAction(
+            icon: ArkaIcons.note,
+            label: 'Add a note',
+            onTap: c.readOnly ? null : () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.'))),
+          ),
         ]),
+        ...jobPageNotes(c),
         _Progress(c: c, now: now),
         const ArkaLabel('Now'),
         NowCard(c: c, now: now),
+        IssuesSection(c: c),
         MoneySection(c: c),
         LoanSection(c: c),
         AllStages(c: c, now: now),
+        TeamSection(c: c),
         PeopleSection(c: c),
         DocumentsSection(c: c),
         ServiceSection(c: c),
@@ -193,7 +245,8 @@ class _WindowsJob extends StatelessWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               ArkaButton('Call', icon: ArkaIcons.call, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => dialOrCopy(context, phone, who: j.customerName)),
               ArkaButton('WhatsApp', icon: ArkaIcons.whatsapp, kind: ArkaButtonKind.tint, small: true, onPressed: phone == null ? null : () => whatsappOrCopy(context, phone, who: j.customerName)),
-              ArkaButton('Add a note', icon: ArkaIcons.note, kind: ArkaButtonKind.tint, small: true, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.')))),
+              if (!c.readOnly)
+                ArkaButton('Add a note', icon: ArkaIcons.note, kind: ArkaButtonKind.tint, small: true, onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notes on a job come with the next database sprint.')))),
               ArkaButton('Customer page', small: true, onPressed: () => copyWords(context, j.trackingCode, 'The page code is copied.')),
               ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => showJobMenu(context, c)),
             ]),
@@ -208,6 +261,7 @@ class _WindowsJob extends StatelessWidget {
               ),
           ]),
         ]),
+        ...jobPageNotes(c, margin: EdgeInsets.zero),
         if (j.cancelAsked)
           ArkaNote(
             icon: ArkaIcons.warning,
@@ -225,8 +279,11 @@ class _WindowsJob extends StatelessWidget {
             ActivitySection(c: c, wide: true),
           ]),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (c.detail.issues.isNotEmpty) ...[WinIssuesCard(c: c), const SizedBox(height: 16)],
             if (c.detail.payments.isNotEmpty) ...[WinMoneyCard(c: c), const SizedBox(height: 16)],
             if (c.detail.loan != null) ...[WinLoanCard(c: c), const SizedBox(height: 16)],
+            WinTeamCard(c: c),
+            const SizedBox(height: 16),
             WinPeopleCard(c: c),
             if (c.detail.documents.isNotEmpty) ...[const SizedBox(height: 16), WinDocumentsCard(c: c)],
             const SizedBox(height: 16),
@@ -300,13 +357,20 @@ class _WinStages extends StatelessWidget {
         for (final s in [...steps, ...now.others]) {
           final elsewhere = s.stage != c.job.stage;
           final open = s.isTodo && (s.id == now.waiting?.id || elsewhere);
-          final mine = c.canDoStep(s) && !c.locked(s);
+          final view = c.viewOf(s, open: open);
           final from = !elsewhere ? null : (c.names.position('job', s.stage) < here ? 'reopened, from ${c.names.numbered(s.stage)}' : 'from ${c.names.numbered(s.stage)}, can be done now');
           rows.add(WinStepRow(
-            check: s.isDone ? ArkaCheckState.done : (open ? ArkaCheckState.part : ArkaCheckState.open),
+            check: view.check,
             title: s.title,
-            line: stepLine(s: s, staff: c.staff, now: c.now, current: true, extra: c.locked(s) ? 'locked until the agreement is approved' : from),
-            trailing: open && mine ? ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)) : null,
+            line: [view.line, if (c.locked(s)) 'locked until the agreement is approved' else if (from != null && view.tag == null) from].join(' · '),
+            red: view.red,
+            trailing: view.button || view.tag != null
+                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (view.tag != null) ArkaTag(view.tag!, status: view.tagStatus, small: true),
+                    if (view.tag != null && view.button) const SizedBox(width: 8),
+                    if (view.button) ArkaButton(stepButtonWords(s), kind: ArkaButtonKind.tint, small: true, onPressed: () => doStep(context, c, s)),
+                  ])
+                : null,
             onTap: () => showStepSheet(context, c, s),
           ));
         }
@@ -363,3 +427,24 @@ class _WinCancelled extends StatelessWidget {
     );
   }
 }
+
+/// The notes at the top of a job page: read only (View everything), and the copy saved on this phone
+/// when there is no network.
+List<Widget> jobPageNotes(JobContext c, {EdgeInsets margin = const EdgeInsets.fromLTRB(16, 12, 16, 0)}) => [
+      if (c.readOnly)
+        ArkaNote(
+          icon: ArkaIcons.lock,
+          kind: ArkaNoteKind.blue,
+          strong: 'Read only.',
+          text: 'You see everything on this job; nothing here changes from your login.',
+          margin: margin,
+        ),
+      if (c.detail.savedAt != null)
+        ArkaNote(
+          icon: ArkaIcons.offline,
+          kind: ArkaNoteKind.gold,
+          strong: 'No network.',
+          text: 'This is the copy saved on this phone ${momentWords(c.detail.savedAt, now: c.now)}. A step done now waits on the phone and goes up by itself.',
+          margin: margin,
+        ),
+    ];

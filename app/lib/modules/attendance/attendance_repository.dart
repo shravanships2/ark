@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/data/live.dart';
 import 'attendance_models.dart';
 import 'attendance_place.dart';
+import 'attendance_requests.dart';
 import 'attendance_rules.dart';
 
 /// Everything attendance asks of the database. The rules run there; the app only reads and asks.
@@ -118,7 +119,41 @@ class AttendanceRepository {
     return [for (final s in staff) TeamDay(name: s['name'] as String, day: byStaff[s['id'] as String])];
   }
 
-  /// Coming late, leaving early or checking in away; Shravan approves it in the app.
+  /// The requests waiting for a decision, and those decided since [since]: everyone's for a holder of
+  /// attendance.view_all, otherwise your own (row security decides).
+  Future<AttendanceRequests> requests({required DateTime since}) async {
+    const cols = 'id, staff_id, kind, day, at_time, place, reason, status, decided_by, decided_at, created_at';
+    final read = await Future.wait<List<Map<String, dynamic>>>([
+      _db.from('attendance_requests').select(cols).eq('status', 'pending').order('day').order('created_at'),
+      _db
+          .from('attendance_requests')
+          .select(cols)
+          .neq('status', 'pending')
+          .gte('decided_at', since.toUtc().toIso8601String())
+          .order('decided_at', ascending: false)
+          .limit(60),
+    ]);
+    return AttendanceRequests(
+      waiting: sortWaiting([for (final r in read[0]) AttendanceRequest.fromMap(r)]),
+      decided: sortDecided([for (final r in read[1]) AttendanceRequest.fromMap(r)]),
+    );
+  }
+
+  /// Approves or declines a request (attendance.approve; never your own). Returns it as decided.
+  Future<AttendanceRequest> decide(String requestId, {required bool approve}) async {
+    final row = await _db.rpc('attendance_decide', params: {'p_request': requestId, 'p_approve': approve});
+    return AttendanceRequest.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  /// Plain words for what stopped a decision.
+  static String explainDecision(Object error) {
+    final text = error is PostgrestException ? error.message : error.toString();
+    if (text.contains('request_not_pending')) return 'Someone has already decided this request. The list shows how.';
+    if (text.contains('not_allowed')) return 'Only someone who approves attendance decides a request, and nobody decides their own.';
+    return 'That did not go through. Check the network and try again.';
+  }
+
+  /// Coming late, leaving early or checking in away; those who approve attendance decide it in the app.
   Future<void> ask({required String staffId, required String kind, required DateTime day, required String reason, String? atTime, String? place}) async {
     await _db.from('attendance_requests').insert({
       'staff_id': staffId,
@@ -139,7 +174,7 @@ class AttendanceRepository {
       'selfie_required': 'The selfie did not save. Please take it again.',
       'location_required': 'The phone did not give its location. Turn location on and try again.',
       'not_checked_in': 'You have not checked in today.',
-      'not_staff': 'This login is not linked to anyone in the team yet. Ask Shravan.',
+      'not_staff': 'This login is not linked to anyone in the team yet. Ask the CEO.',
       'TimeoutException': 'The phone could not find its place in time. Step near a window or outside and try again.',
     };
     for (final e in words.entries) {
@@ -214,4 +249,12 @@ final teamTodayProvider = FutureProvider<List<TeamDay>>((ref) async {
   watchLive(ref, {'attendance_days', 'attendance_requests', 'staff'});
   await ref.watch(meProvider.future);
   return ref.watch(attendanceRepositoryProvider).teamToday();
+});
+
+/// The attendance requests waiting and those decided in the last 7 days, live: a new request or a decision on
+/// another device shows at once.
+final attendanceRequestsProvider = FutureProvider<AttendanceRequests>((ref) async {
+  watchLive(ref, {'attendance_requests'});
+  await ref.watch(meProvider.future);
+  return ref.watch(attendanceRepositoryProvider).requests(since: DateTime.now().subtract(const Duration(days: 7)));
 });

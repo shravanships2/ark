@@ -5,6 +5,8 @@ import 'package:arka/modules/attendance/attendance_models.dart';
 import 'package:arka/modules/jobs/jobs_models.dart';
 import 'package:arka/modules/jobs/jobs_repository.dart';
 import 'package:arka/modules/my_day/my_day_time.dart';
+import 'package:arka/modules/outside/outside_models.dart';
+import 'package:arka/modules/outside/outside_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'fakes.dart';
@@ -15,7 +17,7 @@ StaffInfo _staff(String id, String name, List<String> roleKeys, List<String> rol
     StaffInfo(id: id, name: name, active: true, roleKeys: roleKeys.toSet(), roleNames: roleNames);
 
 final Map<String, StaffInfo> demoJobStaff = {
-  'shravan': _staff('shravan', 'Shravan', ['owner', 'manager'], ['Owner', 'Manager']),
+  'shravan': _staff('shravan', 'Shravan', ['owner'], ['CEO']),
   'anjali': _staff('anjali', 'Anjali', ['telecaller'], ['Telecaller']),
   'aryan': _staff('aryan', 'Aryan', ['sales_exec'], ['Sales executive']),
   'gaurav': _staff('gaurav', 'Gaurav', ['sales_exec'], ['Sales executive']),
@@ -714,4 +716,406 @@ List<Override> demoJobsOverrides({List<JobListItem>? items, bool inverterScanned
       jobKitProvider('lead_rohit').overrideWith((ref) async => demoRohitKit),
       dispatchListProvider('rohit').overrideWith((ref) => demoRohitDispatch()),
       serialsProvider('rohit').overrideWith((ref) => demoRohitSerials(inverter: inverterScanned)),
+    ];
+
+// ----- Build 15: the job process of 12 and 13 Nov (docs/testing-notes.md). Shalini Bhatia's loan job at
+// Payment: the JanSamarth application, the bank file of 12 documents and its submission done, the bank's
+// approval a wait on the branch, and a small issue the branch raised; Vinod Rathore's DVVNL job at Net meter
+// with the file of 10 documents being put together; the team; outside work with a trip; Add a running job.
+
+Map<String, dynamic> _b15Field(String key, String label, String type, {bool required = true, List<Map<String, dynamic>>? items}) => {
+      'key': key,
+      'label': label,
+      'type': type,
+      'required': required,
+      'min': type == 'photo' ? 1 : null,
+      'unit': null,
+      'options': null,
+      'pattern': null,
+      'locked': false,
+      if (items != null) 'items': items,
+    };
+
+Map<String, dynamic> _b15Item(String key, String label, [String? kind]) => {'key': key, 'label': label, 'document_kind': kind};
+
+final List<Map<String, dynamic>> b15BankFileItems = [
+  _b15Item('digital_approval_letter', 'Digital approval letter (JanSamarth)', 'digital_approval_letter'),
+  _b15Item('quotation', 'Quotation', 'quotation'),
+  _b15Item('aadhaar', 'Aadhaar', 'aadhaar_front'),
+  _b15Item('pan', 'PAN', 'pan'),
+  _b15Item('bill', 'Electricity bill', 'bill'),
+  _b15Item('empanelment_letter', 'Empanelment letter', 'empanelment_letter'),
+  _b15Item('e_token', 'E-token (PM Surya Ghar portal)', 'e_token'),
+  _b15Item('acknowledgement_letter', 'Acknowledgement letter', 'acknowledgement_letter'),
+  _b15Item('feasibility_report', 'Feasibility report', 'feasibility_report'),
+  _b15Item('pre_photo', 'Pre-photo of the site', 'pre_photo'),
+  _b15Item('feasibility_approval', 'Approval of feasibility', 'feasibility_approval'),
+  _b15Item('margin_receipt', "Receipt of the customer's own share", 'margin_receipt'),
+];
+
+final List<Map<String, dynamic>> b15DvvnlFileItems = [
+  _b15Item('jcr', 'JCR', 'jcr'),
+  _b15Item('e_token', 'E-token', 'e_token'),
+  _b15Item('feasibility_letter', 'Feasibility letter', 'feasibility_approval'),
+  _b15Item('agreement', 'Agreement', 'agreement'),
+  _b15Item('aadhaar', 'Aadhaar', 'aadhaar_front'),
+  _b15Item('empanelment_letter', 'Empanelment letter', 'empanelment_letter'),
+  _b15Item('dcr', 'DCR certificate', 'dcr_certificate'),
+  _b15Item('acknowledgement_letter', 'Acknowledgement letter', 'acknowledgement_letter'),
+  _b15Item('post_photo', 'Post photo of the site', 'post_photo'),
+  _b15Item('bill', 'Electricity bill', 'bill'),
+];
+
+final List<Map<String, dynamic>> _b15UploadProof = [
+  _b15Field('uploaded', 'Uploaded from both logins', 'checklist', items: [
+    _b15Item('vendor_login', 'From the vendor login'),
+    _b15Item('consumer_login', "From the consumer login (the customer's one-time code)"),
+  ]),
+];
+
+/// One step of a Build 15 job, as the database sends it.
+JobStep _b15Step(JobRow j, String key, String stage, int position, String kind, String title, String owner,
+        {String status = 'todo',
+        DateTime? doneAt,
+        String? doneBy,
+        String? note,
+        String? value,
+        List<Map<String, dynamic>> proof = const [],
+        Map<String, dynamic> values = const {},
+        String? waitingOn,
+        DateTime? waitSince,
+        int? waitDays,
+        DateTime? nextCheckOn,
+        bool optional = false}) =>
+    JobStep.fromMap({
+      'id': '${j.id}_$key',
+      'job_id': j.id,
+      'recipe_key': key,
+      'stage': stage,
+      'position': position,
+      'kind': kind,
+      'title': title,
+      'optional': optional,
+      'status': status,
+      'owner_id': owner,
+      'value': value,
+      'note': note,
+      'done_by': status == 'done' ? (doneBy ?? owner) : null,
+      'done_at': doneAt == null ? null : _iso(doneAt),
+      'proof': proof,
+      'values': values,
+      'waiting_on': waitingOn,
+      'wait_since': waitSince == null ? null : _iso(waitSince),
+      'wait_days': waitDays,
+      'next_check_on': nextCheckOn == null ? null : _date(nextCheckOn),
+    });
+
+JobTask _b15Task(String stepId, String title, String owner, DateTime due, {String kind = 'job_step'}) => JobTask.fromMap({
+      'id': 'task_$stepId',
+      'kind': kind,
+      'title': title,
+      'status': 'open',
+      'ref_table': 'job_steps',
+      'ref_id': stepId,
+      'owner_id': owner,
+      'due_at': _iso(due),
+    });
+
+/// The steps of a Torrent loan job at Payment, as the Build 15 recipe lays them out.
+List<JobStep> _b15ShaliniSteps() {
+  final j = shalini;
+  JobStep done(String key, String stage, int pos, String kind, String title, String owner, DateTime at, {String? by, String? note, String? value, List<Map<String, dynamic>> proof = const [], Map<String, dynamic> values = const {}}) =>
+      _b15Step(j, key, stage, pos, kind, title, owner, status: 'done', doneAt: at, doneBy: by, note: note, value: value, proof: proof, values: values);
+  JobStep todo(String key, String stage, int pos, String kind, String title, String owner, {bool optional = false, List<Map<String, dynamic>> proof = const []}) =>
+      _b15Step(j, key, stage, pos, kind, title, owner, optional: optional, proof: proof);
+  return [
+    done('token', 'booking', 20, 'do', 'Booking amount with receipt photo', 'aryan', ago(30, 11, 0), value: '5000'),
+    done('scan_documents', 'booking', 30, 'do', 'Scan Aadhaar, PAN, bill and passbook', 'aryan', ago(30, 12, 0)),
+    done('updates_number', 'booking', 40, 'ask', 'The customer saves our updates number', 'aryan', ago(30, 12, 10)),
+    done('verify_documents', 'booking', 50, 'do', 'Documents verified by the document coordinator', 'akansha', ago(29, 15, 0)),
+    done('portal_register', 'registration', 10, 'do', 'Register on PM Surya Ghar', 'akansha', ago(28, 11, 0), value: 'PMSG/UP/2026/100071'),
+    done('agreement_made', 'registration', 40, 'do', 'Agreement made', 'akansha', ago(27, 12, 0)),
+    done('agreement_stamped', 'registration', 50, 'do', 'Agreement stamped at Torrent or DVVNL', 'pankaj', ago(25, 13, 0)),
+    done('agreement_sent', 'registration', 60, 'do', 'Stamped agreement uploaded on the portal', 'akansha', ago(25, 16, 0)),
+    done('feasibility_report', 'registration', 70, 'do', 'Feasibility report with the survey photos (bank quotation on loan jobs)', 'akansha', ago(27, 15, 0)),
+    done('agreement_approved', 'registration', 80, 'do', "Approve the agreement from the consumer login, with the customer's one-time code", 'akansha', ago(24, 11, 0)),
+    done('discom_feasibility', 'discom_approval', 10, 'check', 'Feasibility approval from Torrent or DVVNL', 'akansha', ago(12, 11, 0), note: 'Approved on the portal'),
+    done('jansamarth_apply', 'payment', 20, 'do', 'Loan application made on JanSamarth', 'akansha', ago(27, 16, 0)),
+    done('bank_file', 'payment', 30, 'do', 'Bank file made and printed', 'akansha', ago(11, 12, 0),
+        proof: [_b15Field('documents', 'The 12 documents of the bank file, each present', 'checklist', items: b15BankFileItems)],
+        values: {'documents': [for (final i in b15BankFileItems) i['key']]}),
+    done('bank_file_submitted', 'payment', 40, 'do', 'Bank file submitted at the bank', 'gaurav', ago(9, 12, 30), by: 'gaurav'),
+    _b15Step(j, 'loan_sanctioned', 'payment', 50, 'check', 'Loan approved by the bank', 'aryan',
+        waitingOn: 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)', waitSince: ago(9, 12, 30), waitDays: 30, nextCheckOn: later(1)),
+    todo('loan_balance', 'payment', 60, 'ask', 'The margin money, if any', 'aryan', optional: true),
+    todo('dispatch', 'installation', 10, 'do', 'Dispatch list ticked, with a loading photo', 'pankaj'),
+    todo('serials', 'installation', 20, 'do', 'Scan panel and inverter serials', 'saurav'),
+    todo('install', 'installation', 30, 'do', 'Install, after photos and stickers', 'saurav'),
+    todo('install_check', 'installation', 40, 'do', 'Checked by the inventory manager', 'pankaj'),
+    todo('install_approve', 'installation', 50, 'do', 'Approved by the manager or owner', 'shravan'),
+    todo('wcr_signed', 'installation', 60, 'do', 'WCR signed', 'saurav'),
+    todo('dcr_number', 'net_meter', 10, 'do', 'DCR certificate number', 'akansha'),
+    todo('portal_upload', 'net_meter', 20, 'do', 'Installation details uploaded on the portal', 'akansha', proof: _b15UploadProof),
+    todo('torrent_survey', 'net_meter', 30, 'check', 'Torrent survey', 'pankaj'),
+    todo('estimate_paid', 'net_meter', 70, 'do', 'Estimate paid at the DISCOM', 'pankaj'),
+    todo('net_meter', 'net_meter', 80, 'check', 'Net meter fitted by Torrent', 'pankaj'),
+    todo('wcr_bank', 'net_meter', 90, 'do', 'WCR file submitted at the bank', 'aryan'),
+    todo('switch_on', 'solar_on', 10, 'do', 'Plant switched on', 'pankaj'),
+    todo('jcr_made', 'solar_on', 20, 'do', 'JCR made', 'akansha'),
+    todo('jcr_submitted', 'solar_on', 30, 'do', 'JCR submitted to Torrent', 'pankaj'),
+    todo('handover', 'solar_on', 50, 'do', 'Handover: warranty cards and remaining papers', 'pankaj'),
+    todo('referral_ask', 'solar_on', 60, 'ask', 'Ask for referrals', 'aryan', optional: true),
+    todo('subsidy_redeem', 'subsidy', 10, 'check', 'Subsidy redeemed on the portal', 'akansha'),
+    todo('central_subsidy', 'subsidy', 30, 'check', 'Central subsidy (CFA) credited', 'akansha'),
+    todo('state_subsidy', 'subsidy', 40, 'check', 'UP state subsidy credited', 'akansha'),
+    todo('closure', 'service', 10, 'do', 'Closure: money and the first bill checked', 'pankaj'),
+  ];
+}
+
+final JobDetail b15Shalini = JobDetail(
+  job: shalini,
+  steps: _b15ShaliniSteps(),
+  history: [
+    _visit('booking', ago(30, 11, 0), left: ago(28, 10, 0), by: 'aryan'),
+    _visit('registration', ago(28, 10, 0), left: ago(24, 12, 0)),
+    _visit('discom_approval', ago(24, 12, 0), left: ago(12, 11, 0)),
+    _visit('payment', ago(12, 11, 0)),
+  ],
+  people: [
+    _person('aryan', 'sales_executive', ago(30, 11, 0)),
+    _person('anjali', 'telecaller', ago(30, 11, 0)),
+    _person('akansha', 'documents', ago(29, 15, 0)),
+    _person('pankaj', 'discom', ago(25, 13, 0)),
+    _person('gaurav', 'bank', ago(9, 12, 30)),
+  ],
+  documents: [
+    _doc('shalini', 'aadhaar_front', 'Aadhaar front', 'verified', at: ago(29, 15, 0)),
+    _doc('shalini', 'pan', 'PAN', 'verified', at: ago(29, 15, 0)),
+    _doc('shalini', 'bill', 'Electricity bill', 'verified', at: ago(29, 15, 0)),
+    _doc('shalini', 'passbook', 'Passbook or cancelled cheque', 'verified', at: ago(29, 15, 0)),
+    _doc('shalini', 'digital_approval_letter', 'Digital approval letter', 'received', folder: 'bank', at: ago(27, 17, 0), by: 'akansha'),
+    _doc('shalini', 'feasibility_approval', 'Approval of feasibility', 'received', folder: 'bank', at: ago(12, 11, 0), by: 'akansha'),
+  ],
+  payments: [
+    _pay('shalini_p1', 'shalini', 1, 'token', 'Booking amount', 5000, dueStage: 'booking', isDue: true, paid: 5000, verified: 5000, status: 'verified'),
+    _pay('shalini_p2', 'shalini', 2, 'balance', 'Margin money before dispatch', 13500, dueStage: 'payment', isDue: true, paid: 1000, verified: 1000, status: 'due'),
+    _pay('shalini_p3', 'shalini', 3, 'bank_first', 'Loan disbursement 1', 116550, payer: 'bank', dueStage: 'installation'),
+    _pay('shalini_p4', 'shalini', 4, 'bank_last', 'Loan disbursement 2', 49950, payer: 'bank', dueStage: 'installation'),
+  ],
+  collections: [
+    _col('shalini_c2', 'shalini', 31, 'shalini_p2', 1000, 'upi', ago(12, 12, 0), 'aryan', reference: 'UPI630112'),
+    _col('shalini_c1', 'shalini', 22, 'shalini_p1', 5000, 'upi', ago(30, 11, 0), 'aryan', reference: 'UPI618990'),
+  ],
+  loan: Loan.fromMap({
+    'job_id': 'shalini',
+    'step': 'sanction',
+    'bank': 'SBI',
+    'branch': 'Kamla Nagar',
+    'officer_name': 'Mr. Bhardwaj',
+    'officer_phone': '9837030001',
+    'pre_check': {'cibil': 742, 'age': 38},
+    'e_token': 'JS26-80114',
+    'next_check_on': _date(later(1)),
+    'updated_by': 'aryan',
+    'updated_at': _iso(ago(2, 17, 0)),
+  }),
+  cancellations: const [],
+  tickets: const [],
+  timeline: [
+    _line(6, ago(2, 17, 0), 'wait', 'Loan approved by the bank: still waiting on SBI, Kamla Nagar, checked by Aryan; next check tomorrow', by: 'aryan',
+        note: 'Manager on leave till Monday'),
+    _line(5, ago(2, 17, 5), 'issue', 'Bank query: co-applicant needed on "Loan approved by the bank", raised by Aryan, with Aryan', by: 'aryan',
+        note: 'The branch wants the son added as co-applicant; the file keeps moving'),
+    _line(4, ago(9, 12, 30), 'wait', 'Loan approved by the bank: waiting on SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001), first check in 7 days', by: 'gaurav'),
+    _line(3, ago(9, 12, 30), 'step', 'Bank file submitted at the bank: done by Gaurav', by: 'gaurav'),
+    _line(2, ago(10, 9, 0), 'given', '"Bank file submitted at the bank" given to Gaurav by Akansha: already going there', by: 'akansha'),
+    _line(1, ago(11, 12, 0), 'step', 'Bank file made and printed: done by Akansha, 12 of 12 documents', by: 'akansha'),
+  ],
+  issues: [
+    JobIssue.fromMap({
+      'id': 'shalini_i1',
+      'job_id': 'shalini',
+      'step_id': 'shalini_loan_sanctioned',
+      'source': 'bank',
+      'type': 'co_applicant',
+      'note': 'The branch wants the son added as co-applicant; the file keeps moving',
+      'raised_by': 'aryan',
+      'raised_at': _iso(ago(2, 17, 5)),
+      'fixer_id': 'aryan',
+      'due_on': _date(later(1)),
+      'holds_step': false,
+      'status': 'open',
+    }),
+  ],
+  tasks: [
+    _b15Task('shalini_loan_sanctioned', 'Loan approved by the bank: STG_2026_050, Shalini Bhatia', 'aryan', later(1, 11, 0), kind: 'check'),
+    _b15Task('shalini_loan_balance', 'The margin money, if any: STG_2026_050, Shalini Bhatia', 'aryan', ago(12, 11, 0)),
+  ],
+);
+
+final List<TeamRow> b15ShaliniTeam = [
+  for (final r in [
+    ['booking', 'Booking', 'sales_exec', 'aryan', 'Aryan', 'job'],
+    ['booking', 'Booking', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['registration', 'Registration', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['registration', 'Registration', 'inventory', 'pankaj', 'Pankaj', 'rule'],
+    ['discom_approval', 'DISCOM approval', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['payment', 'Payment', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['payment', 'Payment', 'sales_exec', 'aryan', 'Aryan', 'job'],
+    ['installation', 'Installation', 'inventory', 'pankaj', 'Pankaj', 'rule'],
+    ['installation', 'Installation', 'installation_lead', 'saurav', 'Saurav', 'rule'],
+    ['installation', 'Installation', 'manager', 'shravan', 'Shravan', 'ceo'],
+    ['net_meter', 'Net meter', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['net_meter', 'Net meter', 'inventory', 'pankaj', 'Pankaj', 'rule'],
+    ['net_meter', 'Net meter', 'sales_exec', 'aryan', 'Aryan', 'job'],
+    ['solar_on', 'Solar ON', 'inventory', 'pankaj', 'Pankaj', 'rule'],
+    ['solar_on', 'Solar ON', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['subsidy', 'Subsidy', 'doc_coordinator', 'akansha', 'Akansha', 'rule'],
+    ['service', 'Service', 'inventory', 'pankaj', 'Pankaj', 'rule'],
+  ])
+    TeamRow.fromMap({'stage': r[0], 'stage_name': r[1], 'role_key': r[2], 'staff_id': r[3], 'staff_name': r[4], 'source': r[5]}),
+];
+
+/// Vinod Rathore's DVVNL job at Net meter: the DCR number and the upload from both logins done; the DVVNL
+/// file being put together (7 of its 10 documents ticked), then the JE's signature and the submission.
+List<JobStep> _b15VinodSteps() {
+  final j = vinod;
+  final earlier = [
+    for (final s in demoSteps(vinod, left: {'booking': ago(26, 15, 0), 'registration': ago(20, 15, 0), 'discom_approval': ago(14, 12, 0), 'payment': ago(11, 12, 0), 'installation': ago(5, 10, 0)}))
+      if (const ['booking', 'registration', 'discom_approval', 'payment', 'installation'].contains(s.stage)) s,
+  ];
+  return [
+    ...earlier,
+    _b15Step(j, 'dcr_number', 'net_meter', 10, 'do', 'DCR certificate number', 'akansha', status: 'done', doneAt: ago(4, 11, 0), value: '2026000002811450'),
+    _b15Step(j, 'portal_upload', 'net_meter', 20, 'do', 'Installation details uploaded on the portal', 'akansha', status: 'done', doneAt: ago(3, 12, 0),
+        proof: _b15UploadProof, values: {'uploaded': ['vendor_login', 'consumer_login']}),
+    _b15Step(j, 'dvvnl_file', 'net_meter', 40, 'do', 'DVVNL file made and handed over', 'akansha',
+        proof: [
+          _b15Field('subdivision', 'The customer\'s DVVNL subdivision, where the JE signs (ask the customer)', 'text'),
+          _b15Field('documents', 'The 10 documents of the DVVNL file, each present', 'checklist', items: b15DvvnlFileItems),
+        ]),
+    _b15Step(j, 'dvvnl_file_signed', 'net_meter', 50, 'do', 'DVVNL file signed by the JE at the subdivision', 'pankaj'),
+    _b15Step(j, 'dvvnl_file_submitted', 'net_meter', 60, 'do', 'Signed file submitted at DVVNL Kamla Nagar', 'pankaj'),
+    _b15Step(j, 'switch_on', 'solar_on', 10, 'do', 'Plant switched on', 'pankaj'),
+    _b15Step(j, 'cash_last_15', 'solar_on', 40, 'ask', 'Last 15% received', 'gaurav'),
+    _b15Step(j, 'handover', 'solar_on', 50, 'do', 'Handover: warranty cards and remaining papers', 'pankaj'),
+    _b15Step(j, 'subsidy_redeem_dvvnl', 'subsidy', 20, 'check', 'Subsidy redeemed on the portal', 'akansha'),
+    _b15Step(j, 'central_subsidy', 'subsidy', 30, 'check', 'Central subsidy (CFA) credited', 'akansha'),
+    _b15Step(j, 'state_subsidy', 'subsidy', 40, 'check', 'UP state subsidy credited', 'akansha'),
+    _b15Step(j, 'closure', 'service', 10, 'do', 'Closure: money and the first bill checked', 'pankaj'),
+  ];
+}
+
+final JobDetail b15Vinod = JobDetail(
+  job: vinod,
+  steps: _b15VinodSteps(),
+  history: [
+    _visit('booking', ago(30, 11, 0), left: ago(26, 15, 0), by: 'gaurav'),
+    _visit('registration', ago(26, 15, 0), left: ago(20, 15, 0)),
+    _visit('discom_approval', ago(20, 15, 0), left: ago(14, 12, 0)),
+    _visit('payment', ago(14, 12, 0), left: ago(11, 12, 0)),
+    _visit('installation', ago(11, 12, 0), left: ago(5, 10, 0), by: 'saurav'),
+    _visit('net_meter', ago(5, 10, 0), by: 'akansha'),
+  ],
+  people: [
+    _person('gaurav', 'sales_executive', ago(30, 11, 0)),
+    _person('akansha', 'documents', ago(29, 15, 0)),
+    _person('pankaj', 'discom', ago(20, 13, 0)),
+    _person('saurav', 'installation_lead', ago(11, 9, 0)),
+  ],
+  documents: [
+    _doc('vinod', 'aadhaar_front', 'Aadhaar front', 'verified', at: ago(29, 15, 0)),
+    _doc('vinod', 'bill', 'Electricity bill', 'verified', at: ago(29, 15, 0)),
+    _doc('vinod', 'agreement', 'Agreement', 'received', at: ago(20, 15, 0), by: 'akansha'),
+    _doc('vinod', 'feasibility_approval', 'Feasibility letter', 'received', at: ago(14, 12, 0), by: 'akansha'),
+    _doc('vinod', 'dcr_certificate', 'DCR certificate', 'received', at: ago(4, 11, 0), by: 'akansha'),
+  ],
+  payments: const [],
+  collections: const [],
+  loan: null,
+  cancellations: const [],
+  tickets: const [],
+  timeline: const [],
+  tasks: [
+    _b15Task('vinod_dvvnl_file', 'DVVNL file made and handed over: STG_2026_038, Vinod Rathore', 'akansha', later(0, 18, 0)),
+  ],
+);
+
+OutsideTask _out(String id, String jobId, String jobNo, String customer, String stepTitle, String place, String placeName, String owner,
+        String ownerName, DateTime due, int waiting, {String? carry, String? trip}) =>
+    OutsideTask.fromMap({
+      'task_id': id,
+      'job_id': jobId,
+      'job_no': jobNo,
+      'customer': customer,
+      'step_id': '${jobId}_$id',
+      'step_title': stepTitle,
+      'place_key': place,
+      'place_name': placeName,
+      'carry': carry,
+      'due_at': _iso(due),
+      'waiting_days': waiting,
+      'owner_id': owner,
+      'owner_name': ownerName,
+      'trip_id': trip,
+    });
+
+final List<OutsideTask> b15Outside = [
+  _out('t1', 'anil', 'STG_2026_051', 'Anil Bansal', 'Agreement stamped at Torrent or DVVNL', 'torrent_office', 'Torrent office', 'pankaj', 'Pankaj',
+      later(0, 12, 0), 1, carry: 'The agreement', trip: 'trip1'),
+  _out('t2', 'kavita', 'STG_2026_045', 'Kavita Rawat', 'Torrent survey', 'torrent_office', 'Torrent office', 'pankaj', 'Pankaj', later(1, 11, 0), 6,
+      carry: 'Application PMSG/UP/2026/100045', trip: 'trip1'),
+  _out('t3', 'harish', 'STG_2026_048', 'Harish Pal', 'Name correction at the DISCOM', 'torrent_office', 'Torrent office', 'pankaj', 'Pankaj',
+      later(3, 11, 0), 3, carry: 'The application and the fee'),
+  _out('t4', 'vinod', 'STG_2026_038', 'Vinod Rathore', 'DVVNL file signed by the JE at the subdivision', 'dvvnl_sub:Shahganj',
+      'DVVNL Shahganj subdivision', 'pankaj', 'Pankaj', later(2, 11, 0), 0, carry: 'The DVVNL file'),
+  _out('t5', 'asha', 'STG_2026_036', 'Asha Bhatnagar', 'Signed file submitted at DVVNL Kamla Nagar', 'dvvnl_division',
+      'DVVNL division office, Kamla Nagar', 'pankaj', 'Pankaj', later(1, 12, 0), 2, carry: 'The DVVNL file signed by the JE'),
+  _out('t6', 'shalini', 'STG_2026_050', 'Shalini Bhatia', 'Loan approved by the bank', 'bank:SBI|Kamla Nagar', 'SBI, Kamla Nagar', 'aryan', 'Aryan',
+      later(1, 11, 0), 9),
+  _out('t7', 'sudha', 'STG_2026_021', 'Sudha Kapoor', 'WCR file submitted at the bank', 'bank:SBI|Kamla Nagar', 'SBI, Kamla Nagar', 'aryan', 'Aryan',
+      later(2, 11, 0), 1, carry: 'The WCR file'),
+  _out('t8', 'om', 'STG_2026_025', 'Om Prakash Sisodia', 'Subsidy redeemed on the portal', 'pm_portal', 'PM Surya Ghar portal', 'akansha', 'Akansha',
+      later(0, 11, 0), 8),
+  _out('t9', 'naveen', 'STG_2026_044', 'Naveen Goel', 'Loan application made on JanSamarth', 'jansamarth', 'JanSamarth portal', 'akansha', 'Akansha',
+      later(0, 16, 0), 0),
+];
+
+final List<Trip> b15Trips = [
+  Trip.fromMap({
+    'id': 'trip1',
+    'staff_id': 'pankaj',
+    'place_key': 'torrent_office',
+    'place_name': 'Torrent office',
+    'day': _date(later(1)),
+    'status': 'planned',
+    'created_by': 'pankaj',
+    'created_at': _iso(ago(0, 9, 0)),
+    'trip_tasks': [
+      {'task_id': 't1'},
+      {'task_id': 't2'},
+    ],
+  }),
+];
+
+final List<OpenLead> b15OpenLeads = [
+  OpenLead.fromMap({'id': 'lead_r1', 'name': 'Ramvir Singh Chauhan', 'phones': ['9837041188'], 'area': 'Shahganj', 'discom': 'Torrent Power', 'pay_way': 'own_funds', 'stage': 'quote_sent', 'suggested_kw': 4}),
+  OpenLead.fromMap({'id': 'lead_r2', 'name': 'Meena Agarwal', 'phones': ['9837052210'], 'area': 'Kamla Nagar', 'discom': 'Torrent Power', 'pay_way': 'bank_loan', 'stage': 'survey_done', 'loan_bank': 'SBI', 'suggested_kw': 3}),
+  OpenLead.fromMap({'id': 'lead_r3', 'name': 'Devendra Pal', 'phones': ['9837063345'], 'area': 'Etmadpur', 'discom': 'DVVNL', 'pay_way': 'own_funds', 'stage': 'contacted', 'suggested_kw': 5}),
+];
+
+/// The Build 15 screens' data: the two jobs, the team, outside work, the trip and the leads to start a job from.
+List<Override> b15Overrides() => [
+      ...demoJobsOverrides(),
+      jobDetailProvider('shalini').overrideWith((ref) async => b15Shalini),
+      jobDetailProvider('vinod').overrideWith((ref) async => b15Vinod),
+      jobTeamProvider('shalini').overrideWith((ref) async => b15ShaliniTeam),
+      jobTeamProvider('vinod').overrideWith((ref) async => const <TeamRow>[]),
+      outsideWorkProvider(null).overrideWith((ref) async => b15Outside),
+      for (final who in ['pankaj', 'aryan', 'akansha', 'shravan'])
+        outsideWorkProvider(who).overrideWith((ref) async => [for (final t in b15Outside) if (t.ownerId == who) t]),
+      tripsProvider.overrideWith((ref) async => b15Trips),
+      for (final t in b15Outside)
+        outsideAlongProvider(t.taskId).overrideWith((ref) async => [for (final o in b15Outside) if (o.placeKey == t.placeKey && o.taskId != t.taskId) o]),
+      openLeadsProvider.overrideWith((ref) async => b15OpenLeads),
     ];

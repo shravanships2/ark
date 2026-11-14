@@ -109,13 +109,16 @@ class _SerialsBody extends StatelessWidget {
             leading: ArkaTile(icon: ArkaIcons.camera, color: state.labelsPhoto == null ? ArkaTileColor.gray : ArkaTileColor.green),
             title: 'One photo of the labels',
             subtitle: state.labelsPhoto == null ? 'The proof that the serials are the ones on the roof' : 'Added, kept with the Serials step',
-            trailing: ArkaButton(state.labelsPhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)),
+            trailing: c.readOnly ? null : ArkaButton(state.labelsPhoto == null ? 'Take photo' : 'Retake', kind: ArkaButtonKind.tint, small: true, onPressed: () => _photo(context, step)),
           ),
         ]),
       const ArkaGap(24),
     ];
 
-    final footer = JobFooter(
+    // View everything sees the serials as they are, and nothing here changes
+    final footer = c.readOnly
+        ? JobFooter(line: doneAlready ? 'Serials saved on the job' : 'Read only: the serials as they are scanned', child: const SizedBox.shrink())
+        : JobFooter(
       line: footLine,
       child: ArkaActions(columns: 2, children: [
         ArkaButton('Type a serial', kind: ArkaButtonKind.gray, onPressed: doneAlready ? null : () => _type(context, what)),

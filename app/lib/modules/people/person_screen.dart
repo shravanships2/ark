@@ -238,7 +238,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     final trackedSwitch = ArkaSwitch(value: _tracked, onChanged: canEdit ? (v) => setState(() => _tracked = v) : null);
     final awaySwitch = ArkaSwitch(value: _away, onChanged: canEdit ? (v) => setState(() => _away = v) : null);
     const trackedWords = ('Checks in every day', 'The selfie check-in, the late rule and the location trail during work hours');
-    const awayWords = ('Away check-ins are approved', 'For the installation team on sites: no request to Shravan');
+    const awayWords = ('Away check-ins are approved', 'For the installation team on sites: no request to approve');
 
     // the rights given to this person alone, each with its one-line meaning from the rights table
     final personRights = [for (final r in catalogue) if (r.forPerson) r];

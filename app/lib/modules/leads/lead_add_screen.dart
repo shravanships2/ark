@@ -152,7 +152,8 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
       }
       setState(() {
         _busy = false;
-        _done = _Done('Added.', 'It goes to ${_telecaller(staff, id: lead.telecallerId)} first, who gives it to an executive.');
+        // the rule stays (it lands with the telecaller); the words stay quiet about it (note 23)
+        _done = const _Done('Lead added.', '');
       });
     } catch (e) {
       if (!mounted) return;
@@ -285,7 +286,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
           text: 'This number could not be checked: ${LeadsQueueRepository.explain(lookup.error!)} Saving checks it again.',
         ),
       if (_done != null) ...[
-        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: _done!.strong, text: _done!.text),
+        ArkaNote(icon: ArkaIcons.badgeCheck, kind: ArkaNoteKind.mint, strong: _done!.text.isEmpty ? null : _done!.strong, text: _done!.text.isEmpty ? _done!.strong : _done!.text),
         const ArkaGap(14),
         ArkaActions(columns: 2, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
           ArkaButton('Add another', kind: ArkaButtonKind.white, block: true, onPressed: _reset),

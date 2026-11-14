@@ -15,8 +15,8 @@ for every component once.
 
 | Component | CSS | What it is |
 | --- | --- | --- |
-| `ArkaType.*` | body `.t .s .v .ey .lbl .cap .tiny .small .num` and the rest | Every text style, all in Inter. `ArkaType.tabular` for numbers that line up. |
-| `ArkaIcons.*`, `stageIcon(n)`, `stageNames` | the Lucide SVGs | The icons by meaning (`ArkaIcons.call`, `.visits`, `.money`, the 9 stage icons). `ArkaPanelIcon` draws stage 5. `ArkaAppIcon` is the app icon. |
+| `ArkaType.*` | body `.t .s .v .ey .lbl .cap .tiny .small .num` and the rest | Every text style, all in Inter. `ArkaType.tabular` for numbers that line up. `sub`, `caption` (`small`) and `tiny` carry the body's letter spacing, -0.006em, as on the boards. |
+| `ArkaIcons.*`, `stageIcon(n)`, `stageNames` | the Lucide SVGs | The icons by meaning (`ArkaIcons.call`, `.visits`, `.money`, the 9 stage icons; Build 15 adds `.office`, a door, `.battery` and `.bellRing`, a ringing bell). `ArkaPanelIcon` draws stage 5. `ArkaAppIcon` is the app icon. |
 | `ArkaFrame` | `.p` / `.win` | Which frame the screen is in: `ArkaFrame.isWide(context)` (the shell sets it; 900 px without a shell). |
 | `ArkaPage` | `.p` | A phone page: the gray ground, the status bar's room, a scrolling list, room under the tab bar; `onRefresh` pulls to refresh; `navBar` for a pushed page. |
 | `ArkaLargeTitle` | `.lt .ey h1` | The eyebrow and the 32 px title at the top of a tab, with something on the right. |
@@ -29,10 +29,10 @@ for every component once.
 | `ArkaGroup`, `ArkaCell`, `ArkaTile`, `ArkaChevron`, `ArkaKeyValue` | `.g .c .it .m .t .s .v .chv .kv` | A white rounded group of cells. `inset` sets where the separator starts: `ArkaInset.icon` (62, the default), `.avatar` (70), `.none` (16). A cell has a tile or avatar, a title, a line under it (`subtitleStyle: ArkaType.subRed` for red), a value or `trailing`, `chevron`, `onTap`; `dense` is the 15 px, 54 high cell. `ArkaTileColor` has the ten tile colours and `soft`. |
 | `ArkaCard` | `.card` | A white card with 16 px inside for anything that is not a list. |
 | `ArkaWidgetGrid`, `ArkaWidget` | `.wg .w` | A row of three big numbers with words under them; `ArkaWidgetLook.red` or `.gold`. |
-| `ArkaButton` | `.bt .f .tn .gy .wh .gd .pl .red .sm .bl .dis` | `ArkaButtonKind.filled` (the main action), `tint`, `gray`, `white`, `gold`, `plain`, `red`; `small`, `block`; a null `onPressed` draws it disabled. |
+| `ArkaButton` | `.bt .f .tn .gy .wh .gd .pl .red .sm .bl .dis` | `ArkaButtonKind.filled` (the main action), `tint`, `gray`, `white`, `gold`, `plain`, `red`; `small`, `block`; a null `onPressed` draws it disabled. The words stay on one line and are never cut: in a narrow room they get a little smaller (Build 15). |
 | `ArkaRoundButton` | `.cb` | A 40 px round button with an icon. |
 | `ArkaActions` | `.acts` | Buttons stacked 10 px apart, or in `columns`. |
-| `ArkaQuickActions`, `ArkaQuickAction` | `.qa` | The row of four white squares (Call, WhatsApp, ...). |
+| `ArkaQuickActions`, `ArkaQuickAction` | `.qa` | The row of four white squares (Call, WhatsApp, ...). A null `onTap` draws a square disabled (the icon and word in the disabled gray), as ArkaButton does: give it only when the action can be done. |
 | `ArkaChip`, `ArkaChips` | `.chip .on .sel .chips` | Round chips: plain, `on` (green), `selected` (mint with a ring); chips that wrap. |
 | `ArkaSegmented`, `ArkaSegment` | `.seg` | The gray segmented control with a white choice and counts; `compact` for a Windows header. |
 | `ArkaSearchField`, `ArkaWinSearch` | `.sf`, `.search` | The phone search field and the Windows one. |
@@ -47,7 +47,7 @@ for every component once.
 | `ArkaProgress` | `.pr .segs` | A 6 px bar, or `ArkaProgress.segments` one per stage. |
 | `ArkaLadder` | `.ladder` | The jobs won this month, 1 3 5 7 10. |
 | `ArkaNote` | `.nt .gold .mint .blue .red` | A small coloured note with an icon; `strong` is a bold start. |
-| `ArkaInput`, `ArkaForm`, `ArkaField`, `ArkaFieldText`, `ArkaTextArea`, `ArkaSwitch` | `.inp .frm .fld .ta`, the switch | A white text field; a card of fields with a label over each value; a text box; the green switch. |
+| `ArkaInput`, `ArkaForm`, `ArkaField`, `ArkaFieldText`, `ArkaTextArea`, `ArkaSwitch` | `.inp .frm .fld .ta`, the switch | A white text field; a card of fields with a label over each value; a text box; the green switch. `ArkaFieldText` takes `inputFormatters` (digits only, a length). Every Arka field sits in its own box and draws no line of its own: `arkaBareDecoration` turns off the theme's outline in every state, so focus shows only the cursor. A screen's own `TextField` inside an Arka box uses it too. |
 | `ArkaSheet`, `showArkaSheet` | `.sheet .grab .scrim` | A bottom sheet on the gray ground with the grab handle, a centred title and line. |
 | `ArkaWinPage` | `.main` | A Windows page: 22 26 30 inside, 16 px between the pieces. |
 | `ArkaTop` | `.top h1 .sub` | The Windows page header with its controls on the right. |
@@ -144,3 +144,16 @@ a Windows page, so a screen never draws them itself. The breakpoint is 900 px.
 the signed-in person, attendance, My Day, People and the Needs attention count; pass `me:
 demoShravan` for the owner's view. Add your module's own provider overrides after it. Put values
 other modules could reuse in fakes.dart, not in your test.
+
+## The Build 15 polish list (contract 5.6)
+
+- Fields: no green outline around the text when focused (`ArkaFieldText`, `ArkaInput`, `ArkaTextArea`,
+  `ArkaSearchField`, `ArkaWinSearch`), through `arkaBareDecoration`; `ArkaFieldText` takes `inputFormatters`.
+- `ArkaIcons.office` (a door), `ArkaIcons.battery`, `ArkaIcons.bellRing` (a ringing bell).
+- `ArkaQuickAction` has a disabled look: a null `onTap`.
+- `sub`, `caption` and `tiny` use the board's letter spacing (-0.006em).
+- `ArkaButton` never cuts its words: they are laid out on one line at their own width and scaled down only when
+  the room is short (a `FittedBox`), never ended with an ellipsis.
+
+`test/screenshots/app_platform_shots_test.dart` draws them on one page (`platform_polish_phone`, with the
+field focused, and `platform_polish_search_phone`).

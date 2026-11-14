@@ -7,6 +7,7 @@ import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
 import '../calls/call_tracker.dart';
+import '../people/people_repository.dart' show myRightsProvider;
 import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
@@ -21,9 +22,11 @@ import 'lead_whatsapp.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
+import 'quote_make_page.dart';
 import 'quote_task_sheet.dart';
 import 'requirement_page.dart';
 import 'site_check_page.dart';
+import 'survey_page.dart';
 
 /// After any action on a lead, the lead page and the lists read again (the live feed does it too, a
 /// moment later, on every other phone and PC).
@@ -128,7 +131,7 @@ Future<void> changeNextAction(BuildContext context, LeadPage page) async {
   NextProposal? proposal;
   if (current == null) {
     try {
-      proposal = await container.read(leadProposalProvider((lead: page.lead.id, result: null, task: null)).future);
+      proposal = await container.read(leadProposalProvider((lead: page.lead.id, result: null, task: null, said: null)).future);
     } catch (_) {
       proposal = null;
     }
@@ -225,7 +228,7 @@ Future<void> reopenLead(BuildContext context, LeadPage page) async {
   try {
     await container.read(leadsRepositoryProvider).reopen(page.lead.id, reason);
     refreshAfterAction(container, page.lead.id);
-    if (context.mounted) leadToast(context, 'Opened again. It goes to the telecaller first, with a first call.');
+    if (context.mounted) leadToast(context, 'Opened again, with a first call.');
   } catch (e) {
     if (context.mounted) leadToast(context, LeadsRepository.explain(e));
   }
@@ -237,24 +240,27 @@ Future<void> openAssign(BuildContext context, LeadPage page) => openPage<bool>(c
 
 Future<void> openHelpAsk(BuildContext context, LeadPage page) => openPage<bool>(context, HelpAskPage(page: page));
 
-/// Book a visit, or move the open one. A new booking offers the documents list on WhatsApp, so the
-/// customer has Aadhaar, PAN, the bill and the passbook ready by the visit (Documents early).
+/// Book a visit, or move the open one. Before booking only the electricity bill is asked (note 36): a new
+/// booking offers the bill ask on WhatsApp when the bill is not in yet; Aadhaar, PAN and the passbook wait
+/// for the booking, or come when the customer offers them (Details, Documents).
 Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking}) async {
   final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking));
   if (booked != true || booking != null || !context.mounted) return;
+  final lead = page.lead;
+  if (lead.billPhotoPath != null) return;
   final settings = ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
-  final message = leadMessages['documents_list']!;
-  if (!settings.whatsapp.containsKey(message.key) || page.lead.mainPhone == null) return;
+  final message = leadMessages['bill_ask']!;
+  if (!settings.whatsapp.containsKey(message.key) || lead.mainPhone == null) return;
   final send = await showLeadSheet<bool>(
     context,
     builder: (sheet) => LeadSheetBody(children: [
-      LeadSheetTitle(title: 'Send the documents list on WhatsApp?', line: 'So ${page.lead.firstName} has them ready by the visit, and booking day is quick.'),
+      LeadSheetTitle(title: 'Ask for the bill on WhatsApp?', line: 'The bill decides eligibility: the name on it and the sanctioned load. Nothing else is asked before booking.'),
       const ArkaGap(14),
       const ArkaGroup(children: [
         ArkaCell(
           leading: ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
-          title: 'The documents list',
-          subtitle: 'Aadhaar, PAN, the latest bill, the bank passbook or a cancelled cheque, and roof access',
+          title: 'The bill ask',
+          subtitle: 'A photo of the latest electricity bill',
         ),
       ]),
       Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Send on WhatsApp', icon: ArkaIcons.whatsapp, block: true, onPressed: () => Navigator.pop(sheet, true))),
@@ -267,12 +273,34 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));
 
 /// A requirement line: a new one (line null) or a change.
+/// Save and quote goes on to Make the quote for whoever makes quotes (a changed line with a sent quote
+/// revises it, note 32), or to a quote task for someone who does not.
 Future<void> openRequirement(BuildContext context, LeadPage page, {RequirementLine? line, String how = 'office'}) async {
   final quote = await openPage<bool>(context, RequirementPage(page: page, line: line, how: how));
-  if (quote == true && context.mounted) await openQuoteTask(context, page);
+  if (quote != true || !context.mounted) return;
+  final rights = ProviderScope.containerOf(context, listen: false).read(myRightsProvider).valueOrNull ?? const <String>{};
+  if (!rights.contains('quotes.make') && !rights.contains('leads.all')) {
+    await openQuoteTask(context, page);
+    return;
+  }
+  final task = firstOr(page.tasks, (t) => t.kind == 'quote');
+  await openMakeQuote(context, page, task: task, revise: line == null ? null : currentQuote(page, lineId: line.id));
 }
 
 Future<void> openQuoteTask(BuildContext context, LeadPage page) => openSheet<bool>(context, QuoteTaskSheet(page: page));
+
+/// Make the quote (note 32): confirm the requirement, enter the quote with its file, send it. [task] is
+/// the quote task it answers; [revise] the sent quote it changes (Revise the quote: Arka numbers it R2).
+Future<void> openMakeQuote(BuildContext context, LeadPage page, {LeadTask? task, QuoteRow? revise}) async {
+  final words = await openPage<String>(context, MakeQuotePage(page: page, task: task, revise: revise));
+  if (words != null && context.mounted) leadToast(context, words);
+}
+
+/// Record the survey of a visit: the photos in six groups and how it went (survey_record).
+Future<void> openSurvey(BuildContext context, LeadPage page, VisitBooking visit) async {
+  final words = await openPage<String>(context, SurveyPage(page: page, visit: visit));
+  if (words != null && context.mounted) leadToast(context, words);
+}
 
 /// Nurture until a date (lead_mark_later).
 Future<void> openLater(BuildContext context, LeadPage page) => openSheet<bool>(context, LaterSheet(page: page));
@@ -307,7 +335,11 @@ Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRig
       if (page.openHelp == null && lead.isOpen) (LeadIcons.help, ArkaTileColor.softBlue, 'Ask for help', 'The lead stays yours', () => openHelpAsk(context, page)),
       (ArkaIcons.build, ArkaTileColor.softOrange, 'Ask for a technical check', "When the roof needs an installer's eye", () => openSiteCheck(context, page)),
       (ArkaIcons.list, ArkaTileColor.soft, 'Add a requirement line', 'What the customer wants, one quote per line', () => openRequirement(context, page)),
-      (ArkaIcons.quotes, ArkaTileColor.indigo, 'Make a quote task', 'For you, a person or the office queue', () => openQuoteTask(context, page)),
+      (ArkaIcons.quotes, ArkaTileColor.indigo, 'Make the quote', 'The requirement, the quote with its file, then send', () {
+        final task = firstOr(page.tasks, (t) => t.kind == 'quote');
+        return openMakeQuote(context, page, task: task, revise: task?.isRevise == true ? currentQuote(page) : null);
+      }),
+      (ArkaIcons.quotes, ArkaTileColor.softBlue, 'Make a quote task', 'For you, a person or the office queue', () => openQuoteTask(context, page)),
     ],
     if (rights.canAssign && lead.status != 'won')
       (ArkaIcons.addPerson, ArkaTileColor.orange, lead.ownerId == null ? 'Give to an executive' : 'Give to someone else', 'With the first task', () => openAssign(context, page)),

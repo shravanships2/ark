@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/access.dart';
 import '../../core/clock.dart';
 import '../../core/data/live.dart';
+import '../../core/data/offline.dart';
 import '../../core/ui/arka_ui.dart';
-import '../attendance/attendance_repository.dart';
 import '../calls/call_tracker.dart';
 import '../calls/calls_models.dart';
 import '../calls/calls_repository.dart';
 import '../calls/calls_widgets.dart';
 import '../people/people_photo.dart';
 import 'my_day_models.dart';
+import 'my_day_offline.dart';
 import 'my_day_repository.dart';
 import 'my_day_rows.dart';
 import 'my_day_sections.dart';
@@ -24,7 +26,9 @@ import 'task_done_sheet.dart';
 /// every role. The calls waiting for their outcome first, then help requests, late items, today, the tasks
 /// covered for someone on leave, tomorrow, the calls waiting while a helper tries, and what was done today.
 /// Live: a change on any phone or PC shows by itself (notes 11 and 14); the minute tick only moves the times.
-/// With [staffId] it is that person's day, read only, for those who watch the sales team's tasks.
+/// With [staffId] it is that person's day, read only, for those who watch the sales team's tasks. With no
+/// network it is this phone's copy with the time it was saved, and what was done meanwhile waits on the
+/// phone with its mark (note 47). View everything (read only) shows no button that changes anything.
 class MyDayScreen extends ConsumerStatefulWidget {
   const MyDayScreen({super.key, this.staffId, this.name});
 
@@ -92,8 +96,11 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     final calls = _watched ? const <CallToLog>[] : (ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[]);
     final team = _watched ? const <TeamMember>[] : (ref.watch(teamToWatchProvider).valueOrNull ?? const <TeamMember>[]);
     final tracker = ref.watch(callTrackerProvider);
-    final phones = !_watched && tracker.canDial ? ref.watch(leadPhoneByLeadProvider) : const <String, String>{};
-    final me = ref.watch(meProvider).valueOrNull;
+    final rights = ref.watch(dayRightsProvider).valueOrNull ?? const <String>{};
+    final readOnly = _watched || readOnlyRights(rights);
+    final phones = !readOnly && tracker.canDial ? ref.watch(leadPhoneByLeadProvider) : const <String, String>{};
+    final me = ref.watch(dayMeProvider).valueOrNull;
+    final waiting = _watched ? const <OutboxItem>[] : ref.watch(outboxWaitingProvider);
 
     return day.when(
       loading: () => _frame(wide, now, me?.id, me?.name, [_message(wide, ArkaIcons.myDay, 'Looking at the day')]),
@@ -108,9 +115,10 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
             if (mounted) setState(() => _filter = null);
           });
         }
+        final act = _Act(readOnly: readOnly, saved: savedOnPhone(waiting), phones: phones);
         return wide
-            ? _windows(d, view, now, calls: calls, team: team)
-            : _phone(d, view, now, me: me?.id, myName: me?.name, calls: calls, team: team, phones: phones);
+            ? _windows(d, view, now, calls: calls, team: team, act: act, waiting: waiting)
+            : _phone(d, view, now, me: me?.id, myName: me?.name, calls: calls, team: team, act: act, waiting: waiting);
       },
     );
   }
@@ -158,7 +166,8 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     String? myName,
     required List<CallToLog> calls,
     required List<TeamMember> team,
-    required Map<String, String> phones,
+    required _Act act,
+    required List<OutboxItem> waiting,
   }) {
     return ArkaPage(
       onRefresh: _refresh,
@@ -166,6 +175,11 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
       children: [
         if (!_watched) _largeTitle(now, me, myName) else const ArkaGap(8),
         _SummaryCard(view: v),
+        if (d.savedAt != null && !_watched) SavedCopyNote(savedAt: d.savedAt!),
+        if (waiting.isNotEmpty) ...[
+          const ArkaGap(),
+          WaitingCell(items: waiting),
+        ],
         if (v.filters.length > 1) ...[
           const ArkaGap(14),
           _filters(v),
@@ -181,7 +195,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           ),
         for (final g in v.groups) ...[
           ArkaLabel(groupLabel(g, names: d.names, helper: _helper(g, d)), color: _labelColor(g.section), trailing: _count(g)),
-          ArkaGroup(inset: ArkaInset.none, children: [for (final t in g.tasks) _row(t, g, d, now, phones: phones)]),
+          ArkaGroup(inset: ArkaInset.none, children: [for (final t in g.tasks) _row(t, g, d, now, act: act)]),
         ],
         if (team.isNotEmpty) ...[
           const ArkaLabel('The sales team today'),
@@ -235,7 +249,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     return only == null ? null : d.names[only];
   }
 
-  Widget _row(DayTask t, DayGroup g, MyDayData d, DateTime now, {required Map<String, String> phones, bool wide = false}) {
+  Widget _row(DayTask t, DayGroup g, MyDayData d, DateTime now, {required _Act act, bool wide = false}) {
     final padding = wide ? const EdgeInsets.symmetric(vertical: 11) : const EdgeInsets.symmetric(horizontal: 16, vertical: 12);
     final route = routeFor(t);
     final VoidCallback? onTap = route == null ? null : () => _open(route);
@@ -267,7 +281,8 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
         padding: padding,
       );
     }
-    final phone = t.leadId == null ? null : phones[t.leadId];
+    final phone = t.leadId == null ? null : act.phones[t.leadId];
+    final onPhone = isSavedOnPhone(t, act.saved);
     return DayTaskRow(
       task: t,
       section: g.section,
@@ -275,15 +290,24 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
       job: job,
       ownerName: t.ownerId == null ? null : d.names[t.ownerId],
       onTap: onTap,
-      onDone: !_watched && canMarkDone(t) ? () => showDoneSheet(context, t) : null,
-      onCall: !_watched && phone != null && offersCall(t) ? () => _call(t, phone) : null,
+      onDone: !act.readOnly && !onPhone && canMarkDone(t) ? () => showDoneSheet(context, t) : null,
+      onCall: !act.readOnly && !onPhone && phone != null && offersCall(t) ? () => _call(t, phone) : null,
       padding: padding,
+      savedOnPhone: onPhone,
     );
   }
 
   // ------------------------------------------------------------ Windows
 
-  Widget _windows(MyDayData d, _DayView v, DateTime now, {required List<CallToLog> calls, required List<TeamMember> team}) {
+  Widget _windows(
+    MyDayData d,
+    _DayView v,
+    DateTime now, {
+    required List<CallToLog> calls,
+    required List<TeamMember> team,
+    required _Act act,
+    required List<OutboxItem> waiting,
+  }) {
     final c = v.counts;
     final sub = [
       OfficeTime.longDate(now),
@@ -296,12 +320,14 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
         ArkaWinCard(
           title: groupLabel(g, names: d.names, helper: _helper(g, d)),
           trailing: Text('${g.tasks.length}', style: ArkaType.small.copyWith(color: _labelColor(g.section))),
-          children: [ArkaRows(children: [for (final t in g.tasks) _row(t, g, d, now, phones: const {}, wide: true)])],
+          children: [ArkaRows(children: [for (final t in g.tasks) _row(t, g, d, now, act: act, wide: true)])],
         ),
       if (v.groups.isEmpty) _message(true, ArkaIcons.myDay, _emptyWords(v)),
     ];
     final side = <Widget>[
       _SummaryCard(view: v, wide: true),
+      if (d.savedAt != null && !_watched) SavedCopyNote(savedAt: d.savedAt!, margin: EdgeInsets.zero),
+      if (waiting.isNotEmpty) ArkaWinCard(children: [ArkaRows(children: [WaitingCell(items: waiting, wide: true)])]),
       if (calls.isNotEmpty)
         ArkaWinCard(
           title: 'Calls to log',
@@ -347,6 +373,16 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
   List<Widget> _spaced(List<Widget> items) => [
         for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 16), items[i]],
       ];
+}
+
+/// What the rows may offer: nothing that changes a record when read only, no Done or call on a task done
+/// on this phone and waiting to send, and the call buttons where the phone can dial.
+class _Act {
+  const _Act({required this.readOnly, required this.saved, required this.phones});
+
+  final bool readOnly;
+  final ({Set<String> tasks, Set<String> steps}) saved;
+  final Map<String, String> phones;
 }
 
 /// What one look at the day shows: the groups as the boards draw them, the counts and the filters.

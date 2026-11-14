@@ -8,6 +8,7 @@ import 'job_screen.dart';
 import 'jobs_list_screen.dart';
 import 'money_screen.dart';
 import 'receipt_screen.dart';
+import 'running_job_screen.dart';
 import 'serials_screen.dart';
 import 'stage_screen.dart';
 
@@ -16,16 +17,22 @@ import 'stage_screen.dart';
 /// '/jobs/:id/stage/:stage' one stage, '/jobs/:id/installation' installation day,
 /// '/jobs/:id/collect/:step' collecting one payment step (a collection task on My Day opens it with
 /// the task's ref_id), '/jobs/:id/cancel' the owner's cancel page, '/jobs/:id/dispatch' the dispatch
-/// list, '/jobs/:id/serials' the serial scanner, '/jobs/:id/money' the receipts ledger and
-/// '/jobs/:id/receipt' Record a receipt (`?step=<payment step id>&kind=<receipt type>` to start on one).
+/// list, '/jobs/:id/serials' the serial scanner, '/jobs/:id/money' the receipts ledger,
+/// '/jobs/:id/receipt' Record a receipt (`?step=<payment step id>&kind=<receipt type>` to start on one),
+/// and '/jobs/running' Add a running job (the CEO; before ':id', so it is not read as a job id).
 final List<RouteBase> jobsRoutes = [
   GoRoute(
     path: '/jobs',
     builder: (context, state) => JobsListScreen(view: state.uri.queryParameters['view'] == 'board' ? JobsView.board : JobsView.list),
     routes: [
+      GoRoute(path: 'running', builder: (context, state) => const RunningJobScreen()),
       GoRoute(
         path: ':id',
-        builder: (context, state) => JobScreen(id: state.pathParameters['id']!),
+        builder: (context, state) => JobScreen(
+          id: state.pathParameters['id']!,
+          openStepId: state.uri.queryParameters['step'],
+          openIssueId: state.uri.queryParameters['issue'],
+        ),
         routes: [
           GoRoute(
             path: 'stage/:stage',

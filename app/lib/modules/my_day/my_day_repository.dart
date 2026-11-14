@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../app/access.dart';
 import '../../core/data/live.dart';
+import '../../core/data/offline.dart';
+import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../people/people_repository.dart';
 import 'my_day_models.dart';
@@ -15,7 +20,25 @@ class MyDayData {
     this.trying = const {},
     this.jobs = const {},
     this.names = const {},
+    this.savedAt,
   });
+
+  /// The day from what the database sent ([MyDayRaw]); [savedAt] when it is this phone's copy.
+  factory MyDayData.fromRaw(MyDayRaw raw, {DateTime? savedAt}) {
+    final trying = <String, HelpAsk>{};
+    for (final r in raw.trying) {
+      final h = HelpAsk.fromMap(r);
+      if (h.leadId != null) trying[h.leadId!] = h;
+    }
+    return MyDayData(
+      tasks: [for (final r in raw.rows) DayTask.fromMap(r)],
+      help: {for (final r in raw.help) '${r['id']}': HelpAsk.fromMap(r)},
+      trying: trying,
+      jobs: {for (final r in raw.jobs) '${r['id']}': JobFacts.fromMap(r)},
+      names: raw.names,
+      savedAt: savedAt,
+    );
+  }
 
   final List<DayTask> tasks;
 
@@ -28,7 +51,40 @@ class MyDayData {
 
   /// Every staff member's name, by id.
   final Map<String, String> names;
+
+  /// When this phone saved the copy shown, when there was no network (note 47); null for a fresh read.
+  final DateTime? savedAt;
+
+  bool get fromPhone => savedAt != null;
 }
+
+/// The day as the database sent it: the my_day rows, the help requests, the open requests on paused leads,
+/// the day's jobs (job_list) and the names. This is what the phone keeps as its copy, so the copy reads back
+/// through the same parsing as a fresh day.
+class MyDayRaw {
+  const MyDayRaw({required this.rows, this.help = const [], this.trying = const [], this.jobs = const [], this.names = const {}});
+
+  factory MyDayRaw.fromJson(Map<String, dynamic> m) => MyDayRaw(
+        rows: _maps(m['rows']),
+        help: _maps(m['help']),
+        trying: _maps(m['trying']),
+        jobs: _maps(m['jobs']),
+        names: {
+          if (m['names'] is Map)
+            for (final e in (m['names'] as Map).entries) '${e.key}': '${e.value}',
+        },
+      );
+
+  final List<Map<String, dynamic>> rows;
+  final List<Map<String, dynamic>> help;
+  final List<Map<String, dynamic>> trying;
+  final List<Map<String, dynamic>> jobs;
+  final Map<String, String> names;
+
+  Map<String, dynamic> toJson() => {'rows': rows, 'help': help, 'trying': trying, 'jobs': jobs, 'names': names};
+}
+
+List<Map<String, dynamic>> _maps(Object? v) => v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const [];
 
 /// A technical check with what its screen shows.
 class SiteCheckView {
@@ -59,24 +115,28 @@ class MyDayRepository {
 
   /// The signed-in person's My Day (my_day), with the help requests, the helpers trying, the jobs and names;
   /// with [staffId], that person's day, for those who watch the sales team's tasks.
-  Future<MyDayData> load({String? staffId}) async {
-    final rows = await _db.rpc('my_day', params: staffId == null ? null : {'p_staff': staffId});
-    final tasks = [for (final r in rows as List) DayTask.fromMap(Map<String, dynamic>.from(r as Map))];
+  Future<MyDayData> load({String? staffId}) async => MyDayData.fromRaw(await loadRaw(staffId: staffId));
+
+  /// The day as the database sends it, for [load] and for the phone's copy.
+  Future<MyDayRaw> loadRaw({String? staffId}) async {
+    final answer = await _db.rpc('my_day', params: staffId == null ? null : {'p_staff': staffId});
+    final rows = _maps(answer);
+    final tasks = [for (final r in rows) DayTask.fromMap(r)];
     final helpIds = {for (final t in tasks) if (t.kind == 'help_request' && t.refId != null) t.refId!};
     final pausedLeads = {for (final t in tasks) if (t.paused && t.leadId != null) t.leadId!};
     final jobIds = {for (final t in tasks) if (t.jobId != null) t.jobId!};
     final parts = await Future.wait<Object>([
       staffNames(),
-      _helpById(helpIds),
-      _openHelpOnLeads(pausedLeads),
-      _jobs(jobIds),
+      _helpRows(helpIds),
+      _openHelpRows(pausedLeads),
+      _jobRows(jobIds),
     ]);
-    return MyDayData(
-      tasks: tasks,
+    return MyDayRaw(
+      rows: rows,
       names: parts[0] as Map<String, String>,
-      help: parts[1] as Map<String, HelpAsk>,
-      trying: parts[2] as Map<String, HelpAsk>,
-      jobs: parts[3] as Map<String, JobFacts>,
+      help: parts[1] as List<Map<String, dynamic>>,
+      trying: parts[2] as List<Map<String, dynamic>>,
+      jobs: parts[3] as List<Map<String, dynamic>>,
     );
   }
 
@@ -91,30 +151,19 @@ class MyDayRepository {
     return {for (final r in rows) if (r['right_key'] is String) r['right_key'] as String};
   }
 
-  Future<Map<String, HelpAsk>> _helpById(Set<String> ids) async {
-    if (ids.isEmpty) return const {};
-    final rows = await _db.from('help_requests').select().inFilter('id', ids.toList());
-    return {for (final r in rows) r['id'] as String: HelpAsk.fromMap(r)};
+  Future<List<Map<String, dynamic>>> _helpRows(Set<String> ids) async {
+    if (ids.isEmpty) return const [];
+    return _db.from('help_requests').select().inFilter('id', ids.toList());
   }
 
-  Future<Map<String, HelpAsk>> _openHelpOnLeads(Set<String> leadIds) async {
-    if (leadIds.isEmpty) return const {};
-    final rows = await _db.from('help_requests').select().inFilter('lead_id', leadIds.toList()).eq('status', 'open');
-    final out = <String, HelpAsk>{};
-    for (final r in rows) {
-      final h = HelpAsk.fromMap(r);
-      if (h.leadId != null) out[h.leadId!] = h;
-    }
-    return out;
+  Future<List<Map<String, dynamic>>> _openHelpRows(Set<String> leadIds) async {
+    if (leadIds.isEmpty) return const [];
+    return _db.from('help_requests').select().inFilter('lead_id', leadIds.toList()).eq('status', 'open');
   }
 
-  Future<Map<String, JobFacts>> _jobs(Set<String> ids) async {
-    if (ids.isEmpty) return const {};
-    final rows = await _db
-        .from('job_list')
-        .select('id, job_no, customer_name, customer_area, stage_label')
-        .inFilter('id', ids.toList());
-    return {for (final r in rows) r['id'] as String: JobFacts.fromMap(r)};
+  Future<List<Map<String, dynamic>>> _jobRows(Set<String> ids) async {
+    if (ids.isEmpty) return const [];
+    return _db.from('job_list').select('id, job_no, customer_name, customer_area, stage_label').inFilter('id', ids.toList());
   }
 
   /// Done, with what happened (task_done). Calls, visits, checks and the like close through their own action.
@@ -265,33 +314,49 @@ class MyDayRepository {
   /// The database answers with short codes (SCHEMA.md, Error codes); these are the words people see.
   static String explain(Object error) {
     final text = error is PostgrestException ? error.message : error.toString();
-    const words = {
-      'not_staff': 'This login is not linked to anyone in the team yet. Ask Shravan.',
-      'not_allowed': 'Your role cannot do this here.',
-      'not_found': 'This is no longer there. Refresh My Day.',
-      'invalid_value': 'That choice is not allowed here.',
-      'task_not_open': 'This task is already done or called off.',
-      'outcome_required': 'Write what happened first.',
-      'use_its_action': 'This one closes from its own page.',
-      'check_not_open': 'This technical check is already done or called off.',
-      'changes_required': 'Say what has to change.',
-      'reason_required': 'Write the reason.',
-      'date_in_past': 'Pick a time that has not passed yet.',
-      'date_required': 'Pick a new date and time.',
-      'help_not_open': 'This help request is already closed.',
-      'next_step_required': 'Write what the customer said and set the next action.',
-      'next_step_in_past': 'The time of the next action has passed. Pick a later time.',
-      'lead_closed': 'The lead is closed: Lost, Disqualified or Won.',
-      'not_installer': 'That person is not in the installation team.',
-      'job_not_active': 'The job is cancelled.',
-    };
-    final exact = words[text.trim()];
+    final exact = _words[text.trim()];
     if (exact != null) return exact;
-    for (final e in words.entries) {
+    for (final e in _words.entries) {
       if (text.contains(e.key)) return e.value;
     }
+    if (isOfflineError(error)) return 'No network here. Try again when the phone has signal.';
     return 'That did not go through. Check the network and try again.';
   }
+
+  static const Map<String, String> _words = {
+    'not_staff': 'This login is not linked to anyone in the team yet. Ask Shravan.',
+    'not_allowed': 'Your role cannot do this here.',
+    'not_found': 'This is no longer there. Refresh My Day.',
+    'invalid_value': 'That choice is not allowed here.',
+    'task_not_open': 'This task is already done or called off.',
+    'outcome_required': 'Write what happened first.',
+    'use_its_action': 'This one closes from its own page.',
+    'check_not_open': 'This technical check is already done or called off.',
+    'changes_required': 'Say what has to change.',
+    'reason_required': 'Write the reason.',
+    'date_in_past': 'Pick a time that has not passed yet.',
+    'date_required': 'Pick a new date and time.',
+    'help_not_open': 'This help request is already closed.',
+    'next_step_required': 'Write what the customer said and set the next action.',
+    'next_step_in_past': 'The time of the next action has passed. Pick a later time.',
+    'lead_closed': 'The lead is closed: Lost, Disqualified or Won.',
+    'not_installer': 'That person is not in the installation team.',
+    'job_not_active': 'The job is cancelled.',
+    // Build 15 (docs/build-15.md, 4.5)
+    'issue_open': 'An issue is open on this step. It can be done once the issue is resolved.',
+    'next_check_required': 'Pick the date of the next check.',
+    'not_a_check_step': 'This step is not a check. Open it on the job.',
+    'not_an_outside_task': 'This task is not done at an office, a bank or a portal.',
+    'trip_not_open': 'This trip is already done.',
+    'stage_unknown': 'That stage is not one of the job stages.',
+    'quote_not_found': 'That quote is no longer there. Refresh the lead.',
+    'not_a_lead_document': 'That document is not on this lead.',
+    'not_tracked': 'Location is not kept for you, so nothing is sent.',
+    'not_checked_in': 'You are not checked in now.',
+    // what a step sent from the phone's outbox may meet
+    'proof_missing': 'Something the step needs is missing. Open the step and add it.',
+    'step_not_now': 'The job has not reached this step yet.',
+  };
 }
 
 final myDayRepositoryProvider = Provider<MyDayRepository>((ref) => MyDayRepository(Supabase.instance.client));
@@ -333,19 +398,80 @@ bool Function(LiveChange) dayChangeFilter(MyDayData? Function() shown, String? F
       };
     };
 
+// ------------------------------------------------------------ the phone's copy (note 47)
+
+/// The day from the database, kept on the phone as it comes; with no network (or no answer within
+/// [wait]), the copy this phone kept last, with the time it was saved. Without a copy the error stands.
+Future<MyDayData> loadDayOrCopy(
+  Future<MyDayRaw> Function() fetch,
+  OfflineCache cache,
+  String key, {
+  Duration wait = const Duration(seconds: 15),
+}) async {
+  try {
+    final raw = await fetch().timeout(wait);
+    await cache.put(key, raw.toJson());
+    return MyDayData.fromRaw(raw);
+  } catch (e) {
+    if (!isOfflineError(e)) rethrow;
+    final kept = await cache.get(key);
+    final data = kept?.data;
+    if (kept == null || data is! Map) rethrow;
+    return MyDayData.fromRaw(MyDayRaw.fromJson(Map<String, dynamic>.from(data)), savedAt: kept.at);
+  }
+}
+
+/// The signed-in login, for stamping the phone's copies so a shared phone never shows one person's day to
+/// another. Null in tests.
+String? _login() {
+  try {
+    return Supabase.instance.client.auth.currentUser?.id;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The copy is the signed-in login's own (or carries no login, as in tests).
+bool _sameLogin(Object? stamped) => stamped == null || stamped == _login();
+
+const String _meKey = 'day_me';
+const String _rightsKey = 'day_rights';
+
+/// The signed-in person for the day's screens: as meProvider reads them, or, with no network, the copy this
+/// phone kept the last time, so My Day and Home open in a basement.
+final dayMeProvider = FutureProvider<Staff>((ref) async {
+  final cache = ref.watch(offlineCacheProvider);
+  try {
+    final me = await ref.watch(meProvider.future);
+    await cache.put(_meKey, {'id': me.id, 'name': me.name, 'tracked': me.tracked, 'login': _login()});
+    return me;
+  } catch (e) {
+    if (!isOfflineError(e)) rethrow;
+    final m = (await cache.get(_meKey))?.data;
+    if (m is Map && m['id'] is String && _sameLogin(m['login'])) {
+      return Staff(id: m['id'] as String, name: '${m['name'] ?? ''}', tracked: m['tracked'] as bool? ?? true);
+    }
+    rethrow;
+  }
+});
+
 /// The signed-in person's My Day. Home and the My Day tab share it. Live: a change on any phone or PC shows
-/// within a second (notes 11 and 14); pull to refresh sends a resync.
+/// within a second (notes 11 and 14); pull to refresh sends a resync. With no network it is this phone's
+/// copy, marked with the time it was saved (note 47).
 final myDayProvider = FutureProvider<MyDayData>((ref) async {
   MyDayData? shown;
   String? me;
   watchLive(ref, dayTables, where: dayChangeFilter(() => shown, () => me));
-  me = (await ref.watch(meProvider.future)).id;
-  final day = await ref.watch(myDayRepositoryProvider).load();
+  final staff = await ref.watch(dayMeProvider.future);
+  me = staff.id;
+  final repo = ref.watch(myDayRepositoryProvider);
+  final day = await loadDayOrCopy(repo.loadRaw, ref.watch(offlineCacheProvider), 'my_day:${staff.id}');
   shown = day;
   return day;
 });
 
-/// Someone else's day, read only, for those who watch the sales team's tasks (tasks.watch) or see every lead.
+/// Someone else's day, read only, for those who watch the sales team's tasks (tasks.watch), see every lead,
+/// or see everything.
 final dayOfProvider = FutureProvider.autoDispose.family<MyDayData, String>((ref, staffId) async {
   MyDayData? shown;
   watchLive(ref, dayTables, where: dayChangeFilter(() => shown, () => staffId));
@@ -364,20 +490,35 @@ final myPersonRightsProvider = FutureProvider<Set<String>>((ref) async {
 });
 
 /// Your rights from your roles and those given to you as a person. A database without person rights gives
-/// the role rights only.
+/// the role rights only. With no network, the rights this phone kept last, so the tabs and the day's cards
+/// stay as they were.
 final dayRightsProvider = FutureProvider<Set<String>>((ref) async {
-  final roles = await ref.watch(myRightsProvider.future);
+  final cache = ref.watch(offlineCacheProvider);
+  Set<String> roles;
+  try {
+    roles = await ref.watch(myRightsProvider.future);
+  } catch (e) {
+    if (!isOfflineError(e)) rethrow;
+    final m = (await cache.get(_rightsKey))?.data;
+    if (m is Map && m['rights'] is List && _sameLogin(m['login'])) {
+      return {for (final r in m['rights'] as List) '$r'};
+    }
+    rethrow;
+  }
   Set<String> person = const {};
   try {
     person = await ref.watch(myPersonRightsProvider.future);
   } catch (_) {
     // the role rights are enough to show the day
   }
-  return {...roles, ...person};
+  final all = {...roles, ...person};
+  unawaited(cache.put(_rightsKey, {'rights': all.toList(), 'login': _login()}));
+  return all;
 });
 
-/// Whether these rights may open the sales team's days.
-bool watchesTeamTasks(Set<String> rights) => rights.contains('tasks.watch') || rights.contains('leads.all');
+/// Whether these rights may open the sales team's days (and, with View everything, everyone's).
+bool watchesTeamTasks(Set<String> rights) =>
+    rights.contains('tasks.watch') || rights.contains('leads.all') || rights.contains(viewAllRight);
 
 /// A person whose day a watcher may open.
 class TeamMember {
@@ -392,14 +533,15 @@ class TeamMember {
 /// telecaller right while a database still has it.
 const Set<String> worksLeadsRights = {'leads.assigned', 'leads.new', 'leads.sales_team'};
 
-/// Everyone who works leads, but you, for "The sales team today" on a watcher's My Day.
-List<TeamMember> teamToWatch(List<Person> people, List<Role> roles, {required String me}) {
+/// Everyone who works leads, but you, for "The sales team today" on a watcher's My Day; with [everyone]
+/// (View everything), the whole team but you.
+List<TeamMember> teamToWatch(List<Person> people, List<Role> roles, {required String me, bool everyone = false}) {
   final byId = {for (final r in roles) r.id: r};
   final out = <TeamMember>[];
   for (final p in people) {
-    if (!p.active || p.id == me) continue;
+    if (!p.inTeam || p.id == me) continue;
     final held = [for (final id in p.roleIds) if (byId[id] != null) byId[id]!];
-    if (!held.any((r) => r.rights.any(worksLeadsRights.contains))) continue;
+    if (!everyone && !held.any((r) => r.rights.any(worksLeadsRights.contains))) continue;
     out.add(TeamMember(id: p.id, name: p.name, role: p.roles.isEmpty ? null : p.roles.first));
   }
   out.sort((a, b) => a.name.compareTo(b.name));
@@ -412,7 +554,7 @@ final teamToWatchProvider = FutureProvider.autoDispose<List<TeamMember>>((ref) a
   if (!watchesTeamTasks(rights)) return const [];
   final people = await ref.watch(peopleProvider.future);
   final roles = await ref.watch(rolesProvider.future);
-  return teamToWatch(people, roles, me: me.id);
+  return teamToWatch(people, roles, me: me.id, everyone: rights.contains(viewAllRight));
 });
 
 final siteCheckProvider = FutureProvider.autoDispose.family<SiteCheckView, String>((ref, id) async {
@@ -435,3 +577,33 @@ final executivesProvider = FutureProvider.autoDispose<List<Executive>>((ref) asy
   await ref.watch(meProvider.future);
   return ref.watch(myDayRepositoryProvider).executives();
 });
+
+// ------------------------------------------------------------ what waits on the phone
+
+/// My Day's own action that can wait on the phone: Done with what happened (task_done) saved with no
+/// network. The payload holds `task_id`, `outcome` and `title`.
+const String taskDoneKind = 'task_done';
+
+/// Registers how My Day's waiting actions are sent; the app does it once at the start.
+void registerDaySenders(Outbox box, MyDayRepository repo) {
+  box.register(taskDoneKind, (item) => repo.taskDone('${item.payload['task_id']}', '${item.payload['outcome']}'));
+}
+
+/// The tasks done on this phone and waiting to send: My Day's own Done (by task id) and a job step's Done
+/// from the job pages (`job_step_done`, by the step's id, which a step task carries as its ref_id).
+({Set<String> tasks, Set<String> steps}) savedOnPhone(List<OutboxItem> items) {
+  final tasks = <String>{};
+  final steps = <String>{};
+  for (final i in items) {
+    if (i.refused) continue;
+    final task = i.payload['task_id'];
+    final step = i.payload['step_id'] ?? i.payload['p_step'];
+    if (task is String) tasks.add(task);
+    if (step is String) steps.add(step);
+  }
+  return (tasks: tasks, steps: steps);
+}
+
+/// Whether [t] was done on this phone and waits to send.
+bool isSavedOnPhone(DayTask t, ({Set<String> tasks, Set<String> steps}) saved) =>
+    t.isOpen && (saved.tasks.contains(t.id) || (t.kind == 'job_step' && t.refId != null && saved.steps.contains(t.refId)));

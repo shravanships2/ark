@@ -1,7 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
 import 'type.dart';
+
+/// The decoration of a text field that sits inside an Arka box (.inp, .fld, .ta, .sf, .search): no line of
+/// its own in any state, so focus shows only the cursor. The theme's outline is for Material's own fields;
+/// without this a focused field draws a green outline around its text.
+InputDecoration arkaBareDecoration({String? hint, TextStyle? hintStyle}) => InputDecoration(
+      isCollapsed: true,
+      isDense: true,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      focusedErrorBorder: InputBorder.none,
+      filled: false,
+      contentPadding: EdgeInsets.zero,
+      hintText: hint,
+      hintStyle: hintStyle,
+    );
 
 /// .inp: a white 48 px text field with an optional icon before the text (a phone number, a name).
 class ArkaInput extends StatelessWidget {
@@ -53,15 +72,7 @@ class ArkaInput extends StatelessWidget {
             enabled: enabled,
             style: ArkaType.input,
             cursorColor: ArkaColors.tint,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              isDense: true,
-              border: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.zero,
-              hintText: hint,
-              hintStyle: ArkaType.inputHint,
-            ),
+            decoration: arkaBareDecoration(hint: hint, hintStyle: ArkaType.inputHint),
           ),
         ),
       ]),
@@ -136,9 +147,19 @@ class ArkaField extends StatelessWidget {
   }
 }
 
-/// A plain text field for an ArkaField's [child]: 16/22 medium, no box of its own.
+/// A plain text field for an ArkaField's [child]: 16/22 medium, no box of its own. [inputFormatters] keep
+/// what can be typed (digits only, a length).
 class ArkaFieldText extends StatelessWidget {
-  const ArkaFieldText({super.key, this.controller, this.hint, this.keyboardType, this.onChanged, this.textCapitalization = TextCapitalization.sentences, this.autofocus = false});
+  const ArkaFieldText({
+    super.key,
+    this.controller,
+    this.hint,
+    this.keyboardType,
+    this.onChanged,
+    this.textCapitalization = TextCapitalization.sentences,
+    this.autofocus = false,
+    this.inputFormatters,
+  });
 
   final TextEditingController? controller;
   final String? hint;
@@ -146,6 +167,7 @@ class ArkaFieldText extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final TextCapitalization textCapitalization;
   final bool autofocus;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
@@ -155,17 +177,10 @@ class ArkaFieldText extends StatelessWidget {
       onChanged: onChanged,
       textCapitalization: textCapitalization,
       autofocus: autofocus,
+      inputFormatters: inputFormatters,
       style: ArkaType.fieldValue,
       cursorColor: ArkaColors.tint,
-      decoration: InputDecoration(
-        isCollapsed: true,
-        isDense: true,
-        border: InputBorder.none,
-        filled: false,
-        contentPadding: EdgeInsets.zero,
-        hintText: hint,
-        hintStyle: ArkaType.fieldPlaceholder,
-      ),
+      decoration: arkaBareDecoration(hint: hint, hintStyle: ArkaType.fieldPlaceholder),
     );
   }
 }
@@ -196,15 +211,7 @@ class ArkaTextArea extends StatelessWidget {
         textCapitalization: TextCapitalization.sentences,
         style: ArkaType.textArea,
         cursorColor: ArkaColors.tint,
-        decoration: InputDecoration(
-          isCollapsed: true,
-          isDense: true,
-          border: InputBorder.none,
-          filled: false,
-          contentPadding: EdgeInsets.zero,
-          hintText: hint,
-          hintStyle: ArkaType.textArea.copyWith(color: ArkaColors.ink3),
-        ),
+        decoration: arkaBareDecoration(hint: hint, hintStyle: ArkaType.textArea.copyWith(color: ArkaColors.ink3)),
       ),
     );
   }
