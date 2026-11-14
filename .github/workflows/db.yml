@@ -46,6 +46,12 @@ jobs:
             [ -f "$dir/index.ts" ] || continue
             supabase functions deploy "$name" --remote="${{ vars.SUPABASE_PROJECT_REF }}" --no-verify-jwt --yes
           done
+      # The erasure function tells the database its own address on every call, so the nightly job knows
+      # where to call. This call carries no token, so it does that and nothing else (it is answered 401).
+      - name: Tell the database where the erasure function is
+        run: >
+          curl -sS -o /dev/null -X POST "https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co/functions/v1/retention"
+          -H "Content-Type: application/json" -d '{"action": "hello"}' || true
       # Optional connections (Build 15): each secret is set only when it is in the repository's secrets,
       # so a missing one leaves its feature off instead of failing the run. Values never appear in logs.
       - name: Set the connection secrets that exist
