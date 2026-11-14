@@ -799,6 +799,9 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | owner_id | uuid |  |
 | status | text not null | `todo`, `done`, `skipped`; to do in a stage already passed when reopened or added late |
 | next_check_on | date | Check steps: when someone looks again |
+| waiting_on | text | Check steps (Build 15): who we wait on, in words ("SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)", "Torrent Power", "PM Surya Ghar portal") |
+| wait_since | timestamptz | Check steps: when the wait started (the step became current, or an issue holding it was resolved) |
+| wait_days | integer | Check steps: the days to its first check |
 | value | text | the first text or number field's value (application, DCR or meter number, installed kW), for Build 13 |
 | proof_path | text | the first photo field's first path, for Build 13 |
 | note | text |  |
@@ -810,17 +813,22 @@ The steps of this job, Do, Check or Ask, each with one owner.
 | done_effects | jsonb | what the Done changed, for Undo: `mark`, `job` (the job's fields with their old values), `step` (its old fields), `tasks` (closed, with their old fields), `made_tasks`, `notifications`, `timeline` (ids), `job_people` (added), `steps` (done by the database because of it). Null when there is nothing to undo |
 
 #### Proof fields
-`proof` is a list of fields, each with every key:
+`proof` is a list of fields, each with every key (a checklist also has `items`, Build 15):
 `{"key": "receipt_photo", "label": "Receipt photo", "type": "photo", "required": true, "min": 1, "unit": null, "options": null, "pattern": null, "locked": false}`.
 
-- `type`: `photo` `number` `text` `date` `choice` `yesno`. `min` is the photo count (photos only, 1 to 20);
+- `type`: `photo` `number` `text` `date` `choice` `yesno` `checklist`. `min` is the photo count (photos only, 1 to 20);
   `unit` labels a number (`₹`, `kW`); `options` lists a choice; `pattern` checks a text (a regular
   expression); `locked` marks a field Arka's own rules read (it cannot be removed or loosened; only its
   label changes). Keys are lower case words (`[a-z][a-z0-9_]*`).
 - `values` by type: photo a list of `{path, at, lat, lng}` (as `StoredPhoto.toJson()`; a plain path is read
   as a photo); number a JSON number (a numeric string is taken); text a string (trimmed, up to 500); date
-  `"YYYY-MM-DD"`; choice one of `options`; yesno `true` or `false`. Empty is missing: null, blank text, an
+  `"YYYY-MM-DD"`; choice one of `options`; yesno `true` or `false`; checklist the list of ticked item keys,
+  kept in the list's order. Empty is missing: null, blank text, an
   empty list. `values.extra_photos` takes extra photos on any step. Other keys are dropped.
+- A checklist (Build 15: the DVVNL file, the bank file, the upload from both logins) has `items`, 1 to 40
+  `{"key", "label", "document_kind"}` (`document_kind`: a kind of the documents list, or null); required means
+  every item ticked (`proof_missing` otherwise); a key not on its list is `invalid_value`. The app marks an
+  item "in Arka" when the job has that kind of document.
 - Errors (Build 14 app): `proof_missing` (detail: the key; hint: the label) for a required field that is
   missing or has fewer photos than `min`; `invalid_value` (detail: the key) for a value of the wrong kind or
   not matching its pattern, except the DCR number (`dcr_number_invalid`).
@@ -999,21 +1007,29 @@ The loan track on loan jobs (one row per job).
 
 ## Job steps: keys and what they need
 
-The proof fields are keyed as below (`*` locked: Arka's own rules read them; a Build 13 phone's `p_value`
-fills the first text or number field and `p_proof_path` the first photo field). Every field here is
-required. Settings may change the unlocked fields and add others.
+Build 15 (12 and 13 Nov 2026): the steps as Bharat laid them out for Torrent, DVVNL and bank loan jobs.
+A step starts when the steps in its recipe's `after_keys` are done, skipped or not on the job (its task comes
+then, and Done before is `step_not_now` with the step it waits for as the detail); `start_stage` lets a step
+of a later stage start earlier (the loan file runs alongside Registration and DISCOM approval). A step's
+`place` puts its task on Outside work. The proof fields are keyed as below (`*` locked: Arka's own rules read
+them; a Build 13 phone's `p_value` fills the first text or number field and `p_proof_path` the first photo
+field). Settings may change the unlocked fields, the titles, owners and days, and add steps of their own
+(`custom_...`, placed between Arka's, whose positions go in tens).
 
-| Stage | `recipe_key` (kind, default owner) | Proof fields and rules |
+| Stage | `recipe_key` (kind, default owner, place; waits for) | Proof fields and rules |
 | --- | --- | --- |
-| booking | `site_survey` (do, sales exec, only when the booking amount came before any survey), `token` (do, done at Won: the booking amount), `scan_documents` (do, sales exec, done by itself), `updates_number` (ask, sales exec), `verify_documents` (do, document coordinator, done by itself) | |
-| registration | `portal_register`, `agreement_made` (document coordinator), `agreement_stamped` (inventory manager: stamped at Torrent or DVVNL), `agreement_sent` (the stamped agreement uploaded), `feasibility_report` (with the survey photos), `agreement_approved` (last), all do | `portal_register`: `application_no`* (text; sets `portal_app_no` and starts the portal age clock) |
-| discom_approval | `name_correction` (do, inventory, 21 days, from booking, only when the bill is not in the applicant's name), `load_enhancement` (do, inventory, 21 days, from booking, only when the sanctioned load is short), `discom_feasibility` (check, 15 days); `discom_fixes` is off (open copies on running jobs were skipped: "Replaced by Name correction and Load enhancement") | `name_correction`: `application_no` (text), `fee_receipt` (photo), `new_bill` (photo, the bill with the corrected name); `load_enhancement`: `application_no` (text), `fee_receipt` (photo), `new_load_kw` (number, kW), `new_bill` (photo); `discom_feasibility` sets `discom_approved_on` |
-| payment | own funds: `cash_before_dispatch` (ask); loan: `loan_sanctioned` (check), `loan_balance` (ask, optional: the margin money) | `cash_before_dispatch` and `loan_balance`: done by the ledger when the customer's dues up to Payment are paid and verified (`done_by_ledger` for a person); `loan_sanctioned`: the loan past its sanction step |
-| installation | `dispatch` (inventory), `serials`, `install` (installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | `dispatch`: waits for the customer's dues up to Payment, paid and verified (`payment_due`); `install`: `installed_kw`* (number, kW, within 10% of `system_kw`: `capacity_mismatch`), `after_photos` (photo, at least 5: panels, inverter, earthing, ACDB, DCDB), `inverter_serial` (text); `install_approve`: done by the owner or manager role only |
-| net_meter | `dcr_number` (not on Give It Up), `portal_upload` (document coordinator), `dvvnl_file` (DVVNL jobs), `estimate_paid` (inventory), `net_meter` (check, 15 days, inventory) | `dcr_number`: `dcr_no`* (text, 16 digits: `dcr_number_invalid`); `portal_upload`: `locked` until `agreement_approved` is done; `estimate_paid`: `receipt_photo` (photo), `estimate_no` (text), `amount` (number, ₹), `paid_on` (date); `net_meter`: `meter_no`* (text), `meter_photo`* (photo) |
-| solar_on | `switch_on` (inventory), `handover` (installation lead), `cash_last_15` (ask, optional), `referral_ask` (ask, sales exec, optional, due in 7 days: "Ask for referrals") | `handover`: `signed_sheet`* (photo, the signed sheet); `cash_last_15`: done by the ledger when the customer's dues up to Solar ON are paid and verified |
-| subsidy | `jcr_submitted`, `central_subsidy` (check, 45 days), `state_subsidy` (check, 90 days) | not on commercial or Give It Up jobs |
+| booking | `site_survey` (do, sales exec, only when the booking amount came before any survey), `token` (done at Won), `scan_documents` (sales exec), `updates_number` (ask, sales exec), `verify_documents` (document coordinator) | as Build 14 |
+| registration | `portal_register` (document coordinator, PM portal); `name_correction` and `load_enhancement` (inventory, DISCOM office, 21 days, only when needed; after `portal_register`); `agreement_made` (document coordinator; after the registration and both corrections: the new bill in hand); `agreement_stamped` (inventory, DISCOM office; after `agreement_made`); `agreement_sent` (PM portal; after the stamp); `feasibility_report` (PM portal; after `agreement_made`); `agreement_approved` (PM portal, the customer's one-time code; after `agreement_sent`) | `portal_register`: `application_no`* (text). The corrections: as Build 14 |
+| discom_approval | `discom_feasibility` (check, document coordinator, PM portal, 15 days) | `discom_fixes` stays off |
+| payment | own funds: `cash_before_dispatch` (ask, the ledger). Loan, from Registration on: `jansamarth_apply` (document coordinator, JanSamarth; after `feasibility_report`), `bank_file` (document coordinator; after `jansamarth_apply` and `discom_feasibility`), `bank_file_submitted` (sales exec, bank; after `bank_file`), `loan_sanctioned` (check, sales exec, bank, first check 7 days, 30 expected; after `bank_file_submitted`), then `loan_balance` (ask, optional, the ledger: the margin money) | `bank_file`: `documents` (checklist of 12: digital approval letter, quotation, Aadhaar, PAN, electricity bill, empanelment letter, e-token, acknowledgement letter, feasibility report, pre-photo, approval of feasibility, receipt of the customer's own share). `loan_sanctioned` is answered with `job_step_check` (Rejected opens the application, the bank file and its submission again) |
+| installation | `dispatch` (inventory), `serials`, `install` (the job's installation lead), `install_check` (inventory), `install_approve` (manager), `wcr_signed` (loan jobs) | as Build 14 |
+| net_meter | `dcr_number` (not on Give It Up); `portal_upload` (PM portal; after `dcr_number`). Torrent: `torrent_survey` (check, inventory, DISCOM office, 7 days; after the upload), `estimate_paid` (inventory, DISCOM office, 5 days; after the survey), `net_meter` (check, inventory, DISCOM office, 5 days; after the estimate). DVVNL: `dvvnl_file` (document coordinator; after the upload), `dvvnl_file_signed` (inventory, DVVNL office: the Junior Engineer signs it), `dvvnl_file_submitted` (inventory, DVVNL office), `estimate_paid` (after the submission); no survey and no meter step. Loan, from Installation on: `wcr_bank` (sales exec, bank; after `wcr_signed`) | `portal_upload`: `uploaded` (checklist: the vendor login and the consumer login). `dvvnl_file`: `documents` (checklist of 10: JCR, e-token, feasibility letter, agreement, Aadhaar, empanelment letter, DCR certificate, acknowledgement letter, post photo, electricity bill). Others as Build 14 |
+| solar_on | `switch_on` (inventory); Torrent: `jcr_made` (document coordinator; after `switch_on`), `jcr_submitted` (inventory, DISCOM office; after `jcr_made`; on DVVNL the JCR goes in the DVVNL file); `cash_last_15` (ask, own funds, the ledger); `handover` (inventory; after `cash_last_15`); `referral_ask` (ask, optional) | `handover`: `signed_sheet`* (photo); waits for the customer's dues up to Solar ON (`payment_due`): the last 15% on own funds, the margin money on a loan, never the bank's money |
+| subsidy | `subsidy_redeem` (check, document coordinator, PM portal, Torrent: from Solar ON, 7 days after `jcr_submitted`) or `subsidy_redeem_dvvnl` (DVVNL: 15 days after `dvvnl_file_submitted`); `central_subsidy` (check, PM portal, first check 15 days, 20 expected; after the redeem); `state_subsidy` (check, 75 days; after the central one) | not on commercial or Give It Up jobs |
 | service | `closure` (inventory, 45 days) | Service is the last stage (`last_stage`) |
+
+Places: `torrent_office` and `dvvnl_office` read as the job's own DISCOM office; `bank` as the job's bank and
+branch (`bank:<bank>|<branch>`); `pm_portal` and `jansamarth` are work done on a screen.
 
 ## Functions
 
@@ -1261,10 +1277,119 @@ proof (a load enhancement and an estimate paid, with their photos and numbers) a
 kinds: the booking amounts, an advance and a reversed receipt, margin money, a loan disbursement, a
 variation due and a credit.
 
+## Build 15 (Nov 2026): what is new
+
+Migrations `20261114080000_build15_base.sql` (the rights `view.all` and `tasks.give`, the Founder role, the
+names CEO and Operations manager, the shared kinds), `20261114090000_roles_and_reach.sql` (the roles' rights,
+View everything, customers, places, the location trail), `20261114100000_job_process.sql` (the job process)
+and `20261114110000_leads_and_quotes.sql` (leads and quotes). docs/build-15.md is the contract.
+
+**View everything is read only**: every table's read policy also lets `view.all` read; no function counts it
+for a change, so the Founder and anyone holding only View everything are refused every change.
+
+### New tables
+
+| Table | Columns | Read by |
+| --- | --- | --- |
+| `issues` | `id`, `job_id`, `step_id` (null for the job), `source` (`bank`, `discom`, `portal`, `customer`, `ours`), `type` (`document_missing`, `document_wrong`, `eligibility`, `co_applicant`, `lower_amount`, `connection_dues`, `other`), `note`, `photos`, `raised_by`, `raised_at`, `fixer_id`, `due_on`, `holds_step` (an open one holds its step: Done is `issue_open`), `status` (`open`, `resolved`, `cancelled`), `resolved_by`, `resolved_at`, `resolution_note`, `resolution_photos` | whoever sees the job |
+| `trips` | `id`, `staff_id` (who goes), `place_key`, `place_name`, `day`, `status` (`planned`, `done`), `created_by`, `created_at`; one planned trip per person, place and day | the person going, who planned it, `tasks.give`, `jobs.all` |
+| `trip_tasks` | `trip_id`, `task_id`; a task is on one planned trip at a time | with its trip |
+| `places` | `id`, `kind`, `name`, `lat`, `lng`, `radius_m` (50 to 1000), `active` | the team |
+| `location_stops` | `id`, `staff_id`, `day`, `lat`, `lng`, `place_name`, `place_kind`, `place_id`, `lead_id`, `arrived_at`, `left_at`: a tracked person's stops between check-in and check-out, deleted after 7 days (note 46) | the person, `attendance.view_all` |
+| `staff_location` | `staff_id`, `last_at`, `lat`, `lng`, `place_name`: the last seen of each tracked person | the person, `attendance.view_all` |
+
+The view `customer_list` (sprint 3a): one row per customer of a won lead, with the latest job's stage and
+state, the money due (for those who see it), Won, the last activity, the leads they referred and the open
+service tickets.
+
+### New columns
+
+| Column | Notes |
+| --- | --- |
+| `job_step_recipe.after_keys` text[] | the steps it waits for (above) |
+| `job_step_recipe.place` text | `torrent_office`, `dvvnl_office`, `bank`, `pm_portal`, `jansamarth`, or null |
+| `job_step_recipe.wait_days` integer | a Check step's first check, when it comes before its expected days (`due_days`) |
+| `job_steps.waiting_on`, `wait_since`, `wait_days` | the wait of a Check step (table `job_steps`) |
+| `documents.lead_id` uuid | a document kept on a lead before it books (note 36); it joins the job at Won |
+| `leads.landmark`, `leads.best_time` text | Details (13 Nov) |
+| `leads.files_erased_at` timestamptz | when the 12-month erasure removed its documents and photos (note 36) |
+| `quotes.option` text | `B`, `C`: a quote offered beside the first (note 31) |
+| `quotes.revision` integer, `quotes.replaces` uuid | R2, R3: the quote it replaces |
+| `quotes.changes` text | what changed from the quote it replaces, worked out by Arka ("3 kW to 4 kW, price changed") |
+| `quotes.state` text | `current`, `replaced`, `booked` |
+| `quotes.before_check` boolean | sent while a technical check was open (note 26) |
+| `tasks.progress` text | a quote task: where the quote stands (note 32) |
+| `lead_list.missing`, `next_owner_name`, `check_id`, `check_at`, `check_owner_name`, `check_late`, `landmark`, `best_time`, `files_erased_at` | the Leads list (notes 25, 26, 28) |
+
+New task kinds: `check` (a wait's check day), `issue` (fix an issue), `message` (a message passed on). New
+timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds: `digital_approval_letter`,
+`feasibility_approval`, `e_token`, `acknowledgement_letter`, `empanelment_letter`, `pre_photo`, `post_photo`,
+`jcr`, `margin_receipt`.
+
+### The job process (notes 29, 39 to 43, 49)
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `job_step_check(p_step uuid, p_answer text, p_note text = null, p_next_on date = null, p_issue jsonb = null)` | job_steps | the step's owner, a helper on its task, `jobs.all` | The answer of a check on a wait (`not_a_check_step` for another step): `waiting` with the next check day (`next_check_required`, a later day), the check task moves; `issue` with `p_issue` as `issue_raise` takes it; `done`; `rejected` on `loan_sanctioned` only, with the reason (`reason_required`): the application, the bank file and its submission open again and the loan record goes back to JanSamarth. Each writes a `wait` line |
+| `issue_raise(p_job uuid, p_step uuid, p_source text, p_type text, p_note text, p_photos jsonb = '[]', p_fixer uuid = null, p_due_on date = null, p_holds boolean = true)` | issues | whoever works the job | The fixer, unless named: the job's sales executive for what the customer must give or fix, the document coordinator for a wrong document, else the step's owner; due in 2 days unless named; an `issue` task for the fixer at the end of office hours. Holding its step (unless marked small), the step's task closes: "On hold: issue open" |
+| `issue_give(p_issue uuid, p_to uuid, p_reason text)` | issues | `tasks.give` | To another fixer with a one-tap reason (as `task_give`) |
+| `issue_resolve(p_issue uuid, p_note text, p_photos jsonb = '[]')` | issues | the fixer, `tasks.give`, `jobs.all` | With a note or a photo (`note_required`); the step comes back to its owner: submit again, or check again now |
+| `issue_cancel(p_issue uuid, p_reason text)` | issues | who raised it, `tasks.give`, `jobs.all` | Raised by mistake, with the reason; the step comes back as when resolved |
+| `task_give(p_task uuid, p_to uuid, p_reason text, p_scope text = 'task')` | int | `tasks.give` | An outside task (`not_an_outside_task`) to someone else: reasons `going_there`, `free_today`, `away`, `busy`, `knows_officer`, `other`; scope `task`, `job_bank` (every open bank task of the job), `job_discom` (every open DISCOM office task). The step's owner moves with its task; a `given` line; a `task_given` push to both people. Returns how many moved |
+| `outside_work(p_staff uuid = null)` | table (`task_id`, `job_id`, `job_no`, `customer`, `step_id`, `step_title`, `place_key`, `place_name`, `carry`, `due_at`, `waiting_days`, `owner_id`, `owner_name`, `trip_id`) | anyone (their own); anyone's for `tasks.give`, `jobs.all`, `view.all` | Every open outside task, with its place, what to carry, the days waiting and its planned trip. With no one named: everyone's the caller may see |
+| `outside_along(p_task uuid)` | as `outside_work` | the task's owner; `tasks.give`, `jobs.all`, `view.all` | The other open tasks at the same place: what to take along |
+| `trip_plan(p_staff uuid, p_place_key text, p_day date, p_tasks uuid[])` | trips | anyone with their own tasks; `tasks.give` for someone else's, which gives them to the person going | One trip per person, place and day (planning again adds to it); not in the past (`date_in_past`); tasks of that place only (`not_an_outside_task`); a `trip` line on each job |
+| `trip_done(p_trip uuid)` | trips | the person going, who planned it, `tasks.give` | The trip over (`trip_not_open` twice); each job's line says how many of its tasks were done there; the rest keep their dates |
+| `job_set_installation_lead(p_job uuid, p_staff uuid)` | job_people | `jobs.all` | An active installation lead or installer (`invalid_value`), before the installation is done (`locked`); the installation steps still to do go to him with their tasks |
+| `job_team(p_job uuid)` | table (`stage`, `stage_name`, `role_key`, `staff_id`, `staff_name`, `source`) | whoever sees the job, `view.all` | Each stage's people ahead of time; `source` `job` (picked or given for this job), `rule` (the role's person), `ceo` (nobody holds the role) |
+| `lead_job_status(p_lead uuid)` | table (`job_id`, `job_no`, `stage`, `stage_name`, `now_text`, `owner_id`, `owner_name`, `owner_phone`, `next_on`) | whoever sees the lead, `view.all` | The status card on a won lead: what is happening now ("On hold: ..." for an open issue, a wait with whom and since when, else the step under way) and whose it is |
+| `job_message(p_job uuid, p_text text)` | tasks | whoever sees the job or its lead | A `message` task for today to whoever has the job now (else its sales executive, else the CEO), with a `message` line on the job and the lead (1 to 500 characters, `note_required`) |
+| `job_attention()` | table (`kind`, `job_id`, `job_no`, `customer`, `step_id`, `step_title`, `owner_id`, `owner_name`, `due_at`, `late_days`, `detail`) | `jobs.all`, `view.all`, `tasks.give` | The Jobs side of Needs attention: `step_late` (a step's task past its do-by day; not the money steps or a step on hold), `wait_overdue` (a wait past its expected days, or its check day missed), `issue_open` (every open issue) |
+| `job_import(p_lead uuid, p_stage text, p_won jsonb, p_receipts jsonb = '[]', p_note text = null)` | jobs | `settings.edit` | A job already running on switch-over day: won as `lead_mark_won` takes `p_won` (`price`, `pay_way`, `token`, `token_mode`, `receipt_path`, `bank_amount`, `quote`, `segment`, `variant`); the steps before `p_stage` (`stage_unknown`) are skipped as "Done before Arka"; each receipt as `receipt_record` takes it plus `received_on`; the money verified at once with `money.all` |
+
+### Roles, customers, places and the location trail
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `place_save(p_place uuid, p_kind text, p_name text, p_lat double precision, p_lng double precision, p_radius_m integer, p_active boolean)` | places | `settings.edit` | Adds a place (`p_place` null) or changes one; radius 50 m to 1 km |
+| `location_sync(p_stops jsonb, p_now jsonb)` | int | a tracked person who is checked in (`not_tracked`, `not_checked_in`) | The phone's batch of closed stops `[{lat, lng, arrived_at, left_at, area}]` and where it is now `{lat, lng, at}`; kept within today's check-in, each stop once; returns how many were new |
+| `location_day(p_staff uuid, p_day date)` | setof location_stops | yourself; anyone's with `attendance.view_all` or `view.all` | A person's day as stops, in order |
+| `team_last_seen()` | table (`staff_id`, `name`, `last_at`, `place_name`, `checked_in`, `silent`) | `attendance.view_all`, `view.all` | One last-seen line per tracked person; `silent` when a checked-in phone has sent nothing for 20 minutes |
+
+### Leads and quotes (notes 23 to 28, 30 to 32, 36, 44; sprint 3b)
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `lead_next_proposal(p_lead uuid, p_result text = null, p_task uuid = null, p_said text = null)` | jsonb | as before | With `p_said` after a Connected call (`wants_visit`, `thinking`, `call_later`, `not_interested`): the next follow-up it proposes (note 24) |
+| `quote_add(p_lead uuid, p_data jsonb, p_line uuid = null, p_option text = null, p_replaces uuid = null)` | quotes | as before | Quote numbers Q-0118, Q-0118 B (an option), Q-0118 R2 (a revision of `p_replaces`, which becomes `replaced`); what changed worked out by Arka; marked `before_check` while a technical check is open |
+| `quote_attach(p_quote uuid, p_path text)` | quotes | whoever works the lead | The quote's PDF or photo, uploaded first to `lead-files` at `<lead id>/quotes/` (`file_required`) |
+| `lead_more(p_lead uuid)` | table | whoever sees the lead | The open technical check and whoever holds the next action, for the Leads list |
+| `lead_document_add(p_lead uuid, p_kind text, p_path text)`, `lead_document_remove(p_doc uuid)` | documents, void | whoever works the lead | A document kept before booking, in the lead's folder (`not_a_lead_document` for one on a job) |
+| `today_feed(p_since timestamptz = null, p_staff uuid = null, p_limit int = 200)` | table (`at`, `kind`, `staff_id`, `staff_name`, `lead_id`, `job_id`, `title`, `line`) | the CEO, `view.all` | What just happened across the company, newest first (note 44) |
+| `lead_intake(p jsonb)` | jsonb | the service key only (edge function `lead-intake`) | A lead from the website or Make.com: a new lead with the telecaller, or a repeat enquiry on the open one |
+| `retention_due(p_token text, p_limit int)`, `retention_done(p_token text, p_lead uuid, p_files int)`, `retention_hook(p_url text)` | jsonb | the service key only (edge function `retention`) | The 12-month erasure of the documents and photos of leads that never booked |
+
+### Edge functions
+
+`lead-intake` (header `x-arka-token` equal to the secret `LEAD_INTAKE_TOKEN`; off until it is set),
+`retention` (called by the database's nightly job with its own token) and `drive` (the Google Drive test:
+`status` for anyone, `test` for `settings.edit`). The steps to connect Drive are docs/ACCOUNTS.md, section 7.
+
 ## Error codes
 
 | Code | Means |
 | --- | --- |
+| `issue_open` | an open issue holds the step: resolve it first (Build 15) |
+| `issue_not_open` | the issue is resolved or called off |
+| `next_check_required` | Still waiting needs the next check day |
+| `not_a_check_step` | only a Check step is checked |
+| `not_an_outside_task` | the task happens at no place, or at another place than the trip's |
+| `trip_not_open` | the trip is done already |
+| `stage_unknown` | no such stage (a running job) |
+| `quote_not_found` | no such quote on this lead |
+| `not_a_lead_document` | the document is on a job, not kept on a lead |
+| `not_tracked` | the person's location is not tracked |
+| `not_checked_in` | the location trail is kept only while checked in |
 | `not_staff` | the login, or the person named, is not an active staff member |
 | `not_allowed` | the rights or role do not allow this, on this record |
 | `not_found` | no such record (or not on that lead) |
