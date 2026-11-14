@@ -17,7 +17,7 @@ StaffInfo _staff(String id, String name, List<String> roleKeys, List<String> rol
     StaffInfo(id: id, name: name, active: true, roleKeys: roleKeys.toSet(), roleNames: roleNames);
 
 final Map<String, StaffInfo> demoJobStaff = {
-  'shravan': _staff('shravan', 'Shravan', ['owner', 'manager'], ['Owner', 'Manager']),
+  'shravan': _staff('shravan', 'Shravan', ['owner'], ['CEO']),
   'anjali': _staff('anjali', 'Anjali', ['telecaller'], ['Telecaller']),
   'aryan': _staff('aryan', 'Aryan', ['sales_exec'], ['Sales executive']),
   'gaurav': _staff('gaurav', 'Gaurav', ['sales_exec'], ['Sales executive']),

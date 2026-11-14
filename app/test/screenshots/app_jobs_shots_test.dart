@@ -113,6 +113,16 @@ void main() {
     );
   });
 
+  testWidgets('a check task from My Day opens the job at its check, phone (Aryan)', (tester) async {
+    await shoot(
+      tester,
+      'b15_check_from_my_day_phone',
+      const AppShell(location: '/jobs/shalini', child: JobScreen(id: 'shalini', openStepId: 'shalini_loan_sanctioned')),
+      height: 1800,
+      overrides: [...demoOverrides(me: demoAryan), ...b15Overrides()],
+    );
+  });
+
   testWidgets('the DVVNL file, phone (Akansha): its 10 documents, the ones already in Arka marked', (tester) async {
     await _after(
       tester,

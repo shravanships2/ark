@@ -352,7 +352,7 @@ class _ComponentsSheet extends StatelessWidget {
                 location: '/jobs',
                 onGo: (_) {},
                 name: 'Shravan',
-                role: 'Owner',
+                role: 'CEO',
                 groups: const [
                   ArkaSideGroup('Work', [
                     ArkaSideLink(icon: ArkaIcons.home, label: 'Home', path: '/home'),

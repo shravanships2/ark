@@ -370,8 +370,8 @@ class LocationTrail with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed && _want && _positions == null) unawaited(_start());
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _want && _positions == null) unawaited(_start());
   }
 
   void dispose() {

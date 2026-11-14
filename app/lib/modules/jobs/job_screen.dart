@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import 'check_sheets.dart';
 import 'job_access.dart';
 import 'job_issues.dart';
 import 'job_outbox.dart';
@@ -20,13 +21,49 @@ import 'step_sheets.dart';
 /// stages, the stage now with one line and its steps, money, the loan track, all stages, people,
 /// documents, service, cancelling and the activity. On Windows as the JobWin board: the header card
 /// with the wide stepper, the stages and steps on the left, money, the loan and people on the right.
-class JobScreen extends ConsumerWidget {
-  const JobScreen({super.key, required this.id});
+class JobScreen extends ConsumerStatefulWidget {
+  const JobScreen({super.key, required this.id, this.openStepId, this.openIssueId});
 
   final String id;
 
+  /// From a task in My Day (`?step=` or `?issue=`): the sheet to open once the job is in. A Check step opens
+  /// its check (Waiting, Issue, Done), any other step its own sheet; an issue opens the issue.
+  final String? openStepId;
+  final String? openIssueId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JobScreen> createState() => _JobScreenState();
+}
+
+class _JobScreenState extends ConsumerState<JobScreen> {
+  bool _opened = false;
+
+  String get id => widget.id;
+
+  /// Opens the step or issue the link names, once, after the page is drawn. A step or issue that is not on
+  /// the job any more (done, resolved) leaves the page as it is.
+  void _openNamed(JobContext c) {
+    if (_opened || (widget.openStepId == null && widget.openIssueId == null)) return;
+    _opened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final issue = widget.openIssueId == null ? null : c.detail.issues.where((i) => i.id == widget.openIssueId).firstOrNull;
+      if (issue != null) {
+        showIssueSheet(context, c, issue);
+        return;
+      }
+      final step = widget.openStepId == null ? null : c.detail.steps.where((s) => s.id == widget.openStepId).firstOrNull;
+      if (step == null) return;
+      if (step.kind == 'check' && c.canDoStep(step)) {
+        openCheckSheet(context, c, step);
+      } else {
+        showStepSheet(context, c, step);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
     final detail = ref.watch(jobDetailProvider(id));
     final wide = ArkaFrame.isWide(context);
@@ -71,6 +108,7 @@ class JobScreen extends ConsumerWidget {
               : phoneShell(const [ArkaGroup(children: [ArkaCell(leading: ArkaTile(icon: ArkaIcons.info, color: ArkaTileColor.softGray), title: 'Not on your list', subtitle: words)])]);
         }
         final c = JobContext.watch(ref, d, now);
+        _openNamed(c);
         return wide ? _WindowsJob(c: c, onRefresh: refresh) : _PhoneJob(c: c, onRefresh: refresh, onBack: back);
       },
     );

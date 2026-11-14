@@ -28,7 +28,11 @@ final List<RouteBase> jobsRoutes = [
       GoRoute(path: 'running', builder: (context, state) => const RunningJobScreen()),
       GoRoute(
         path: ':id',
-        builder: (context, state) => JobScreen(id: state.pathParameters['id']!),
+        builder: (context, state) => JobScreen(
+          id: state.pathParameters['id']!,
+          openStepId: state.uri.queryParameters['step'],
+          openIssueId: state.uri.queryParameters['issue'],
+        ),
         routes: [
           GoRoute(
             path: 'stage/:stage',

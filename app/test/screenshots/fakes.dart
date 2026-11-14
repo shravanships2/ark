@@ -43,7 +43,7 @@ const Set<String> demoOwnerRights = {
 };
 
 const List<Person> demoPeople = [
-  Person(id: 'shravan', name: 'Shravan', phone: '9837012345', roles: ['Owner', 'Manager'], roleIds: ['r-owner', 'r-manager'], roleKeys: ['owner', 'manager'], tracked: false, active: true, hasLogin: true),
+  Person(id: 'shravan', name: 'Shravan', phone: '9837012345', roles: ['CEO'], roleIds: ['r-owner'], roleKeys: ['owner'], tracked: false, active: true, hasLogin: true),
   Person(id: 'anjali', name: 'Anjali', phone: '9837023456', roles: ['Telecaller'], roleIds: ['r-telecaller'], roleKeys: ['telecaller'], tracked: true, active: true, hasLogin: true),
   Person(id: 'aryan', name: 'Aryan', phone: '9837034567', roles: ['Sales executive'], roleIds: ['r-sales'], roleKeys: ['sales_exec'], tracked: true, active: true, hasLogin: true),
   Person(id: 'gaurav', name: 'Gaurav', phone: '9837045678', roles: ['Sales executive'], roleIds: ['r-sales'], roleKeys: ['sales_exec'], tracked: true, active: true, hasLogin: true),
@@ -57,11 +57,11 @@ Person demoPerson(String id) => demoPeople.firstWhere((p) => p.id == id);
 // ----- roles (the starting roles as the database holds them after the roles editor migration)
 
 const List<Role> demoRoles = [
-  Role(id: 'r-owner', key: 'owner', name: 'Owner', isSystem: true, position: 1, rights: [
+  Role(id: 'r-owner', key: 'owner', name: 'CEO', isSystem: true, position: 1, rights: [
     'people.manage', 'settings.edit', 'attendance.view_all', 'attendance.approve', 'customers.edit', 'leads.all',
     'leads.assign', 'team.follow', 'jobs.all', 'jobs.cancel', 'money.all', 'money.refund', 'discount.unlimited',
   ]),
-  Role(id: 'r-manager', key: 'manager', name: 'Manager', isSystem: true, position: 2,
+  Role(id: 'r-manager', key: 'manager', name: 'Operations manager', isSystem: true, position: 2,
       rights: ['attendance.view_all', 'customers.edit', 'leads.all', 'leads.assign', 'team.follow', 'jobs.all', 'money.view']),
   Role(id: 'r-telecaller', key: 'telecaller', name: 'Telecaller', isSystem: false, position: 3,
       rights: ['attendance.view_all', 'customers.edit', 'leads.assign', 'leads.sales_team', 'team.follow', 'quotes.make']),
@@ -393,11 +393,11 @@ const List<RightInfo> demoRights14 = [
 
 /// The roles after the Build 14 migration: the Telecaller takes New leads, and nobody holds the old two.
 const List<Role> demoRoles14 = [
-  Role(id: 'r-owner', key: 'owner', name: 'Owner', isSystem: true, position: 1, rights: [
+  Role(id: 'r-owner', key: 'owner', name: 'CEO', isSystem: true, position: 1, rights: [
     'people.manage', 'settings.edit', 'attendance.view_all', 'attendance.approve', 'customers.edit', 'leads.all',
     'leads.assign', 'jobs.all', 'jobs.cancel', 'jobs.reopen', 'money.all', 'money.refund', 'discount.unlimited',
   ]),
-  Role(id: 'r-manager', key: 'manager', name: 'Manager', isSystem: true, position: 2,
+  Role(id: 'r-manager', key: 'manager', name: 'Operations manager', isSystem: true, position: 2,
       rights: ['attendance.view_all', 'customers.edit', 'leads.all', 'leads.assign', 'jobs.all', 'jobs.reopen', 'money.view']),
   Role(id: 'r-telecaller', key: 'telecaller', name: 'Telecaller', isSystem: false, position: 3,
       rights: ['attendance.view_all', 'customers.edit', 'leads.assign', 'leads.new', 'quotes.make']),
