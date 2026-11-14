@@ -252,6 +252,9 @@ const documentKinds = [
   'aadhaar_front', 'aadhaar_back', 'pan', 'bill', 'passbook', 'bank_stamp_page', 'photo', 'ownership_proof',
   'loan_papers', 'income_proof', 'co_borrower_kyc', 'jan_samarth_etoken', 'sanction_letter', 'loan_agreement',
   'quotation', 'feasibility_report', 'agreement', 'wcr', 'satisfaction_letter', 'dcr_certificate', 'handover_sheet',
+  // Build 15: the DVVNL file and the bank file
+  'digital_approval_letter', 'feasibility_approval', 'e_token', 'acknowledgement_letter', 'empanelment_letter',
+  'pre_photo', 'post_photo', 'jcr', 'margin_receipt',
 ];
 
 /// The same labels the database gives a document it adds (private.doc_label).
@@ -277,6 +280,15 @@ const documentKindWords = {
   'satisfaction_letter': 'Satisfaction letter',
   'dcr_certificate': 'DCR certificate',
   'handover_sheet': 'Handover sheet',
+  'digital_approval_letter': 'Digital approval letter',
+  'feasibility_approval': 'Approval of feasibility',
+  'e_token': 'E-token',
+  'acknowledgement_letter': 'Acknowledgement letter',
+  'empanelment_letter': 'Empanelment letter',
+  'pre_photo': 'Pre-photo',
+  'post_photo': 'Post photo',
+  'jcr': 'JCR',
+  'margin_receipt': 'Receipt of the margin money',
 };
 
 /// The Bank folder kinds (private.doc_folder).

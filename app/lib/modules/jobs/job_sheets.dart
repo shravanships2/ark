@@ -1128,12 +1128,13 @@ void showJobMenu(BuildContext context, JobContext c) {
         children: [
           const ArkaGap(14),
           ArkaGroup(children: [
-            ArkaCell(
-              leading: const ArkaTile(icon: ArkaIcons.addNote, color: ArkaTileColor.gray),
-              title: 'Add a note',
-              subtitle: 'Notes on a job come with the next database sprint',
-              dense: true,
-            ),
+            if (!c.readOnly)
+              const ArkaCell(
+                leading: ArkaTile(icon: ArkaIcons.addNote, color: ArkaTileColor.gray),
+                title: 'Add a note',
+                subtitle: 'Notes on a job come with the next database sprint',
+                dense: true,
+              ),
             ArkaCell(
               leading: const ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
               title: 'Copy the customer\'s page link',
