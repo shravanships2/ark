@@ -2922,8 +2922,8 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
     && (await asAll('Akansha', `select * from public.outside_work($1)`, [who.Gaurav.staff])).some(r => r.task_id === subTask.id));
   await asOne('Gaurav', `select * from public.job_step_done($1)`, [(await stepRow(JL, 'bank_file_submitted')).id]);
   const ls = await stepText(JL, 'loan_sanctioned');
-  ok('submitted: the loan approval is a wait on the branch and its officer, first check in 7 days, with Aryan',
-    ls.waiting && ls.waiting_on === 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)' && ls.next === await dayIST(7) && ls.owner_id === who.Aryan.staff
+  ok('submitted: the loan approval is a wait on the branch and its officer, expected to take up to 30 days, first check in 7, with Aryan',
+    ls.waiting && ls.waiting_on === 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)' && ls.wait_days === 30 && ls.next === await dayIST(7) && ls.owner_id === who.Aryan.staff
     && (await one(`select step from public.loans where job_id = $1`, [JL.id])).step === 'sanction', JSON.stringify(ls));
 
   console.log('\nBuild 15: issues found at the bank (note 42), and a rejected loan');
