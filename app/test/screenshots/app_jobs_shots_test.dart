@@ -124,6 +124,10 @@ void main() {
         await tester.tap(find.text('DVVNL file made and handed over').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
+        // and on to the checklist itself
+        await tester.tap(find.text('Done, the file is handed over').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
       },
     );
   });

@@ -846,7 +846,7 @@ List<JobStep> _b15ShaliniSteps() {
         values: {'documents': [for (final i in b15BankFileItems) i['key']]}),
     done('bank_file_submitted', 'payment', 40, 'do', 'Bank file submitted at the bank', 'gaurav', ago(9, 12, 30), by: 'gaurav'),
     _b15Step(j, 'loan_sanctioned', 'payment', 50, 'check', 'Loan approved by the bank', 'aryan',
-        waitingOn: 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)', waitSince: ago(9, 12, 30), waitDays: 7, nextCheckOn: later(1)),
+        waitingOn: 'SBI, Kamla Nagar (Mr. Bhardwaj, 9837030001)', waitSince: ago(9, 12, 30), waitDays: 30, nextCheckOn: later(1)),
     todo('loan_balance', 'payment', 60, 'ask', 'The margin money, if any', 'aryan', optional: true),
     todo('dispatch', 'installation', 10, 'do', 'Dispatch list ticked, with a loading photo', 'pankaj'),
     todo('serials', 'installation', 20, 'do', 'Scan panel and inverter serials', 'saurav'),
