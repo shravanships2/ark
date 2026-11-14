@@ -33,7 +33,7 @@ alter table public.job_step_recipe
 alter table public.job_steps
   add column waiting_on text,                                       -- who we wait on, in words
   add column wait_since timestamptz,                                -- when the wait started
-  add column wait_days int check (wait_days between 0 and 365);     -- its first check came after these days
+  add column wait_days int check (wait_days between 0 and 365);     -- the days the wait is expected to take (the first check may come sooner)
 
 -- ============================================================ 2. issues, trips
 -- A problem found at the bank, the DISCOM or the portal (or with the customer, or our own), with who fixes it
@@ -531,8 +531,8 @@ begin
   end if;
   if s.kind = 'check' then
     if s.wait_since is null then
-      v_days := coalesce(s.r_wait, s.r_due);
-      v_check := private.local_day(p_at) + v_days;
+      v_days := s.r_due;                                                    -- the days it is expected to take
+      v_check := private.local_day(p_at) + coalesce(s.r_wait, s.r_due);   -- its first check, sooner where the recipe says
       v_wait := private.wait_on_words(s.job_id, s.r_place);
       v_old := jsonb_build_object('id', s.id, 'status', s.status, 'value', s.value, 'note', s.note, 'proof_path', s.proof_path,
                  'values', s."values", 'done_by', s.done_by, 'done_at', s.done_at, 'waiting_on', s.waiting_on,
@@ -1387,7 +1387,7 @@ begin
     perform private.need(p_next_on is not null, 'next_check_required');
     perform private.need(p_next_on > v_day, 'date_in_past');
     update public.job_steps set next_check_on = p_next_on, wait_since = coalesce(wait_since, p_at),
-           wait_days = coalesce(wait_days, (select coalesce(r.wait_days, r.due_days) from public.job_step_recipe r where r.key = s.recipe_key)),
+           wait_days = coalesce(wait_days, (select r.due_days from public.job_step_recipe r where r.key = s.recipe_key)),
            waiting_on = coalesce(waiting_on, private.wait_on_words(j.id, (select r.place from public.job_step_recipe r where r.key = s.recipe_key)))
      where id = s.id returning * into s;
     v_due := private.local_at(p_next_on, coalesce((private.crm()->>'follow_up_time')::time, '11:00'));
@@ -1911,7 +1911,7 @@ begin
     -- a step that waits now has its task closed until it can start
     perform private.steps_hold(null, v_at, j.id);
     -- a wait already running (its check task open): who it waits on, since its task came, its next check
-    update public.job_steps st set wait_since = t.created_at, wait_days = coalesce(r.wait_days, r.due_days),
+    update public.job_steps st set wait_since = t.created_at, wait_days = r.due_days,
            next_check_on = coalesce(st.next_check_on, private.local_day(t.due_at)),
            waiting_on = private.wait_on_words(st.job_id, r.place)
       from public.tasks t, public.job_step_recipe r
@@ -2115,7 +2115,7 @@ language sql stable security definer set search_path = public as $$
          (today.d - w.due_day)::int,
          case when w.expected < today.d
               then 'Waiting' || coalesce(' on ' || st.waiting_on, '') || ' for ' || (today.d - private.local_day(st.wait_since))
-                   || ' days; expected ' || r.due_days
+                   || ' days; expected ' || coalesce(st.wait_days, r.due_days)
               else 'Check missed since ' || to_char(st.next_check_on, 'Dy FMDD Mon') end
     from public.job_steps st
     join public.job_step_recipe r on r.key = st.recipe_key
@@ -2124,7 +2124,7 @@ language sql stable security definer set search_path = public as $$
     cross join today
     left join lateral (select tk.owner_id from public.tasks tk where tk.ref_table = 'job_steps' and tk.ref_id = st.id
                         and tk.status = 'open' order by tk.due_at limit 1) t on true
-    cross join lateral (select private.local_day(st.wait_since) + r.due_days as expected) e
+    cross join lateral (select private.local_day(st.wait_since) + coalesce(st.wait_days, r.due_days) as expected) e
     cross join lateral (select e.expected,
                                least(case when st.next_check_on < today.d then st.next_check_on end,
                                      case when e.expected < today.d then e.expected end) as due_day) w
