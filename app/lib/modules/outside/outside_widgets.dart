@@ -19,7 +19,7 @@ String planTripPath({String? place, String? staff, String? task}) {
 
 /// The icon of a place: a DISCOM office, a bank branch, a portal.
 IconData placeIcon(String key) => switch (placeBase(key)) {
-      'torrent_office' || 'dvvnl_office' => ArkaIcons.discom,
+      'torrent_office' || 'dvvnl_office' || 'dvvnl_subdivision' || 'dvvnl_division' => ArkaIcons.discom,
       'bank' => ArkaIcons.bank,
       _ => ArkaIcons.registration,
     };

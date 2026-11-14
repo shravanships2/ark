@@ -23,12 +23,18 @@ List<String> carryOf(Object? v) {
   return const [];
 }
 
-/// The base of a place key: `bank` for `bank:<bank>|<branch>`, else the key itself.
-String placeBase(String key) => key.startsWith('bank:') ? 'bank' : key;
+/// The base of a place key: `bank` for `bank:<bank>|<branch>`, `dvvnl_subdivision` for
+/// `dvvnl_sub:<subdivision>`, else the key itself.
+String placeBase(String key) => key.startsWith('bank:') ? 'bank' : (key.startsWith('dvvnl_sub:') ? 'dvvnl_subdivision' : key);
 
-/// A place in words when the row brings none: "Torrent office", "SBI, Sanjay Place".
+/// A place in words when the row brings none: "Torrent office", "SBI, Sanjay Place", "DVVNL Shahganj
+/// subdivision".
 String placeNameOf(String key, {String? name}) {
   if (name != null && name.trim().isNotEmpty) return name.trim();
+  if (key.startsWith('dvvnl_sub:')) {
+    final sub = key.substring(10).trim();
+    return sub.isEmpty ? 'DVVNL subdivision (ask the customer)' : 'DVVNL $sub subdivision';
+  }
   if (key.startsWith('bank:')) {
     final parts = key.substring(5).split('|');
     final bank = parts.first.trim();

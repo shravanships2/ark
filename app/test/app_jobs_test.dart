@@ -450,6 +450,16 @@ void main() {
       expect(placeBase('bank:PNB|Kamla Nagar'), 'bank');
     });
 
+    test('the DVVNL file goes to the customer\'s subdivision for the JE\'s sign, then to the division office at Kamla Nagar', () {
+      expect(placeNameOf('dvvnl_sub:Shahganj'), 'DVVNL Shahganj subdivision');
+      expect(placeNameOf('dvvnl_sub:'), 'DVVNL subdivision (ask the customer)');
+      expect(placeNameOf('dvvnl_division'), 'DVVNL division office, Kamla Nagar');
+      expect(placeBase('dvvnl_sub:Shahganj'), 'dvvnl_subdivision');
+      expect(placeKind('dvvnl_sub:Shahganj'), 'discom');
+      expect(placeKind('dvvnl_division'), 'discom');
+      expect(placeParty('dvvnl_subdivision'), 'DVVNL');
+    });
+
     test('grouped by place by itself: the DISCOM offices, each bank branch, then the portals; inside, the earliest do-by first', () {
       final tasks = [
         outside('p1', 'pm_portal', due: DateTime.utc(2026, 11, 2, 5)),

@@ -9,23 +9,29 @@ import 'jobs_models.dart';
 // ------------------------------------------------------------------ places
 
 /// The places of outside work, as the recipe names them, in the order the lists show them.
-const placeOrder = ['torrent_office', 'dvvnl_office', 'bank', 'pm_portal', 'jansamarth'];
+const placeOrder = ['torrent_office', 'dvvnl_office', 'dvvnl_subdivision', 'dvvnl_division', 'bank', 'pm_portal', 'jansamarth'];
 
 /// A place in words: "Torrent office", "PM Surya Ghar portal".
 const placeWords = {
   'torrent_office': 'Torrent office',
   'dvvnl_office': 'DVVNL office',
+  'dvvnl_subdivision': 'DVVNL subdivision',
+  'dvvnl_division': 'DVVNL division office, Kamla Nagar',
   'bank': 'The bank',
   'pm_portal': 'PM Surya Ghar portal',
   'jansamarth': 'JanSamarth portal',
 };
 
-/// What kind of place it is: `discom` (Torrent or DVVNL office), `bank` (a branch), `portal` (work on a
+/// The DVVNL places: the customer's subdivision, where its JE signs the file, and the division office at
+/// Kamla Nagar, where the signed file is submitted.
+const dvvnlPlaces = {'dvvnl_office', 'dvvnl_subdivision', 'dvvnl_division'};
+
+/// What kind of place it is: `discom` (a Torrent or DVVNL office), `bank` (a branch), `portal` (work on a
 /// screen); null at the office or the site. Takes a recipe place or an outside_work place key
-/// (`bank:<bank>|<branch>`).
+/// (`bank:<bank>|<branch>`, `dvvnl_sub:<subdivision>`).
 String? placeKind(String? place) {
   if (place == null || place.isEmpty) return null;
-  if (place == 'torrent_office' || place == 'dvvnl_office') return 'discom';
+  if (place == 'torrent_office' || dvvnlPlaces.contains(place) || place.startsWith('dvvnl_sub:')) return 'discom';
   if (place == 'bank' || place.startsWith('bank:')) return 'bank';
   if (place == 'pm_portal' || place == 'jansamarth') return 'portal';
   return null;
@@ -35,7 +41,7 @@ String? placeKind(String? place) {
 /// Without a place, the job's DISCOM.
 String placeParty(String? place, {String? bank, String? discom}) => switch (place) {
       'torrent_office' => 'Torrent',
-      'dvvnl_office' => 'DVVNL',
+      'dvvnl_office' || 'dvvnl_subdivision' || 'dvvnl_division' => 'DVVNL',
       'bank' => bank == null || bank.isEmpty ? 'The bank' : bank,
       'pm_portal' => 'The portal',
       'jansamarth' => 'JanSamarth',
