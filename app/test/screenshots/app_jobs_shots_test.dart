@@ -136,7 +136,9 @@ void main() {
       height: 2600,
       overrides: [...demoOverrides(me: demoShravan, rights: _ceoRights), ...b15Overrides()],
       act: (tester) async {
-        await tester.tap(find.text('Pick the installation lead').first);
+        // the phone's Team section says Pick, or Change when the rule already names a lead
+        final pick = find.text('Pick');
+        await tester.tap(pick.evaluate().isNotEmpty ? pick.first : find.text('Change').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
       },
