@@ -1,7 +1,7 @@
 # Build 15: where it stands, and the rest split in three parts
 
-Written 13 Nov 2026, 11:45 pm; updated 14 Nov 2026, 11:25 am (Part 2 done) and in the afternoon (Part 3).
-Read this first in the next session.
+Written 13 Nov 2026, 11:45 pm; updated 14 Nov 2026, 11:25 am (Part 2 done) and 1:30 pm (Part 3 done:
+Build 15 released to the test build). Read this first in the next session.
 The contract is `docs/build-15.md`. The requirements are `docs/testing-notes.md`.
 
 ## 1. In short
@@ -18,7 +18,10 @@ check): Parts 1 and 2 are done, so the whole Build 15 database and three of the 
 checked and safe to build on. Part 3 is left: app-day (My Day, Home, the field phones), the merge of the
 app pieces, and the release.
 
-Nothing of Build 15 is on `main`. The phones still run Build 14 and the live database is unchanged.
+Build 15 is released (14 Nov, 1:17 pm): `main` at ca69a39; the test database has the four Build 15
+migrations and the edge functions `drive`, `lead-intake` and `retention`; "Latest test build" says
+"Build 15, from commit ca69a39" with the Android and Windows files. The phones install it by hand once
+(Build 14 has no updater); from then on Arka offers each new build itself.
 
 ## 2. Every piece: done and left
 
@@ -124,9 +127,12 @@ App: app-day. Then the merge and the release.
    check opens its check for the person who answers it).
 2. Done, 14 Nov: the four app parts merged into `check/b15-app` with no conflict; `tool/rpc_check.py`:
    112 calls, 0 problems. The screenshot data now calls the roles CEO and Operations manager.
-3. CI with `[native]` in the commit message (the Android and Windows builds).
-4. One merge to `main`; watch `db.yml` (migrations, edge functions) and `app.yml` (Build 15 in the
-   "test-latest" release).
+3. Done, 14 Nov: `build15` with `[native]` (run 43570114754): analyzer clean, 363 tests, 168
+   screenshots, the Android and the Windows build all pass. The link from a check task opens its check
+   sheet (screenshot `b15_check_from_my_day_phone`).
+4. Done, 14 Nov, 1:17 pm: one merge to `main` (ca69a39). Database run 12: the 836 tests, then the four
+   migrations applied to the test database (the running jobs re-laid on its own data) and the four edge
+   functions deployed. App run 15: Build 15 in "Latest test build".
 5. Testing notes updated on 14 Nov (every note Build 15 builds marked built; the DVVNL answers of 14 Nov;
    "Build 15: what to test", 28 checks with the setup steps). Left: send Bharat the list once Build 15
    is on the test build.
@@ -151,8 +157,11 @@ App: app-day. Then the merge and the release.
   the JE of the customer's subdivision and submitted at the division office, Kamla Nagar; the last 15%
   before the handover. Built the same hour (836 database tests). Also fixed: a running job entered at a
   later stage had its installation upload locked.
-- 14 Nov, afternoon: Part 3 steps 1, 2 and 5 done (see above). Next: step 3 (the native builds) and
-  step 4 (the release).
+- 14 Nov, afternoon: Part 3 steps 1, 2 and 5 done (see above).
+- 14 Nov, 1:17 pm: Part 3 finished: the native builds pass and Build 15 is released to the test build.
+  Next: Bharat tests Build 15 with "Build 15: what to test" in the testing notes. Proposed for Build 16
+  (needs nothing from Bharat): the guided site survey on the phone (sprint 3b), the +1, +3 and +7 day
+  escalations (3c) and the customer tracking page (3d).
 
 ## 5. How to continue
 
