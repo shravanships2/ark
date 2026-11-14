@@ -371,7 +371,15 @@ class JobsRepository {
   /// with the issue (as issue_raise takes it), `done`, or `rejected` on the loan status (the
   /// application steps open again, with [note] as the reason). Each check writes a `wait` line.
   Future<void> stepCheck(String stepId, CheckAnswer answer, {String? note, DateTime? nextOn, IssueInput? issue}) async {
-    await _db.rpc('job_step_check', params: checkParams(stepId, answer, note: note, nextOn: nextOn, issue: issue));
+    // the values come from checkParams (tested); the names are written out so tool/rpc_check.py can check them
+    final p = checkParams(stepId, answer, note: note, nextOn: nextOn, issue: issue);
+    await _db.rpc('job_step_check', params: {
+      'p_step': p['p_step'],
+      'p_answer': p['p_answer'],
+      'p_note': p['p_note'],
+      'p_next_on': p['p_next_on'],
+      'p_issue': p['p_issue'],
+    });
   }
 
   /// A problem found at the bank, the DISCOM or the portal, on a step (note 42). The fixer gets a task;
