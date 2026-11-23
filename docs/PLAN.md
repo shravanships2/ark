@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 23 Nov 2026, 5:00 pm IST.
+- Last updated: 24 Nov 2026, 1:30 am IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -121,6 +121,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Design boards first, in the approved new look, on the UI polish canvas; no code and no new features | In progress |
 | R23 | 23 Nov, 4:47 pm | Continue the work from here with proper continuation, so no thread does something different; write a handover doc for future threads and a doc of the whole plan with every request and update; keep matching docs in the GitHub repository for Claude; first say whether this can work seamlessly | Confirmed. Wrote `docs/HANDOVER.md`, `docs/PLAN.md` and `CLAUDE.md` in the repository, with the project copies `claude/arka-handover.md` and `claude/arka-plan-and-requests.md`; the README points to them; `docs/build-15-status.md` marked as history | Done |
 | R22 | 23 Nov, 4:47 pm | Put the new UI in the next run | Build 16, Parts A and B. The canvas boards were checked: unchanged since 14 Nov; copied into `design/new-look/` | Approved, not started (Build 16 starts on "continue") |
 | R21 | 23 Nov, 4:33 pm | Pull the whole context of the planning thread and every project doc and tell it in text; change nothing | A full summary in the chat: goal, process, what is built, what is next, what waits on him | Done |
