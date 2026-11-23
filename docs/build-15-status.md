@@ -1,7 +1,10 @@
 # Build 15: where it stands, and the rest split in three parts
 
+History since 23 Nov 2026: Build 15 is released. For the current state and the next step read
+`docs/HANDOVER.md` and `docs/PLAN.md`, not this file.
+
 Written 13 Nov 2026, 11:45 pm; updated 14 Nov 2026, 11:25 am (Part 2 done) and 1:30 pm (Part 3 done:
-Build 15 released to the test build). Read this first in the next session.
+Build 15 released to the test build).
 The contract is `docs/build-15.md`. The requirements are `docs/testing-notes.md`.
 
 ## 1. In short

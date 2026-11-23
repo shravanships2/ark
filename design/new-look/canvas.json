@@ -1,0 +1,93 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Home.dc.html": {
+      "h": 1000,
+      "title": "Home, phone: proposed",
+      "w": 390,
+      "x": 1410,
+      "y": 1200
+    },
+    "JobPage.dc.html": {
+      "h": 1400,
+      "title": "Job page, phone: proposed",
+      "w": 390,
+      "x": 940,
+      "y": 1200
+    },
+    "JobPicture.dc.html": {
+      "h": 620,
+      "title": "The job's picture",
+      "w": 1200,
+      "x": 0,
+      "y": 0
+    },
+    "JobsToday.dc.html": {
+      "h": 844,
+      "title": "Jobs, phone: today (Build 15)",
+      "w": 390,
+      "x": 0,
+      "y": 1200
+    },
+    "JobsWindows.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "title": "Jobs, Windows: proposed",
+      "w": 1366,
+      "x": 0,
+      "y": 2760
+    },
+    "Look.dc.html": {
+      "h": 780,
+      "title": "The look: one set of rules",
+      "w": 1200,
+      "x": 1280,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "title": "Jobs, phone: proposed",
+      "w": 390,
+      "x": 470,
+      "y": 1200
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-14T10:20:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "t1": {
+      "kind": "title1",
+      "maxW": 2480,
+      "text": "The idea: a job picture that says something, and one set of rules",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "On the phone: today, then proposed",
+      "w": 240,
+      "x": 0,
+      "y": 900
+    }
+  },
+  "order": [
+    "JobPicture.dc.html",
+    "Look.dc.html",
+    "JobsToday.dc.html",
+    "Main.dc.html",
+    "JobPage.dc.html",
+    "Home.dc.html",
+    "JobsWindows.dc.html"
+  ],
+  "pages": [],
+  "title": "Arka UI polish: jobs and the product look"
+}

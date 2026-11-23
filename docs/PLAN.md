@@ -1,0 +1,145 @@
+# Arka: the plan and every request
+
+The whole plan, and every request or order from Bharat with what was done about it. Read
+`docs/HANDOVER.md` first; this file is its companion.
+
+- Last updated: 23 Nov 2026, 5:30 pm IST.
+- Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
+  workflow" holds the same text as `claude/arka-plan-and-requests.md`.
+
+## 1. How to use this file
+
+- **A new request from Bharat** gets a row at the top of the request log (section 8) before the work
+  starts: the date and time, what he asked in plain words, and the status In progress. When the work is
+  done, write what was done and where it is (commit, doc, artifact), and set the status.
+- **Statuses:** Done; In progress; Approved, not started; Waiting on Bharat; Proposed (waiting for his yes);
+  Replaced (name the request that replaced it).
+- **A request that changes the plan** also changes sections 2 to 4 here and the Now section of
+  `docs/HANDOVER.md`.
+- **The newest request wins** over older docs. If it contradicts an earlier decision, ask Bharat before
+  building, and write his answer here.
+
+## 2. The plan in one view
+
+| Phase | What | State |
+| --- | --- | --- |
+| 0 Accounts | Google, GitHub, Supabase and Firebase are done; the signing key, Drive, Meta and WhatsApp, the domain, Make.com, Agentive and Play Console are left | Partly done |
+| 1 Draft | Product draft v2, 101 decisions (31 Oct to 1 Nov) | Done |
+| 2 UI | 47 boards (1 Nov); the Leads rework boards (2 Nov); the new UI boards (14 Nov, approved 23 Nov) | Done; the new UI goes into Build 16 |
+| 3a Foundation | Logins, roles, people, customers, the step recipe, location, offline, the Drive test | Done in Build 15; the Drive test runs once Drive is connected |
+| 3b CRM | Leads, follow-ups, visits, surveys, quotes, IVR, website leads | Mostly done; what is left is in section 4 |
+| 3c Operations | Tasks, steps, waits, issues, escalations, documents, photos, scanners | Mostly done; what is left is in section 4 |
+| 3d Money and customers | Receipts, collections, loans, WhatsApp, the tracking page | Money and loans done; WhatsApp, the tracking page and two Windows pages left |
+| 3e Owner and import | Settings, running jobs import, dashboards, reports, backups | Settings and the running jobs import done; the rest left |
+| 3f Quote Maker | Quote Maker v2.11 inside Arka | Not started |
+| 4 Pilot | 2 weeks live with 5 new jobs and all running ones | Not started |
+| 5 Go-live | 1 week; training for each role; job updates leave WhatsApp groups, sheets and paper | Not started |
+
+Builds so far: Builds 11 to 13 (1 to 2 Nov: the design system rebuild, the roles editor, the step recipe);
+Build 14 (11 Nov: notes 2 to 22 and the Leads rework); Build 15 (14 Nov: notes 23 to 49, the Torrent, DVVNL
+and loan steps, outside work, the roles, field phones, the rest of sprint 3a). Each build's test list is in
+`docs/testing-notes.md`.
+
+## 3. Next: Build 16
+
+It starts when Bharat says "continue". One release at the end. The parts are done one after the other,
+each saved on GitHub with its checks passing before the next starts.
+
+| Part | What | State |
+| --- | --- | --- |
+| A | The new UI: render the boards to PNG; the tokens and components in `app/lib/core/ui`; then Home, Jobs on the phone, the job page and Jobs on Windows to their boards (`docs/HANDOVER.md`, section 5) | Approved 23 Nov |
+| B | Every other screen moved to the new look by its rules; a screen whose layout changes gets a board first, approved by Bharat | Approved 23 Nov, as part of the new UI |
+| C | Push notifications through Firebase (note 33): a new lead rings Anjali's phone, and so do a missed call from a customer and a visit in 30 minutes; nothing else rings | Planned 14 Nov, when Firebase was set up |
+| D | The guided site survey on the phone (3b), the +1, +3 and +7 day escalations (3c), the customer tracking page (3d) | Proposed 14 Nov; confirm with Bharat |
+| E | The merge, the release, and the Build 16 test list in `docs/testing-notes.md` | |
+
+- If Bharat sends Build 15 test results first, they become notes 50 onward in `docs/testing-notes.md`. Ask
+  him whether they are fixed before Part A or inside Build 16.
+- The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
+  rebuild of Build 15 runs first, it takes number 16 and this release shows as Build 17. The docs call it
+  Build 16 either way.
+
+## 4. Later, by sprint
+
+- **3b:** the Make.com greeting (needs his scenario); Agentive call logs and click-to-call (needs the
+  Telephony API on his plan); website and Meta leads (need the website form and the lead intake token);
+  the Windows pages Visits (survey board), Quotes (quote queue), Sales team and Calls.
+- **3c:** photos, the document scanner and the serial camera (need the Drive connection); the Windows pages
+  DISCOM desk and Serials and dispatch.
+- **3d:** WhatsApp updates (need the updates SIM, a Meta business portfolio with verification and INR
+  billing); the Windows pages Money and Bank desk; the generated bank letters.
+- **3e:** dashboards with the funnel (note 45); attendance reports with Excel export; nightly backups to
+  Drive; old leads typed in from the old CRM.
+- **3f:** Quote Maker v2.11 inside Arka, matching v2.11 to the rupee on its test fixtures; the quote at the
+  site (note 35, needs the locked price list); off-grid polish (needs 2 or 3 of his real off-grid jobs).
+- **Later:** the installation calendar (note 38); sounds; inventory; warranty claims; washing visits; the
+  link to the Roof Planner and the 3D roof planner Bharat is designing.
+
+## 5. Waiting on Bharat
+
+| What | Since | Needed for |
+| --- | --- | --- |
+| Test Build 15: 28 checks in `docs/testing-notes.md`. First the signing key, the install, the demo data, Sonveer and Mukesh added, and Pankaj, Aryan and Gaurav marked tracked | 14 Nov | Fixes before or inside Build 16 |
+| The Android signing key: run "Make the Android signing key" once (`docs/ACCOUNTS.md`, section 6) | 13 Nov | One-tap updates without reinstalling |
+| The Google Drive connection (`docs/ACCOUNTS.md`, section 7). On 14 Nov he said he will do it later | 13 Nov | Photos, scanners, documents, the Drive test |
+| Lock the price list (note 35) | 11 Nov | The quote at the site, sprint 3f |
+| The website form, the Make.com scenario and the lead intake token (note 34) | 31 Oct | Leads arriving by themselves, the greeting |
+| The corrected loan process: does JanSamarth need the customer's one-time code; what the handover waits for; when the customer pays his share; the rest of the bank steps | 14 Nov | Loan jobs |
+| The small open point in the DVVNL process he mentioned | 14 Nov | DVVNL jobs |
+| Torrent: days from the installation upload to the Torrent survey (7 is used) | 13 Nov | The Torrent wait |
+| Confirm that the Operations manager verifies, reverses and refunds money | 13 Nov | Roles |
+| Anjali's status card was built as proposed; say if it should change | 13 Nov | Leads |
+| Agentive: is the Telephony API on his plan, and do calls from their app show in the call history | 31 Oct | Call logs, click-to-call |
+| The WhatsApp updates SIM, the Meta business portfolio and its verification; access to the domain's DNS | 22 Oct | WhatsApp updates, the tracking page |
+| Before their sprints: the dispatch item list (decision 52), banks and branches (before 3d), off-grid jobs (before 3f), the cheque deposit branch and who deposits (70), the office phone model (34), the PC screen size (35) | 31 Oct to 1 Nov | Those sprints |
+
+## 6. Open decisions
+
+- **36:** loan jobs: is a balance not paid with the token asked for before dispatch (as built) or after
+  installation?
+- **42:** do jobs and leads open as a list (as built), with the board one tap away?
+- **43:** do the 6 lead stages and 9 job stages match how ST Green runs a job?
+- **69:** the numbers as drawn: the 7 pm quote deadline, the ladder at 1, 3, 5, 7 and 10, and the lead score
+  rules (a ₹2,500 bill, 30 days, 3 tries)?
+
+## 7. Decisions since the product draft
+
+The 101 decisions of 31 Oct to 1 Nov are in the product draft
+(https://claude.ai/artifact/GETLtEN6HWSGm3uXrrM7Td). The ones taken since:
+
+| Date | Decision |
+| --- | --- |
+| 1 Nov | The app is named Arka (it was Savera); one Apple-style look; the registration order as the staff notes had it (decision 100); steps stay granular, their owner ticks them, the CEO or manager can close a stage (101) |
+| 2 Nov | Back to the sprint plan in order, check by check; the Leads rework approved; the glossary (note 19): Nurture, Disqualified, Tentative, Lead score, Booking amount, Margin money, Loan disbursement |
+| 2 to 11 Nov | Money is a receipts ledger; steps need proof to finish, with a 10-second undo and reopen with a reason; calls are placed from Arka and read from the phone's call log, never recorded; new leads land with Anjali only; two watch switches for Anjali |
+| 13 Nov | Name correction and load enhancement only after the token; the CEO, Founder and Operations manager roles, and the "Shravan (Manager)" login removed; giving tasks and planning trips for the document coordinator, the Operations manager and the CEO; an issue holds its step unless marked small; location stops kept 7 days; one build, not three |
+| 14 Nov | DVVNL: no estimate and no survey; the file is signed by the JE of the customer's subdivision and submitted at Kamla Nagar; the last 15% before the handover |
+| 23 Nov | The new UI (the 9-segment ring, jobs grouped by whose move, the look rules) goes into Build 16 |
+
+## 8. Request log (newest first)
+
+| # | When (IST) | What Bharat asked | What was done, and where | Status |
+| --- | --- | --- | --- | --- |
+| R23 | 23 Nov, 4:47 pm | Continue the work from here with proper continuation, so no thread does something different; write a handover doc for future threads and a doc of the whole plan with every request and update; keep matching docs in the GitHub repository for Claude; first say whether this can work seamlessly | Confirmed. Wrote `docs/HANDOVER.md`, `docs/PLAN.md` and `CLAUDE.md` in the repository, with the project copies `claude/arka-handover.md` and `claude/arka-plan-and-requests.md`; the README points to them; `docs/build-15-status.md` marked as history | Done |
+| R22 | 23 Nov, 4:47 pm | Put the new UI in the next run | Build 16, Parts A and B. The canvas boards were checked: unchanged since 14 Nov; copied into `design/new-look/` | Approved, not started (Build 16 starts on "continue") |
+| R21 | 23 Nov, 4:33 pm | Pull the whole context of the planning thread and every project doc and tell it in text; change nothing | A full summary in the chat: goal, process, what is built, what is next, what waits on him | Done |
+| R20 | 23 Nov, 11:05 am | A check-in in the first thread | Restated that the ring and the whose-move grouping wait for his approval | Done; settled by R22 |
+| R19 | 14 Nov | Review the UI as a senior product manager: what the job's picture should be, what a job row should show; the whole app feels like a side project; show a polished design, no code | Seven boards on the UI polish canvas (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a) | Done; approved in R22 |
+| R18 | 14 Nov | The Google Drive steps | Steps given (`docs/ACCOUNTS.md`, section 7); he will do them later | Waiting on Bharat |
+| R17 | 14 Nov | The Firebase steps | Steps given; he set it up ("Firebase is done") | Done; push is Build 16, Part C |
+| R16 | 14 Nov | DVVNL answers: no estimate, no survey, the JE of the customer's subdivision signs, submitted at Kamla Nagar, the last 15% before the handover; the loan process is incomplete and will be corrected later | Built the same hour into Build 15 (836 database tests); the loan defaults kept | Done; the loan correction waits on him |
+| R15 | 13 Nov | Usage at 94%: check where we are, split Build 15 into 3 parts, save notes of what is done and left, work on Part 1 only | `docs/build-15-status.md`; Parts 1 to 3 done in turn; Build 15 released 14 Nov, 1:17 pm | Done |
+| R14 | 13 Nov | One build, not three: every note left, the rest of sprint 3a, the Torrent and DVVNL steps, the roles | The contract `docs/build-15.md` | Done (Build 15) |
+| R13 | 12 to 13 Nov | The Torrent and DVVNL job steps; how DISCOM and bank work is stacked, given to someone else, and how a problem becomes a task; the roles CEO, Founder, Operations manager; two ideas from a competitor's ad; field phones (location, offline, one-tap updates, running jobs); the bank loan job | Notes 39 to 49 and the step tables in `docs/testing-notes.md`; built in Build 15 | Done; the loan part waits on him |
+| R12 | 11 Nov | His checks of Build 14 | Notes 23 to 38 in `docs/testing-notes.md`; built in Build 15 except 33 (push), 34 (website leads), 35 (quote at the site) and 38 (installation calendar) | Done, those four open |
+| R11 | 2 to 11 Nov | Build every decided note together with the approved Leads rework | Build 14, released 11 Nov (615 database tests, 234 app tests) | Done |
+| R10 | 2 Nov | Rework Leads: the follow-up, the lead page, calling from the app, notes and call logs, the customer details, the history; propose before building | The Leads rework proposal (https://claude.ai/artifact/WJP2v8Hy6UP1EkexN2Sz3t), approved 2 Nov; its boards drawn | Done |
+| R9 | 2 Nov | Notes 13 to 22: money as a receipts ledger, live updates, the DISCOM correction steps, proof for the estimate, misclick guards, proof to finish a step, proper words, lead access, Anjali's watch switches | `docs/testing-notes.md`; built in Build 14 | Done |
+| R8 | 2 Nov | His first checks of Build 13, as the CEO and as Anjali | Notes 1 to 12 in `docs/testing-notes.md`; built in Build 14 | Done |
+| R7 | 2 Nov | Go back to the sprint plan in order, check by check, with a table of what to check in each sprint and as which login | The sprint checks table in the product draft; sprint 3a finished in order (Builds 12 and 13) | Done |
+| R6 | 1 Nov | The first builds look like a school project, nothing like the approved designs | The design system in `app/lib/core/ui`, the boards in `design/`, screenshot comparisons; every screen rebuilt | Done |
+| R5 | 1 Nov | The registration order as the staff notes had it | Decision 100; a database migration | Done |
+| R4 | 31 Oct to 1 Nov | Answers in eleven rounds: roles, follow-ups, visits, attendance, money, quotes, cancelling, the look, the name | Decisions 1 to 101 in the product draft; 47 boards; the name Arka | Done; a few decisions still open (section 6) |
+| R3 | 31 Oct | Add the sales CRM before the sale; native Windows and Android apps; the cheapest database; photos and a serial scanner; the draft first, then the UI, then the app | Product draft v2 (https://claude.ai/artifact/GETLtEN6HWSGm3uXrrM7Td) | Done |
+| R2 | 22 Oct | Customer messages and a customer page like SuryaHub's | Reviewed; carried into the tracking page design | Done |
+| R1 | 22 Oct | The app for after the token: the solution in text first, then the UI, then the build; low cost, no upkeep, WhatsApp updates, push, tasks | The v1 spec (project doc `backend-app-notes.md`) | Done; grown into v2 |

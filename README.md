@@ -4,8 +4,11 @@ The ST Green Energy staff app for everything after a lead: survey, quote, bookin
 installation, DISCOM and subsidy, and service. One Flutter app for Android phones and Windows office PCs,
 on a Supabase database in Mumbai. Customers never install anything; they get a web page by link.
 
+- Start here: [docs/HANDOVER.md](docs/HANDOVER.md) (where things stand and what is next),
+  [docs/PLAN.md](docs/PLAN.md) (the plan and every request) and [CLAUDE.md](CLAUDE.md) (how to work).
 - Product plan: the project doc `app-draft-v2` (the live Claude Doc is the source of truth).
-- Screens: the Arka design canvas.
+- Screens: the boards in [design/](design/README.md); the new look in [design/new-look/](design/new-look/README.md),
+  approved 23 Nov 2026 for Build 16.
 - Accounts and the first login: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 
 ## Where things are
@@ -18,7 +21,7 @@ app/                    the Flutter app (Android and Windows from one codebase)
   test/                 rule tests that mirror the database tests
 supabase/
   migrations/           the database, one file per change, applied in name order, never edited once live
-  functions/            server functions (staff-admin makes and looks after logins)
+  functions/            server functions: staff-admin (logins), drive, lead-intake, retention
   tests/run.mjs         database tests on a real Postgres (PGlite), no account needed
   config.toml           the few Supabase settings Arka changes
 tool/platforms.sh       makes the Android and Windows folders on the build machine
@@ -28,17 +31,9 @@ docs/ACCOUNTS.md        the accounts to create, in order, and the first login
 
 ## Build plan and status
 
-| Sprint | What it delivers | Status |
-| --- | --- | --- |
-| 3a Foundation | Login, roles editor, people, customers, recipe engine, offline copy, Drive upload test, Home with check-in and location | Now. Built: logins, forgot password, attendance with the selfie check-in, Home and Profile to the designs, Roles and Settings (the roles editor), People with roles, adding people and profile photos, the step recipe (Steps of each stage). Left, in order: customers, the location trail, the offline copy, the Drive test |
-| 3b CRM | Website form with ad tags, Make.com webhook, follow-up engine and Needs attention, survey board, survey with measurements, eligibility, quote history, Agentive IVR, technical site checks | Leads list, add a lead, the lead page with every call outcome and next step, help, visits, technical checks, requirement, won, lost and later built; the website form, Make.com and IVR wait for their accounts |
-| 3c Operations | Tasks with owners and helpers, locks, escalations, My Day, people on the job, documents, photos, scanners, installation check and approval | My Day, Jobs list and the job page with stages, steps, people, documents, payments, collections, loans, cancel and service built; photos, scanners and escalations to come |
-| 3d Money and customers | Token, cash plan, loan lane with documents and letters, WhatsApp, tracking page with stage contacts | Collections and the loan lane basics are on the job page; the money page, WhatsApp and the tracking page to come |
-| 3e Owner and import | Dashboards, Settings, attendance reports, old leads typed in, running jobs entered, backups | Not started |
-| 3f Quote Maker | v2.11 rebuilt as a module for Windows and Android, with its Settings, both designs and its tests | Not started |
-
-The database has 340 tests. The test database (arka-test) carries demo data: 30 leads, 10 jobs, tasks, checks
-and service tickets (supabase/demo; reload with Actions, "Load demo data (test database only)").
+Kept up to date after every step in [docs/PLAN.md](docs/PLAN.md), with the current state in
+[docs/HANDOVER.md](docs/HANDOVER.md). The test database (arka-test) carries the demo story
+(supabase/demo; reload with Actions, "Load demo data (test database only)").
 
 ## How builds work
 
@@ -50,7 +45,7 @@ Nothing needs Flutter on a PC. Every push to GitHub runs:
   `arka-android.apk` on the phone and install it. Windows: unzip `arka-windows.zip` and run
   `Arka\arka.exe` (Windows may warn about an unknown publisher; choose More info, then Run anyway).
 - **Database** (when `supabase/` changes): runs the database tests, then applies new migrations and
-  deploys the staff-admin function to the Supabase project. Until the project's secrets exist, only
+  deploys the server functions to the Supabase project. Until the project's secrets exist, only
   the tests run.
 - **Make the Android signing key**: run once by hand (docs/ACCOUNTS.md, step 6).
 

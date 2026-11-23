@@ -1,0 +1,242 @@
+# Arka: handover for the next thread
+
+Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
+every thread continues the same plan instead of starting its own.
+
+- Last updated: 23 Nov 2026, 5:30 pm IST, by the continuation thread in the claude.ai project "STG Whole
+  workflow".
+- Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
+  references.
+- Master copy: `docs/HANDOVER.md` in the repository `shravanships2/ark`. The project holds the same text as
+  `claude/arka-handover.md`. The companion is `docs/PLAN.md` (project: `claude/arka-plan-and-requests.md`).
+
+## 0. How every thread works
+
+1. **Read in this order:** this file; `docs/PLAN.md` (the plan and every request from Bharat, newest
+   first); `CLAUDE.md` (the rules for the code); then what the task needs (section 7).
+2. **Check that nothing moved:** run `git log origin/main -5` and read the top of the request log. If either
+   is newer than this file, the newer state wins: read it before doing anything.
+3. **Do what Bharat asks, in his order.** Bharat Tyagi is the product owner. Start nothing he did not ask
+   for, and change no decision he made without asking him. When his words and an earlier decision disagree,
+   ask him.
+4. **One thread works at a time.** If another thread is building, stop and ask Bharat which one continues.
+5. **After every step, update both docs:** the Now section here, and a row in the request log of
+   `docs/PLAN.md` with what was asked, what was done and what is left. Commit both to `main`, then copy both
+   into the project. A step is not finished until the docs say it is.
+6. **Never leave work only in a session folder.** Cloud folders vanish between sessions: commit and push a
+   branch before stopping, work in progress included. Near the usage limit, save first and write down what
+   is done and what is left.
+
+## 1. Now
+
+| | |
+| --- | --- |
+| Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
+| Live use | None yet. Everything runs on the test database `arka-test` |
+| Last step | 23 Nov: this file, `docs/PLAN.md` and `CLAUDE.md` written; the new UI approved for the next build; its boards copied into `design/new-look/` |
+| Next step | Build 16, once Bharat says "continue". Scope and order: `docs/PLAN.md`, section 3 |
+| GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
+
+**Build 16:** the new UI (approved 23 Nov) and push notifications (Firebase set up 14 Nov) are in. The
+guided site survey, the +1, +3 and +7 day escalations and the customer tracking page were proposed on
+14 Nov; confirm them with Bharat when he says go.
+
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): testing Build 15; the Drive
+connection; the signing key; the price list; the website form and Make.com; the corrected loan process;
+the small DVVNL point; the Torrent survey timing; Agentive, WhatsApp and domain access.
+
+## 2. The product
+
+**Arka** (Sanskrit for the sun) is ST Green Energy's staff app: Android on the office phones, Windows in
+the office, and two web pages for customers with no login (a quote page before booking, a tracking page
+after). It runs the business from the first enquiry to the fifth year of service. ST Green is a rooftop
+solar installer in Agra working under the PM Surya Ghar scheme, with two DISCOMs: Torrent Power and DVVNL.
+
+- **Goal:** after the token the business runs without anyone chasing people, and the customer always knows
+  where the job stands without calling. Since 31 Oct the sales CRM is in too, so one customer record runs
+  from the first call to the warranty and nothing is typed twice.
+- **Size:** about 20 bookings and 300 to 500 leads a month, residential and commercial, with 10+ years of
+  jobs kept.
+- **Cost:** under ₹100 a month now, about ₹300 after 2 years; Make.com greetings ₹300 to ₹500 a month;
+  Google Play $25 once.
+
+**People and roles in the app**
+
+| Person | Role |
+| --- | --- |
+| Shravan | CEO: everything, including permissions, logins, cancellations and refunds |
+| Sonveer | Founder: sees everything, read only; approves attendance |
+| Mukesh | Operations manager: all of Jobs and the job money; no leads, permissions or cancel decisions |
+| Anjali | Telecaller: every new lead lands with her; can watch Aryan's and Gaurav's leads and tasks |
+| Aryan, Gaurav | Sales executives: visits, quotes, collections, and bank work until a bank coordinator joins |
+| Akansha | Document coordinator: portal, agreement, feasibility, DCR, JCR, subsidy; gives tasks and plans trips |
+| Pankaj | Inventory manager and all DISCOM work: stamps, corrections, estimates, switch-on, handover, AMC, installation check |
+| Saurav, Vishal, one more | Installers; the installation lead is picked for each job |
+
+Staff use Android office phones only. Bharat Tyagi runs this app project for ST Green and decides what is
+built.
+
+**The process in the app**
+
+- **Leads:** 6 stages (New, Contacted, Survey booked, Survey done, Quote sent, Won). A lead can also end as
+  Nurture, Lost or Disqualified.
+- **Jobs:** 9 stages (Booking, Registration, DISCOM approval, Payment, Installation, Net meter, Solar ON,
+  Subsidy, Service). Every step is Do, Check or Ask and has one owner.
+- **Torrent:** name correction or load enhancement only after the token, after the portal registration and
+  before the agreement. At the net meter stage: the Torrent survey, the estimate 4 to 5 days later, the
+  meter 4 to 5 days after payment, switch-on, the JCR (made by Akansha, submitted by Pankaj), the last 15%,
+  then the handover with the warranty cards. Subsidy: the redeem is checked a week after the JCR, the
+  central credit is due 15 to 20 days after the redeem, the UP subsidy is checked 75 days after that.
+- **DVVNL:** no estimate and no survey. A 10-document file is signed by the JE of the customer's
+  subdivision and submitted at the Kamla Nagar division office; the redeem is checked 15 days later.
+- **Loan jobs:** JanSamarth application, a 12-document bank file, branch visits that end in Pending, Bank
+  asked for something, Approved or Rejected, then 70% and the last 30% after the WCR. Bharat says this part
+  is incomplete or partly wrong and will correct it; Build 15 keeps the defaults.
+- **Money:** a receipts ledger (Booking amount, Advance, Margin money, Loan disbursement 1 and 2,
+  Milestone, Variation). Own funds pay 35 / 50 / 15, with the token taken off the 35%. Loan jobs: the
+  token, the bank amount (about ₹1,79,000 on 3 kW) and the balance before dispatch. Cheques are tracked hand
+  to hand. Arka makes receipts only for money actually received, never one for the bank alone.
+
+## 3. What Build 15 has
+
+All checks passed at the release: 836 database tests, 363 app tests and 168 screen pictures.
+
+- **Platform:** phone-number logins, forgot password, People (add, archive, delete), the roles editor with
+  rights, several roles per person, profile photos; the CEO, Founder and Operations manager roles; the
+  rights "View everything (read only)" and "Give tasks and plan trips"; selfie check-in and check-out, late
+  after 10:10, the office pin, attendance approvals; the Customers list and page; the location trail for
+  tracked staff as stops, deleted after 7 days; offline field work with a send queue; one-tap updates; live
+  updates on every device; the Today feed; Needs attention with a leads side and a jobs side; the server
+  functions `drive` (the test), `lead-intake` (off until the website form) and `retention` (erases lost
+  leads' documents after 12 months).
+- **Leads:** work queues; the lead page with the next action first; calls from Arka matched to the phone's
+  call log (never recorded); the outcome sheet after every call; one Log button with the type first; the
+  duplicate check card; cadences and time limits in Settings; Ask Anjali to help; Give to; visits Tentative
+  or Confirmed; a technical check that never blocks the quote; requirement lines; the 3-step quote flow with
+  numbers like Q-0118, Q-0118 B and Q-0118 R2; attached PDFs; quote validity; leave cover; the bill photo
+  before booking; Anjali's status card with Pass a message.
+- **Jobs and money:** list and board; the job page; owner-only ticking; closing a stage from the top; Not
+  applicable with a reason; proof to finish a step, a confirm sheet, a 10-second undo, reopen with a reason,
+  step history; the Torrent, DVVNL and loan steps; a next check date on every outside wait; issues that hold
+  a step; Give to with a one-tap reason; Outside work by place with Plan a trip; the job team and the
+  installation lead pick; Add a running job at its stage; installation day with its check and approval; the
+  dispatch list and serials (typed for now); documents received, verified or rejected; collections,
+  cheques, receipts with reversal and a PDF, the loan track, cancel and refund, service tickets.
+
+## 4. Not built yet
+
+| Sprint | Left |
+| --- | --- |
+| 3b CRM | Guided site survey on the phone (its database part exists); Make.com greeting; Agentive call logs; website and Meta leads arriving by themselves; the Windows pages Visits (survey board), Quotes (quote queue), Sales team and Calls |
+| 3c Operations | The +1, +3 and +7 day escalations; photos, the document scanner and the serial camera (they need Drive); the Windows pages DISCOM desk and Serials and dispatch |
+| 3d Money and customers | WhatsApp updates (they need the updates number and Meta); the customer tracking page; the Windows pages Money and Bank desk |
+| 3e Owner and import | Dashboards with the funnel; attendance reports and Excel export; nightly backups; old leads typed in |
+| 3f Quote Maker | Quote Maker v2.11 inside Arka; the quote at the site (needs the locked price list) |
+| Later | Push notifications (planned for Build 16); installation calendar; sounds; inventory; warranty claims; washing visits; the Roof Planner link |
+| After | Pilot: 2 weeks with 5 new jobs and all running ones. Go-live: 1 week, with training for each role |
+
+The eight Windows pages named above open a "being built" page today; the list is `beingBuiltPages` in
+`app/lib/core/ui/being_built.dart`. The phone already has its own versions of visits, quotes and calls on
+the lead page and in My Day.
+
+## 5. The new UI (approved 23 Nov for Build 16)
+
+On 14 Nov Bharat said the whole app feels like a side project. A polish was drawn the same day, and on
+23 Nov he approved it for the next build.
+
+- **Boards:** the canvas "Arka UI polish: jobs and the product look"
+  (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a, slug c664e488-c109-4a8d-b6b0-8b8d59a9f199), and the
+  same files in `design/new-look/`: JobPicture, Look, JobsToday (Build 15 as it is), Main (Jobs on the
+  phone), JobPage, Home (sales executive), JobsWindows. Checked on 23 Nov: unchanged since 14 Nov.
+- **The job's picture:** a ring of 9 segments, one per stage. Done stages are green, the current stage takes
+  its status colour, the rest are gray. The kW sits in the middle, the house photo later. People keep their
+  initials, so a person and a job never look alike.
+- **A job row:** line 1 is the name and one age text ("3 days late", "Day 6 of 15"); line 2 is whose move
+  and what is pending ("Pankaj · Make the DVVNL file"). Jobs are grouped by whose move: our move and late,
+  waiting on the customer, an outside office over its time, in time. Stage and Person are the other views.
+- **The look:** one green, `#1F6B3A`, for the main button and links; every other colour is a status and
+  always comes with words. Inter in six sizes (28, 22, 16, 14, 12.5 and 12 in capitals), numbers that line
+  up. One card style: white, hairline `#E2E5DF`, corners 14 to 16, no shadow. Ground `#F4F5F2`, ink
+  `#14201A`, quiet text `#5E6A62`. Space in steps of 4. One summary strip instead of number tiles. One main
+  button per screen. Controls 44 high on the phone and 36 to 40 on Windows. Icons in one line weight, with
+  no coloured tiles behind them.
+- **Statuses:** we are late `#D93025` (text `#B42318`); on the customer `#C77700` (text `#8A5300`); an
+  office over its time `#2F6FDE` (text `#1E4FA8`); waiting in time `#6F7B74` (text `#48524B`); on track
+  `#2E8B4E` (text `#1B6B38`).
+- **How to apply it:** render the boards to PNG first, for `tool/compare.py`. Then the tokens and components
+  in `app/lib/core/ui` (and `UI.md`), then the four drawn screens to their boards, then every other screen
+  by the rules. A screen whose layout changes beyond the rules gets a board first, approved by Bharat.
+- **What it replaces:** the colours, tiles and type of `design/css/arka-ui.css` and of the 1 Nov boards.
+  The 1 Nov boards still give the layout and content of the screens that were not redrawn.
+
+## 6. Accounts and setup
+
+| Item | State |
+| --- | --- |
+| App Google account `developerstgreen@gmail.com` | Done; it owns GitHub, Supabase, Firebase and the Drive |
+| GitHub `shravanships2/ark` (private) | Done; connected to Claude |
+| Supabase test database `arka-test`, Mumbai | Done; its keys are repository secrets |
+| Firebase | Done 14 Nov: secrets `FIREBASE_GOOGLE_SERVICES_JSON` and `FIREBASE_SERVICE_ACCOUNT_JSON`; nothing reads them yet |
+| Android signing key | Not done: run "Make the Android signing key" once (`docs/ACCOUNTS.md`, section 6) |
+| Google Drive | Not done: the steps are in `docs/ACCOUNTS.md`, section 7 |
+| Lead intake token, Make.com, Agentive Telephony API, WhatsApp updates SIM and Meta, domain DNS, Play Console | Not done |
+
+The package name is `in.stgreenenergy.arka`; it cannot change once the app is on the Play Store. The
+customer pages are planned on Cloudflare Pages at track.stgreenenergy.in. Test logins on `arka-test` are
+the phone numbers 9000000001 to 9000000008; passwords are never written down: the CEO resets one in More,
+People, or the "Make or reset a login" workflow does.
+
+## 7. Where everything lives
+
+**In the repository**
+
+| Path | What |
+| --- | --- |
+| `CLAUDE.md` | The rules for working in the code |
+| `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 49) and the Build 14 and 15 test lists |
+| `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
+| `docs/build-15-status.md` | How Build 15 was built and released (history) |
+| `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |
+| `supabase/SCHEMA.md` | The database contract: tables, functions, error codes |
+| `app/lib/core/ui/UI.md` | The design system in Flutter |
+| `app/lib/modules/<name>/MODULE.md` | Each module's guide |
+| `design/README.md`, `design/boards/` | The 1 Nov boards: the layout reference |
+| `design/new-look/` | The new UI boards, approved 23 Nov |
+
+**In claude.ai**
+
+- Product draft v2, the master spec with 101 decisions: https://claude.ai/artifact/GETLtEN6HWSGm3uXrrM7Td
+- Leads rework proposal, approved 2 Nov: https://claude.ai/artifact/WJP2v8Hy6UP1EkexN2Sz3t
+- Screens canvas, the 47 boards of 1 Nov: https://claude.ai/artifact/JuJPUC6mG4APiUpZVouWjr
+- UI polish canvas, the new UI: https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a
+- The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
+- Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
+  `docs/PLAN.md`); `claude/arka-testing-notes.md`, `claude/build-15-status.md` and
+  `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
+  `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
+  22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
+  messages); `claude/savera-accounts-setup.md` (old, replaced by `docs/ACCOUNTS.md`).
+
+## 8. Rules that hold
+
+- English only, app text and customer messages included. No em or en dashes anywhere: app text, code,
+  comments, SQL, docs and commit messages.
+- Bharat's words describe the problem, not the spec: answer with an engineered solution in proper solar,
+  banking and CRM terms, never his phrasing copied.
+- The database enforces every rule; the app calls its functions. Screens are built from `core/ui` and match
+  their boards.
+- Follow the sprint plan in order and propose big changes before building them.
+- Every build ends with one release and a test list: what to check, as which login.
+- Passwords and keys never go into a chat, a doc or the code.
+
+## 9. Lessons learned
+
+- **The first screens were built with plain Material widgets** and Bharat called them "a school project".
+  Since then every screen is built from `core/ui` and compared with its board before he sees it.
+- **Literal readings get corrected:** "don't take my words seriously, use proper terms, build a solution".
+- **Jumping ahead of the sprint plan** (into 3b and 3c during 3a, on 1 to 2 Nov) was stopped by Bharat: go
+  in order, check by check, with a test table per sprint.
+- **Seven parallel sub-agents** in Build 15 used the whole usage limit and all stopped half done. Work on one
+  piece at a time and commit often.
+- **One release per build**, not several small ones (Bharat, 13 Nov).
