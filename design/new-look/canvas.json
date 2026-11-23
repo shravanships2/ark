@@ -51,6 +51,89 @@
       "w": 390,
       "x": 470,
       "y": 1200
+    },
+    "LeadsQueue.dc.html": {
+      "h": 1000,
+      "title": "Leads on the phone",
+      "w": 390,
+      "x": 0,
+      "y": 0,
+      "page": "leads"
+    },
+    "LeadPage.dc.html": {
+      "h": 1790,
+      "title": "Lead page on the phone",
+      "w": 390,
+      "x": 470,
+      "y": 0,
+      "page": "leads"
+    },
+    "LeadDetails.dc.html": {
+      "h": 1570,
+      "title": "Lead details on the phone",
+      "w": 390,
+      "x": 940,
+      "y": 0,
+      "page": "leads"
+    },
+    "CallOutcome.dc.html": {
+      "h": 844,
+      "title": "After a call, on the phone",
+      "w": 390,
+      "x": 1410,
+      "y": 0,
+      "page": "leads"
+    },
+    "AddLead.dc.html": {
+      "h": 720,
+      "title": "Add a lead on the phone",
+      "w": 390,
+      "x": 1880,
+      "y": 0,
+      "page": "leads"
+    },
+    "LeadsWindows.dc.html": {
+      "h": 1010,
+      "title": "Leads on Windows",
+      "w": 1366,
+      "x": 0,
+      "y": 2210,
+      "page": "leads",
+      "expand": "fill"
+    },
+    "LeadsPipeline.dc.html": {
+      "h": 1010,
+      "title": "Leads pipeline on Windows",
+      "w": 1366,
+      "x": 1446,
+      "y": 2210,
+      "page": "leads",
+      "expand": "fill"
+    },
+    "LeadPageWindows.dc.html": {
+      "h": 1030,
+      "title": "Lead page on Windows",
+      "w": 1366,
+      "x": 2892,
+      "y": 2210,
+      "page": "leads",
+      "expand": "fill"
+    },
+    "MyDay.dc.html": {
+      "h": 1100,
+      "title": "My Day on the phone",
+      "w": 390,
+      "x": 0,
+      "y": 3660,
+      "page": "leads"
+    },
+    "More.dc.html": {
+      "h": 1030,
+      "title": "More on the phone",
+      "w": 390,
+      "x": 470,
+      "y": 3660,
+      "page": "leads"
     }
   },
   "createdOnFiles": {
@@ -59,7 +142,8 @@
   },
   "designSystems": [],
   "launch": {
-    "view": "canvas"
+    "view": "canvas",
+    "page": "leads"
   },
   "notes": {
     "t1": {
@@ -77,6 +161,30 @@
       "w": 240,
       "x": 0,
       "y": 900
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Leads on the phone, proposed",
+      "x": 0,
+      "y": -300,
+      "page": "leads"
+    },
+    "t4": {
+      "kind": "title1",
+      "maxW": 4258,
+      "text": "Leads on Windows, proposed",
+      "x": 0,
+      "y": 1910,
+      "page": "leads"
+    },
+    "t5": {
+      "kind": "title1",
+      "maxW": 860,
+      "text": "Outside Leads: My Day and More",
+      "x": 0,
+      "y": 3360,
+      "page": "leads"
     }
   },
   "order": [
@@ -86,8 +194,27 @@
     "Main.dc.html",
     "JobPage.dc.html",
     "Home.dc.html",
-    "JobsWindows.dc.html"
+    "JobsWindows.dc.html",
+    "LeadsQueue.dc.html",
+    "LeadPage.dc.html",
+    "LeadDetails.dc.html",
+    "CallOutcome.dc.html",
+    "AddLead.dc.html",
+    "LeadsWindows.dc.html",
+    "LeadsPipeline.dc.html",
+    "LeadPageWindows.dc.html",
+    "MyDay.dc.html",
+    "More.dc.html"
   ],
-  "pages": [],
+  "pages": [
+    {
+      "id": "look",
+      "name": "The look and jobs"
+    },
+    {
+      "id": "leads",
+      "name": "Leads and the rest"
+    }
+  ],
   "title": "Arka UI polish: jobs and the product look"
 }

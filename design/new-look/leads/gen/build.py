@@ -1,0 +1,48 @@
+# Writes every board as a canvas file (root/project) and as a plain page for checking (preview).
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+BASE = os.environ.get('ARKA_OUT') or os.path.dirname(HERE)  # where root/, preview/ and shots/ are written
+
+from lib import dc_file, preview_file  # noqa: E402
+import b_leads_phone as P  # noqa: E402
+
+BOARDS = [
+    # file, title, width, height, builder, takes a measure flag
+    ('LeadsQueue', 'Leads on the phone, proposed', 390, 1000, P.leads_queue, True),
+    ('LeadPage', 'Lead page on the phone, proposed', 390, 1790, P.lead_page, True),
+    ('LeadDetails', 'Lead details on the phone, proposed', 390, 1570, P.lead_details, True),
+    ('CallOutcome', 'After a call, on the phone, proposed', 390, 844, P.call_outcome, False),
+    ('AddLead', 'Add a lead on the phone, proposed', 390, 720, P.add_lead, True),
+]
+
+try:
+    import b_leads_win as W
+    BOARDS += W.BOARDS
+except ImportError:
+    pass
+try:
+    import b_rest as R
+    BOARDS += R.BOARDS
+except ImportError:
+    pass
+
+
+def main():
+    proj = os.path.join(BASE, 'root', 'project')
+    prev = os.path.join(BASE, 'preview')
+    os.makedirs(proj, exist_ok=True)
+    os.makedirs(prev, exist_ok=True)
+    for name, title, w, h, fn, can_measure in BOARDS:
+        inner = fn()
+        open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc_file(title, w, h, inner.replace('<div id="root" ', '<div ', 1)))
+        open(os.path.join(prev, name + '.html'), 'w', encoding='utf-8').write(preview_file(title, inner))
+        if can_measure:
+            open(os.path.join(prev, name + '_m.html'), 'w', encoding='utf-8').write(preview_file(title, fn(True)))
+        print(f'{name:18s} {w}x{h}  {len(inner) / 1024:.1f} KB')
+
+
+if __name__ == '__main__':
+    main()
