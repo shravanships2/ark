@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 23 Nov 2026, 5:00 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 24 Nov 2026, 1:45 am IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -33,13 +33,15 @@ every thread continues the same plan instead of starting its own.
 | --- | --- |
 | Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
 | Live use | None yet. Everything runs on the test database `arka-test` |
-| Last step | 23 Nov: this file, `docs/PLAN.md` and `CLAUDE.md` written; the new UI approved for the next build; its boards copied into `design/new-look/` |
+| Last step | 24 Nov: the Leads section and two shared screens redrawn in the new look (request R24): ten boards on the UI polish canvas, page "Leads and the rest", and in `design/new-look/leads/`. Design only, no app code changed |
+| Waiting for | Bharat's yes or changes on the Leads boards (section 5, "Leads in the new look") |
 | Next step | Build 16, once Bharat says "continue". Scope and order: `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
 **Build 16:** the new UI (approved 23 Nov) and push notifications (Firebase set up 14 Nov) are in. The
-guided site survey, the +1, +3 and +7 day escalations and the customer tracking page were proposed on
-14 Nov; confirm them with Bharat when he says go.
+Leads boards of 24 Nov go into its Part A once Bharat approves them. The guided site survey, the +1, +3
+and +7 day escalations and the customer tracking page were proposed on 14 Nov; confirm them with Bharat
+when he says go.
 
 **Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): testing Build 15; the Drive
 connection; the signing key; the price list; the website form and Make.com; the corrected loan process;
@@ -168,6 +170,44 @@ On 14 Nov Bharat said the whole app feels like a side project. A polish was draw
   by the rules. A screen whose layout changes beyond the rules gets a board first, approved by Bharat.
 - **What it replaces:** the colours, tiles and type of `design/css/arka-ui.css` and of the 1 Nov boards.
   The 1 Nov boards still give the layout and content of the screens that were not redrawn.
+
+### Leads in the new look (proposed 24 Nov, waiting for Bharat's yes)
+
+On 24 Nov Bharat asked for the Leads section to be polished like a finished product from a company, with
+the best apps as reference, and then the screens outside Leads; UI only (request R24). Ten boards were
+drawn in the approved look. Nothing in the app changed, and no feature was added or removed.
+
+- **Boards:** the same canvas, page "Leads and the rest"
+  (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and `design/new-look/leads/` (HTML, PNG
+  and the generator that draws them; `design/new-look/README.md` has the table). Phone: LeadsQueue,
+  LeadPage, LeadDetails, CallOutcome, AddLead. Windows: LeadsWindows (list), LeadsPipeline (one column per
+  stage), LeadPageWindows. Outside Leads: MyDay, More.
+- **The lead's picture:** a ring of 6 segments (New, Contacted, Survey booked, Survey done, Quote sent,
+  Won) around the customer's initials; done segments green, the current one in its status colour. Same
+  meaning as the job ring. The lead score stays as 5 small dots beside the name.
+- **The queue:** one "Up next" card on top (the most urgent lead, the only green button), then two-line
+  rows in groups (Due now, Later today): the name, the score and when it is due; then the action and its
+  context, with the payment way on the right where it is known (decision 81 kept). The views are one row
+  of chips that scrolls sideways; the chosen chip is dark ink.
+- **The lead page:** like the job page. The first card says whose move, what and by when, with the one
+  main button; then the quick actions (WhatsApp, Log, Visit, Quote), the stage card and four tabs. Activity
+  is a timeline on a rail with plain line icons; tries that were not answered are folded into one quiet
+  row; a call found in the call log shows a green check.
+- **After a call:** one sheet. Result as tiles, "What she said" as tiles, an optional note, the proposed
+  next follow-up, one Save.
+- **Windows:** the list is one table under a count strip (late, our move today, on the customer, another
+  day). The pipeline shows a card per lead under its stage, with the due text and the owner's initials.
+  The lead page puts the activity on the left and the facts on the right.
+- **Numbers:** tabular figures only on numbers (times, dues, money, counts). On a whole screen they widen
+  the hyphen in words such as "Follow-up" with Inter. In Flutter: `FontFeature.tabularFigures()` only in
+  the numeric text styles.
+- **Where the patterns come from** (patterns only, nothing copied): Pipedrive's phone view that opens on
+  the day's most pressing items; Close's call queue and its logged call outcomes; Attio's record page with
+  a quiet timeline; Linear's 2026 refresh (less visual noise, fewer separators); HubSpot's call outcomes.
+- **Not drawn yet:** the Log sheet, the Quotes tab, booking a visit, Needs attention, check-in, and the
+  other Windows pages. They follow the same pieces; draw a board only where the layout changes.
+- **If Bharat approves:** these boards join Part A of Build 16 (`docs/PLAN.md`, section 3). If he asks for
+  changes: change `leads/gen/`, rebuild, send to the canvas, copy here.
 
 ## 6. Accounts and setup
 

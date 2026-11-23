@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 24 Nov 2026, 1:30 am IST.
+- Last updated: 24 Nov 2026, 1:45 am IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -47,7 +47,7 @@ each saved on GitHub with its checks passing before the next starts.
 
 | Part | What | State |
 | --- | --- | --- |
-| A | The new UI: render the boards to PNG; the tokens and components in `app/lib/core/ui`; then Home, Jobs on the phone, the job page and Jobs on Windows to their boards (`docs/HANDOVER.md`, section 5) | Approved 23 Nov |
+| A | The new UI: render the boards to PNG; the tokens and components in `app/lib/core/ui`; then Home, Jobs on the phone, the job page and Jobs on Windows to their boards (`docs/HANDOVER.md`, section 5). Once Bharat approves them, also the Leads screens, My Day and More to the boards of 24 Nov (`design/new-look/leads/`) | Approved 23 Nov; the Leads boards wait for his yes |
 | B | Every other screen moved to the new look by its rules; a screen whose layout changes gets a board first, approved by Bharat | Approved 23 Nov, as part of the new UI |
 | C | Push notifications through Firebase (note 33): a new lead rings Anjali's phone, and so do a missed call from a customer and a visit in 30 minutes; nothing else rings | Planned 14 Nov, when Firebase was set up |
 | D | The guided site survey on the phone (3b), the +1, +3 and +7 day escalations (3c), the customer tracking page (3d) | Proposed 14 Nov; confirm with Bharat |
@@ -79,6 +79,8 @@ each saved on GitHub with its checks passing before the next starts.
 
 | What | Since | Needed for |
 | --- | --- | --- |
+| The Leads boards of 24 Nov (the canvas, page "Leads and the rest"): yes, or what to change. The points to decide: the lead ring with initials, the "Up next" card, the two-line rows, the sheet after a call, the pipeline view on Windows | 24 Nov | The Leads screens in Build 16, Part A |
+| Build 16 scope: only the new UI and push notifications, or also the guided site survey, the +1, +3 and +7 day escalations and the customer tracking page | 23 Nov | Build 16, Part D |
 | Test Build 15: 28 checks in `docs/testing-notes.md`. First the signing key, the install, the demo data, Sonveer and Mukesh added, and Pankaj, Aryan and Gaurav marked tracked | 14 Nov | Fixes before or inside Build 16 |
 | The Android signing key: run "Make the Android signing key" once (`docs/ACCOUNTS.md`, section 6) | 13 Nov | One-tap updates without reinstalling |
 | The Google Drive connection (`docs/ACCOUNTS.md`, section 7). On 14 Nov he said he will do it later | 13 Nov | Photos, scanners, documents, the Drive test |
@@ -121,7 +123,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
-| R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Design boards first, in the approved new look, on the UI polish canvas; no code and no new features | In progress |
+| R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Ten boards in the approved new look on the UI polish canvas, page "Leads and the rest" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and in `design/new-look/leads/`: the Leads queue, the lead page, Details, the sheet after a call and Add a lead on the phone; the list, the pipeline and the lead page on Windows; My Day and More. References: Pipedrive, Close, Attio, Linear, HubSpot (patterns only). No code and no new features. The rules are in `docs/HANDOVER.md`, section 5 | Proposed 24 Nov, 1:45 am; waiting for his yes or changes |
 | R23 | 23 Nov, 4:47 pm | Continue the work from here with proper continuation, so no thread does something different; write a handover doc for future threads and a doc of the whole plan with every request and update; keep matching docs in the GitHub repository for Claude; first say whether this can work seamlessly | Confirmed. Wrote `docs/HANDOVER.md`, `docs/PLAN.md` and `CLAUDE.md` in the repository, with the project copies `claude/arka-handover.md` and `claude/arka-plan-and-requests.md`; the README points to them; `docs/build-15-status.md` marked as history | Done |
 | R22 | 23 Nov, 4:47 pm | Put the new UI in the next run | Build 16, Parts A and B. The canvas boards were checked: unchanged since 14 Nov; copied into `design/new-look/` | Approved, not started (Build 16 starts on "continue") |
 | R21 | 23 Nov, 4:33 pm | Pull the whole context of the planning thread and every project doc and tell it in text; change nothing | A full summary in the chat: goal, process, what is built, what is next, what waits on him | Done |
