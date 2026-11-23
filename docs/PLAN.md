@@ -89,6 +89,7 @@ each saved on GitHub with its checks passing before the next starts.
 | Torrent: days from the installation upload to the Torrent survey (7 is used) | 13 Nov | The Torrent wait |
 | Confirm that the Operations manager verifies, reverses and refunds money | 13 Nov | Roles |
 | Anjali's status card was built as proposed; say if it should change | 13 Nov | Leads |
+| The default days on the new job steps (JanSamarth 1, bank file 2, bank file submitted 2, JE signature 3, signed file submitted 2, WCR file 3, JCR 1; redeem checked after 7 days on Torrent and 15 on DVVNL; an issue due in 3 days). Each can be changed in Settings, Jobs, Steps of each stage | 14 Nov | Job timing |
 | Agentive: is the Telephony API on his plan, and do calls from their app show in the call history | 31 Oct | Call logs, click-to-call |
 | The WhatsApp updates SIM, the Meta business portfolio and its verification; access to the domain's DNS | 22 Oct | WhatsApp updates, the tracking page |
 | Before their sprints: the dispatch item list (decision 52), banks and branches (before 3d), off-grid jobs (before 3f), the cheque deposit branch and who deposits (70), the office phone model (34), the PC screen size (35) | 31 Oct to 1 Nov | Those sprints |
