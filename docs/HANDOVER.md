@@ -242,7 +242,7 @@ People, or the "Make or reset a login" workflow does.
 | `app/lib/core/ui/UI.md` | The design system in Flutter |
 | `app/lib/modules/<name>/MODULE.md` | Each module's guide |
 | `design/README.md`, `design/boards/` | The 1 Nov boards: the layout reference |
-| `design/new-look/` | The new UI boards, approved 23 Nov |
+| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards proposed 24 Nov |
 
 **In claude.ai**
 
