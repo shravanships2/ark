@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="#14201A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Nothing here: an empty list under the sun">
+<circle cx="60" cy="62" r="44" fill="#E7F3EA" stroke="none"/>
+<rect x="36" y="34" width="44" height="58" rx="6" fill="#FFFFFF"/>
+<rect x="48" y="28" width="20" height="11" rx="4" fill="#FFFFFF"/>
+<path d="M44 54H72M44 64H72M44 74H60" stroke="#B8C0B9"/>
+<circle cx="90" cy="36" r="6" fill="#FFFFFF" stroke="#1F6B3A"/>
+<path d="M100.0 36.0L103.5 36.0M97.1 43.1L99.5 45.5M90.0 46.0L90.0 49.5M82.9 43.1L80.5 45.5M80.0 36.0L76.5 36.0M82.9 28.9L80.5 26.5M90.0 26.0L90.0 22.5M97.1 28.9L99.5 26.5" stroke="#1F6B3A"/>
+</svg>

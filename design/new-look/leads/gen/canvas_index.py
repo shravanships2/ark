@@ -55,6 +55,7 @@ for i, n in enumerate(['LeadsWindows', 'LeadsPipeline', 'LeadPageWindows']):
     add(n, i * 1446, 2210, True)
 add('MyDay', 0, 3660)
 add('More', 470, 3660)
+add('Art', 940, 3660)
 
 out = os.path.join(BASE, 'root', 'project', 'canvas.json')
 json.dump(index, open(out, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)

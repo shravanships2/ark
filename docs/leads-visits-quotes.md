@@ -3,9 +3,9 @@
 The answer to request R25 of 24 Nov 2026, approved and locked by Bharat the same day (request R26). No
 code is written yet: the leads are built first (Step 1), then the quotes and the technical survey (Step 2).
 
-- Status: **Sections 1 to 10 approved and locked 24 Nov 2026, 3:58 pm**, with the defaults of section 10.
-  Sections 11 to 14 were added after the lock (requests R26 and R27) and are **proposed**: each is built
-  only after his yes.
+- Status: **Approved and locked, all of it.** Sections 1 to 10 on 24 Nov 2026, 3:58 pm (request R26),
+  with the defaults of section 10. Sections 11 to 14 on 24 Nov, 4:23 pm (request R28): "yes to all".
+  Anything new after this is proposed first, in a few lines with the reason, and built only after his yes.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
@@ -22,8 +22,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 | At the site the executive can only note things | In the meeting: the requirement, then the quote now, later, or a quote request to the office | 6 |
 | Quote work sent to the office has no owner | The Quote desk: every request lands with Shravan, who makes it or gives it to anyone who makes quotes | 7 |
 | The technical check is a small side task | The technical survey: a request to the technician, in his tasks, with the visit steps and a guided form | 8 |
-| The first call is logged like any other call, so what the rating, the loan and the quote need is asked late or never | The first call form: four short blocks filled by taps while she talks, with a loan pre-check (proposed) | 12 |
-| Lost has a typed reason, so nobody can count why leads are lost | Closing with a reason picked from groups; the reason files the lead as Lost, Nurture or Disqualified (proposed) | 13 |
+| The first call is logged like any other call, so what the rating, the loan and the quote need is asked late or never | The first call form: four short blocks filled by taps while she talks, with a loan pre-check | 12 |
+| Lost has a typed reason, so nobody can count why leads are lost | Closing with a reason picked from groups; the reason files the lead as Lost, Nurture or Disqualified | 13 |
 
 Words used from here on: **Lead rating** (Hot, Warm, Cold), **Progress**, **Site visit** (the executive
 meets the customer at the site), **Technical survey** (the technician measures the site), **Confirmation
@@ -222,7 +222,7 @@ the other, each saved on GitHub with its checks passing.
 
 | Step | Build | What | Before the code |
 | --- | --- | --- | --- |
-| 1 Leads | 16 | The new look's shared pieces, and the Leads screens, My Day and More to their approved boards. The lead rating. Progress and the new ring. The visit steps, the meeting and its results, the code behind its switch. Push notifications: a new lead, a missed call, time to leave for a visit. Once approved: sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings) | Boards for what changes: the Progress card and the ring, the visit steps, the meeting, the first call form on the phone and the tablet, the close sheet. Bharat's yes on them |
+| 1 Leads | 16 | The new look's shared pieces, and the Leads screens, My Day and More to their approved boards. The lead rating. Progress and the new ring. The visit steps, the meeting and its results, the code behind its switch. Push notifications: a new lead, a missed call, time to leave for a visit. Sections 11 to 14: the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings | Boards for what changes: the Progress card and the ring, the visit steps, the meeting, the first call form on the phone and the tablet, the close sheet. Bharat's yes on them |
 | 2 Quotes and the technical survey | 17 | The price list, the quote at the site, the quote request and the Quote desk. The technical survey: the request, the technician's tasks, the visit steps, the guided form. The Windows pages Quotes and Visits | The price list worked out with Bharat. Boards for the quote and the survey form |
 | After | | Inventory and attendance. Bharat gives the requirements | |
 | On hold | | Jobs, as they are in Build 15 | |
@@ -261,7 +261,7 @@ it is not Saurav (8).
 | 9 | Two builds, one for each step, each with its own release and test list | Yes |
 | 10 | Jobs on hold: the Jobs screens keep their Build 15 layout and take only the new colours and type that come with the shared pieces | Yes |
 
-## 11. UI additions proposed after the lock (24 Nov, waiting for Bharat's yes or no)
+## 11. UI additions after the first lock (approved 24 Nov, 4:23 pm)
 
 The ten boards and sections 2 to 10 are locked. The locked boards were checked against this solution.
 Three additions are needed for the visit and the rating to work on the phone. Nothing else changes.
@@ -276,9 +276,9 @@ Checked and left as locked: the queue and its Up next card, the call result tile
 More, the Windows list, the Windows lead page, and the pipeline by stage (its cards say "visit not done"
 when the quote went first).
 
-If he says yes, each is drawn with the Step 1 boards (Part A) and built in Step 1.
+Approved: each is drawn with the Step 1 boards (Part A) and built in Step 1.
 
-## 12. The first call form (proposed 24 Nov, request R27)
+## 12. The first call form (approved 24 Nov, requests R27 and R28)
 
 The first real conversation decides everything after it: the rating, the size to quote, whether a loan can
 work. Today it is logged like any other call. The first call form is the lead's qualification, filled
@@ -318,13 +318,14 @@ calls ask only what is still missing (section 11, C).
 | The property papers (registry) | In the applicant's name; In a family member's name; No registry |
 | The electricity bill | In the same name as the registry; In another name |
 | The applicant's age | Under 55; 55 or more |
-| Income tax returns (ITR), asked only when there is no registry in his name | Files ITR; Does not |
+| Income tax returns (ITR), asked only when they have no registry (Bharat, R28) | Files ITR; Does not |
 
 Arka says the result in words as soon as the taps are in:
 
 - **Loan looks fine:** the registry and the bill are in one name and the applicant is under 55.
 - **Loan possible, with a note:** "55 or more: a co-applicant may be needed"; "Bill in another name: a
-  name correction after booking"; "No registry: the loan goes on the ITR".
+  name correction after booking"; "Registry in a family member's name: that person joins as
+  co-applicant"; "No registry: the loan goes on the ITR".
 - **Loan will not work:** no registry and no ITR. Arka tells her to offer own funds, or a co-applicant
   who has the papers.
 
@@ -340,7 +341,7 @@ the age, who decides and by when. New on the lead: the size wanted, the system t
 property papers, the ITR and the pre-check's result. New in the app: the form, the call from the tablet
 to her own phone (it uses the push notifications of Step 1), and the tablet layout.
 
-## 13. Closing a lead with a reason (proposed 24 Nov, request R27)
+## 13. Closing a lead with a reason (approved 24 Nov, requests R27 and R28)
 
 **Today.** A lead closes as Lost, Disqualified or Nurture. The reason is typed, with the other
 installer's name and price when there is one. Typed reasons cannot be counted.
@@ -381,7 +382,7 @@ one or two facts that reason needs.
 The database already keeps the reason, the installer, the price and the call-back date on the lead; what
 is new is the list, the groups and the rule that the reason picks how the lead closes.
 
-## 14. Pictures and emojis, only where they help (proposed 24 Nov, request R27)
+## 14. Pictures and emojis, only where they help (approved 24 Nov, requests R27 and R28)
 
 - **Work screens stay quiet.** Lists, forms and sheets keep line icons only, as locked.
 - **A small drawing, in one style** (line art in the app's ink and green), at the few places where a
@@ -395,6 +396,9 @@ is new is the list, the groups and the rule that the reason picks how the lead c
 | The loan pre-check's result | A small mark beside "Loan looks fine" or "Loan will not work" |
 | The wait at the door | A small drawing with the clock |
 
+- **The drawings are designed** (24 Nov): five drawings and three marks as SVG files in
+  `design/new-look/art/`, with the sheet `Art.png` that shows each one in its place. On the canvas the
+  sheet is "The small drawings and marks". One drawing on a screen at most, 120 px on the phone.
 - **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.

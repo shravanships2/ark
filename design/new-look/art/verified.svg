@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="#14201A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Verified: a phone showing a code, with a tick">
+<circle cx="60" cy="62" r="44" fill="#E7F3EA" stroke="none"/>
+<rect x="42" y="26" width="36" height="66" rx="7" fill="#FFFFFF"/>
+<path d="M56 33H64"/>
+<rect x="48" y="44" width="24" height="14" rx="5" stroke="#1F6B3A"/>
+<circle cx="53.5" cy="51" r="1.6" fill="#1F6B3A" stroke="none"/><circle cx="58" cy="51" r="1.6" fill="#1F6B3A" stroke="none"/><circle cx="62.5" cy="51" r="1.6" fill="#1F6B3A" stroke="none"/><circle cx="67" cy="51" r="1.6" fill="#1F6B3A" stroke="none"/>
+<path d="M50 68H70M50 76H62" stroke="#B8C0B9"/>
+<circle cx="82" cy="84" r="11" fill="#1F6B3A" stroke="#FFFFFF"/>
+<path d="M77.4 84.3l3.2 3.2 6-6.6" stroke="#FFFFFF"/>
+</svg>

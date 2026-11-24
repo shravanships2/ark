@@ -15,8 +15,8 @@ Drawn on 14 Nov 2026 after Bharat said the whole app feels like a side project, 
 | JobsWindows | Jobs on Windows, proposed | 1366 x 900 |
 
 - The boards are HTML for the design canvas: they load the canvas's `support.js` and Inter from Google
-  Fonts, so they render on the canvas, not from this folder. `canvas.json` is the canvas layout (both
-  pages: "The look and jobs" and "Leads and the rest").
+  Fonts, so they render on the canvas, not from this folder. `canvas.json` is the canvas layout as of
+  24 Nov, 4:26 pm (both pages: "The look and jobs" and "Leads and the rest").
 - At the start of Build 16, render each board to PNG (phone boards 390 px wide, Windows 1366 px) next to its
   HTML, so `tool/compare.py` can compare screenshots with them.
 - From Build 16 on these win over `design/css/arka-ui.css` and the 1 Nov boards on colour, type, cards and
@@ -77,3 +77,41 @@ ARKA_OUT=/tmp/arka-design python3 design/new-look/leads/gen/shot.py           # 
 `lib.py` holds the colours, the icons and every shared piece (rows, cards, chips, the ring, the timeline),
 so a change there reaches every board. Before sending `canvas.json` to the canvas, read the live one first:
 people move boards by hand.
+
+## The small drawings and marks (approved 24 Nov 2026)
+
+Request R28, solution section 14. One style: ink lines 2.5 px with round ends, white shapes on a soft green
+circle (`#E7F3EA`), one green accent (`#1F6B3A`). The files are in `art/`; `b_art.py` in `leads/gen/`
+draws them (`python3 design/new-look/leads/gen/b_art.py design/new-look/art`).
+
+| File | Where it is used | Line under it (sample) |
+| --- | --- | --- |
+| `all-done.svg` | My Day when everything is done | All done for today |
+| `empty-list.svg` | A list with nothing in it: no calls due, no quote requests | No calls due right now |
+| `won.svg` | The won moment | Booked: Ritu Agrawal |
+| `verified.svg` | The meeting starts with the right code | Verified |
+| `wait-at-door.svg` | The wait clock at the door | Waiting at the door |
+| `mark-ok.svg`, `mark-note.svg`, `mark-no.svg` | Beside a result in words: the loan pre-check (fine, with a note, will not work), Verified and Not verified on a visit | |
+
+- `Art.png` and `Art.dc.html` are the sheet that shows each one in its place; on the canvas it is "The
+  small drawings and marks", on the page "Leads and the rest".
+- One drawing on a screen at most, 120 px on the phone. Never on a list that has rows, a form or a sheet.
+  A mark always comes with its words. No emojis on the app's own screens.
+- In Flutter the SVG files need a package (`flutter_svg`) or are redrawn with the canvas; decide in
+  Step 1 and write it in `app/lib/core/ui/UI.md`.
+
+## Approved sketches to draw as boards (Step 1, Part A)
+
+Bharat approved these on 24 Nov from rough sketches in the chat. They are not boards yet. Draw each in the
+new look with the pieces in `leads/gen/lib.py`, put it on the canvas, and get his yes before the code.
+The rules are in `docs/leads-visits-quotes.md`; this is what each sketch showed.
+
+| Board to draw | What the sketch showed |
+| --- | --- |
+| The Progress card and the 4-part ring (lead page, phone and Windows; solution section 3) | Header: the ring around the initials, 4 parts, lit for Contact and Quote, gray for Site visit and Booking; under the name "Hot" with a three-bar mark and "decides by 30 Nov, spoke yesterday". Card titled Progress with four lines, each an icon, the name, and its state: Contact, tick, "Connected 28 Oct, Anjali". Site visit, calendar icon, "Booked Sat 7 Nov, 11:00, Aryan", with an amber tag "Not done yet". Quote, tick, "Sent Q-0118, ₹2,05,000, 2 Nov", with a gray tag "Before the visit". Booking, dashed circle, "Open". It replaces the stage card on LeadPage and LeadPageWindows; rows and pipeline cards show the rating word in place of the dots |
+| The visit bar (section 11, A) | A slim bar above the tab bar on every screen: an arrow icon, "On the way to Ritu Agrawal", under it "Since 10:20 · visit at 11:00", and one button on the right, "I have reached". The button changes with the step: Type the code, End the meeting |
+| The visit row in My Day (section 11, B) | One row for the whole visit: "10:30", "Site visit, Rakesh Sharma", "Kamla Nagar · leave by 10:05"; a line of four steps (Confirmed with a tick, On the way as the current one, Reached and Meeting still gray); one button, "Start the trip". In Activity a visit is one line with the steps folded inside |
+| Ask once (section 11, C) | On the sheet after a call, a block "Still to ask, for the rating" with three lines: "Own house?" with Yes and No; "Monthly bill?" with a number field; "Decides when?" with This month, 1 to 3 months, Later. Only the missing ones show |
+| The first call form (section 12) | Title "First call · Ritu Agrawal", beside it what the lead came with ("From the Meta form: Sikandra, bill ₹4,000 to ₹5,000") and "saved as you type". Two columns on the tablet, one sheet on the phone. Left: Monthly bill (number, with "About 4 kW" beside it); Size wanted (3, 4, 5, 6, 8, 10 kW); System type (On-grid, Hybrid, Off-grid); Phase (Single phase, Three phase, with "three phase from 5 kW" and Three phase off below 5 kW); Own house, with the right to the roof (Yes, No); Decides when (This month, 1 to 3 months, Later). Right: How they will pay (Own funds, Bank loan, Not decided); for Bank loan the pre-check: Registry (Applicant's name, Family member, No registry), Electricity bill (Same name, Another name), Applicant's age (Under 55, 55 or more), Files ITR (Yes, No; shown only for No registry); the result as one coloured line ("Loan looks fine", "Loan possible, with a note: ...", "Loan will not work: ..."); Notes at the bottom. A chosen option is the green tint with a green border. Structure sits folded under "They mentioned" |
+| The close sheet (section 13) | Not sketched. Groups as chips or a short list (Price, Competitor, Timing, Interest, Finance, Eligibility, Site, Contact, Our side, Other), then the reasons of the chosen group, then only the facts that reason asks, and one line saying how the lead will close (Lost, Nurture until a date, Disqualified) |
+| The visit steps and the meeting (sections 4 to 6) | Not sketched. The lead page's first card changes with the step: Call to confirm, Start the trip, I have reached, Type the code (four boxes, No code under them), the meeting with its clock, End the meeting with its results. Also the wait clock, Another time, and Running late |

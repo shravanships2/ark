@@ -134,6 +134,14 @@
       "x": 470,
       "y": 3660,
       "page": "leads"
+    },
+    "Art.dc.html": {
+      "x": 940,
+      "y": 3660,
+      "w": 1200,
+      "h": 560,
+      "title": "The small drawings and marks",
+      "page": "leads"
     }
   },
   "createdOnFiles": {
@@ -204,7 +212,8 @@
     "LeadsPipeline.dc.html",
     "LeadPageWindows.dc.html",
     "MyDay.dc.html",
-    "More.dc.html"
+    "More.dc.html",
+    "Art.dc.html"
   ],
   "pages": [
     {

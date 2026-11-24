@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="#14201A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="The day is done: a house with a solar panel, the sun and a tick">
+<circle cx="60" cy="62" r="44" fill="#E7F3EA" stroke="none"/>
+<path d="M24 94H96"/>
+<rect x="38" y="58" width="44" height="36" rx="2" fill="#FFFFFF"/>
+<path d="M34 58H86"/>
+<rect x="55" y="74" width="11" height="20" rx="1" fill="#E7F3EA"/>
+<rect x="43" y="66" width="8" height="8" rx="1"/>
+<rect x="70" y="66" width="8" height="8" rx="1"/>
+<path d="M72 46.5V58"/>
+<path d="M42 50L78 36V44L42 58Z" fill="#FFFFFF"/>
+<path d="M54 45.3V53.3M66 40.7V48.7"/>
+<circle cx="92" cy="30" r="7" fill="#FFFFFF" stroke="#1F6B3A"/>
+<path d="M103.0 30.0L106.5 30.0M99.8 37.8L102.3 40.3M92.0 41.0L92.0 44.5M84.2 37.8L81.7 40.3M81.0 30.0L77.5 30.0M84.2 22.2L81.7 19.7M92.0 19.0L92.0 15.5M99.8 22.2L102.3 19.7" stroke="#1F6B3A"/>
+<circle cx="92" cy="86" r="11" fill="#1F6B3A" stroke="#FFFFFF"/>
+<path d="M87.4 86.3l3.2 3.2 6-6.6" stroke="#FFFFFF"/>
+</svg>

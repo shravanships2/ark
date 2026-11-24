@@ -28,6 +28,11 @@ try:
     BOARDS += R.BOARDS
 except ImportError:
     pass
+try:
+    import b_art as A
+    BOARDS += A.BOARDS
+except ImportError:
+    pass
 
 
 def main():

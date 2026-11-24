@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="#14201A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Won: the house with its panel, the sun and sparkles">
+<circle cx="60" cy="62" r="44" fill="#E7F3EA" stroke="none"/>
+<path d="M24 94H96"/>
+<rect x="38" y="58" width="44" height="36" rx="2" fill="#FFFFFF"/>
+<path d="M34 58H86"/>
+<rect x="55" y="74" width="11" height="20" rx="1" fill="#E7F3EA"/>
+<rect x="43" y="66" width="8" height="8" rx="1"/>
+<rect x="70" y="66" width="8" height="8" rx="1"/>
+<path d="M72 46.5V58"/>
+<path d="M42 50L78 36V44L42 58Z" fill="#FFFFFF"/>
+<path d="M54 45.3V53.3M66 40.7V48.7"/>
+<circle cx="92" cy="30" r="7" fill="#FFFFFF" stroke="#1F6B3A"/>
+<path d="M103.0 30.0L106.5 30.0M99.8 37.8L102.3 40.3M92.0 41.0L92.0 44.5M84.2 37.8L81.7 40.3M81.0 30.0L77.5 30.0M84.2 22.2L81.7 19.7M92.0 19.0L92.0 15.5M99.8 22.2L102.3 19.7" stroke="#1F6B3A"/>
+<path d="M26 38C26 42.32 27.68 44 32 44C27.68 44 26 45.68 26 50C26 45.68 24.32 44 20 44C24.32 44 26 42.32 26 38Z" fill="#1F6B3A" stroke="none"/>
+<path d="M100 57.5C100 60.74 101.26 62 104.5 62C101.26 62 100 63.26 100 66.5C100 63.26 98.74 62 95.5 62C98.74 62 100 60.74 100 57.5Z" fill="#1F6B3A" stroke="none"/>
+<path d="M34 24.5C34 27.02 34.98 28 37.5 28C34.98 28 34 28.98 34 31.5C34 28.98 33.02 28 30.5 28C33.02 28 34 27.02 34 24.5Z" fill="#1F6B3A" stroke="none"/>
+<path d="M86 93l-2.5 9 5.5-3M98 93l2.5 9-5.5-3" stroke="#1F6B3A"/>
+<circle cx="92" cy="86" r="10" fill="#1F6B3A" stroke="#FFFFFF"/>
+<path d="M92 81C92 84.6 93.4 86 97 86C93.4 86 92 87.4 92 91C92 87.4 90.6 86 87 86C90.6 86 92 84.6 92 81Z" fill="#FFFFFF" stroke="none"/>
+</svg>
