@@ -86,7 +86,8 @@ built.
 **The process in the app**
 
 - **Leads:** 6 stages (New, Contacted, Survey booked, Survey done, Quote sent, Won). A lead can also end as
-  Nurture, Lost or Disqualified.
+  Nurture, Lost or Disqualified. A rework of the rating, the stage display and the visit is proposed in
+  `docs/leads-visits-quotes.md` (24 Nov).
 - **Jobs:** 9 stages (Booking, Registration, DISCOM approval, Payment, Installation, Net meter, Solar ON,
   Subsidy, Service). Every step is Do, Check or Ask and has one owner.
 - **Torrent:** name correction or load enhancement only after the token, after the portal registration and
@@ -271,8 +272,8 @@ People, or the "Make or reset a login" workflow does.
 - The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
 - Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
-  `claude/arka-testing-notes.md`, `claude/build-15-status.md` and
-  `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
+  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 60 are in the repository
+  file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
   messages); `claude/savera-accounts-setup.md` (old, replaced by `docs/ACCOUNTS.md`).

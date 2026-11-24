@@ -140,7 +140,8 @@ says so.
 - **43:** do the 6 lead stages and 9 job stages match how ST Green runs a job? For leads, R25 answers it:
   the stage line does not, and Progress replaces it (proposed). The job stages wait with Jobs.
 - **69:** the numbers as drawn: the 7 pm quote deadline, the ladder at 1, 3, 5, 7 and 10, and the lead score
-  rules (a ₹2,500 bill, 30 days, 3 tries)?
+  rules (a ₹2,500 bill, 30 days, 3 tries)? The lead score rules are replaced by the rating's numbers in
+  decision 1 of the solution (proposed).
 
 ## 7. Decisions since the product draft
 
@@ -169,7 +170,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 | R20 | 23 Nov, 11:05 am | A check-in in the first thread | Restated that the ring and the whose-move grouping wait for his approval | Done; settled by R22 |
 | R19 | 14 Nov | Review the UI as a senior product manager: what the job's picture should be, what a job row should show; the whole app feels like a side project; show a polished design, no code | Seven boards on the UI polish canvas (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a) | Done; approved in R22 |
 | R18 | 14 Nov | The Google Drive steps | Steps given (`docs/ACCOUNTS.md`, section 7); he will do them later | Waiting on Bharat |
-| R17 | 14 Nov | The Firebase steps | Steps given; he set it up ("Firebase is done") | Done; push is Build 16, Part C |
+| R17 | 14 Nov | The Firebase steps | Steps given; he set it up ("Firebase is done") | Done; push is Step 1 (Build 16), Part G |
 | R16 | 14 Nov | DVVNL answers: no estimate, no survey, the JE of the customer's subdivision signs, submitted at Kamla Nagar, the last 15% before the handover; the loan process is incomplete and will be corrected later | Built the same hour into Build 15 (836 database tests); the loan defaults kept | Done; the loan correction waits on him |
 | R15 | 13 Nov | Usage at 94%: check where we are, split Build 15 into 3 parts, save notes of what is done and left, work on Part 1 only | `docs/build-15-status.md`; Parts 1 to 3 done in turn; Build 15 released 14 Nov, 1:17 pm | Done |
 | R14 | 13 Nov | One build, not three: every note left, the rest of sprint 3a, the Torrent and DVVNL steps, the roles | The contract `docs/build-15.md` | Done (Build 15) |
