@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 24 Nov 2026, 4:30 pm IST.
+- Last updated: 24 Nov 2026, 4:38 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -75,7 +75,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
 | E | The merge, the release, and the Build 17 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 66 onward in `docs/testing-notes.md`.
+- If Bharat sends Build 15 test results first, they become notes 67 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
   rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
@@ -116,6 +116,7 @@ says so.
 
 | What | Since | Needed for |
 | --- | --- | --- |
+| Yes or changes on the site photos at the meeting (solution, section 15) and its four defaults: the must set, no booking without a roof seen, the telecaller's check question, the 20% alert | 24 Nov | Step 1, Part F |
 | The word to start Step 1. It begins with the boards of Part A, which need his yes before the code | 24 Nov | Step 1 |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
 | The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
@@ -166,6 +167,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R29 | 24 Nov, 4:33 pm | At the site, add a step where the executive photographs the roof. Most customers allow it, some only want the price. How to stop executives using that as an excuse, and what if they forget? (Before it, two questions answered in the chat: the final screens follow the approved sketches; Verified means the customer's code plus the place, Not verified means a meeting started without the code, with a reason and a photo) | Proposed as section 15 of the solution: a small must set of photos, Arka's camera only with time and place, the meeting cannot end without the photos or a reason, the customer is asked by the telecaller on the next call, the lead and the quote show "roof not seen", no booking without a roof seen, the CEO sees each executive's count. Note 66. No code | Proposed 24 Nov, 4:38 pm; waiting for his yes or changes |
 | R28 | 24 Nov, 4:23 pm | ITR is asked only when they have no registry. The call before leaving is good. Yes to all. If the artwork is designed now, do it first. Update the docs with everything locked so another thread can read it easily, save the designs for other threads too, and do not code yet | The solution is approved in full (its status line; sections 11 to 14; the ITR line). The artwork is designed: five drawings and three marks in `design/new-look/art/`, their sheet on the canvas (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#artboard-Art), and the generator that draws them. What the approved chat sketches showed is written in `design/new-look/README.md`, for the boards of Step 1, Part A. Notes 62 to 65, the handover and this plan updated. No code | Done. Step 1 waits for his word |
 | R27 | 24 Nov, 4:12 pm | Does the visit allow the call before leaving and quick picks when the customer does not answer or moves it? Add emojis or art only where it makes sense, without clutter. A solution for the first call: Anjali on the phone, typing on a tablet, a simple form for the first call only (bill, size, on-grid, hybrid or off-grid, phase with three phase from 5 kW, structure if mentioned, own funds or loan; for a loan the registry and the bill in one name, the age, ITR when there is no registry; notes). Lost with a reason, picked or typed, in categories, in proper terms. No code yet; update the docs; then two steps as planned | Answered: yes, it is in the locked section 4 (note 61). Added to the solution as proposals: section 12 the first call form with the loan pre-check and the call from the tablet; section 13 closing with a reason, where the reason files the lead as Lost, Nurture or Disqualified; section 14 small drawings at empty lists and moments, emojis only in WhatsApp messages. Notes 61 to 64 in `docs/testing-notes.md`. Step 1 and Step 2 stay as they are; the new sections join Step 1 | Approved 24 Nov, 4:23 pm (R28) |
 | R26 | 24 Nov, 3:58 pm | The UI and the plan look good: lock this version. He likes the Progress answer for the stages. Before building: look whether any other part of the UI needs a change of that kind, and propose it only if it is needed | Locked: the solution is approved with its ten defaults (its status line and section 10; section 7 here). The locked boards were checked against it. Three additions proposed in its section 11: the visit bar, one row per visit in My Day and Activity, Ask once on the sheet after a call. Everything else stays as locked | Locked; the three additions approved in R28 |

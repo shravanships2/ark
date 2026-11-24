@@ -6,6 +6,7 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 - Status: **Approved and locked, all of it.** Sections 1 to 10 on 24 Nov 2026, 3:58 pm (request R26),
   with the defaults of section 10. Sections 11 to 14 on 24 Nov, 4:23 pm (request R28): "yes to all".
   Anything new after this is proposed first, in a few lines with the reason, and built only after his yes.
+  **Section 15 (site photos at the meeting, request R29) is proposed and waits for his yes.**
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
@@ -402,3 +403,41 @@ is new is the list, the groups and the rule that the reason picks how the lead c
 - **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.
+
+## 15. Site photos at the meeting (proposed 24 Nov, request R29, waiting for Bharat's yes)
+
+**The problem.** At the site the executive should photograph the roof. Most customers allow it; some only
+want the price. An executive who forgets, or does not bother, can say "the customer did not allow".
+
+**Today.** The survey page takes photos in six groups, but nothing makes the executive open it, and a
+photo can come from anywhere.
+
+**New: photos are a step of the meeting, and skipping them is never free.**
+
+| Rule | How it works |
+| --- | --- |
+| A fixed small set | House front (1), the roof (at least 2, from two corners), the meter with the main board (1). The bill photo as today. The other groups (shade, inverter place, earthing) stay optional and belong to the technical survey |
+| Only Arka's camera | No picking from the gallery. Each photo carries its time and place, and is taken only inside the meeting and near the site's pin. An old photo, or one taken later somewhere else, cannot be used |
+| The meeting cannot end without an answer | End the meeting stays closed until the set is complete or the executive picks "Roof not seen" with its reason. The meeting screen and the visit bar show the count ("Roof photos 1 of 2"), so forgetting is not possible |
+| "Roof not seen" has honest reasons | The customer wants the price first; The roof is locked or cannot be reached; Not safe today (rain, dark); **I could not take them** (ours, not the customer's). The house front photo is still a must, because it is always possible |
+| The customer hears about it | When the reason is the customer's, the next call by the telecaller asks one question that Arka puts on her screen: "Did our executive see your roof?". Later the WhatsApp message after the visit says it too ("We could not see your roof today"). A false reason is found out by a second person |
+| The lead shows it | Progress says "Site visit: done, roof not seen". A quote made from it is marked "Estimate, roof not seen". Arka makes one task: go back for the photos, or ask for a technical survey |
+| No booking without a roof seen | Won needs the roof photos or a done technical survey. The CEO can let one through with a reason |
+| The CEO sees the pattern | One list with the Not verified visits: for each executive, visits done and roof not seen, this month ("Aryan 1 of 14, Gaurav 6 of 12"). Above 20% of an executive's visits in a month it shows in Needs attention (the number is in Settings) |
+
+Why this stops the misuse: the easy lie ("the customer refused") is checked with the customer by someone
+else, costs the executive a second trip or a technical survey, holds back his booking, and shows as his
+own number to the CEO. The honest "I could not take them" costs the same trip and nothing more, so there
+is no reason to lie.
+
+Photos are made small (about 300 KB each) and go where the survey photos go today. With many visits a
+month they need the Drive connection, which is waiting on Bharat.
+
+Decisions, each with a default:
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | The set that is a must | House front 1, roof 2, meter and main board 1 |
+| 2 | No booking without a roof seen | Yes; the CEO can let one through with a reason |
+| 3 | The telecaller's check question on the next call | Yes, only when the reason was the customer's |
+| 4 | When the CEO is alerted | Roof not seen on more than 20% of an executive's visits in a month |
