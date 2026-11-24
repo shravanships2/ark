@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 24 Nov 2026, 4:38 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 24 Nov 2026, 4:42 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -34,8 +34,8 @@ every thread continues the same plan instead of starting its own.
 | Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
 | Live use | None yet. Everything runs on the test database `arka-test` |
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
-| Since then | 24 Nov, 4:33 pm (request R29): he asked for a step at the site where the executive photographs the roof, and how to stop it being skipped. Proposed as section 15 of the solution (note 66); not approved yet |
-| Waiting for | His yes or changes on section 15 (site photos at the meeting), and his word to start Step 1 |
+| Since then | 24 Nov, 4:33 and 4:37 pm (requests R29 and R30): roof photos at the site. His rule: low priority on a loose lead, a must only when the customer is almost won or won, and no task that clutters the phone. Section 15 of the solution is written that way (notes 66 and 67); not approved yet |
+| Waiting for | His yes or changes on section 15 (roof photos), and his word to start Step 1 |
 | Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -262,8 +262,8 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 66) and the Build 14 and 15 test lists |
-| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (sections 1 to 14 approved and locked 24 Nov; section 15, site photos, proposed): the spec for Steps 1 and 2 |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 67) and the Build 14 and 15 test lists |
+| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (sections 1 to 14 approved and locked 24 Nov; section 15, roof photos, proposed): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
 | `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |
@@ -284,7 +284,7 @@ People, or the "Make or reset a login" workflow does.
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
   `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings and the
   approved sketches still to draw);
-  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 66 are in the repository
+  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 67 are in the repository
   file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
