@@ -5,8 +5,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 
 - Status: **Approved and locked, all of it.** Sections 1 to 10 on 24 Nov 2026, 3:58 pm (request R26),
   with the defaults of section 10. Sections 11 to 14 on 24 Nov, 4:23 pm (request R28): "yes to all".
-  Anything new after this is proposed first, in a few lines with the reason, and built only after his yes.
-  **Section 15 (roof photos, requests R29 and R30) is proposed and waits for his yes.**
+  Section 15 on 24 Nov, 4:41 pm (request R31). Anything new after this is proposed first, in a few lines
+  with the reason, and built only after his yes.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
@@ -404,43 +404,23 @@ is new is the list, the groups and the rule that the reason picks how the lead c
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.
 
-## 15. Roof photos, asked when they matter (proposed 24 Nov, requests R29 and R30, waiting for Bharat's yes)
+## 15. The requirement and the photos are a must at every meeting (approved and locked 24 Nov, request R31)
 
-**The problem.** At the site the executive should photograph the roof. Most customers allow it; some only
-want the price. Photos must not become an excuse to skip, and must not become a chore either. Bharat's
-rule (R30): for a customer who is not interested the photos are low priority; they are a must only when
-the customer is almost won or won. A "go back for the photos" task on every loose lead would only clutter
-the phone. (The first version of this section made such a task for every visit; this replaces it.)
+Bharat's rule, in his words made plain: at the site the executive must take the requirement and the
+photos. Only when the customer does not allow the photos can he pick a reason instead. Then the quote goes
+on as in section 6. Two longer versions of this section (R29 and R30) were dropped for this simple one.
 
-**The idea.** How hard Arka asks for roof photos follows how close the lead is to booking.
-
-| The lead is | What Arka does about roof photos |
+| Rule | How it works |
 | --- | --- |
-| In the meeting, any lead | The meeting screen offers the photos: house front, the roof from two corners, the meter with the main board. Ending the meeting without them takes one tap, "Roof not seen", and why. No task is made |
-| Warm, Cold, Nurture, Lost or Disqualified | Nothing. Progress quietly says "Roof not seen", and a quote made from that visit is marked "Estimate, roof not seen" |
-| Almost won: Hot with a quote sent, or the customer said Ready to book | Only now one task appears for the lead's owner: "Roof photos before booking". When a visit to this customer is already planned, it rides on that visit and is not a row of its own. A technical survey asked for the site closes it |
-| Won | A must. Booking needs the roof photos or a done technical survey. The CEO can let one through with a reason |
-| Cooling down or closed | The task removes itself. Nothing is left on the phone |
+| The requirement is a must | End the meeting stays closed until the requirement is saved: the size, the kit, the payment way, one line for each option the customer wants |
+| The photos are a must | House front (1), the roof from two corners (2), the meter with the main board (1). The meeting screen shows the count ("Photos 2 of 4") |
+| Only Arka's camera | No picking from the gallery. Each photo carries its time and place, so it is taken at the site, in the meeting |
+| The one way out | "The customer did not allow photos", with one reason: wants the price first; the roof is locked or cannot be reached; asked us to come another day; other (typed). There is no other reason to skip them |
+| What shows after it | Progress says "Site visit: done, no photos, customer did not allow", and a quote from that visit is marked "Estimate, roof not seen". These visits are in the CEO's list with the Not verified ones |
+| Then the quote, as before | The executive makes a quote request for the office, takes it as his own task, or makes the quote right there (section 6; the quote at the site comes with the price list in Step 2) |
 
-So an executive never holds more roof tasks than he has customers about to book.
+One case stays outside the rule: a meeting that ends as Lost or Disqualified needs only its reason
+(section 13), because there is nothing to quote.
 
-**What keeps it honest**
-
-- Only Arka's camera, never the gallery. Each photo carries its time and place, and is taken at the site.
-- The reason for "Roof not seen" is recorded: the customer wants the price first; the roof is locked or
-  cannot be reached; not safe today; I could not take them.
-- The CEO sees one short list: almost-won leads still without roof photos, by executive and by days
-  waiting. After 3 days one shows in Needs attention (the number is in Settings).
-
-**Why it works.** On a loose lead nobody needs the photos, so skipping them costs nothing and hides
-nothing. On a lead about to book they are a must, so an excuse made earlier only moves the work to later
-and never removes it. There is nothing to gain by lying, and nothing to clutter the phone.
-
-Decisions, each with a default:
-
-| # | Decision | Default |
-| --- | --- | --- |
-| 1 | The set | House front 1, roof 2, the meter with the main board 1 |
-| 2 | What "almost won" means | Hot with a quote sent, or Ready to book picked at a meeting |
-| 3 | At Won | A must; the CEO can let one through with a reason |
-| 4 | When it reaches Needs attention | An almost-won lead without roof photos for 3 days |
+It is built in Step 1, with the visit steps and the meeting (Part F). No task is made for missing photos
+and nothing is added to the phone's lists.
