@@ -140,7 +140,23 @@
       "y": 3660,
       "w": 1200,
       "h": 560,
-      "title": "The small drawings and marks",
+      "title": "The small drawings and marks (line style, 24 Nov)",
+      "page": "leads"
+    },
+    "Art3D.dc.html": {
+      "x": 2220,
+      "y": 3660,
+      "w": 1200,
+      "h": 1100,
+      "title": "The 3D pictures, proposed",
+      "page": "leads"
+    },
+    "AppIcon.dc.html": {
+      "x": 940,
+      "y": 4340,
+      "w": 1200,
+      "h": 520,
+      "title": "The app icon",
       "page": "leads"
     }
   },
@@ -193,6 +209,14 @@
       "x": 0,
       "y": 3360,
       "page": "leads"
+    },
+    "t6": {
+      "kind": "title1",
+      "maxW": 2480,
+      "text": "Artwork: the drawings, the 3D pictures, the app icon",
+      "x": 940,
+      "y": 3360,
+      "page": "leads"
     }
   },
   "order": [
@@ -213,7 +237,9 @@
     "LeadPageWindows.dc.html",
     "MyDay.dc.html",
     "More.dc.html",
-    "Art.dc.html"
+    "Art.dc.html",
+    "Art3D.dc.html",
+    "AppIcon.dc.html"
   ],
   "pages": [
     {

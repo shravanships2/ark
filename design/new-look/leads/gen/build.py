@@ -33,6 +33,11 @@ try:
     BOARDS += A.BOARDS
 except ImportError:
     pass
+try:
+    import b_art3d as A3
+    BOARDS += A3.BOARDS
+except ImportError:
+    pass
 
 
 def main():
