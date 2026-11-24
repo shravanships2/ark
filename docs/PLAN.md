@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 24 Nov 2026, 4:05 pm IST.
+- Last updated: 24 Nov 2026, 4:25 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -56,13 +56,13 @@ parts are done one after the other, each saved on GitHub with its checks passing
 
 | Part | What | State |
 | --- | --- | --- |
-| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
+| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results; once approved, the first call form on the phone and the tablet and the close sheet. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
 | B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout | Approved 23 Nov |
 | C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
-| D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2) | Approved 24 Nov |
+| D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). If he says yes: the first call form with the loan pre-check (section 12) and closing with a reason (section 13) | The rating approved 24 Nov; sections 12 and 13 proposed 24 Nov (R27) |
 | E | Progress in place of the stage line, and the stage words (section 3) | Approved 24 Nov |
 | F | The visit steps, the meeting and its results, the customer's code behind its switch (sections 4 to 6). If he says yes to them: the visit bar, one row per visit, Ask once (section 11) | Approved 24 Nov; the code needs the WhatsApp updates number; section 11 waits for his yes |
-| G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings | Planned 14 Nov |
+| G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings. With section 12: Call on the tablet makes her own phone dial | Planned 14 Nov |
 | H | The merge, the release, and the Build 16 test list | |
 
 **Step 2: the quotes and the technical survey (Build 17)**
@@ -75,7 +75,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
 | E | The merge, the release, and the Build 17 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 61 onward in `docs/testing-notes.md`.
+- If Bharat sends Build 15 test results first, they become notes 65 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
   rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
@@ -116,7 +116,7 @@ says so.
 
 | What | Since | Needed for |
 | --- | --- | --- |
-| Yes or no on the three UI additions (solution, section 11): the visit bar, one row per visit, Ask once on the sheet after a call. And the word to start Step 1 | 24 Nov | Step 1 |
+| Yes or no on what was proposed after the lock (solution, sections 11 to 14): the visit bar, one row per visit, Ask once; the first call form with the loan pre-check; closing with a reason; small drawings and no emojis inside the app. With it: are the loan rules right (easy under 55; registry or ITR, with neither no loan), and is the list of reasons complete. And the word to start Step 1 | 24 Nov | Step 1 |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
 | The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
 | The requirements for inventory and attendance | 24 Nov | After Step 2 |
@@ -165,6 +165,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R27 | 24 Nov, 4:12 pm | Does the visit allow the call before leaving and quick picks when the customer does not answer or moves it? Add emojis or art only where it makes sense, without clutter. A solution for the first call: Anjali on the phone, typing on a tablet, a simple form for the first call only (bill, size, on-grid, hybrid or off-grid, phase with three phase from 5 kW, structure if mentioned, own funds or loan; for a loan the registry and the bill in one name, the age, ITR when there is no registry; notes). Lost with a reason, picked or typed, in categories, in proper terms. No code yet; update the docs; then two steps as planned | Answered: yes, it is in the locked section 4 (note 61). Added to the solution as proposals: section 12 the first call form with the loan pre-check and the call from the tablet; section 13 closing with a reason, where the reason files the lead as Lost, Nurture or Disqualified; section 14 small drawings at empty lists and moments, emojis only in WhatsApp messages. Notes 61 to 64 in `docs/testing-notes.md`. Step 1 and Step 2 stay as they are; the new sections join Step 1 once approved | Proposed 24 Nov, 4:25 pm; waiting for his yes or changes |
 | R26 | 24 Nov, 3:58 pm | The UI and the plan look good: lock this version. He likes the Progress answer for the stages. Before building: look whether any other part of the UI needs a change of that kind, and propose it only if it is needed | Locked: the solution is approved with its ten defaults (its status line and section 10; section 7 here). The locked boards were checked against it. Three additions proposed in its section 11: the visit bar, one row per visit in My Day and Activity, Ask once on the sheet after a call. Everything else stays as locked | Locked. The three additions wait for his yes or no; Step 1 starts on his word |
 | R25 | 24 Nov, 3:28 pm | The Leads boards are fine except how the stages are shown. Jobs stay where they are for now: this sprint is leads, quotes, inventory and attendance, everything but Jobs. Rework the hot and cold rating and how the stages work (how to see that a visit is done when the quote can go before or after it). The visit: the call before leaving, a button when the executive starts for the lead, what happens when the customer does not answer, asks for another time or calls back later, and a meeting that starts only with a code sent to the customer on WhatsApp. In the meeting: the requirement, or the quote made there with the price worked out by the app with margin, or a request to the office that lands with Shravan, who can give it to anyone. The technical survey as a task for the technician, surveys only. First the solution with no code, then the leads (step 1), then the quote and the technical survey (step 2); then update the docs here and on GitHub | The requirements are notes 50 to 60 in `docs/testing-notes.md`. The solution, with no code, is `docs/leads-visits-quotes.md` (project: `claude/arka-leads-visits-quotes.md`): one lead rating (Hot, Warm, Cold) from fit, timing and contact; Progress in place of the stage line; the visit in steps (confirm, on the way, reached, meeting, result) with the customer's code; the meeting and its results; the price list, the quote request and the Quote desk; the technical survey; ten decisions for him. The plan is now Step 1 and Step 2 (section 3), Jobs are on hold (section 4), and `docs/HANDOVER.md` and `CLAUDE.md` say so | Approved and locked 24 Nov, 3:58 pm (R26) |
 | R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Ten boards in the approved new look on the UI polish canvas, page "Leads and the rest" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and in `design/new-look/leads/`: the Leads queue, the lead page, Details, the sheet after a call and Add a lead on the phone; the list, the pipeline and the lead page on Windows; My Day and More. References: Pipedrive, Close, Attio, Linear, HubSpot (patterns only). No code and no new features. The rules are in `docs/HANDOVER.md`, section 5 | Approved 24 Nov except the stage card and the ring, which R25 replaces |

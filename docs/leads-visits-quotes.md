@@ -3,8 +3,9 @@
 The answer to request R25 of 24 Nov 2026, approved and locked by Bharat the same day (request R26). No
 code is written yet: the leads are built first (Step 1), then the quotes and the technical survey (Step 2).
 
-- Status: **Approved and locked 24 Nov 2026, 3:58 pm**, with the defaults of section 10. Anything added
-  after the lock is proposed in section 11 and built only after his yes.
+- Status: **Sections 1 to 10 approved and locked 24 Nov 2026, 3:58 pm**, with the defaults of section 10.
+  Sections 11 to 14 were added after the lock (requests R26 and R27) and are **proposed**: each is built
+  only after his yes.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
@@ -21,6 +22,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 | At the site the executive can only note things | In the meeting: the requirement, then the quote now, later, or a quote request to the office | 6 |
 | Quote work sent to the office has no owner | The Quote desk: every request lands with Shravan, who makes it or gives it to anyone who makes quotes | 7 |
 | The technical check is a small side task | The technical survey: a request to the technician, in his tasks, with the visit steps and a guided form | 8 |
+| The first call is logged like any other call, so what the rating, the loan and the quote need is asked late or never | The first call form: four short blocks filled by taps while she talks, with a loan pre-check (proposed) | 12 |
+| Lost has a typed reason, so nobody can count why leads are lost | Closing with a reason picked from groups; the reason files the lead as Lost, Nurture or Disqualified (proposed) | 13 |
 
 Words used from here on: **Lead rating** (Hot, Warm, Cold), **Progress**, **Site visit** (the executive
 meets the customer at the site), **Technical survey** (the technician measures the site), **Confirmation
@@ -219,7 +222,7 @@ the other, each saved on GitHub with its checks passing.
 
 | Step | Build | What | Before the code |
 | --- | --- | --- | --- |
-| 1 Leads | 16 | The new look's shared pieces, and the Leads screens, My Day and More to their approved boards. The lead rating. Progress and the new ring. The visit steps, the meeting and its results, the code behind its switch. Push notifications: a new lead, a missed call, time to leave for a visit | Boards for what changes: the Progress card and the ring, the visit steps, the meeting. Bharat's yes on them |
+| 1 Leads | 16 | The new look's shared pieces, and the Leads screens, My Day and More to their approved boards. The lead rating. Progress and the new ring. The visit steps, the meeting and its results, the code behind its switch. Push notifications: a new lead, a missed call, time to leave for a visit. Once approved: sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings) | Boards for what changes: the Progress card and the ring, the visit steps, the meeting, the first call form on the phone and the tablet, the close sheet. Bharat's yes on them |
 | 2 Quotes and the technical survey | 17 | The price list, the quote at the site, the quote request and the Quote desk. The technical survey: the request, the technician's tasks, the visit steps, the guided form. The Windows pages Quotes and Visits | The price list worked out with Bharat. Boards for the quote and the survey form |
 | After | | Inventory and attendance. Bharat gives the requirements | |
 | On hold | | Jobs, as they are in Build 15 | |
@@ -267,10 +270,131 @@ Three additions are needed for the visit and the rating to work on the phone. No
 | --- | --- | --- | --- |
 | A | **The visit bar.** From Start the trip to the end of the meeting, one slim bar stays above the tab bar on every screen. It names the customer and the step ("On the way to Ritu Agrawal, since 10:20") and holds the next button: I have reached, Type the code, End the meeting | During a trip the executive leaves the lead page for the map, a call or another lead. Without the bar he has to find the visit again to go on, and meetings stay open | The phone shell |
 | B | **One visit, one row.** In My Day the call before the visit and the visit are one row that moves through its steps and shows "Leave by 10:05" (today they are two rows). In Activity a visit is one line ("Site visit 31 Oct, 42 min, Verified") with its steps folded inside, like the unanswered tries today | The visit steps add up to five events to each visit. Shown one by one they bury the calls and the quotes, and the executive closes two tasks for one visit | My Day, Activity |
-| C | **Ask once.** After a Connected call the outcome sheet shows, only while they are missing, up to three one-tap questions: Own house? Monthly bill? Decides when? | A lead turns Hot only when the fit and the timing are known. Asked at the call, the rating fills by itself. Asked nowhere, every lead stays Warm | The sheet after a call |
+| C | **Ask once.** After a Connected call the outcome sheet shows, only while they are missing, up to three one-tap questions: Own house? Monthly bill? Decides when? Since R27 the first Connected call has the first call form (section 12); Ask once is for the calls after it | A lead turns Hot only when the fit and the timing are known. Asked at the call, the rating fills by itself. Asked nowhere, every lead stays Warm | The sheet after a call |
 
 Checked and left as locked: the queue and its Up next card, the call result tiles, Details, Add a lead,
 More, the Windows list, the Windows lead page, and the pipeline by stage (its cards say "visit not done"
 when the quote went first).
 
 If he says yes, each is drawn with the Step 1 boards (Part A) and built in Step 1.
+
+## 12. The first call form (proposed 24 Nov, request R27)
+
+The first real conversation decides everything after it: the rating, the size to quote, whether a loan can
+work. Today it is logged like any other call. The first call form is the lead's qualification, filled
+while the telecaller talks.
+
+**Phone and tablet.** Anjali talks on the phone and types on a tablet. Arka runs on both with her login
+and the two stay in step.
+
+- She taps Call on the tablet: her own phone dials, and the form is already open on the tablet. Or she
+  dials from Arka on the phone, and the tablet opens the form by itself.
+- On the tablet the form sits beside what is already known: the answers from the website or Meta form,
+  the source, the tries so far. On a phone it is one sheet.
+
+**When.** At the first Connected call of a lead, however the lead was made: by hand, from the website
+form, or from a Meta form. What the lead came with is filled in already and she only confirms it. The
+form saves as she types, so a dropped call loses nothing. After that call it does not come back: later
+calls ask only what is still missing (section 11, C).
+
+**What it asks.** Four short blocks, answered by taps. Only the lines marked "must" hold up Save.
+
+| Block | Asked | How | What Arka does with it |
+| --- | --- | --- | --- |
+| Need | Monthly bill (must) | A number pad, or quick ranges | Suggests the size from the bill ("about 4 kW"), one tap to take it |
+| | Size wanted | 2, 3, 4, 5, 6, 8, 10 kW, or typed | Kept for the requirement and the quote |
+| | System type | On-grid, Hybrid, Off-grid | On-grid unless she picks another |
+| | Phase | Single phase, Three phase | Three phase is offered only from 5 kW |
+| | Structure, only if they mention it | Hot-dip galvanised, ZAM (zinc, aluminium and magnesium coated), Pre-galvanised | Folded under "They mentioned", so it adds nothing to a normal call |
+| Home | Own house with the right to use the roof (must) | Yes, No | No makes the lead Not a fit and says so at once |
+| Money | How they will pay (must) | Own funds, Bank loan, Not decided | Bank loan opens the loan pre-check below |
+| Decision | When they will decide (must); who decides | This month, 1 to 3 months, Later; Self, With family | Feeds the rating at once |
+| Notes | Anything else, typed | Always in view at the bottom | Shown on the lead's Activity |
+
+**The loan pre-check** opens only for Bank loan. Four taps:
+
+| Asked | Options |
+| --- | --- |
+| The property papers (registry) | In the applicant's name; In a family member's name; No registry |
+| The electricity bill | In the same name as the registry; In another name |
+| The applicant's age | Under 55; 55 or more |
+| Income tax returns (ITR), asked only when there is no registry in his name | Files ITR; Does not |
+
+Arka says the result in words as soon as the taps are in:
+
+- **Loan looks fine:** the registry and the bill are in one name and the applicant is under 55.
+- **Loan possible, with a note:** "55 or more: a co-applicant may be needed"; "Bill in another name: a
+  name correction after booking"; "No registry: the loan goes on the ITR".
+- **Loan will not work:** no registry and no ITR. Arka tells her to offer own funds, or a co-applicant
+  who has the papers.
+
+These are ST Green's own rules (the age of 55; registry or ITR). They sit in Settings, because banks
+differ and the rules may change. The result removes the risk "loan with no pre-check" from the rating and
+goes with the lead into the loan job later.
+
+**How the call ends.** As today, one tap: Book the visit; Call back, with the time; Send the details on
+WhatsApp; Not now (Nurture); Lost or Disqualified, with its reason (section 13).
+
+**What exists and what is new.** The lead already holds the bill, own house, the phase, the payment way,
+the age, who decides and by when. New on the lead: the size wanted, the system type, the structure, the
+property papers, the ITR and the pre-check's result. New in the app: the form, the call from the tablet
+to her own phone (it uses the push notifications of Step 1), and the tablet layout.
+
+## 13. Closing a lead with a reason (proposed 24 Nov, request R27)
+
+**Today.** A lead closes as Lost, Disqualified or Nurture. The reason is typed, with the other
+installer's name and price when there is one. Typed reasons cannot be counted.
+
+**New.** The person picks what happened. Arka files the lead the right way from the reason, and asks the
+one or two facts that reason needs.
+
+| Group | Reason | Closes as | Also asked |
+| --- | --- | --- | --- |
+| Price | The price is above their budget | Lost | Their budget, if said |
+| | Got a lower price from another installer | Lost | The installer and the price |
+| Competitor | Bought from another installer | Lost | The installer, the price, and why: price, brand, a known person, faster |
+| Timing | The plan is postponed | Nurture | Until when (the call-back date) |
+| | House construction or repair comes first | Nurture | Until when |
+| Interest | Not interested any more | Lost | |
+| | Was only asking | Lost | |
+| Finance | The bank did not approve the loan | Lost | The bank |
+| | Papers missing for a loan (no registry and no ITR) | Lost | Which paper |
+| | Cannot arrange the money now | Nurture | Until when |
+| Eligibility | Rented house, or no right to the roof | Disqualified | |
+| | A connection problem that cannot be fixed (dues, the name) | Disqualified | Which |
+| | The bill is too low to gain from solar | Disqualified | |
+| Site | The roof is not feasible (shade, strength, space) | Disqualified | Filled from the survey when there is one |
+| | Outside our service area | Disqualified | |
+| Contact | Not reachable after every try | Lost, set by Arka as today | |
+| | Wrong number, a duplicate or a fake enquiry | Disqualified | |
+| Our side | We were late, or we missed the visit | Lost | |
+| | We do not offer what they want | Lost | What |
+| Other | Typed by the person | The person picks | The words |
+
+- One reason is a must. A note is optional. Other must be typed.
+- The reasons sit in Settings: the CEO adds, renames or retires one. A retired reason stays on the old
+  leads.
+- Installer names are remembered, so the second time the name is a pick.
+- "Papers missing for a loan" comes filled when the loan pre-check said the loan will not work.
+- With the dashboards later: lost by reason, by source, by executive, and by how far the lead got.
+
+The database already keeps the reason, the installer, the price and the call-back date on the lead; what
+is new is the list, the groups and the rule that the reason picks how the lead closes.
+
+## 14. Pictures and emojis, only where they help (proposed 24 Nov, request R27)
+
+- **Work screens stay quiet.** Lists, forms and sheets keep line icons only, as locked.
+- **A small drawing, in one style** (line art in the app's ink and green), at the few places where a
+  screen is empty or something just happened:
+
+| Where | What |
+| --- | --- |
+| An empty list: no calls due, My Day done, no quote requests | A small drawing and one line ("All calls done for today") |
+| Won | The won moment, as today |
+| The meeting starts with the right code | A small mark with "Verified" |
+| The loan pre-check's result | A small mark beside "Loan looks fine" or "Loan will not work" |
+| The wait at the door | A small drawing with the clock |
+
+- **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
+  would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
+  customers, where they read as friendly.

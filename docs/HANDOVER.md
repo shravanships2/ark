@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 24 Nov 2026, 4:05 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 24 Nov 2026, 4:25 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -34,7 +34,8 @@ every thread continues the same plan instead of starting its own.
 | Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
 | Live use | None yet. Everything runs on the test database `arka-test` |
 | Last step | 24 Nov, 3:58 pm (request R26): Bharat approved and locked the solution `docs/leads-visits-quotes.md` with its ten defaults, and the UI with it (requests R24 and R25: the Leads boards, Progress and the 4-part ring; Jobs on hold). He asked for new UI only where it is needed: three additions are proposed in the solution's section 11. No app code changed |
-| Waiting for | His yes or no on the three additions (the visit bar, one row per visit, Ask once), and his word to start Step 1 |
+| Since then | 24 Nov, 4:12 pm (request R27): he asked for the first call form (Anjali on the phone, typing on a tablet), lost reasons in groups, and pictures only where they help. They are sections 12 to 14 of the solution, proposed; notes 61 to 64 |
+| Waiting for | His yes or no on the solution's sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings), and his word to start Step 1 |
 | Next step | Step 1 (Build 16, Leads): first the boards for what changes (Part A), his yes on them, then the code. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -46,8 +47,8 @@ changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, sec
 quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
 requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the yes or no on the three UI
-additions and the word to start Step 1; the WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the yes or no on the solution's
+sections 11 to 14 and the word to start Step 1; the WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
 (needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
 Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent
 survey timing) wait with Jobs.
@@ -254,8 +255,8 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 60) and the Build 14 and 15 test lists |
-| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (approved and locked 24 Nov): the spec for Steps 1 and 2. Its section 11 holds what is proposed after the lock |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 64) and the Build 14 and 15 test lists |
+| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (sections 1 to 10 approved and locked 24 Nov): the spec for Steps 1 and 2. Its sections 11 to 14 hold what is proposed after the lock |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
 | `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |
@@ -274,7 +275,7 @@ People, or the "Make or reset a login" workflow does.
 - The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
 - Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
-  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 60 are in the repository
+  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 64 are in the repository
   file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
