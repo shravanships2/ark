@@ -1,0 +1,256 @@
+# Arka: leads, visits, quotes and the technical survey (the solution)
+
+The answer to request R25 of 24 Nov 2026. No code is written yet. Bharat says yes or changes it; then the
+leads are built (Step 1), then the quotes and the technical survey (Step 2).
+
+- Status: **Proposed 24 Nov 2026, waiting for Bharat's yes.** His decisions are in section 10.
+- Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
+  holds the same text as `claude/arka-leads-visits-quotes.md`.
+- The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
+- Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
+
+## 1. The problems and the answers in one view
+
+| Problem today | Answer | Section |
+| --- | --- | --- |
+| The lead score is a count of dots with six words, and a separate hot, warm or cold pick after the visit. It does not say why a lead is hot | One rating, Hot, Warm or Cold, from three plain questions, with its reasons shown | 2 |
+| Stages run in one line, so a quote sent before the visit makes the lead look as if the visit was done | Progress: the facts side by side, each with its own state, date and person | 3 |
+| Nothing shows that an executive has left for a lead, reached, is in the meeting, or was sent back | The visit runs in clear steps: confirm, on the way, reached, meeting, result | 4 |
+| A visit can be logged without a real meeting | The meeting starts with the customer's code, sent to the customer on WhatsApp, and the place | 5 |
+| At the site the executive can only note things | In the meeting: the requirement, then the quote now, later, or a quote request to the office | 6 |
+| Quote work sent to the office has no owner | The Quote desk: every request lands with Shravan, who makes it or gives it to anyone who makes quotes | 7 |
+| The technical check is a small side task | The technical survey: a request to the technician, in his tasks, with the visit steps and a guided form | 8 |
+
+Words used from here on: **Lead rating** (Hot, Warm, Cold), **Progress**, **Site visit** (the executive
+meets the customer at the site), **Technical survey** (the technician measures the site), **Confirmation
+call**, **Customer's code**, **Quote request**, **Quote desk**, **Price list**. They go into the glossary
+when Step 1 starts.
+
+## 2. Lead rating: Hot, Warm, Cold
+
+**Today (Build 15).** The lead score adds one dot for each good sign (own house, a bill of ₹2,500 or more,
+decides within 30 days, answered the last call, a referral, a feasible roof) and takes one for each bad
+sign, from 0 to 5, shown as six words from Very strong to Cold. A lead can look Strong only because of
+the house and the bill, with no sign that the customer will buy soon.
+
+**New: three questions, one rating.**
+
+| Question | Answered from |
+| --- | --- |
+| Fit: can this customer buy from us? | Own house or the right to use the roof; a bill of ₹2,500 a month or more; the roof, once seen |
+| Timing: when will they decide? | The day the customer named ("this month", "after Diwali") |
+| Contact: are they talking to us? | The last real conversation (a Connected call, a WhatsApp reply, a meeting) and the unanswered tries |
+
+The rule, checked in this order:
+
+1. **Not a fit** (grey): a rented house or no right to the roof, a roof that is not feasible, or marked
+   Disqualified.
+2. **New**: no conversation yet. No rating is shown; the first call rules decide the order, as today.
+3. **Cold**: decides after 60 days or is only asking; or 3 tries in a row with no answer; or no
+   conversation for 21 days.
+4. **Hot**: the fit is confirmed, there was a conversation in the last 7 days, and there is at least one
+   buying sign: decides within 15 days; asked for the visit or the quote; a visit is booked or done; said
+   "ready to book" at the meeting.
+5. **Warm**: everything else. Interested, but one of the three is still missing.
+
+- **Risks are shown, not counted.** Price too high, comparing vendors, a loan with no pre-check, the
+  decision maker was not there, the visit moved 2 times. A Hot lead with a risk stays Hot and shows the
+  risk under it.
+- **It moves by itself** after every action and every night. A Hot lead nobody spoke to for 7 days turns
+  Warm; a Warm one turns Cold after 21 days. A Cold lead that answers and names a day turns Warm or Hot.
+- **Nobody types the rating.** The one input from a person: at the end of a meeting the executive picks
+  how ready the customer is (Ready to book, Needs time, Not now). It replaces today's hot, warm or cold
+  pick after the visit.
+- **The lead page says why**: "Hot: own house, bill ₹4,200, decides by 30 Nov, spoke yesterday. Risk:
+  comparing 3 vendors." When the fit is not confirmed it names what to ask.
+
+What the rating changes:
+
+| | Hot | Warm | Cold |
+| --- | --- | --- | --- |
+| Order inside each queue group | First | Second | Last |
+| Follow-ups after a quote, in days | 1, 2, 4, 7 | 1, 3, 7, 15 (as today) | 3, 10, then Nurture |
+| Needs attention | No touch for 1 working day | As today | As today |
+
+The numbers (2,500, 15, 60, 7, 21, 3 and the follow-up days) sit in Settings, Sales. On screen the rating
+is its word with a small three-bar mark in ink. It gets no colour of its own: red, amber and blue keep
+their meanings (late, on the customer, an office over its time).
+
+## 3. Progress in place of the stage line
+
+**Today.** A lead has one stage out of six (New, Contacted, Survey booked, Survey done, Quote sent, Won).
+It never goes back and it is drawn as one line, so every step before the current one looks done. When a
+quote goes out before the visit, the line shows the visit as passed.
+
+**New.** The lead page shows a **Progress** card. Each line stands alone:
+
+| Line | States | Example |
+| --- | --- | --- |
+| Contact | Not reached (with the tries); Connected (date, who) | Connected 28 Oct, Anjali |
+| Site visit | Not booked; Booked (Tentative or Confirmed); On the way; In the meeting; Done (date, minutes, Verified or Not verified); Customer was not there; Not needed | Booked Sat 7 Nov, 11:00, Aryan |
+| Technical survey (only when one is asked) | Asked; Booked; Done (its result); Could not survey | Done 3 Nov: feasible with changes |
+| Quote | Not asked; To make (who, by when); With the Quote desk; Sent (number, amount, valid until) | Sent Q-0118, ₹2,05,000, before the visit |
+| Booking | Open; Won (booking amount) | Open |
+
+- A quote sent before the visit says "before the visit" on its line, and the Site visit line still says
+  Not booked or Booked. So the question "is the visit done?" has its own answer.
+- **The lead's picture** changes with it: a ring of 4 parts (Contact, Site visit, Quote, Booking) around
+  the initials. Each part lights up from its own fact, in any order.
+- **Rows and pipeline cards** name a missing visit in words when the quote went first: "Quote sent, visit
+  not done".
+- **The stage stays in the database** for the pipeline columns and the reports, where it means only "the
+  furthest point reached". Its words change so that Survey means one thing: Visit booked and Visit done
+  for the executive's visit, Technical survey for the technician's.
+
+## 4. The site visit, step by step
+
+| Step | What the executive does | What Arka does |
+| --- | --- | --- |
+| Booked | Nothing new. Anjali or the executive books the day and time, Tentative or Confirmed, as today | The visit sits on the executive's day. The evening before, the customer gets a reminder on WhatsApp (a saved message that Anjali sends, until the WhatsApp number is connected) |
+| Confirm | Calls the customer before leaving | Reminds him 60 minutes before the visit (Settings). When the site's pin is known it shows "Leave by 10:20", worked out from the distance. After the call one tap: Confirmed, leaving now; Asked for another time; No answer |
+| On the way | Taps Start the trip | Saves the time and the place. The team sees "Aryan: on the way to Ritu Agrawal since 10:20". One trip at a time. If the next visit will be late Arka offers "Tell the customer I am late" |
+| Reached | Taps I have reached | Checks the place against the site's pin (within 200 m). With no pin yet, this place becomes the pin |
+| Meeting | Asks the customer for the code and types it (section 5) | Starts the meeting clock. The visit is Verified |
+| Result | Ends the meeting with its result (section 6) | Updates Progress, the rating and the next action |
+
+When it does not go to plan:
+
+| What happens | The executive taps | What Arka does |
+| --- | --- | --- |
+| No answer before leaving | No answer | A second try 10 minutes later, as today, and a WhatsApp to the customer. Still nothing: he picks Go anyway, or Not reachable. Not reachable sends the visit back as To rebook, with a call for the lead's owner today, and counts a try |
+| The customer wants another time (on the call, at the door, or later) | Another time | The new day and time, and who moved it. "Moved by the customer" and "Moved by us" are counted apart. 2 moves by the customer show as a risk on the lead |
+| Reached, but nobody is home or answers | Customer not here | A wait clock of 15 minutes (Settings) with Call and WhatsApp. Then Customer came (go on), or Leave: the visit closes as "Customer was not there", proved by the place and the time, with a rebook call today |
+| The executive runs late or cannot go | Running late, or Cannot go | Late: the customer gets the new time. Cannot go: the visit goes to another executive or moves, with the reason, as Moved by us |
+| The customer calls back later by himself | Nothing | As today the call log matches the number: a missed call gives a Call back task and a push; an answered call asks for its outcome. New: when a visit was missed, the outcome sheet offers Book the visit again |
+| The meeting was never ended | Nothing | After 2 hours Arka asks "Still in the meeting?". At 8:30 pm an open meeting closes as "No result given" and shows in Needs attention |
+
+Location is read only at the taps (Start the trip, I have reached), and the steps work without network,
+except the code.
+
+## 5. The customer's code
+
+- **How it works.** At "I have reached" Arka sends a 4-digit code to the customer's WhatsApp. The
+  customer reads it out, the executive types it, the meeting starts. The executive never sees the code in
+  Arka. A code lasts 10 minutes, can be sent 3 times and tried 5 times.
+- **What it proves.** The code proves the customer took part. The place proves where it happened. Both
+  together make the visit Verified.
+- **When the customer cannot give a code.** The executive taps No code, picks why (no WhatsApp on this
+  number, the phone is not with them, the message did not arrive, the customer does not want to, no
+  network here) and takes a photo at the site. The meeting starts, marked Not verified. The CEO sees every
+  Not verified visit in one list.
+- **The number.** The code goes to the lead's WhatsApp number. It can be corrected at the door; a number
+  changed at the door shows on the visit.
+- **What it needs.** WhatsApp only allows codes through its Business Platform, as an "authentication"
+  message with a fixed text ("1234 is your verification code"). That needs the WhatsApp updates number
+  and a Meta business portfolio that Meta has verified; both have been waiting on Bharat since 22 Oct.
+- **Cost.** Meta's price for a code in India is about ₹0.12 for each delivered message, plus GST (checked
+  on 24 Nov 2026). 200 visits a month are about ₹25.
+- **Until the number is ready.** Meetings start with the place and a photo. The code is one switch in
+  Settings and needs no new build.
+- **Technical surveys.** The code is off for them by default (Settings): the place and the photos prove
+  the survey.
+
+## 6. The meeting
+
+While the clock runs, one screen holds what a first visit needs:
+
+- the requirement (as today: size, kit, payment way, one line for each option the customer wants);
+- the bill photo and the connection facts (as today);
+- site photos;
+- how ready the customer is: Ready to book, Needs time (with the day), Not now.
+
+The meeting ends with one or more results:
+
+| Result | What follows |
+| --- | --- |
+| Requirement taken | The quote, one of three ways. **Now**: made at the site from the price list (Step 2). **I make it**: the executive's task, due by 7 pm as today. **The office makes it**: a quote request to the Quote desk (section 7) |
+| Technical survey needed | A request to the technician (section 8). It never holds up the quote, as today |
+| The customer needs time | A follow-up on the day the customer named |
+| Booked | Won: the booking amount and the receipt photo, as today |
+| Not interested, or not a fit | Lost or Disqualified with its reason, as today |
+
+## 7. Quotes: the price list, the quote request and the Quote desk (Step 2)
+
+- **Price list** (Settings, the CEO only). Every item has its cost and its margin. Arka works out the
+  list price and the lowest price allowed. Executives see prices, never the cost or the margin.
+- **The quote at the site.** The executive picks the size, panels, inverter, structure and extras; Arka
+  works out the price. A discount up to the role's limit is free (today ₹2,000 for an executive and
+  ₹5,000 for a manager); below that it asks the CEO, who approves in one tap. The PDF is made and sent
+  from Arka, by the rules of Quote Maker v2.11.
+- **Not in the price list.** The executive writes what the customer wants as a line of his own. Arka
+  cannot price it, so the quote becomes a quote request.
+- **Quote request.** It carries the requirement, the site facts and photos, the customer's budget, how
+  urgent it is, and who sends the finished quote: back to the executive (the default), or sent by the
+  maker.
+- **Quote desk.** Every request lands with Shravan (Settings: the Quote desk owner), with a push. He
+  makes it, or gives it to anyone who holds Make quotes. States: Asked, Being made, Ready, Sent. Asked
+  before 4 pm it is due the same day by 7 pm, else by noon the next working day; a late one shows in
+  Needs attention. A costing worked out on paper is fine: the maker types the final price and attaches
+  the file, as today.
+- **Where.** On the phone, a Quote desk list for those who make quotes. On Windows, the Quotes page.
+
+Today a quote task can already go to "me", to a person or to an office queue. The queue has no owner, no
+due time and no page of its own; that is what this adds. The price list itself (items, costs, margins,
+GST, subsidy) is worked out with Bharat at the start of Step 2.
+
+## 8. The technical survey (Step 2)
+
+It grows out of today's technical check (asked from the lead page, answered as feasible or not).
+
+- **Asking.** From the lead page or from the end of a meeting: the site (address and pin), what to check,
+  the day wanted, notes and photos.
+- **Who.** The person who holds "Does technical surveys" (today Saurav, as the technical check). It
+  shows in his tasks, with a push. He sees the address, the contact and the survey, but no history and no
+  quotes, as today. He gets no installation tasks.
+- **The visit.** The same steps as the site visit: confirm, on the way, reached, result.
+- **The guided form.** The roof (type, size, direction, height, parapet); shade and the objects on the
+  roof; the structure needed; the places for the inverter and the boards; the cable route and its
+  lengths; earthing; the meter and the connection (phase, sanctioned load); access (stairs, the lifting
+  path); photos in six groups. Most of its database columns exist already.
+- **The result.** Feasible; Feasible with changes (what changes, and the size that fits); Not feasible
+  (why); Could not survey (why, and the new time). The executive is told. "With changes" gives him
+  Revise the quote, as today.
+
+## 9. The build, in two steps
+
+Each step is one build with one release and its test list. Inside a step the parts are done one after
+the other, each saved on GitHub with its checks passing.
+
+| Step | Build | What | Before the code |
+| --- | --- | --- | --- |
+| 1 Leads | 16 | The new look's shared pieces, and the Leads screens, My Day and More to their approved boards. The lead rating. Progress and the new ring. The visit steps, the meeting and its results, the code behind its switch. Push notifications: a new lead, a missed call, time to leave for a visit | Boards for what changes: the Progress card and the ring, the visit steps, the meeting. Bharat's yes on them |
+| 2 Quotes and the technical survey | 17 | The price list, the quote at the site, the quote request and the Quote desk. The technical survey: the request, the technician's tasks, the visit steps, the guided form. The Windows pages Quotes and Visits | The price list worked out with Bharat. Boards for the quote and the survey form |
+| After | | Inventory and attendance. Bharat gives the requirements | |
+| On hold | | Jobs, as they are in Build 15 | |
+
+Notes for the thread that builds it:
+
+- Old phones keep working: new facts go into new columns and new functions; no existing function changes
+  its signature, and `survey_bookings.status` keeps its values.
+- Rating: new `leads.rating` and `leads.rating_why`, worked out in `private.lead_refresh`. `dots`,
+  `dots_word` and `dots_why` stay filled for Build 15 phones. The settings go beside `crm.dots`.
+- Progress: read from what exists (`timeline`, `survey_bookings`, `site_checks`, `quotes`); `lead_list`
+  gets the fields the rows need.
+- Visit steps: new columns on `survey_bookings` (left at and where, the meeting's start and end, the
+  proof, the wait, the two move counts, why it was missed) and new functions (leave, reach, send the
+  code, start, wait, end, late). `visit_log` and `survey_record` stay.
+- The code: a server function sends it through the WhatsApp Cloud API; the code is stored hashed.
+- Step 2: the price list tables; the quote request on top of today's quote task (kind `quote`), with
+  `settings.crm` naming the desk owner; the technical survey on top of `site_checks` and `surveys`.
+
+## 10. Decisions for Bharat
+
+Each has a default. "Yes" to the whole list takes the defaults.
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | The rating's numbers | Hot: decides within 15 days and spoke in the last 7. Cold: decides after 60 days, 3 unanswered tries in a row, or 21 quiet days. Bill of ₹2,500 for the fit |
+| 2 | Progress and the 4-part ring in place of the stage line | Yes |
+| 3 | When to call before a visit | 60 minutes before, and "Leave by" when the site's pin is known |
+| 4 | The wait at the door before leaving | 15 minutes |
+| 5 | A meeting without the code | Allowed with a reason and a photo, marked Not verified and shown to the CEO |
+| 6 | The WhatsApp updates number and Meta's verification, needed for the code | Bharat starts them now; until they are ready the place and a photo are the proof |
+| 7 | The Quote desk | Shravan owns it; the finished quote goes back to the executive to send |
+| 8 | Who does technical surveys, and do they need the code | Saurav, as today; no code |
+| 9 | Two builds, one for each step, each with its own release and test list | Yes |
+| 10 | Jobs on hold: the Jobs screens keep their Build 15 layout and take only the new colours and type that come with the shared pieces | Yes |

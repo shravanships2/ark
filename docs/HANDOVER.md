@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 24 Nov 2026, 1:45 am IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 24 Nov 2026, 4:30 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -33,19 +33,24 @@ every thread continues the same plan instead of starting its own.
 | --- | --- |
 | Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
 | Live use | None yet. Everything runs on the test database `arka-test` |
-| Last step | 24 Nov: the Leads section and two shared screens redrawn in the new look (request R24): ten boards on the UI polish canvas, page "Leads and the rest", and in `design/new-look/leads/`. Design only, no app code changed |
-| Waiting for | Bharat's yes or changes on the Leads boards (section 5, "Leads in the new look") |
-| Next step | Build 16, once Bharat says "continue". Scope and order: `docs/PLAN.md`, section 3 |
+| Last step | 24 Nov, afternoon (request R25): Bharat approved the Leads boards except the stage card and the ring, put Jobs on hold, and asked for a solution with no code for the lead rating, the stages, the visit, quotes and the technical survey. The solution is `docs/leads-visits-quotes.md`; his requirements are notes 50 to 60 in `docs/testing-notes.md`. No app code changed |
+| Waiting for | Bharat's yes or changes on the solution and its ten decisions (its section 10) |
+| Next step | Step 1 (Build 16, Leads) once he approves: first the boards for what changes, then the code. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
-**Build 16:** the new UI (approved 23 Nov) and push notifications (Firebase set up 14 Nov) are in. The
-Leads boards of 24 Nov go into its Part A once Bharat approves them. The guided site survey, the +1, +3
-and +7 day escalations and the customer tracking page were proposed on 14 Nov; confirm them with Bharat
-when he says go.
+**Scope since 24 Nov:** leads, quotes, inventory and attendance, everything but Jobs. **Jobs are on
+hold**: they stay as they are in Build 15, and nothing in the Jobs module, its screens or its functions
+changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, section 4.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): testing Build 15; the Drive
-connection; the signing key; the price list; the website form and Make.com; the corrected loan process;
-the small DVVNL point; the Torrent survey timing; Agentive, WhatsApp and domain access.
+**The order:** the solution (written, waiting for his yes); Step 1, the leads (Build 16); Step 2, the
+quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
+requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
+
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the yes on the solution; the
+WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
+(needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
+Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent
+survey timing) wait with Jobs.
 
 ## 2. The product
 
@@ -141,10 +146,18 @@ The eight Windows pages named above open a "being built" page today; the list is
 `app/lib/core/ui/being_built.dart`. The phone already has its own versions of visits, quotes and calls on
 the lead page and in My Day.
 
+Since 24 Nov the order is set by `docs/PLAN.md`, sections 3 and 4: from this table Step 1 takes push
+notifications; Step 2 takes the guided site survey (as the technical survey), the Quote Maker, the quote
+at the site and the Windows pages Visits and Quotes. Every Jobs row (3c, the Jobs part of 3d, the
+installation calendar) is on hold.
+
 ## 5. The new UI (approved 23 Nov for Build 16)
 
 On 14 Nov Bharat said the whole app feels like a side project. A polish was drawn the same day, and on
-23 Nov he approved it for the next build.
+23 Nov he approved it for the next build. Since 24 Nov Jobs are on hold: the look's rules and shared
+pieces go into Build 16 with the Leads screens, while the Jobs boards (JobPicture, Main, JobPage,
+JobsWindows) stay approved and wait. Until then the Jobs screens keep their Build 15 layout and take only
+the new colours and type that come with the shared pieces (decision 10 of the solution, to be confirmed).
 
 - **Boards:** the canvas "Arka UI polish: jobs and the product look"
   (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a, slug c664e488-c109-4a8d-b6b0-8b8d59a9f199), and the
@@ -166,25 +179,28 @@ On 14 Nov Bharat said the whole app feels like a side project. A polish was draw
   office over its time `#2F6FDE` (text `#1E4FA8`); waiting in time `#6F7B74` (text `#48524B`); on track
   `#2E8B4E` (text `#1B6B38`).
 - **How to apply it:** render the boards to PNG first, for `tool/compare.py`. Then the tokens and components
-  in `app/lib/core/ui` (and `UI.md`), then the four drawn screens to their boards, then every other screen
-  by the rules. A screen whose layout changes beyond the rules gets a board first, approved by Bharat.
+  in `app/lib/core/ui` (and `UI.md`), then the drawn screens to their boards (since 24 Nov: Home and the
+  Leads boards first, the Jobs boards when Jobs come back), then every other screen by the rules. A screen
+  whose layout changes beyond the rules gets a board first, approved by Bharat.
 - **What it replaces:** the colours, tiles and type of `design/css/arka-ui.css` and of the 1 Nov boards.
   The 1 Nov boards still give the layout and content of the screens that were not redrawn.
 
-### Leads in the new look (proposed 24 Nov, waiting for Bharat's yes)
+### Leads in the new look (approved 24 Nov, except the stage card and the ring)
 
 On 24 Nov Bharat asked for the Leads section to be polished like a finished product from a company, with
 the best apps as reference, and then the screens outside Leads; UI only (request R24). Ten boards were
-drawn in the approved look. Nothing in the app changed, and no feature was added or removed.
+drawn in the approved look. The same afternoon he said all of it is good except how the stages are shown
+(request R25, note 50). The stage card and the 6-segment ring are replaced by Progress and a ring of 4
+parts, proposed in `docs/leads-visits-quotes.md`, section 3, and redrawn at the start of Step 1.
 
 - **Boards:** the same canvas, page "Leads and the rest"
   (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and `design/new-look/leads/` (HTML, PNG
   and the generator that draws them; `design/new-look/README.md` has the table). Phone: LeadsQueue,
   LeadPage, LeadDetails, CallOutcome, AddLead. Windows: LeadsWindows (list), LeadsPipeline (one column per
   stage), LeadPageWindows. Outside Leads: MyDay, More.
-- **The lead's picture:** a ring of 6 segments (New, Contacted, Survey booked, Survey done, Quote sent,
-  Won) around the customer's initials; done segments green, the current one in its status colour. Same
-  meaning as the job ring. The lead score stays as 5 small dots beside the name.
+- **The lead's picture (not approved, being replaced):** the boards show a ring of 6 segments, one per
+  stage, and the lead score as 5 small dots. The proposal: a ring of 4 parts (Contact, Site visit, Quote,
+  Booking), each lit by its own fact, and the rating as a word (Hot, Warm, Cold).
 - **The queue:** one "Up next" card on top (the most urgent lead, the only green button), then two-line
   rows in groups (Due now, Later today): the name, the score and when it is due; then the action and its
   context, with the payment way on the right where it is known (decision 81 kept). The views are one row
@@ -206,8 +222,9 @@ drawn in the approved look. Nothing in the app changed, and no feature was added
   a quiet timeline; Linear's 2026 refresh (less visual noise, fewer separators); HubSpot's call outcomes.
 - **Not drawn yet:** the Log sheet, the Quotes tab, booking a visit, Needs attention, check-in, and the
   other Windows pages. They follow the same pieces; draw a board only where the layout changes.
-- **If Bharat approves:** these boards join Part A of Build 16 (`docs/PLAN.md`, section 3). If he asks for
-  changes: change `leads/gen/`, rebuild, send to the canvas, copy here.
+- **To change a board:** change `design/new-look/leads/gen/`, rebuild, send to the canvas, copy the
+  files back into `design/new-look/leads/`. Read the live `canvas.json` first: it was edited by hand
+  after 24 Nov, 1:40 am.
 
 ## 6. Accounts and setup
 
@@ -234,7 +251,8 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 49) and the Build 14 and 15 test lists |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 60) and the Build 14 and 15 test lists |
+| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (proposed 24 Nov): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
 | `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |
@@ -242,7 +260,7 @@ People, or the "Make or reset a login" workflow does.
 | `app/lib/core/ui/UI.md` | The design system in Flutter |
 | `app/lib/modules/<name>/MODULE.md` | Each module's guide |
 | `design/README.md`, `design/boards/` | The 1 Nov boards: the layout reference |
-| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards proposed 24 Nov |
+| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards, approved 24 Nov except the stage card and the ring |
 
 **In claude.ai**
 
@@ -252,7 +270,8 @@ People, or the "Make or reset a login" workflow does.
 - UI polish canvas, the new UI: https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a
 - The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
 - Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
-  `docs/PLAN.md`); `claude/arka-testing-notes.md`, `claude/build-15-status.md` and
+  `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
+  `claude/arka-testing-notes.md`, `claude/build-15-status.md` and
   `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
@@ -269,6 +288,8 @@ People, or the "Make or reset a login" workflow does.
 - Follow the sprint plan in order and propose big changes before building them.
 - Every build ends with one release and a test list: what to check, as which login.
 - Passwords and keys never go into a chat, a doc or the code.
+- Jobs are on hold since 24 Nov 2026: change nothing in Jobs unless Bharat asks.
+- A big change is written as a solution first, with no code, and built only after Bharat's yes.
 
 ## 9. Lessons learned
 

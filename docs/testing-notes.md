@@ -481,3 +481,22 @@ Before starting:
 | 26 | Shravan, Akansha | Customers: the list and a customer's page with their leads and jobs | Sprint 3a |
 | 27 | Shravan | Settings: office hours and holidays; a wait's first check that would fall on a holiday moves to the next working day | Platform |
 | 28 | Shravan | The Drive test, after the Drive connection (`docs/ACCOUNTS.md` section 7) | Sprint 3a |
+
+## 24 Nov 2026: leads, visits, quotes and the technical survey (solution proposed, not built yet)
+
+Request R25. Bharat asked for the solution first, with no code; it is `docs/leads-visits-quotes.md`. Then
+the leads are built (Step 1, Build 16), then the quotes and the technical survey (Step 2, Build 17).
+
+| # | Where | What Bharat said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 50 | The Leads boards of 24 Nov | Everything is fine except how the stages are shown | The boards are approved except the stage card and the ring; note 52 replaces those | Approved; the two pieces are redrawn at the start of Step 1 |
+| 51 | Lead score | The hot and cold rating, and the framework behind it, needs work | One lead rating, Hot, Warm or Cold, from fit, timing and contact, with its reasons shown; it moves by itself and sets the order and the follow-up days (solution, section 2) | Proposed |
+| 52 | Lead page, stages | From the stage he cannot tell whether the visit is done: sometimes the quote goes before the visit and sometimes after | Progress in place of the stage line: Contact, Site visit, Quote and Booking (and Technical survey when one is asked), each with its own state, date and person; a ring of 4 parts (section 3) | Proposed |
+| 53 | Before a visit | Should the executive call an hour, half an hour or 5 minutes before leaving? | A confirmation call 60 minutes before the visit (Settings), with "Leave by" worked out from the distance when the site's pin is known; one tap for how the call went (section 4) | Proposed |
+| 54 | Going to a lead | A button to say "I am on this lead now" | Start the trip and I have reached, with time and place; the team sees who is on the way to whom; one trip at a time (section 4) | Proposed |
+| 55 | At the door and after | The lead may not answer, may ask for another time, may keep him waiting, or may call back later | No answer, Another time (who moved it), Customer not here with a wait clock, Running late, Cannot go; a call back from the customer offers to book the visit again (section 4) | Proposed |
+| 56 | Start of the meeting | The meeting starts only after a code sent to the lead on WhatsApp is typed in by the executive | The customer's code with the place makes the visit Verified; without a code the meeting starts with a reason and a photo, marked Not verified (section 5) | Proposed; needs the WhatsApp updates number and Meta's verification |
+| 57 | In the meeting | Take the requirement, or build the quote there; the app works out the price with margin; what the app cannot price becomes a request | The meeting screen and its results; the quote now (from the price list), later (the executive's task) or by the office (a quote request) (sections 6 and 7) | Proposed: the meeting in Step 1, the price list and the quote at the site in Step 2 |
+| 58 | Quotes sent to the office | He (as Shravan, the CEO) sees the quote tasks that executives send; they come to him and he can give each to anyone | The Quote desk: every quote request lands with Shravan, who makes it or gives it to anyone who makes quotes; due times and Needs attention (section 7) | Proposed, Step 2 |
+| 59 | Technical survey | Include it: the executive asks the technician for a technical visit of a site and it shows in his tasks; surveys only, no installation tasks | The technical survey, grown from the technical check: the request, the technician's tasks, the visit steps, a guided form, four results (section 8) | Proposed, Step 2 |
+| 60 | Scope | Leave Jobs where they are. This sprint is leads, quotes, inventory and attendance, everything but Jobs. First the solution, then the leads, then the quote and the technical survey | Jobs are on hold; the plan is Step 1 (Leads, Build 16) and Step 2 (quotes and the technical survey, Build 17), then inventory and attendance (`docs/PLAN.md`, sections 3 and 4) | Done in the docs |

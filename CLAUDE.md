@@ -10,14 +10,19 @@ under the PM Surya Ghar scheme. Bharat Tyagi is the product owner and decides wh
 2. `docs/PLAN.md`: the plan and every request from Bharat, newest first. The newest request wins over older
    docs.
 3. This file.
-4. For the task at hand: `docs/testing-notes.md` (requirements by note number), `supabase/SCHEMA.md` (the
-   database contract), `app/lib/core/ui/UI.md` (the design system), the module's `MODULE.md`,
+4. For the task at hand: `docs/leads-visits-quotes.md` (the solution for leads, visits, quotes and the
+   technical survey: the spec for Steps 1 and 2), `docs/testing-notes.md` (requirements by note number),
+   `supabase/SCHEMA.md` (the database contract), `app/lib/core/ui/UI.md` (the design system), the module's `MODULE.md`,
    `design/README.md` and `design/new-look/README.md` (the boards).
 
 ## Keep threads in step
 
 - Do only what Bharat asked, in his order. Ask him before changing a decision he made or starting something
   he did not ask for.
+- Jobs are on hold since 24 Nov 2026: change nothing in the Jobs module, its screens or its database
+  functions unless Bharat asks. The work is leads, quotes, inventory and attendance, in the order of
+  `docs/PLAN.md`, section 3.
+- A big change is written as a solution first, with no code, and built only after Bharat's yes.
 - One thread works on the code at a time. Start with `git fetch origin` and `git log origin/main -5`; if
   `main` or the request log moved past what the handover says, follow the newer state.
 - After every step: update the Now section of `docs/HANDOVER.md` and the request log of `docs/PLAN.md`,

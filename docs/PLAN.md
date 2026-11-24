@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 24 Nov 2026, 1:45 am IST.
+- Last updated: 24 Nov 2026, 4:30 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -25,13 +25,13 @@ The whole plan, and every request or order from Bharat with what was done about 
 | --- | --- | --- |
 | 0 Accounts | Google, GitHub, Supabase and Firebase are done; the signing key, Drive, Meta and WhatsApp, the domain, Make.com, Agentive and Play Console are left | Partly done |
 | 1 Draft | Product draft v2, 101 decisions (31 Oct to 1 Nov) | Done |
-| 2 UI | 47 boards (1 Nov); the Leads rework boards (2 Nov); the new UI boards (14 Nov, approved 23 Nov) | Done; the new UI goes into Build 16 |
+| 2 UI | 47 boards (1 Nov); the Leads rework boards (2 Nov); the new UI boards (14 Nov, approved 23 Nov); the Leads boards in the new look (24 Nov, approved except the stage card and the ring) | Done; the new UI goes into Build 16 with the Leads screens |
 | 3a Foundation | Logins, roles, people, customers, the step recipe, location, offline, the Drive test | Done in Build 15; the Drive test runs once Drive is connected |
-| 3b CRM | Leads, follow-ups, visits, surveys, quotes, IVR, website leads | Mostly done; what is left is in section 4 |
-| 3c Operations | Tasks, steps, waits, issues, escalations, documents, photos, scanners | Mostly done; what is left is in section 4 |
-| 3d Money and customers | Receipts, collections, loans, WhatsApp, the tracking page | Money and loans done; WhatsApp, the tracking page and two Windows pages left |
+| 3b CRM | Leads, follow-ups, visits, surveys, quotes, IVR, website leads | Mostly done; reworked next in Step 1 and Step 2 (section 3) |
+| 3c Operations | Tasks, steps, waits, issues, escalations, documents, photos, scanners | Mostly done; the rest is on hold with Jobs (section 4) |
+| 3d Money and customers | Receipts, collections, loans, WhatsApp, the tracking page | Money and loans done; the rest is on hold with Jobs (section 4) |
 | 3e Owner and import | Settings, running jobs import, dashboards, reports, backups | Settings and the running jobs import done; the rest left |
-| 3f Quote Maker | Quote Maker v2.11 inside Arka | Not started |
+| 3f Quote Maker | Quote Maker v2.11 inside Arka | Not started; it is Step 2 now |
 | 4 Pilot | 2 weeks live with 5 new jobs and all running ones | Not started |
 | 5 Go-live | 1 week; training for each role; job updates leave WhatsApp groups, sheets and paper | Not started |
 
@@ -40,60 +40,96 @@ Build 14 (11 Nov: notes 2 to 22 and the Leads rework); Build 15 (14 Nov: notes 2
 and loan steps, outside work, the roles, field phones, the rest of sprint 3a). Each build's test list is in
 `docs/testing-notes.md`.
 
-## 3. Next: Build 16
+**Since 24 Nov (request R25):** Jobs are on hold, as they are in Build 15. The sprint is leads, quotes,
+inventory and attendance, in this order: the solution with no code (`docs/leads-visits-quotes.md`,
+waiting for Bharat's yes), Step 1 the leads, Step 2 the quotes and the technical survey, then inventory
+and attendance.
 
-It starts when Bharat says "continue". One release at the end. The parts are done one after the other,
-each saved on GitHub with its checks passing before the next starts.
+## 3. Next: Step 1 and Step 2
+
+The spec for both steps is `docs/leads-visits-quotes.md`. Nothing is built until Bharat says yes to it.
+Each step is one build with one release and a test list in `docs/testing-notes.md`. Inside a step the
+parts are done one after the other, each saved on GitHub with its checks passing before the next starts.
+
+**Step 1: the leads (Build 16)**
 
 | Part | What | State |
 | --- | --- | --- |
-| A | The new UI: render the boards to PNG; the tokens and components in `app/lib/core/ui`; then Home, Jobs on the phone, the job page and Jobs on Windows to their boards (`docs/HANDOVER.md`, section 5). Once Bharat approves them, also the Leads screens, My Day and More to the boards of 24 Nov (`design/new-look/leads/`) | Approved 23 Nov; the Leads boards wait for his yes |
-| B | Every other screen moved to the new look by its rules; a screen whose layout changes gets a board first, approved by Bharat | Approved 23 Nov, as part of the new UI |
-| C | Push notifications through Firebase (note 33): a new lead rings Anjali's phone, and so do a missed call from a customer and a visit in 30 minutes; nothing else rings | Planned 14 Nov, when Firebase was set up |
-| D | The guided site survey on the phone (3b), the +1, +3 and +7 day escalations (3c), the customer tracking page (3d) | Proposed 14 Nov; confirm with Bharat |
-| E | The merge, the release, and the Build 16 test list in `docs/testing-notes.md` | |
+| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results. On the UI polish canvas and in `design/new-look/leads/` | After his yes on the solution; the boards need his yes too |
+| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout | Approved 23 Nov |
+| C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
+| D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2) | Proposed 24 Nov |
+| E | Progress in place of the stage line, and the stage words (section 3) | Proposed 24 Nov |
+| F | The visit steps, the meeting and its results, the customer's code behind its switch (sections 4 to 6) | Proposed 24 Nov; the code needs the WhatsApp updates number |
+| G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings | Planned 14 Nov |
+| H | The merge, the release, and the Build 16 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 50 onward in `docs/testing-notes.md`. Ask
-  him whether they are fixed before Part A or inside Build 16.
+**Step 2: the quotes and the technical survey (Build 17)**
+
+| Part | What | State |
+| --- | --- | --- |
+| A | The price list worked out with Bharat (items, costs, margins, GST, subsidy); boards for the quote at the site, the Quote desk and the survey form | Needs Bharat |
+| B | The price list in Settings and the quote at the site, by the rules of Quote Maker v2.11 (note 35, solution section 7) | Proposed 24 Nov |
+| C | The quote request and the Quote desk; the Windows page Quotes | Proposed 24 Nov |
+| D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Proposed 24 Nov |
+| E | The merge, the release, and the Build 17 test list | |
+
+- If Bharat sends Build 15 test results first, they become notes 61 onward in `docs/testing-notes.md`.
+  Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
-  rebuild of Build 15 runs first, it takes number 16 and this release shows as Build 17. The docs call it
-  Build 16 either way.
+  rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
+  Build 16 and Step 2 Build 17 either way.
 
-## 4. Later, by sprint
+## 4. Later, and on hold
 
-- **3b:** the Make.com greeting (needs his scenario); Agentive call logs and click-to-call (needs the
-  Telephony API on his plan); website and Meta leads (need the website form and the lead intake token);
-  the Windows pages Visits (survey board), Quotes (quote queue), Sales team and Calls.
-- **3c:** photos, the document scanner and the serial camera (need the Drive connection); the Windows pages
-  DISCOM desk and Serials and dispatch.
-- **3d:** WhatsApp updates (need the updates SIM, a Meta business portfolio with verification and INR
-  billing); the Windows pages Money and Bank desk; the generated bank letters.
-- **3e:** dashboards with the funnel (note 45); attendance reports with Excel export; nightly backups to
-  Drive; old leads typed in from the old CRM.
-- **3f:** Quote Maker v2.11 inside Arka, matching v2.11 to the rupee on its test fixtures; the quote at the
-  site (note 35, needs the locked price list); off-grid polish (needs 2 or 3 of his real off-grid jobs).
-- **Later:** the installation calendar (note 38); sounds; inventory; warranty claims; washing visits; the
-  link to the Roof Planner and the 3D roof planner Bharat is designing.
+**In this sprint, after Step 2: inventory and attendance.** Bharat gives the requirements and each gets a
+written solution first. What exists today: attendance has the selfie check-in and check-out, late after
+10:10, the office pin and approvals; inventory has only the dispatch list and typed serials.
+
+**Leads and quotes, later**
+
+- The Make.com greeting (needs his scenario); Agentive call logs and click-to-call (needs the Telephony API
+  on his plan); website and Meta leads (need the website form and the lead intake token).
+- The Windows pages Sales team and Calls.
+- Dashboards with the funnel (note 45); attendance reports with Excel export; nightly backups to Drive; old
+  leads typed in from the old CRM.
+- Off-grid polish for quotes (needs 2 or 3 of his real off-grid jobs).
+
+**Jobs, on hold since 24 Nov.** Jobs stay as they are in Build 15: nothing below is worked on until Bharat
+says so.
+
+- The new look's Jobs boards: the 9-segment ring, jobs grouped by whose move, the job page, Jobs on Windows
+  (approved 23 Nov, waiting).
+- The +1, +3 and +7 day escalations; photos, the document scanner and the serial camera (need the Drive
+  connection).
+- The Windows pages DISCOM desk, Serials and dispatch, Money and Bank desk; the generated bank letters.
+- WhatsApp updates to customers (need the updates SIM, a Meta business portfolio with verification and INR
+  billing) and the customer tracking page.
+- The installation calendar (note 38); sounds; warranty claims; washing visits; the link to the Roof
+  Planner and the 3D roof planner Bharat is designing.
+- His open answers on Jobs: the corrected loan process, the small DVVNL point, the Torrent survey timing,
+  the default days on the new job steps, decision 36.
+- The pilot (2 weeks) and the go-live (1 week) come after Jobs are back.
 
 ## 5. Waiting on Bharat
 
 | What | Since | Needed for |
 | --- | --- | --- |
-| The Leads boards of 24 Nov (the canvas, page "Leads and the rest"): yes, or what to change. The points to decide: the lead ring with initials, the "Up next" card, the two-line rows, the sheet after a call, the pipeline view on Windows | 24 Nov | The Leads screens in Build 16, Part A |
-| Build 16 scope: only the new UI and push notifications, or also the guided site survey, the +1, +3 and +7 day escalations and the customer tracking page | 23 Nov | Build 16, Part D |
-| Test Build 15: 28 checks in `docs/testing-notes.md`. First the signing key, the install, the demo data, Sonveer and Mukesh added, and Pankaj, Aryan and Gaurav marked tracked | 14 Nov | Fixes before or inside Build 16 |
+| Yes, or changes, on the solution `docs/leads-visits-quotes.md` and its ten decisions (its section 10): the rating's numbers, Progress and the 4-part ring, the call before a visit, the wait at the door, a meeting without the code, the Quote desk, who does technical surveys, two builds, Jobs on hold | 24 Nov | Step 1 |
+| The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
+| The requirements for inventory and attendance | 24 Nov | After Step 2 |
+| Test Build 15: 28 checks in `docs/testing-notes.md`. First the signing key, the install, the demo data, Sonveer and Mukesh added, and Pankaj, Aryan and Gaurav marked tracked | 14 Nov | Leads fixes inside Step 1; Jobs fixes wait |
 | The Android signing key: run "Make the Android signing key" once (`docs/ACCOUNTS.md`, section 6) | 13 Nov | One-tap updates without reinstalling |
 | The Google Drive connection (`docs/ACCOUNTS.md`, section 7). On 14 Nov he said he will do it later | 13 Nov | Photos, scanners, documents, the Drive test |
-| Lock the price list (note 35) | 11 Nov | The quote at the site, sprint 3f |
 | The website form, the Make.com scenario and the lead intake token (note 34) | 31 Oct | Leads arriving by themselves, the greeting |
-| The corrected loan process: does JanSamarth need the customer's one-time code; what the handover waits for; when the customer pays his share; the rest of the bank steps | 14 Nov | Loan jobs |
-| The small open point in the DVVNL process he mentioned | 14 Nov | DVVNL jobs |
-| Torrent: days from the installation upload to the Torrent survey (7 is used) | 13 Nov | The Torrent wait |
+| The corrected loan process: does JanSamarth need the customer's one-time code; what the handover waits for; when the customer pays his share; the rest of the bank steps | 14 Nov | Loan jobs (on hold with Jobs) |
+| The small open point in the DVVNL process he mentioned | 14 Nov | DVVNL jobs (on hold with Jobs) |
+| Torrent: days from the installation upload to the Torrent survey (7 is used) | 13 Nov | The Torrent wait (on hold with Jobs) |
 | Confirm that the Operations manager verifies, reverses and refunds money | 13 Nov | Roles |
 | Anjali's status card was built as proposed; say if it should change | 13 Nov | Leads |
-| The default days on the new job steps (JanSamarth 1, bank file 2, bank file submitted 2, JE signature 3, signed file submitted 2, WCR file 3, JCR 1; redeem checked after 7 days on Torrent and 15 on DVVNL; an issue due in 3 days). Each can be changed in Settings, Jobs, Steps of each stage | 14 Nov | Job timing |
+| The default days on the new job steps (JanSamarth 1, bank file 2, bank file submitted 2, JE signature 3, signed file submitted 2, WCR file 3, JCR 1; redeem checked after 7 days on Torrent and 15 on DVVNL; an issue due in 3 days). Each can be changed in Settings, Jobs, Steps of each stage | 14 Nov | Job timing (on hold with Jobs) |
 | Agentive: is the Telephony API on his plan, and do calls from their app show in the call history | 31 Oct | Call logs, click-to-call |
-| The WhatsApp updates SIM, the Meta business portfolio and its verification; access to the domain's DNS | 22 Oct | WhatsApp updates, the tracking page |
+| The WhatsApp updates SIM, the Meta business portfolio and its verification by Meta; access to the domain's DNS | 22 Oct | The customer's code at a visit (Step 1); later WhatsApp updates and the tracking page |
 | Before their sprints: the dispatch item list (decision 52), banks and branches (before 3d), off-grid jobs (before 3f), the cheque deposit branch and who deposits (70), the office phone model (34), the PC screen size (35) | 31 Oct to 1 Nov | Those sprints |
 
 ## 6. Open decisions
@@ -101,7 +137,8 @@ each saved on GitHub with its checks passing before the next starts.
 - **36:** loan jobs: is a balance not paid with the token asked for before dispatch (as built) or after
   installation?
 - **42:** do jobs and leads open as a list (as built), with the board one tap away?
-- **43:** do the 6 lead stages and 9 job stages match how ST Green runs a job?
+- **43:** do the 6 lead stages and 9 job stages match how ST Green runs a job? For leads, R25 answers it:
+  the stage line does not, and Progress replaces it (proposed). The job stages wait with Jobs.
 - **69:** the numbers as drawn: the 7 pm quote deadline, the ladder at 1, 3, 5, 7 and 10, and the lead score
   rules (a ₹2,500 bill, 30 days, 3 tries)?
 
@@ -118,15 +155,16 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 | 13 Nov | Name correction and load enhancement only after the token; the CEO, Founder and Operations manager roles, and the "Shravan (Manager)" login removed; giving tasks and planning trips for the document coordinator, the Operations manager and the CEO; an issue holds its step unless marked small; location stops kept 7 days; one build, not three |
 | 14 Nov | DVVNL: no estimate and no survey; the file is signed by the JE of the customer's subdivision and submitted at Kamla Nagar; the last 15% before the handover |
 | 23 Nov | The new UI (the 9-segment ring, jobs grouped by whose move, the look rules) goes into Build 16 |
+| 24 Nov | The Leads boards in the new look are approved except the stage card and the ring. Jobs are on hold as they are in Build 15: the sprint is leads, quotes, inventory and attendance. A big change gets a written solution with no code first. The order: Step 1 the leads (Build 16), Step 2 the quotes and the technical survey (Build 17), then inventory and attendance |
 
 ## 8. Request log (newest first)
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
-| R25 | 24 Nov, 3:28 pm | The Leads boards are fine except how the stages are shown. Jobs stay where they are for now: this sprint is leads, quotes, inventory and attendance, everything but Jobs. Rework the hot and cold rating and how the stages work (how to see that a visit is done when the quote can go before or after it). The visit: the call before leaving, a button when the executive starts for the lead, what happens when the customer does not answer, asks for another time or calls back later, and a meeting that starts only with a code sent to the customer on WhatsApp. In the meeting: the requirement, or the quote made there with the price worked out by the app with margin, or a request to the office that lands with Shravan, who can give it to anyone. The technical survey as a task for the technician, surveys only. First the solution with no code, then the leads (step 1), then the quote and the technical survey (step 2); then update the docs here and on GitHub | Being written | In progress |
-| R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Ten boards in the approved new look on the UI polish canvas, page "Leads and the rest" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and in `design/new-look/leads/`: the Leads queue, the lead page, Details, the sheet after a call and Add a lead on the phone; the list, the pipeline and the lead page on Windows; My Day and More. References: Pipedrive, Close, Attio, Linear, HubSpot (patterns only). No code and no new features. The rules are in `docs/HANDOVER.md`, section 5 | Proposed 24 Nov, 1:45 am; waiting for his yes or changes |
+| R25 | 24 Nov, 3:28 pm | The Leads boards are fine except how the stages are shown. Jobs stay where they are for now: this sprint is leads, quotes, inventory and attendance, everything but Jobs. Rework the hot and cold rating and how the stages work (how to see that a visit is done when the quote can go before or after it). The visit: the call before leaving, a button when the executive starts for the lead, what happens when the customer does not answer, asks for another time or calls back later, and a meeting that starts only with a code sent to the customer on WhatsApp. In the meeting: the requirement, or the quote made there with the price worked out by the app with margin, or a request to the office that lands with Shravan, who can give it to anyone. The technical survey as a task for the technician, surveys only. First the solution with no code, then the leads (step 1), then the quote and the technical survey (step 2); then update the docs here and on GitHub | The requirements are notes 50 to 60 in `docs/testing-notes.md`. The solution, with no code, is `docs/leads-visits-quotes.md` (project: `claude/arka-leads-visits-quotes.md`): one lead rating (Hot, Warm, Cold) from fit, timing and contact; Progress in place of the stage line; the visit in steps (confirm, on the way, reached, meeting, result) with the customer's code; the meeting and its results; the price list, the quote request and the Quote desk; the technical survey; ten decisions for him. The plan is now Step 1 and Step 2 (section 3), Jobs are on hold (section 4), and `docs/HANDOVER.md` and `CLAUDE.md` say so | Proposed 24 Nov, 4:30 pm; waiting for his yes or changes |
+| R24 | 24 Nov, 1:15 am | Polish the UI of the Leads section so it looks like a finished product from a company, using the best apps as reference; then the same polish for the rest of the app outside Leads. Only the UI for now | Ten boards in the approved new look on the UI polish canvas, page "Leads and the rest" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and in `design/new-look/leads/`: the Leads queue, the lead page, Details, the sheet after a call and Add a lead on the phone; the list, the pipeline and the lead page on Windows; My Day and More. References: Pipedrive, Close, Attio, Linear, HubSpot (patterns only). No code and no new features. The rules are in `docs/HANDOVER.md`, section 5 | Approved 24 Nov except the stage card and the ring, which R25 replaces |
 | R23 | 23 Nov, 4:47 pm | Continue the work from here with proper continuation, so no thread does something different; write a handover doc for future threads and a doc of the whole plan with every request and update; keep matching docs in the GitHub repository for Claude; first say whether this can work seamlessly | Confirmed. Wrote `docs/HANDOVER.md`, `docs/PLAN.md` and `CLAUDE.md` in the repository, with the project copies `claude/arka-handover.md` and `claude/arka-plan-and-requests.md`; the README points to them; `docs/build-15-status.md` marked as history | Done |
-| R22 | 23 Nov, 4:47 pm | Put the new UI in the next run | Build 16, Parts A and B. The canvas boards were checked: unchanged since 14 Nov; copied into `design/new-look/` | Approved, not started (Build 16 starts on "continue") |
+| R22 | 23 Nov, 4:47 pm | Put the new UI in the next run | The canvas boards were checked: unchanged since 14 Nov; copied into `design/new-look/`. Since R25 the look goes into Step 1 (Build 16) with the Leads screens, and the Jobs boards wait | Approved, not started |
 | R21 | 23 Nov, 4:33 pm | Pull the whole context of the planning thread and every project doc and tell it in text; change nothing | A full summary in the chat: goal, process, what is built, what is next, what waits on him | Done |
 | R20 | 23 Nov, 11:05 am | A check-in in the first thread | Restated that the ring and the whose-move grouping wait for his approval | Done; settled by R22 |
 | R19 | 14 Nov | Review the UI as a senior product manager: what the job's picture should be, what a job row should show; the whole app feels like a side project; show a polished design, no code | Seven boards on the UI polish canvas (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a) | Done; approved in R22 |

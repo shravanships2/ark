@@ -23,7 +23,12 @@ Drawn on 14 Nov 2026 after Bharat said the whole app feels like a side project, 
   icons. The 1 Nov boards still give the layout and content of the screens not redrawn here.
 - The rules in short are in `docs/HANDOVER.md`, section 5. Names and numbers in the boards are samples.
 
-## Leads and the rest of the app (proposed 24 Nov 2026, waiting for Bharat's yes)
+## Leads and the rest of the app (approved 24 Nov 2026, except the stage card and the ring)
+
+On 24 Nov Bharat said these boards are good except how the stages are shown (request R25). The stage card
+and the 6-segment ring on them are replaced by Progress and a ring of 4 parts
+(`docs/leads-visits-quotes.md`, section 3), redrawn at the start of Step 1 together with the boards for
+the visit steps and the meeting.
 
 Request R24: polish the Leads section, then the screens outside Leads, UI only. Drawn in the approved look
 and put on the same canvas, on the page "Leads and the rest"
