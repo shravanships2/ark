@@ -281,6 +281,8 @@ People, or the "Make or reset a login" workflow does.
 - The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
 - Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
+  `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings and the
+  approved sketches still to draw);
   `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 65 are in the repository
   file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
