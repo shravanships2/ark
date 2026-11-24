@@ -400,6 +400,16 @@ is new is the list, the groups and the rule that the reason picks how the lead c
 - **The drawings are designed** (24 Nov): five drawings and three marks as SVG files in
   `design/new-look/art/`, with the sheet `Art.png` that shows each one in its place. On the canvas the
   sheet is "The small drawings and marks". One drawing on a screen at most, 120 px on the phone.
+- **25 Nov (request R32): the glossy 3D finish.** Bharat asked for the artwork in the 3D, glossy finish
+  of the ST Green logo, and made the logo's roof with its solar panel and sun the official app icon. Both
+  are drawn: the app icon, and a set of 25 small 3D pictures in the same finish, in
+  `design/new-look/art3d/` and on the canvas ("The app icon", "The 3D pictures, proposed").
+  **The app icon is decided. The 3D set is proposed and waits for his yes.** With his yes it replaces the
+  line drawings above, and is used at these places only: the moments and empty lists listed above; the
+  Home greeting (the sun); the rating word on a lead (a small flame for Hot, sun for Warm, snow ball for
+  Cold, in place of the three-bar mark of section 2); a result said in words (the green, amber and red
+  discs). Lists, forms, sheets, the tab bar and the buttons keep their line icons, so the work screens
+  stay calm.
 - **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.

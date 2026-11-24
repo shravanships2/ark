@@ -115,3 +115,40 @@ The rules are in `docs/leads-visits-quotes.md`; this is what each sketch showed.
 | The first call form (section 12) | Title "First call · Ritu Agrawal", beside it what the lead came with ("From the Meta form: Sikandra, bill ₹4,000 to ₹5,000") and "saved as you type". Two columns on the tablet, one sheet on the phone. Left: Monthly bill (number, with "About 4 kW" beside it); Size wanted (3, 4, 5, 6, 8, 10 kW); System type (On-grid, Hybrid, Off-grid); Phase (Single phase, Three phase, with "three phase from 5 kW" and Three phase off below 5 kW); Own house, with the right to the roof (Yes, No); Decides when (This month, 1 to 3 months, Later). Right: How they will pay (Own funds, Bank loan, Not decided); for Bank loan the pre-check: Registry (Applicant's name, Family member, No registry), Electricity bill (Same name, Another name), Applicant's age (Under 55, 55 or more), Files ITR (Yes, No; shown only for No registry); the result as one coloured line ("Loan looks fine", "Loan possible, with a note: ...", "Loan will not work: ..."); Notes at the bottom. A chosen option is the green tint with a green border. Structure sits folded under "They mentioned" |
 | The close sheet (section 13) | Not sketched. Groups as chips or a short list (Price, Competitor, Timing, Interest, Finance, Eligibility, Site, Contact, Our side, Other), then the reasons of the chosen group, then only the facts that reason asks, and one line saying how the lead will close (Lost, Nurture until a date, Disqualified) |
 | The visit steps and the meeting (sections 4 to 6 and 15) | Not sketched. The lead page's first card changes with the step: Call to confirm, Start the trip, I have reached, Type the code (four boxes, No code under them), the meeting with its clock, End the meeting with its results. In the meeting the requirement and the photos are a must: show the two as lines with their state ("Requirement: saved", "Photos 2 of 4"), End the meeting closed until both are in, and under the photos the one way out, "The customer did not allow photos", with its reasons. Also the wait clock, Another time, and Running late |
+
+## The app icon and the 3D pictures (25 Nov 2026, request R32)
+
+Bharat asked for the artwork in the glossy 3D finish of the ST Green logo (the sheet "11A Solar roof, clean
+letters" on the canvas "ST Green Logo Concepts"), and made that roof the official app icon. The files are
+in `art3d/`; `leads/gen/b_art3d.py` draws them (`python3 design/new-look/leads/gen/b_art3d.py
+design/new-look/art3d`).
+
+**Status:** the app icon is decided. The set of 25 pictures is proposed and waits for his yes; until then
+the line drawings in `art/` stand.
+
+| Files | What |
+| --- | --- |
+| `app-icon.svg`, `app-icon/app-icon-1024.png` and 512, 192, 96, 48 | The app icon: the ST Green roof with its panel and the sun on a white plate. Redrawn as a vector from the logo sheet, so it is sharp at every size |
+| `app-icon-foreground.svg` | The same mark with no plate, sized for Android's adaptive icon (inside the safe circle); the background layer is plain white |
+| `notification.svg` | The one-colour mark for the Android status bar |
+| `roof`, `sun`, `house` | The brand's own pictures: login, the Home greeting, All done |
+| `flame`, `sun`, `snow` | The rating: Hot, Warm, Cold |
+| `phone`, `chat`, `calendar`, `navigate`, `pin`, `door`, `code`, `shield`, `camera`, `clipboard` | The call, the message, the visit and the meeting |
+| `quote`, `coin`, `bank`, `helmet`, `trophy`, `clock`, `bell` | The quote, the booking amount, the loan, the technical survey, Won, waiting, notifications |
+| `done`, `note`, `no` | A result in words: fine, with a note, will not work |
+| `png/` | Every picture as a PNG at 288 px (3 times the 96 px grid) |
+| `AppIcon.png`, `Art3D.png` and their `.dc.html` | The two sheets as on the canvas |
+
+- **The finish:** soft shapes on a 96 px grid, each filled with a gradient from light at the top left to
+  dark at the bottom right; one white gloss mark; a soft shadow on the ground; no outlines. The colours are
+  the logo's: forest `#2E7D32`, deep green `#1B5E20`, gold `#F9B233`, panel blue `#205495`, with silver
+  and ink for neutral parts.
+- **Where they go, if approved:** the moments and empty lists; the Home greeting; the rating word on a
+  lead; a result said in words. Never in the tab bar, on buttons or in front of every list row: those keep
+  the line icons. One large picture on a screen at most (120 px on the phone); the small ones are 20 px
+  beside a word.
+- **In Flutter:** use the PNG copies (or export 1x, 2x, 3x). The SVG files use blur filters for the
+  shadow and the glow, which `flutter_svg` does not draw.
+- **The app icon in the build:** Android takes the foreground and a white background (adaptive icon) and
+  the notification mark; Windows takes an `.ico` made from the 256, 48, 32, 24 and 16 px sizes. Set this up
+  in Step 1 with the new look.
