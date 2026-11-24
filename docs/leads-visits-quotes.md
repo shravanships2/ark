@@ -1,9 +1,10 @@
 # Arka: leads, visits, quotes and the technical survey (the solution)
 
-The answer to request R25 of 24 Nov 2026. No code is written yet. Bharat says yes or changes it; then the
-leads are built (Step 1), then the quotes and the technical survey (Step 2).
+The answer to request R25 of 24 Nov 2026, approved and locked by Bharat the same day (request R26). No
+code is written yet: the leads are built first (Step 1), then the quotes and the technical survey (Step 2).
 
-- Status: **Proposed 24 Nov 2026, waiting for Bharat's yes.** His decisions are in section 10.
+- Status: **Approved and locked 24 Nov 2026, 3:58 pm**, with the defaults of section 10. Anything added
+  after the lock is proposed in section 11 and built only after his yes.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
@@ -238,9 +239,11 @@ Notes for the thread that builds it:
 - Step 2: the price list tables; the quote request on top of today's quote task (kind `quote`), with
   `settings.crm` naming the desk owner; the technical survey on top of `site_checks` and `surveys`.
 
-## 10. Decisions for Bharat
+## 10. The decisions (taken 24 Nov with their defaults)
 
-Each has a default. "Yes" to the whole list takes the defaults.
+Bharat approved the whole list on 24 Nov, so the defaults hold. Two still need something from him: the
+WhatsApp updates number with Meta's verification (6), and the name of the person for technical surveys if
+it is not Saurav (8).
 
 | # | Decision | Default |
 | --- | --- | --- |
@@ -254,3 +257,20 @@ Each has a default. "Yes" to the whole list takes the defaults.
 | 8 | Who does technical surveys, and do they need the code | Saurav, as today; no code |
 | 9 | Two builds, one for each step, each with its own release and test list | Yes |
 | 10 | Jobs on hold: the Jobs screens keep their Build 15 layout and take only the new colours and type that come with the shared pieces | Yes |
+
+## 11. UI additions proposed after the lock (24 Nov, waiting for Bharat's yes or no)
+
+The ten boards and sections 2 to 10 are locked. The locked boards were checked against this solution.
+Three additions are needed for the visit and the rating to work on the phone. Nothing else changes.
+
+| # | Addition | Why it is needed | Where |
+| --- | --- | --- | --- |
+| A | **The visit bar.** From Start the trip to the end of the meeting, one slim bar stays above the tab bar on every screen. It names the customer and the step ("On the way to Ritu Agrawal, since 10:20") and holds the next button: I have reached, Type the code, End the meeting | During a trip the executive leaves the lead page for the map, a call or another lead. Without the bar he has to find the visit again to go on, and meetings stay open | The phone shell |
+| B | **One visit, one row.** In My Day the call before the visit and the visit are one row that moves through its steps and shows "Leave by 10:05" (today they are two rows). In Activity a visit is one line ("Site visit 31 Oct, 42 min, Verified") with its steps folded inside, like the unanswered tries today | The visit steps add up to five events to each visit. Shown one by one they bury the calls and the quotes, and the executive closes two tasks for one visit | My Day, Activity |
+| C | **Ask once.** After a Connected call the outcome sheet shows, only while they are missing, up to three one-tap questions: Own house? Monthly bill? Decides when? | A lead turns Hot only when the fit and the timing are known. Asked at the call, the rating fills by itself. Asked nowhere, every lead stays Warm | The sheet after a call |
+
+Checked and left as locked: the queue and its Up next card, the call result tiles, Details, Add a lead,
+More, the Windows list, the Windows lead page, and the pipeline by stage (its cards say "visit not done"
+when the quote went first).
+
+If he says yes, each is drawn with the Step 1 boards (Part A) and built in Step 1.

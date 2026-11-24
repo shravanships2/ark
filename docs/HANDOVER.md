@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 24 Nov 2026, 4:30 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 24 Nov 2026, 4:05 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -33,21 +33,21 @@ every thread continues the same plan instead of starting its own.
 | --- | --- |
 | Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
 | Live use | None yet. Everything runs on the test database `arka-test` |
-| Last step | 24 Nov, afternoon (request R25): Bharat approved the Leads boards except the stage card and the ring, put Jobs on hold, and asked for a solution with no code for the lead rating, the stages, the visit, quotes and the technical survey. The solution is `docs/leads-visits-quotes.md`; his requirements are notes 50 to 60 in `docs/testing-notes.md`. No app code changed |
-| Waiting for | Bharat's yes or changes on the solution and its ten decisions (its section 10) |
-| Next step | Step 1 (Build 16, Leads) once he approves: first the boards for what changes, then the code. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
+| Last step | 24 Nov, 3:58 pm (request R26): Bharat approved and locked the solution `docs/leads-visits-quotes.md` with its ten defaults, and the UI with it (requests R24 and R25: the Leads boards, Progress and the 4-part ring; Jobs on hold). He asked for new UI only where it is needed: three additions are proposed in the solution's section 11. No app code changed |
+| Waiting for | His yes or no on the three additions (the visit bar, one row per visit, Ask once), and his word to start Step 1 |
+| Next step | Step 1 (Build 16, Leads): first the boards for what changes (Part A), his yes on them, then the code. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
 **Scope since 24 Nov:** leads, quotes, inventory and attendance, everything but Jobs. **Jobs are on
 hold**: they stay as they are in Build 15, and nothing in the Jobs module, its screens or its functions
 changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, section 4.
 
-**The order:** the solution (written, waiting for his yes); Step 1, the leads (Build 16); Step 2, the
+**The order:** the solution (approved and locked 24 Nov); Step 1, the leads (Build 16); Step 2, the
 quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
 requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the yes on the solution; the
-WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the yes or no on the three UI
+additions and the word to start Step 1; the WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
 (needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
 Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent
 survey timing) wait with Jobs.
@@ -86,8 +86,8 @@ built.
 **The process in the app**
 
 - **Leads:** 6 stages (New, Contacted, Survey booked, Survey done, Quote sent, Won). A lead can also end as
-  Nurture, Lost or Disqualified. A rework of the rating, the stage display and the visit is proposed in
-  `docs/leads-visits-quotes.md` (24 Nov).
+  Nurture, Lost or Disqualified. The rework of the rating, the stage display and the visit is approved in
+  `docs/leads-visits-quotes.md` (24 Nov) and built in Step 1.
 - **Jobs:** 9 stages (Booking, Registration, DISCOM approval, Payment, Installation, Net meter, Solar ON,
   Subsidy, Service). Every step is Do, Check or Ask and has one owner.
 - **Torrent:** name correction or load enhancement only after the token, after the portal registration and
@@ -158,7 +158,7 @@ On 14 Nov Bharat said the whole app feels like a side project. A polish was draw
 23 Nov he approved it for the next build. Since 24 Nov Jobs are on hold: the look's rules and shared
 pieces go into Build 16 with the Leads screens, while the Jobs boards (JobPicture, Main, JobPage,
 JobsWindows) stay approved and wait. Until then the Jobs screens keep their Build 15 layout and take only
-the new colours and type that come with the shared pieces (decision 10 of the solution, to be confirmed).
+the new colours and type that come with the shared pieces (decision 10 of the solution, approved 24 Nov).
 
 - **Boards:** the canvas "Arka UI polish: jobs and the product look"
   (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a, slug c664e488-c109-4a8d-b6b0-8b8d59a9f199), and the
@@ -186,22 +186,24 @@ the new colours and type that come with the shared pieces (decision 10 of the so
 - **What it replaces:** the colours, tiles and type of `design/css/arka-ui.css` and of the 1 Nov boards.
   The 1 Nov boards still give the layout and content of the screens that were not redrawn.
 
-### Leads in the new look (approved 24 Nov, except the stage card and the ring)
+### Leads in the new look (approved and locked 24 Nov)
 
 On 24 Nov Bharat asked for the Leads section to be polished like a finished product from a company, with
 the best apps as reference, and then the screens outside Leads; UI only (request R24). Ten boards were
 drawn in the approved look. The same afternoon he said all of it is good except how the stages are shown
 (request R25, note 50). The stage card and the 6-segment ring are replaced by Progress and a ring of 4
-parts, proposed in `docs/leads-visits-quotes.md`, section 3, and redrawn at the start of Step 1.
+parts (`docs/leads-visits-quotes.md`, section 3), which he approved at 3:58 pm with the whole solution
+(request R26). They are redrawn at the start of Step 1. The boards as drawn are locked: change them only
+for what the solution says, or after his yes.
 
 - **Boards:** the same canvas, page "Leads and the rest"
   (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-leads), and `design/new-look/leads/` (HTML, PNG
   and the generator that draws them; `design/new-look/README.md` has the table). Phone: LeadsQueue,
   LeadPage, LeadDetails, CallOutcome, AddLead. Windows: LeadsWindows (list), LeadsPipeline (one column per
   stage), LeadPageWindows. Outside Leads: MyDay, More.
-- **The lead's picture (not approved, being replaced):** the boards show a ring of 6 segments, one per
-  stage, and the lead score as 5 small dots. The proposal: a ring of 4 parts (Contact, Site visit, Quote,
-  Booking), each lit by its own fact, and the rating as a word (Hot, Warm, Cold).
+- **The lead's picture (to redraw):** the boards still show a ring of 6 segments, one per stage, and the
+  lead score as 5 small dots. Approved in their place: a ring of 4 parts (Contact, Site visit, Quote,
+  Booking), each lit by its own fact, the Progress card, and the rating as a word (Hot, Warm, Cold).
 - **The queue:** one "Up next" card on top (the most urgent lead, the only green button), then two-line
   rows in groups (Due now, Later today): the name, the score and when it is due; then the action and its
   context, with the payment way on the right where it is known (decision 81 kept). The views are one row
@@ -253,7 +255,7 @@ People, or the "Make or reset a login" workflow does.
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
 | `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 60) and the Build 14 and 15 test lists |
-| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (proposed 24 Nov): the spec for Steps 1 and 2 |
+| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (approved and locked 24 Nov): the spec for Steps 1 and 2. Its section 11 holds what is proposed after the lock |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
 | `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |
@@ -261,7 +263,7 @@ People, or the "Make or reset a login" workflow does.
 | `app/lib/core/ui/UI.md` | The design system in Flutter |
 | `app/lib/modules/<name>/MODULE.md` | Each module's guide |
 | `design/README.md`, `design/boards/` | The 1 Nov boards: the layout reference |
-| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards, approved 24 Nov except the stage card and the ring |
+| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards, approved 24 Nov (the stage card and the ring on them are redrawn as Progress in Step 1) |
 
 **In claude.ai**
 
@@ -291,6 +293,8 @@ People, or the "Make or reset a login" workflow does.
 - Passwords and keys never go into a chat, a doc or the code.
 - Jobs are on hold since 24 Nov 2026: change nothing in Jobs unless Bharat asks.
 - A big change is written as a solution first, with no code, and built only after Bharat's yes.
+- What Bharat locked stays as it is. New UI or behaviour is proposed only where it is needed, in a few
+  lines with the reason, and built after his yes.
 
 ## 9. Lessons learned
 
