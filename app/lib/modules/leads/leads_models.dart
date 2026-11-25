@@ -1395,6 +1395,8 @@ class CrmSettings {
     this.quoteValidDays = 15,
     this.minTalkSeconds = 20,
     this.loanMaxAge = 55,
+    this.closeReasons = defaultCloseReasons,
+    this.hasCloseReasons = false,
     this.companyName = 'ST Green Energy',
     this.cashPlan = const [35, 50, 15],
     this.officeLat,
@@ -1422,6 +1424,8 @@ class CrmSettings {
       quoteValidDays: readInt(crm['quote_valid_days']) ?? 15,
       minTalkSeconds: readInt(calls['min_talk_seconds']) ?? 20,
       loanMaxAge: readInt(readMap(crm['loan_precheck'])['max_age']) ?? 55,
+      closeReasons: crm['close_reasons'] is Map ? CloseReason.listFrom(readMap(crm['close_reasons'])) : defaultCloseReasons,
+      hasCloseReasons: crm['close_reasons'] is Map,
       companyName: (company == null || company.trim().isEmpty) ? 'ST Green Energy' : company.trim(),
       cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
       officeLat: readNum(office['lat']),
@@ -1462,6 +1466,11 @@ class CrmSettings {
 
   /// Build 16 (D2): the loan pre-check's age limit (Settings, Sales, crm.loan_precheck.max_age).
   final int loanMaxAge;
+
+  /// Build 16 (D3): the reasons to close a lead (Settings, Sales, crm.close_reasons), in their order, retired
+  /// ones included; [hasCloseReasons] is false on a database from before Build 16 (the old Lost sheet then).
+  final List<CloseReason> closeReasons;
+  final bool hasCloseReasons;
 
   /// The company's name in messages (Settings, company).
   final String companyName;
@@ -1650,3 +1659,59 @@ class FirstCallSaved {
   final List<String> missing;
   final bool ended;
 }
+
+/// Build 16 (D3, solution section 13): one reason to close a lead, as Settings keeps it: its group, words,
+/// how it closes (`lost`, `nurture`, `disqualified`, or `pick` for Other), the facts it asks, its order and
+/// whether it is retired (kept on old leads, no longer offered).
+class CloseReason {
+  const CloseReason(this.key, this.group, this.label, this.closes, {this.asks = const [], this.order = 0, this.retired = false});
+
+  factory CloseReason.fromMap(String key, Map<String, dynamic> m) => CloseReason(
+        key,
+        readText(m['group']) ?? 'other',
+        readText(m['label']) ?? key,
+        readText(m['closes']) ?? 'lost',
+        asks: readTexts(m['asks']),
+        order: readInt(m['order']) ?? 0,
+        retired: m['retired'] == true,
+      );
+
+  /// The map Settings keeps, as a list in its order.
+  static List<CloseReason> listFrom(Map<String, dynamic> m) => [
+        for (final e in m.entries)
+          if (e.value is Map) CloseReason.fromMap(e.key, Map<String, dynamic>.from(e.value as Map)),
+      ]..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.key.compareTo(b.key));
+
+  final String key;
+  final String group;
+  final String label;
+  final String closes;
+  final List<String> asks;
+  final int order;
+  final bool retired;
+}
+
+/// The reasons the Build 16 migration starts with (20261125130000_build16_close_reasons.sql), for a sheet
+/// drawn before the settings load.
+const List<CloseReason> defaultCloseReasons = [
+  CloseReason('price_over_budget', 'price', 'The price is above their budget', 'lost', asks: ['budget'], order: 10),
+  CloseReason('lower_price_elsewhere', 'price', 'Got a lower price from another installer', 'lost', asks: ['installer', 'price'], order: 20),
+  CloseReason('bought_elsewhere', 'competitor', 'Bought from another installer', 'lost', asks: ['installer', 'price', 'why_bought'], order: 30),
+  CloseReason('postponed', 'timing', 'The plan is postponed', 'nurture', asks: ['until'], order: 40),
+  CloseReason('construction_first', 'timing', 'House construction or repair comes first', 'nurture', asks: ['until'], order: 50),
+  CloseReason('not_interested', 'interest', 'Not interested any more', 'lost', order: 60),
+  CloseReason('only_asking', 'interest', 'Was only asking', 'lost', order: 70),
+  CloseReason('loan_not_approved', 'finance', 'The bank did not approve the loan', 'lost', asks: ['bank'], order: 80),
+  CloseReason('loan_papers_missing', 'finance', 'Papers missing for a loan', 'lost', asks: ['paper'], order: 90),
+  CloseReason('money_not_now', 'finance', 'Cannot arrange the money now', 'nurture', asks: ['until'], order: 100),
+  CloseReason('rented_house', 'eligibility', 'Rented house, or no right to the roof', 'disqualified', order: 110),
+  CloseReason('connection_problem', 'eligibility', 'A connection problem that cannot be fixed', 'disqualified', asks: ['which'], order: 120),
+  CloseReason('bill_too_low', 'eligibility', 'The bill is too low to gain from solar', 'disqualified', order: 130),
+  CloseReason('roof_not_feasible', 'site', 'The roof is not feasible', 'disqualified', order: 140),
+  CloseReason('outside_area', 'site', 'Outside our service area', 'disqualified', order: 150),
+  CloseReason('not_reachable', 'contact', 'Not reachable after every try', 'lost', order: 160),
+  CloseReason('wrong_number', 'contact', 'Wrong number, a duplicate or a fake enquiry', 'disqualified', order: 170),
+  CloseReason('we_were_late', 'our_side', 'We were late, or we missed the visit', 'lost', order: 180),
+  CloseReason('not_offered', 'our_side', 'We do not offer what they want', 'lost', asks: ['what'], order: 190),
+  CloseReason('other', 'other', 'Other', 'pick', asks: ['words'], order: 200),
+];

@@ -3,7 +3,9 @@ library;
 
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
+import 'package:arka/modules/leads/lead_close_sheet.dart';
 import 'package:arka/modules/leads/lead_screen.dart';
+import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider;
 import 'package:arka/modules/leads/needs_attention_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
@@ -124,6 +126,47 @@ void main() {
       height: 1500,
       now: appNow,
       overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaFirstCallPage(), call: kavitaCall)],
+    );
+  });
+
+  // ---------------------------------------------------------------- Build 16 (D3): close the lead with a reason
+
+  testWidgets('close the lead, phone (Aryan): Price, a lower price elsewhere, the installer picks and their price', (tester) async {
+    await shootApp(
+      tester,
+      'b16_close_phone',
+      Scaffold(body: SafeArea(child: SingleChildScrollView(child: CloseLeadSheet(page: rituPage15())))),
+      height: 1500,
+      now: rituCallNow,
+      overrides: [
+        ...demoOverrides(),
+        ...appLeadOverrides(rituPage15()),
+        closeInstallersProvider.overrideWith((ref) async => const ['Sunrise Solar', 'Agra Solar Hub']),
+      ],
+      act: (tester) async {
+        await _tap(tester, 'Price');
+        await _tap(tester, 'Got a lower price from another installer');
+        await _tap(tester, 'Sunrise Solar');
+      },
+    );
+  });
+
+  testWidgets('close the lead, phone (Aryan): Timing, the plan is postponed, Nurture in a month', (tester) async {
+    await shootApp(
+      tester,
+      'b16_close_nurture_phone',
+      Scaffold(body: SafeArea(child: SingleChildScrollView(child: CloseLeadSheet(page: rituPage15(), group: 'timing')))),
+      height: 1200,
+      now: rituCallNow,
+      overrides: [
+        ...demoOverrides(),
+        ...appLeadOverrides(rituPage15()),
+        closeInstallersProvider.overrideWith((ref) async => const <String>[]),
+      ],
+      act: (tester) async {
+        await _tap(tester, 'The plan is postponed');
+        await _tap(tester, 'In a month');
+      },
     );
   });
 

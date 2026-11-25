@@ -12,6 +12,7 @@ import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
 import 'help_ask_page.dart';
+import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
 import 'lead_log_sheet.dart';
 import 'lead_next_sheet.dart';
@@ -302,11 +303,20 @@ Future<void> openSurvey(BuildContext context, LeadPage page, VisitBooking visit)
   if (words != null && context.mounted) leadToast(context, words);
 }
 
-/// Nurture until a date (lead_mark_later).
-Future<void> openLater(BuildContext context, LeadPage page) => openSheet<bool>(context, LaterSheet(page: page));
+/// Build 16 (D3): whether the database has the reasons to close a lead (Settings, crm.close_reasons).
+bool _closeWithReasons(BuildContext context) =>
+    ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull?.hasCloseReasons ?? false;
 
-/// Lost, or Disqualified, with the reason (lead_mark_lost).
-Future<void> openLost(BuildContext context, LeadPage page) => openSheet<bool>(context, LostSheet(page: page));
+/// Nurture until a date: from Build 16 the close sheet on Timing (the reason picks how it closes); before
+/// it, lead_mark_later.
+Future<void> openLater(BuildContext context, LeadPage page) => _closeWithReasons(context)
+    ? showLeadSheet<bool>(context, builder: (_) => CloseLeadSheet(page: page, group: 'timing'))
+    : openSheet<bool>(context, LaterSheet(page: page));
+
+/// Lost, or Disqualified: from Build 16 Close the lead with a reason (lead_close); before it, lead_mark_lost.
+Future<void> openLost(BuildContext context, LeadPage page) => _closeWithReasons(context)
+    ? showLeadSheet<bool>(context, builder: (_) => CloseLeadSheet(page: page))
+    : openSheet<bool>(context, LostSheet(page: page));
 
 /// Won: the booking amount received, the job is made; then the job can be opened.
 Future<void> openWon(BuildContext context, LeadPage page) async {

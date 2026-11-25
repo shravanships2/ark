@@ -301,6 +301,23 @@ class LeadWords {
   static const firstCallPayWays = {'own_funds': 'Own funds', 'bank_loan': 'Bank loan', 'not_decided': 'Not decided'};
   static const firstCallMusts = {'monthly_bill': 'the bill', 'own_house': 'own house', 'pay_way': 'how they pay', 'decides_by': 'when they decide'};
 
+  // Build 16 (D3): closing a lead with a reason (solution section 13)
+  static const closeGroups = {
+    'price': 'Price',
+    'competitor': 'Competitor',
+    'timing': 'Timing',
+    'interest': 'Interest',
+    'finance': 'Finance',
+    'eligibility': 'Eligibility',
+    'site': 'Site',
+    'contact': 'Contact',
+    'our_side': 'Our side',
+    'other': 'Other',
+  };
+  static const closesAs = {'lost': 'Lost', 'nurture': 'Nurture', 'disqualified': 'Disqualified'};
+  static const whyBought = {'price': 'Price', 'brand': 'Brand', 'known_person': 'A known person', 'faster': 'Faster'};
+  static const papersMissing = {'registry': 'Registry', 'itr': 'ITR', 'both': 'Both'};
+
   static const saidPicks = ['wants_visit', 'thinking', 'call_later', 'not_interested'];
 
   static const said = {

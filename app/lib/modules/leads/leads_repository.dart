@@ -356,6 +356,18 @@ class LeadsRepository {
     return FirstCallSaved.fromMap(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
+  /// Build 16 (D3): closes the lead with a reason from Settings; the reason decides Lost, Nurture or
+  /// Disqualified. [facts] are only those the reason asks (`budget`, `installer`, `price`, `why_bought`,
+  /// `until`, `bank`, `paper`, `which`, `what`, `words`, and `closes` for Other).
+  Future<void> close(String lead, String reason, {Map<String, dynamic> facts = const {}, String? note}) =>
+      _call('lead_close', {'p_lead': lead, 'p_reason': reason, 'p_facts': facts, 'p_note': note});
+
+  /// The installers named before, most named first (close_installers).
+  Future<List<String>> installers() async {
+    final res = await _db.rpc('close_installers');
+    return res is List ? [for (final x in res) if (x != null) x.toString()] : const [];
+  }
+
   /// What the follow-up plan proposes after this outcome (or now, without a result). [said] is the quick
   /// pick after a connected call (note 24): `wants_visit` `thinking` `call_later` `not_interested`.
   Future<NextProposal> nextProposal(String lead, {String? result, String? task, String? said}) async {
@@ -433,6 +445,8 @@ class LeadsRepository {
   }
 
   static const _words = {
+    // Build 16 (D3): closing with a reason
+    'unknown_reason': 'That reason is no longer in the list. Pick another one.',
     // Build 16 (D2): the first call form
     'unknown_answer': 'The form sent an answer Arka does not know. Update Arka and try again.',
     'answers_required': 'Some answers are still a must: the bill, own house, how they pay and when they decide.',
@@ -538,6 +552,9 @@ final leadStaffProvider = FutureProvider<StaffDirectory>((ref) async {
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).staff();
 });
+
+/// Build 16 (D3): the installers named before, the close sheet's picks (read when the sheet opens).
+final closeInstallersProvider = FutureProvider.autoDispose<List<String>>((ref) => ref.watch(leadsRepositoryProvider).installers());
 
 final crmSettingsProvider = FutureProvider<CrmSettings>((ref) async {
   watchLive(ref, {'settings'});
