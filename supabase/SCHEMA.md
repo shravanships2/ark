@@ -1103,7 +1103,7 @@ telecaller_name, can_open, last_activity_at, job_no`.
 | `calls_sync(p_calls jsonb)` | jsonb | any staff member, for their own phone | Saves call log entries (Things to know 20). `p_calls`: up to 500 of `{"device_id", "phone", "direction", "started_at", "seconds", "sim", "from_arka", "lead_id", "task_id"}`. Returns `{"calls": [{"device_id", "call_id", "lead_id", "lead_name", "status", "seconds", "direction", "started_at"}]}`; `status` `ignored` (and no `call_id`) for a number the person does not see. The same `device_id` again returns the saved call |
 | `my_lead_phones()` | list: `phone`, `lead_id`, `job_id`, `name`, `line` | any staff member | The numbers the phone may match: the open and Nurture leads the person works or watches (with second contacts) and the customers of active jobs they see. `line` is the caller card: "Quote sent · with Aryan · decides by Fri" |
 | `my_calls_to_log()` | list: `call_id`, `lead_id`, `lead_name`, `phone`, `direction`, `started_at`, `seconds`, `calls` | yourself | Your conversations waiting for an outcome, newest first (`seconds` is the conversation's talk time, `calls` how many calls), after your older ones are settled |
-| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) and `visit_no_result` (a meeting Arka closed at 8:30 pm, until its result is given; `detail.booking_id`) |
+| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) `visit_no_result` (a meeting Arka closed at 8:30 pm, until its result is given; `detail.booking_id`) and `quote_request_late` (a quote request past its due time, for its maker; `detail.request_id`, `detail.state`; its task leaves `quote_late`) |
 
 `needs_attention` returns rows of: `kind, lead_id, lead_name, task_id, call_id, owner_id, owner_name
 ("Office queue" for none), due_at, late_minutes, detail` (`{"words": "..."}` in plain words for the kinds
@@ -1535,6 +1535,47 @@ Migration `20261125160000_build16_visit_day.sql`.
 | --- | --- | --- | --- |
 | `visit_move(p_booking uuid, p_day date, p_slot text, p_time time = null, p_executive uuid = null, p_reason text = null, p_by text = 'customer')` | survey_bookings | as `survey_move` | Moves the visit and says who asked: `customer` (counted in `moves_by_customer`, `confirm_result` `other_time`) or `us` (`moves_by_us`); `invalid_value` otherwise |
 
+### The end of the meeting and the quote desk (parts F2 and Step 2 C; solution sections 6, 7 and 15)
+
+Migration `20261125170000_build16_meeting_and_quote_desk.sql`.
+
+- Right `quotes.desk` ("Quote desk", area leads), given to the CEO's role (`owner`). The quote desk is the first
+  active person holding it (the CEO first), else the CEO (`private.quote_desk_owner()`).
+- `surveys` gains `no_photos_reason` (`price_first`, `roof_locked`, `another_day`, `other`), `no_photos_words`
+  and `ready` (`ready`, `needs_time`, `not_now`). A quote made after the latest survey had no photos is an
+  estimate (`quotes.is_estimate`, trigger `quotes_estimate_fill`): "Estimate, roof not seen".
+
+**quote_requests** (row security: its asker or maker, `quotes.desk`, `leads.all`, `view.all`, or who can see the
+lead; live)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | |
+| lead_id, booking_id | uuid | the meeting it came from, when it did |
+| asked_by, asked_at | uuid, timestamptz | |
+| maker_id | uuid | the quote desk at first, then whoever it was given to |
+| assigned_by, assigned_at | uuid, timestamptz | who gave it on, and when |
+| due_at | timestamptz | asked before 4 pm on a working day: 7 pm that day; else noon the next working day; urgent: within 2 office hours |
+| state | text | `asked`, `making` (Being made), `ready` (made, the asker sends it), `sent`, `cancelled` |
+| urgent | boolean | |
+| budget | numeric | the customer's budget |
+| send_by | text | `asker` (default) or `maker`: who sends the finished quote |
+| note | text | |
+| quote_id, task_id | uuid | the quote made; the maker's task (`tasks.kind` `quote`, `ref_table` `quote_requests`) |
+| done_at, cancel_reason, updated_at | | |
+
+A quote made for the lead while a request is open (trigger `quotes_requests_follow`) makes it `sent` when it
+went out, else `ready`: with `send_by` asker the maker's task is done and the asker gets "Send the quote"
+(closed when the quote is marked sent, and the request turns `sent`).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `meeting_end(p_booking uuid, p_data jsonb)` | jsonb `{survey, quote, request, task}` | the visit's executive (`leads.assign`, `leads.all`) | Ends the meeting and records it (`survey_record`): `photos` by group (musts: `house_front` 1, `roof_corners` 2, `meter_bill` 1) or `no_photos` `{reason, words}` (`photos_required`); the requirement saved (`requirement_required`); both skipped with `close` true; `ready` and `decides_on` (a follow-up that day; Not now: in 30 days); `quote` `now` or `me` (his quote task), `office` (a quote request with `quote_note`, `budget`, `urgent`, `send_by`); `notes`; `result` (default `feasible`). Also gives the result of a meeting Arka closed at 8:30 pm |
+| `quote_request_add(p_lead uuid, p_data jsonb = '{}', p_booking uuid = null)` | quote_requests | works the lead | A quote request to the quote desk, with the maker's task; one open a lead (`request_open`); `no_quote_desk` when nobody holds it |
+| `quote_request_assign(p_request uuid, p_to uuid, p_due timestamptz = null, p_note text = null)` | quote_requests | `quotes.desk` or `leads.all` | Gives it to someone who makes quotes (`not_a_maker` otherwise), with a new due time if given; the task moves |
+| `quote_request_start(p_request uuid)` | quote_requests | its maker, `quotes.desk`, `leads.all` | Being made |
+| `quote_request_cancel(p_request uuid, p_reason text)` | quote_requests | its asker, `quotes.desk`, `leads.all` | Called off with the reason (`reason_required`); its task is cancelled |
+
 ## Error codes
 
 | Code | Means |
@@ -1660,4 +1701,10 @@ Migration `20261125160000_build16_visit_day.sql`.
 | `code_off` | the customer's code is off until the WhatsApp updates number (Build 16) |
 | `meeting_started` | the meeting has started already (Build 16) |
 | `meeting_not_started` | start the meeting first (Build 16) |
+| `requirement_required` | the meeting ends once the requirement is saved (Build 16) |
+| `photos_required` | the house front, the roof from two corners and the meter, or the reason the customer did not allow photos (Build 16) |
+| `request_open` | the lead already has an open quote request (Build 16) |
+| `request_not_open` | the quote request is already made, sent or called off (Build 16) |
+| `not_a_maker` | the person does not make quotes (Build 16) |
+| `no_quote_desk` | nobody holds the quote desk (Build 16) |
 | `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |

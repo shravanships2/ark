@@ -3493,5 +3493,91 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visits_close_open()`)));
 }
 
+// ================================================================ Build 16, F2 and Step 2 C: the end of the meeting, the quote desk
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const meet = async (lead) => {
+    const b = await book(lead.id);
+    await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [b.id, `${lead.id}/visit/door.jpg`]);
+    return b;
+  };
+  const line = (lead) => asOne('Aryan', `select * from public.requirement_save($1, null, $2::jsonb, 'visit')`, [lead.id, JSON.stringify({ system_type: 'on_grid', system_kw: 3 })]);
+  const photos = (lead) => ({ house_front: [`${lead.id}/survey/front.jpg`], roof_corners: [`${lead.id}/survey/r1.jpg`, `${lead.id}/survey/r2.jpg`], meter_bill: [`${lead.id}/survey/meter.jpg`] });
+  const end = (b, data) => as('Aryan', () => one(`select public.meeting_end($1, $2::jsonb) as r`, [b.id, JSON.stringify(data)]));
+
+  const M1 = await mk('Meeting End One', '9811160071', '{"lat": 27.2006, "lng": 78.0068}');
+  const b1 = await meet(M1);
+  ok('End the meeting needs the requirement', /requirement_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ photos: photos(M1), quote: 'me' })])));
+  await line(M1);
+  ok('and the photos: the house front, the roof from two corners, the meter', /photos_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ photos: { house_front: [`${M1.id}/survey/front.jpg`] }, quote: 'me' })])));
+  ok('the one way out, Other, needs its words', /photos_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ no_photos: { reason: 'other' }, quote: 'me' })])));
+  const e1 = (await end(b1, { photos: photos(M1), ready: 'ready', quote: 'office', quote_note: 'Wants a 3 kW quote with the subsidy', budget: 180000 })).r;
+  const rq = await one(`select * from public.quote_requests where id = $1`, [e1.request]);
+  const t1 = await one(`select owner_id, due_at, ref_table from public.tasks where id = $1`, [rq.task_id]);
+  ok('the office makes it: a quote request on the quote desk, the CEO\'s by default, with his task', rq.state === 'asked' && rq.maker_id === who.Shravan.staff
+    && t1.owner_id === who.Shravan.staff && t1.ref_table === 'quote_requests' && Number(rq.budget) === 180000, JSON.stringify([rq.state, rq.maker_id, t1]));
+  const due = await one(`select private.local_day($1)::text as d, to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [rq.due_at]);
+  ok('asked before 4 pm: due by 7 pm the same day', due.t === '19:00', JSON.stringify(due));
+  const sv = await one(`select * from public.surveys where booking_id = $1`, [b1.id]);
+  ok('the meeting is recorded: the photos, how ready, the visit done', sv && sv.ready === 'ready' && sv.keen === 'hot' && sv.photos.roof_corners.length === 2
+    && (await one(`select status from public.survey_bookings where id = $1`, [b1.id])).status === 'done');
+  const ro = await err('Anjali', `select public.quote_request_add($1)`, [M1.id]);
+  ok('one open request a lead', /request_open/.test(ro), ro);
+  ok('only the desk gives a request to someone', /not_allowed/.test(await err('Aryan', `select public.quote_request_assign($1, $2)`, [rq.id, who.Gaurav.staff])));
+  ok('and only to someone who makes quotes', /not_a_maker/.test(await err('Shravan', `select public.quote_request_assign($1, $2)`, [rq.id, who.Saurav.staff])));
+  const ga = await asOne('Shravan', `select * from public.quote_request_assign($1, $2, null, 'Use the Waaree kit')`, [rq.id, who.Gaurav.staff]);
+  ok('given to Gaurav: his task now', ga.maker_id === who.Gaurav.staff && ga.assigned_by === who.Shravan.staff
+    && (await one(`select owner_id from public.tasks where id = $1`, [rq.task_id])).owner_id === who.Gaurav.staff);
+  ok('Being made, by its maker', (await asOne('Gaurav', `select * from public.quote_request_start($1)`, [rq.id])).state === 'making');
+  const q1 = await asOne('Gaurav', `select * from public.quote_add($1, $2::jsonb)`, [M1.id, JSON.stringify({ price: 180000, system_kw: 3, kit: 'Waaree 540 x 6', status: 'not_sent' })]);
+  const rq2 = await one(`select * from public.quote_requests where id = $1`, [rq.id]);
+  const send = await one(`select * from public.tasks where ref_id = $1 and owner_id = $2 and status = 'open'`, [rq.id, who.Aryan.staff]);
+  ok('made, not sent: Ready, the maker\'s task done, Aryan gets Send the quote', rq2.state === 'ready' && rq2.quote_id === q1.id
+    && (await one(`select status from public.tasks where id = $1`, [rq.task_id])).status === 'done' && send && send.title.startsWith('Send the quote'));
+  await asOne('Aryan', `select * from public.quote_mark_sent($1, null, 'whatsapp')`, [q1.id]);
+  const st = [(await one(`select state from public.quote_requests where id = $1`, [rq.id])).state, (await one(`select status from public.tasks where id = $1`, [send.id])).status];
+  ok('sent by Aryan: the request is Sent and his task closes', st[0] === 'sent' && st[1] !== 'open', JSON.stringify(st));
+
+  const M2 = await mk('Meeting End Two', '9811160072', '{"lat": 27.2006, "lng": 78.0068}');
+  const b2 = await meet(M2);
+  await line(M2);
+  const e2 = (await end(b2, { no_photos: { reason: 'price_first' }, ready: 'needs_time', decides_on: await workIST(10), quote: 'me' })).r;
+  const sv2 = await one(`select * from public.surveys where booking_id = $1`, [b2.id]);
+  ok('photos not allowed, with the reason: the meeting ends, the quote task is his', sv2.no_photos_reason === 'price_first' && e2.task
+    && (await one(`select owner_id from public.tasks where id = $1`, [e2.task])).owner_id === who.Aryan.staff);
+  ok('needs time: the day he named, a follow-up then', (await one(`select decides_by::text as d from public.leads where id = $1`, [M2.id])).d === await workIST(10)
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and kind = 'follow_up' and status = 'open'`, [M2.id])).n >= 1);
+  const q2 = await asOne('Aryan', `select * from public.quote_add($1, $2::jsonb)`, [M2.id, JSON.stringify({ price: 175000, system_kw: 3, kit: 'Waaree 540 x 6' })]);
+  ok('a quote from a visit without photos is an estimate, roof not seen', q2.is_estimate === true);
+
+  const M3 = await mk('Meeting End Three', '9811160073', '{"lat": 27.2006, "lng": 78.0068}');
+  const b3 = await meet(M3);
+  const e3 = (await end(b3, { close: true, notes: 'Not interested' })).r;
+  ok('not interested: no musts, the meeting is recorded and a next step stays until the close', e3.survey
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and status = 'open'`, [M3.id])).n >= 1);
+
+  const M4 = await mk('Meeting End Four', '9811160074', '{"lat": 27.2006, "lng": 78.0068}');
+  const b4 = await meet(M4);
+  await one(`update public.survey_bookings set meeting_started_at = now() - interval '3 hours' where id = $1`, [b4.id]);
+  await one(`select private.visits_close_open()`);
+  await line(M4);
+  const e4 = (await end(b4, { photos: photos(M4), ready: 'ready', quote: 'office' })).r;
+  ok('a meeting closed at 8:30 pm takes its result later', e4.survey && e4.request);
+  await one(`update public.quote_requests set due_at = now() - interval '5 minutes' where id = $1`, [e4.request]);
+  const late = await asAll('Shravan', `select kind, lead_id from public.needs_attention() where kind in ('quote_request_late', 'quote_late')`);
+  ok('a late quote request shows in Needs attention, once', late.filter((x) => x.lead_id === M4.id).map((x) => x.kind).join() === 'quote_request_late', JSON.stringify(late));
+  const cx = await asOne('Aryan', `select * from public.quote_request_cancel($1, 'The customer bought elsewhere')`, [e4.request]);
+  ok('called off by its asker, with the reason; its task goes too', cx.state === 'cancelled'
+    && (await one(`select status from public.tasks where id = $1`, [cx.task_id])).status === 'cancelled');
+  const night = await one(`select private.quote_request_due(private.local_at(private.local_day(now()), '17:30')) as d`);
+  ok('asked after 4 pm: due by noon the next working day', (await one(`select to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [night.d])).t === '12:00');
+  ok('the CEO holds the quote desk', (await one(`select private.can($1, 'quotes.desk') as c`, [who.Shravan.staff])).c === true);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_desk_owner()`)));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
