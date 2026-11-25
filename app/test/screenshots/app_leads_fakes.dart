@@ -62,6 +62,8 @@ Future<void> shootApp(
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
   }
+  await precachePictures(tester);
+  await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
