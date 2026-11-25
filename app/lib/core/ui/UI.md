@@ -17,7 +17,7 @@ for every component once.
 | --- | --- | --- |
 | `ArkaType.*` | body `.t .s .v .ey .lbl .cap .tiny .small .num` and the rest | Every text style, all in Inter. `ArkaType.tabular` for numbers that line up. `sub`, `caption` (`small`) and `tiny` carry the body's letter spacing, -0.006em, as on the boards. |
 | `ArkaIcons.*`, `stageIcon(n)`, `stageNames` | the Lucide SVGs | The icons by meaning (`ArkaIcons.call`, `.visits`, `.money`, the 9 stage icons; Build 15 adds `.office`, a door, `.battery` and `.bellRing`, a ringing bell). `ArkaPanelIcon` draws stage 5. `ArkaAppIcon` is the app icon. |
-| `ArkaPicture`, `ArkaGlyph`, `arkaPictureFor`, `ArkaLineIcons` | `design/new-look/art3d` | The 3D pictures (approved 25 Nov 2026): every icon place in the design system (tiles, quick actions, buttons that are not filled, round buttons that are not filled, the tab bar, the sidebar, notes, the search fields, inputs, icon buttons) draws the picture of its icon through `ArkaGlyph`; an icon with no picture stays a line. Arrows, ticks, the three dots, chips, tags and the glyph on a filled button stay lines. `ArkaPictureLook.quiet` for an unselected tab, `.disabled` for a disabled control. WhatsApp draws `assets/brand/whatsapp.png`, Bharat's file, as it is. `ArkaLineIcons` turns the pictures off below it: the shell puts it around the Jobs pages, which are on hold and keep their Build 15 look. |
+| `ArkaPicture`, `ArkaGlyph`, `arkaPictureFor`, `ArkaLineIcons` | `design/new-look/art3d` | The 3D pictures (approved 25 Nov 2026): every icon place in the design system (tiles, quick actions, buttons that are not filled, round buttons that are not filled, the tab bar, the sidebar, notes, the search fields, inputs, icon buttons) draws the picture of its icon through `ArkaGlyph`; an icon with no picture stays a line. Arrows, ticks, the three dots, chips, tags and the glyph on a filled button stay lines. `ArkaPictureLook.quiet` for an unselected tab, `.disabled` for a disabled control. WhatsApp draws `assets/brand/whatsapp.png`, Bharat's file, as it is. `ArkaLineIcons` turns the pictures off below it; since 25 Nov (R39) nothing uses it, as the Jobs pages take the pictures too. |
 | `ArkaFrame` | `.p` / `.win` | Which frame the screen is in: `ArkaFrame.isWide(context)` (the shell sets it; 900 px without a shell). |
 | `ArkaPage` | `.p` | A phone page: the gray ground, the status bar's room, a scrolling list, room under the tab bar; `onRefresh` pulls to refresh; `navBar` for a pushed page. |
 | `ArkaLargeTitle` | `.lt .ey h1` | The eyebrow and the 32 px title at the top of a tab, with something on the right. |
@@ -158,3 +158,13 @@ other modules could reuse in fakes.dart, not in your test.
 
 `test/screenshots/app_platform_shots_test.dart` draws them on one page (`platform_polish_phone`, with the
 field focused, and `platform_polish_search_phone`).
+
+## The new look's tokens (Build 16, B2)
+
+Applied 25 Nov 2026 from the approved new look (`design/new-look/`): ground `#F4F5F2` (`ArkaColors.bg`), ink
+`#14201A`, quiet text `#5E6A62` (`ink2`), one green `#1F6B3A` (`tint`) for the main button and links, hairline
+`#E2E5DF` (`sep`). Every other colour is a status and comes with words: late `ok`/`late`/`out`/`cust`/`wait`
+carry the text colours of the look (`#1B6B38`, `#B42318`, `#1E4FA8`, `#8A5300`, `#48524B`) on their soft grounds.
+Cards and groups are white with a hairline, corners 16 (`ArkaRadius.card`), no shadow. Inter stays the font.
+Jobs take the same look and the 3D pictures (R39), with the label that they show sample data.
+

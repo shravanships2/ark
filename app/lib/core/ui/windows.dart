@@ -185,7 +185,7 @@ class ArkaWinCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
-      decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.widget)),
+      decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.widget), border: Border.all(color: ArkaColors.sep)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (header != null || title != null) ArkaWinCardHeader(title: title, trailing: trailing, child: header),
         ...children,

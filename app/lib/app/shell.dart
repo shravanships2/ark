@@ -368,8 +368,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// Jobs are on hold since 24 Nov: their screens stay as Build 15 left them, with their line icons, and show
-/// sample data. Bharat asked for a label saying so (25 Nov, request R38), above every Jobs page.
+/// Jobs are on hold since 24 Nov: they show sample data, with a label saying so above every Jobs page (25 Nov,
+/// request R38). Since R39 they take the new look and the 3D icons, their functions unchanged.
 class JobsPreview extends StatelessWidget {
   const JobsPreview({super.key, required this.location, required this.child});
 
@@ -381,12 +381,11 @@ class JobsPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isJobs(location)) return child;
-    return ArkaLineIcons(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const JobsPreviewLabel(),
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
-      ]),
-    );
+    // Since 25 Nov, 9:32 pm (R39) Jobs take the new look and the 3D icons; their functions stay as they are
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const JobsPreviewLabel(),
+      Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+    ]);
   }
 }
 
