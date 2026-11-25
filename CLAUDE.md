@@ -20,7 +20,8 @@ under the PM Surya Ghar scheme. Bharat Tyagi is the product owner and decides wh
 - Do only what Bharat asked, in his order. Ask him before changing a decision he made or starting something
   he did not ask for.
 - Jobs are on hold since 24 Nov 2026: change nothing in the Jobs module, its screens or its database
-  functions unless Bharat asks. The work is leads, quotes, inventory and attendance, in the order of
+  functions unless Bharat asks. The one change he asked for (25 Nov): a label on Jobs saying they show sample
+  data and are not fully built. The work is leads, quotes, inventory and attendance, in the order of
   `docs/PLAN.md`, section 3.
 - A big change is written as a solution first, with no code, and built only after Bharat's yes.
 - One thread works on the code at a time. Start with `git fetch origin` and `git log origin/main -5`; if
@@ -59,7 +60,8 @@ under the PM Surya Ghar scheme. Bharat Tyagi is the product owner and decides wh
 - Icons and drawings come from the 3D set in `design/new-look/art3d/` (approved 25 Nov 2026; use the PNG
   copies). Only arrows, a tick inside text and the glyph on a filled button are plain line icons. A
   missing picture is drawn in the same finish first (`design/new-look/README.md`). WhatsApp buttons carry
-  WhatsApp's own official icon, unchanged (`docs/leads-visits-quotes.md`, section 14).
+  the WhatsApp icon Bharat gave on 25 Nov (`app/assets/brand/whatsapp.png`), unchanged and never redrawn; swap
+  in Meta's official file before a public release (`docs/leads-visits-quotes.md`, section 14).
 - Every provider that shows database rows uses `watchLive` with the tables it reads.
 - Every new error code gets plain words in its repository's `explain()`.
 - Keys and passwords never go into the code, a doc or a chat; they live in the repository secrets.
