@@ -58,7 +58,8 @@ under the PM Surya Ghar scheme. Bharat Tyagi is the product owner and decides wh
   1 Nov boards in `design/boards/` give only the layout and content of screens that were not redrawn.
 - Icons and drawings come from the 3D set in `design/new-look/art3d/` (approved 25 Nov 2026; use the PNG
   copies). Only arrows, a tick inside text and the glyph on a filled button are plain line icons. A
-  missing picture is drawn in the same finish first (`design/new-look/README.md`).
+  missing picture is drawn in the same finish first (`design/new-look/README.md`). WhatsApp buttons carry
+  WhatsApp's own official icon, unchanged (`docs/leads-visits-quotes.md`, section 14).
 - Every provider that shows database rows uses `watchLive` with the tables it reads.
 - Every new error code gets plain words in its repository's `explain()`.
 - Keys and passwords never go into the code, a doc or a chat; they live in the repository secrets.

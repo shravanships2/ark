@@ -3,13 +3,16 @@
 The answer to request R25 of 24 Nov 2026, approved and locked by Bharat the same day (request R26). No
 code is written yet: the leads are built first (Step 1), then the quotes and the technical survey (Step 2).
 
-- Status: **Approved and locked, all of it.** Sections 1 to 10 on 24 Nov 2026, 3:58 pm (request R26),
+- Status: **Sections 1 to 15 are approved and locked.** Sections 1 to 10 on 24 Nov 2026, 3:58 pm (request R26),
   with the defaults of section 10. Sections 11 to 14 on 24 Nov, 4:23 pm (request R28): "yes to all".
   Section 15 on 24 Nov, 4:41 pm (request R31). Anything new after this is proposed first, in a few lines
   with the reason, and built only after his yes.
+- New on 25 Nov, 12:14 pm (request R35): **section 16, the site's location, is proposed and waits for
+  his yes.** Section 17, the update prompt, is noted as he asked. Section 14 has WhatsApp's own icon.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
-- The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`.
+- The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
+  in their sections (R35 is notes 72 to 74).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
 
 ## 1. The problems and the answers in one view
@@ -411,6 +414,14 @@ is new is the list, the groups and the rule that the reason picks how the lead c
   of the three-bar mark of section 2. Three things stay plain lines, because a picture cannot do their
   job: arrows (back, next, open), a tick inside a line of text, and the glyph on a filled green button,
   where a picture in colour would not show.
+- **WhatsApp's own icon (25 Nov, request R35).** The WhatsApp picture of the set, a green bubble with
+  three dots, reads as a text message. Bharat wants the real WhatsApp icon. So the WhatsApp button, and a
+  WhatsApp line in the timeline, carry WhatsApp's own icon: the official file from Meta's brand page
+  (https://about.meta.com/brand/resources/whatsapp/whatsapp-brand), used as it is. It is not redrawn, not
+  given the 3D finish and not recoloured, because Meta allows only its own files, unchanged, and no
+  look-alikes. It is the one icon in Arka that does not come from the 3D set. The file comes from Bharat
+  (the page asks him to accept Meta's rules before the download) and goes into
+  `design/new-look/art3d/brand/`. Until then the boards keep the green bubble as a stand-in.
 - **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.
@@ -435,3 +446,120 @@ One case stays outside the rule: a meeting that ends as Lost or Disqualified nee
 
 It is built in Step 1, with the visit steps and the meeting (Part F). No task is made for missing photos
 and nothing is added to the phone's lists.
+
+## 16. The site's location: pasted from WhatsApp, opened in Maps (proposed 25 Nov, request R35)
+
+Customers mostly send their location on WhatsApp. Bharat wants Anjali to put it on the lead beside the
+address, and the executive to open it straight in the maps app on his phone. **Proposed: it waits for his
+yes, with the four defaults at the end.**
+
+**What Build 15 has.** The lead already keeps a pin (`leads.lat`, `leads.lng`). In Details the Address
+row has Directions, which opens Maps at the pin, or searches the typed address when there is no pin. But
+the pin can be set in one way only: "Set the pin to where I am now", by someone standing at the house. So
+before the first visit there is no pin, Directions searches the typed address, and "Leave by" (section 4)
+has nothing to work from. What is missing is the way in.
+
+**The answer.** A Location line under the Address, filled by pasting or sharing what the customer sent.
+
+| Piece | How it works |
+| --- | --- |
+| The Location line | Under the Address in Add a lead, in the first call form (the Home block) and in Details. Empty: "No location yet", with Paste location and Ask on WhatsApp. Filled: "Near Sikandra, 6.2 km from the office. From the customer, by Anjali, 25 Nov", with Open in Maps, Copy and Change |
+| Paste location | One tap reads what she copied (Ctrl+V on Windows). Arka finds the pin in it, shows a card to check it, and saves on her tap |
+| Share to Arka | On Android Arka is in the phone's Share list. From Google Maps or WhatsApp: Share, then Arka. Arka files it on the lead whose Location line she opened last ("Set as Ritu Agrawal's location?"), or asks which lead |
+| The check before saving | The card says the distance from the office and, on a phone, the area's name, with See on the map. More than 60 km from the office (Settings): a warning, "This is 212 km from the office. Check what was sent". Outside India: refused |
+| Open in Maps | On the Location line, on the visit bar, on the visit's row in My Day and on the technical survey's task. On the phone it opens the maps app with the route from where he is. On Windows it opens Google Maps in the browser. Start the trip (section 4) opens the route in the same tap |
+| Ask on WhatsApp | Opens the customer's chat with a saved message that asks for the location of the house where the solar goes, sent while they are at home. Nothing is sent until she taps Send, as today |
+
+**What Arka can read.**
+
+| What the customer sent | How it gets to Arka | What Arka does |
+| --- | --- | --- |
+| A WhatsApp location (the small map in the chat) | On the phone: open it in Google Maps, then Share to Arka, or copy its plus code. On the PC (WhatsApp Web): click it and copy the link from the browser | Reads the pin from the link or the plus code |
+| A Google Maps link, short (`maps.app.goo.gl`) or long | Copy, then Paste location; or Share to Arka | A long link is read on the device. A short link is opened by the server, which finds the pin behind it |
+| A plus code ("52G5+8X Agra") | Copy and paste | Worked out on the device, with the office as the nearby place |
+| Plain coordinates ("27.1767, 78.0081") | Copy and paste | Taken as they are |
+| An Apple Maps link, from an iPhone | Copy and paste | Read on the device |
+| A live location | | Not accepted, because it moves and then ends: "This is a live location. Ask for the current location" |
+| Anything else | | "Arka could not find a location in this." What she pasted stays in the box |
+
+The exact taps inside WhatsApp are checked on Anjali's phone and PC at the start of the build, and the
+shortest way is shown under Paste location as "How to copy a location".
+
+**A pasted pin is a guide; the visit makes it sure.** A customer may send the location from the shop or
+the office and not from the house. Section 4 says the place is checked against the pin within 200 m; this
+table says what happens in each case.
+
+| Case | What Arka does |
+| --- | --- |
+| No pin, and the executive taps I have reached | That place becomes the pin, as locked in section 4 |
+| A pasted pin, and he reaches within 200 m of it | The pin is marked "Confirmed at the site" |
+| A pasted pin, and the meeting starts with the right code more than 200 m from it | The code proves the customer is there, so the visit is Verified. Arka asks "The pin is 640 m from here. Move it to this place?" One tap moves it. A move of more than 1 km shows in the CEO's list with the Not verified visits |
+| A pin confirmed at the site, and a later visit is more than 200 m from it | The pin stays. The visit shows "640 m from the pin" and is in the CEO's list |
+| A new paste over a pin confirmed at the site | Arka asks before it replaces it. The timeline keeps the old pin |
+
+**What the pin feeds.** "Leave by" on the confirmation call (section 4), the Reached check, the distance
+on the lead, the site in a technical survey request (section 8). With a pin from the first call these
+work at the first visit, not only from the second.
+
+**Booking a visit without a location** stays allowed: with the address and a call the executive finds the
+house, and reaching it sets the pin. Arka asks once at the booking ("No location yet. Ask on WhatsApp?")
+and the visit's row says "No location" until there is one.
+
+**Later, with the WhatsApp updates number** (waiting since 22 Oct, already needed for the customer's
+code): Arka sends a message with a Send location button, and the customer's answer lands on the lead by
+itself, with no paste. Not part of Step 1.
+
+**The decisions, with their defaults.**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | Booking a visit when there is no location | Allowed. Arka asks once, and the visit's row says "No location" |
+| 2 | The warning for a location far from the office | 60 km, in Settings. A warning only; she can still save |
+| 3 | Share to Arka on Android, beside Paste location | Yes, in Step 1 |
+| 4 | A pasted pin that is wrong, found at the first meeting | One tap by the executive moves it; a move of more than 1 km shows in the CEO's list |
+
+Notes for the thread that builds it (Step 1, Part F, after his yes):
+
+- `leads.lat` and `leads.lng` stay the pin, and `lead_update` keeps taking them, for Build 15 phones.
+- New columns at the end of `leads`: where the pin came from (pasted, shared, set at the site), the text
+  as it was pasted, who set it and when, and when it was confirmed at the site.
+- A new function sets the pin: it checks that the person works the lead, refuses a place outside India,
+  asks for a clear yes before it replaces a confirmed pin, and writes the timeline line ("Location set by
+  Anjali, from the customer").
+- A server function opens a short link and returns the pin, so the reader is fixed in one place with no
+  new build. Long links, plus codes and coordinates are read in plain Dart, with a test for each form.
+- Android: the share target in the manifest, through `tool/platforms.sh`. `openMaps` changes from a search
+  at the pin to the route to the pin (`https://www.google.com/maps/dir/?api=1&destination=lat,lng`).
+- Without network: coordinates, long links and plus codes are read at once. A short link is kept and read
+  when the network is back; until then Open in Maps opens the link itself.
+- No map inside Arka in this version: that needs a maps key and a bill. See on the map opens Maps.
+- Jobs are on hold, so nothing changes there. When Jobs come back, the job's site reads the same pin.
+
+## 17. The update prompt (noted 25 Nov, request R35)
+
+Bharat asked: when a new version is pushed on GitHub, the app should ask the person to update when they
+open it, three times in a day, and the update should show in the Updates tab. Is that there already? If
+not, note it.
+
+| | Build 15 has (note 48) | New |
+| --- | --- | --- |
+| Finding a new build | Arka looks at the "Latest test build" release on opening and after 6 hours away | Stays |
+| Telling the person | A slim strip at the top, "New build, tap to update". Easy to miss | A popup on opening the app |
+| The Updates page | More, Updates: this build, the latest build, Update now, Look again now | Stays, and gains "What is new" |
+| Installing | One tap, on Android and on Windows | Stays |
+
+The popup, as noted:
+
+- **When.** On opening Arka while a newer build is out: "A new version of Arka is ready. Build 17, you
+  have Build 16", up to three lines of what is new, and two buttons: Update now and Later.
+- **How often.** At most 3 times a day on one device, and not twice within 2 hours, so the three are
+  spread over the day and not used up in one morning. The count starts again each day. After the third
+  Later the strip stays at the top, as today.
+- **Never over work in hand.** No popup while a visit is running (from Start the trip to the end of the
+  meeting) or while a form or a sheet is open. It comes the next time he is on a list.
+- **Later is always allowed.** An older build keeps working.
+- **What is new** is written in plain words with each release and shown in the popup and on the Updates
+  page.
+- **Windows** works the same way.
+
+Built in Step 1, Part G. The count is kept on the device; nothing changes in the database.

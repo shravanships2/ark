@@ -198,5 +198,30 @@ app to use them. This replaces the look's old rule "icons in one line weight".
   LeadsPipeline, LeadPageWindows) keep the 6-part ring, the stage card and the score dots until Step 1,
   Part A redraws them. LeadsRated and LeadProgress show the locked versions: the 4-part ring, the rating
   and the Progress card.
+- **One exception, WhatsApp (25 Nov, request R35):** Bharat found that the set's `chat` picture, a green
+  bubble with three dots, reads as a text message, and wants the real WhatsApp icon. WhatsApp buttons and
+  WhatsApp lines carry WhatsApp's own icon: the official file from Meta's brand page
+  (https://about.meta.com/brand/resources/whatsapp/whatsapp-brand), unchanged. Do not redraw it, do not
+  give it the 3D finish, do not recolour it, and do not draw a look-alike: Meta allows only its own files.
+  The file comes from Bharat and goes into `art3d/brand/`. Until it is there the boards keep the green
+  bubble as a stand-in. The `chat` picture stays for notes and messages that are not WhatsApp.
 - **Not redrawn:** the Jobs boards on the canvas page "The look and jobs" keep their line icons, because
   Jobs are on hold.
+
+## Sketches shown 25 Nov (request R35)
+
+Shown in the chat as one sketch with four small phone cards. They become boards in Step 1, Part A: the
+update popup at once, the Location pieces after Bharat's yes on the solution's section 16.
+
+- **The Location line, empty.** In Details, the Address card: the address row with Directions, the
+  landmark row, then a new row "Location: no location yet" with two buttons, Paste location (main) and
+  Ask on WhatsApp.
+- **The check card** (a sheet after a paste): "Location found", "Near Sikandra, 6.2 km from the office",
+  the pasted link in small quiet text, See on the map, and the buttons Save location and Cancel. Far away
+  it shows a gold note: "This is 212 km from the office. Check what was sent".
+- **The Location line, filled.** "Near Sikandra, 6.2 km from the office", under it "From the customer, by
+  Anjali, 25 Nov", a small "Confirmed at the site" mark once a visit proved it, and the buttons Open in
+  Maps (main), Copy and Change.
+- **The update popup.** A centred card: the update picture from the 3D set, "A new version of Arka is
+  ready", "Build 17, you have Build 16", up to three lines of what is new, and the buttons Update now
+  (main) and Later. At most 3 times a day (solution, section 17).

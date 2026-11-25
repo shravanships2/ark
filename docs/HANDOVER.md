@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 12:05 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 12:23 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -36,7 +36,8 @@ every thread continues the same plan instead of starting its own.
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
 | After the lock | 25 Nov (requests R32 to R34), design only: the official app icon is the ST Green roof from the logo; a set of 51 glossy 3D pictures in the logo's finish is approved and is now every icon and drawing in the app; all Leads boards are redrawn with them, and five new screens show them in use (Home, Leads with the rating, the lead page with Progress, the verified meeting, Won). Files: `design/new-look/art3d/` and `design/new-look/leads/` |
-| Waiting for | His word to start Step 1. Nothing else is open on the leads |
+| Newest | 25 Nov, 12:14 pm (request R35), docs only. Three things. The update popup: the strip and the Updates page exist (note 48); a popup on opening, at most 3 times a day, is noted for Step 1 (solution, section 17). The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, in place of the green bubble (section 14); the file must come from Bharat. The site's location: a Location line under the Address, filled by Paste location or Share to Arka from what the customer sent on WhatsApp, checked, and opened in the phone's maps app (section 16). That section is **proposed** with four defaults and is not built until he says yes. Notes 72 to 74 |
+| Waiting for | His word to start Step 1. From R35: his yes or changes on the location solution (section 16), and the WhatsApp icon file from Meta's brand page |
 | Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -48,7 +49,8 @@ changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, sec
 quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
 requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the word to start Step 1; the
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the word to start Step 1; his
+yes on the location solution (section 16); the WhatsApp icon file; the
 WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
 (needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
 Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent
@@ -177,7 +179,7 @@ the new colours and type that come with the shared pieces (decision 10 of the so
   up. One card style: white, hairline `#E2E5DF`, corners 14 to 16, no shadow. Ground `#F4F5F2`, ink
   `#14201A`, quiet text `#5E6A62`. Space in steps of 4. One summary strip instead of number tiles. One main
   button per screen. Controls 44 high on the phone and 36 to 40 on Windows. Icons: since 25 Nov every icon is a picture from the 3D set
-  (below); only arrows, a tick in text and the glyph on a filled button are plain lines.
+  (below); only arrows, a tick in text and the glyph on a filled button are plain lines. One exception since 25 Nov (R35): WhatsApp buttons carry WhatsApp's own official icon, unchanged.
 - **Statuses:** we are late `#D93025` (text `#B42318`); on the customer `#C77700` (text `#8A5300`); an
   office over its time `#2F6FDE` (text `#1E4FA8`); waiting in time `#6F7B74` (text `#48524B`); on track
   `#2E8B4E` (text `#1B6B38`).

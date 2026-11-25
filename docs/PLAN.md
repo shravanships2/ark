@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 25 Nov 2026, 12:05 pm IST.
+- Last updated: 25 Nov 2026, 12:23 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -47,8 +47,8 @@ then inventory and attendance.
 
 ## 3. Next: Step 1 and Step 2
 
-The spec for both steps is `docs/leads-visits-quotes.md`, all of it approved and locked on 24 Nov (R26 and
-R28). Nothing is coded yet. Step 1 starts on Bharat's word, with Part A.
+The spec for both steps is `docs/leads-visits-quotes.md`: sections 1 to 15 are approved and locked (24 Nov),
+section 16 (the site's location) is proposed and waits for his yes, section 17 (the update popup) is noted (R35). Nothing is coded yet. Step 1 starts on Bharat's word, with Part A.
 Each step is one build with one release and a test list in `docs/testing-notes.md`. Inside a step the
 parts are done one after the other, each saved on GitHub with its checks passing before the next starts.
 
@@ -56,13 +56,13 @@ parts are done one after the other, each saved on GitHub with its checks passing
 
 | Part | What | State |
 | --- | --- | --- |
-| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet. What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
-| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov |
+| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet, the update popup (section 17) and, after his yes, the Location line with its check card (section 16). What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
+| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines). WhatsApp buttons carry WhatsApp's own icon, unchanged (section 14; the file comes from Bharat) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov |
 | C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
 | D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). The first call form with the loan pre-check (section 12) and closing with a reason (section 13) | Approved 24 Nov |
 | E | Progress in place of the stage line, and the stage words (section 3) | Approved 24 Nov |
-| F | The visit steps, the meeting and its results, the customer's code behind its switch (sections 4 to 6). The visit bar, one row per visit, Ask once (section 11). The small drawings at their places (section 14, files in `design/new-look/art/`). The requirement and the photos as a must at every meeting (section 15) | Approved 24 Nov; the code needs the WhatsApp updates number |
-| G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings. With section 12: Call on the tablet makes her own phone dial | Planned 14 Nov |
+| F | The visit steps, the meeting and its results, the customer's code behind its switch (sections 4 to 6). The visit bar, one row per visit, Ask once (section 11). The small drawings at their places (section 14, files in `design/new-look/art/`). The requirement and the photos as a must at every meeting (section 15). The site's location: Paste location, Share to Arka, the check, Open in Maps (section 16) | Approved 24 Nov; the code needs the WhatsApp updates number; section 16 is proposed and is built only after his yes |
+| G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings. With section 12: Call on the tablet makes her own phone dial. The update popup on opening, at most 3 times a day (section 17, note 72) | Planned 14 Nov; the popup noted 25 Nov |
 | H | The merge, the release, and the Build 16 test list | |
 
 **Step 2: the quotes and the technical survey (Build 17)**
@@ -75,7 +75,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
 | E | The merge, the release, and the Build 17 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 72 onward in `docs/testing-notes.md`.
+- If Bharat sends Build 15 test results first, they become notes 75 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
   rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
@@ -117,6 +117,8 @@ says so.
 | What | Since | Needed for |
 | --- | --- | --- |
 | The word to start Step 1. It begins with the boards of Part A, which need his yes before the code | 24 Nov | Step 1 |
+| Yes or changes on the location solution (`docs/leads-visits-quotes.md`, section 16) and its four defaults: a visit can be booked without a location; the far-away warning at 60 km; Share to Arka on Android; a wrong pin moved by the executive at the first meeting | 25 Nov | Step 1, Part F |
+| The WhatsApp icon file: the logo pack from Meta's brand page (https://about.meta.com/brand/resources/whatsapp/whatsapp-brand; the page asks him to accept Meta's rules). The green icon goes into the project or the chat | 25 Nov | The boards, and Step 1, Part B |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
 | The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
 | The requirements for inventory and attendance | 24 Nov | After Step 2 |
@@ -164,11 +166,13 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 | 24 Nov, 4:41 pm | At every meeting the requirement and the photos are a must. Photos can be skipped only when the customer does not allow them, with a reason. Then the quote as before: a request to the office, the executive's own task, or made right there. No task for missing photos. Part of Step 1 |
 | 25 Nov, 12:31 am | The official app icon is the ST Green roof with its solar panel and the sun, from logo sheet 11A. The artwork is to follow the logo's glossy 3D finish where that looks good (the 3D set is drawn and waits for his yes) |
 | 25 Nov, 11:58 am | The 3D pictures are approved and every icon and drawing in the app uses them: 51 pictures so far; the rating is a flame, a sun or a snow ball beside its word. Only arrows, a tick in text and the glyph on a filled button stay plain lines. This replaces the look's rule of line icons and the line drawings of 24 Nov |
+| 25 Nov, 12:14 pm | WhatsApp buttons carry WhatsApp's own official icon, unchanged: the one icon outside the 3D set. A popup asks to update on opening, at most 3 times a day, beside the strip and the Updates page that exist (noted for Step 1). The site's location pasted from WhatsApp is proposed, not decided yet |
 
 ## 8. Request log (newest first)
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R35 | 25 Nov, 12:14 pm | When a new version is pushed on GitHub, a popup to update when they open the app, 3 times in a day, and the update shown in the Updates tab: is this there already? If not, note it. Make the WhatsApp icon like the real WhatsApp, because the picture looks like text. In the customer's details, beside the address, add the location: customers mostly send it on WhatsApp, so Anjali can copy and paste it and the executive opens it straight in the maps app on his phone. A solution for this, no code yet | Answered. The update: the strip on opening and the Updates page exist since Build 15 (note 48); the popup with its limit of 3 a day does not, and is noted as section 17 of the solution, for Step 1, Part G. The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, from Meta's brand page (solution section 14). It is not drawn here, because Meta allows only its own file and no look-alikes; the file is needed from Bharat. The location: the lead already has a pin and Directions, but the pin can only be set by someone standing at the house. The solution is section 16: Paste location, Share to Arka, the check before saving, Open in Maps, and the pin made sure at the visit, with four defaults for him. A sketch was shown in the chat and is described in `design/new-look/README.md`. Notes 72 to 74. No code | The update popup: noted, Step 1. The WhatsApp icon: decided, waits for the file. The location: proposed, waiting for his yes |
 | R34 | 25 Nov, 11:58 am | Yes, now the app looks lively. Make the remaining icons too: WhatsApp, Log, Visit and Quote are not updated. Update everything, artwork and icons, with the new theme icons | The 3D set is approved and grows from 25 to 51 pictures. Every Leads board on the canvas is redrawn with them (tab bar, quick actions, menus, rows, timeline, the Windows sidebar with the app icon); arrows, a tick in text and the glyph on a filled button stay plain lines. Files: `design/new-look/art3d/` (SVG and PNG) and `design/new-look/leads/`; the rules and the mapping are in `design/new-look/README.md`; solution section 14; note 71. No code | Done in the design; built in Step 1 |
 | R33 | 25 Nov, 11:45 am | Are all the icons covered, whatever the app needs so far? Show some screens with these icons used | Answered: the 82 line icons in the app stay; the 25 pictures cover every planned picture place in leads, visits, quotes and the technical survey; not drawn yet are six states (no search results, no network, an error, Lost, an update, check-in), inventory and Jobs. Five phone screens drawn with the pictures in use: Home in the morning, Leads with the rating and the 4-part ring, the lead page with the Progress card, the verified meeting with its two musts, Won. On the canvas (row "Screens with the pictures, Progress and the rating") and in `design/new-look/leads/`. Note 70. No code | Shown; the 3D set and these screens wait for his yes or changes |
 | R32 | 25 Nov, 12:31 am | Work again on the artwork, the icons and the emojis: 3D and glossy like the ST Green logo he attached (sheet 11A), where that looks good. Make that logo's roof the official app icon. Design everything the app needs, on the design page. (Before it, on 24 Nov at 4:47 pm, he asked whether the stage display is updated on the design page. Answered no: it is locked in the docs and is redrawn in Step 1, Part A) | The app icon redrawn as a vector from the logo sheet, with Android and Windows sizes, the notification mark and a sign-in sample. A set of 25 small 3D pictures in the logo's finish with their uses (moments, the Home greeting, the rating, results). On the canvas: "The app icon" and "The 3D pictures, proposed" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#artboard-Art3D). In the repository: `design/new-look/art3d/` (SVG, PNG, the sheets) and the generator `leads/gen/b_art3d.py`. Solution section 14, the design README, note 69. No code | The app icon: decided. The 3D set: proposed, waiting for his yes or changes |
