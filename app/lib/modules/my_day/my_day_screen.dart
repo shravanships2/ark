@@ -298,6 +298,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
         visit: visit,
         now: now,
         leave: visitLeaveBy(visit, officeLat: crm?.officeLat, officeLng: crm?.officeLng, meters: metersBetween),
+        km: visitRoadKm(visit, officeLat: crm?.officeLat, officeLng: crm?.officeLng, meters: metersBetween),
         onTap: onTap,
         busy: _stepping == visit.id,
         onStep: act.readOnly || visitRowButton(visit) == null ? null : () => _visitStep(visit, route),

@@ -5,7 +5,7 @@ import '../leads/lead_visit_steps.dart' show visitStepIndex, visitStepNames;
 import '../leads/leads_models.dart';
 import '../leads/visit_moves.dart';
 import 'my_day_models.dart';
-import 'my_day_rows.dart';
+import 'my_day_rows.dart' show DayTimeColumn;
 import 'my_day_time.dart';
 
 /// The next button of a visit's row by its step, or null once the visit is over (solution, section 11 B).
@@ -18,13 +18,13 @@ String? visitRowButton(VisitBooking b) => switch (b.step) {
       _ => null,
     };
 
-/// The line under a visit row's title: the area, then Leave by (from the office to the site's pin) or what
-/// the step says.
-String visitRowLine(VisitBooking b, {DateTime? leave}) {
+/// The line under a visit row's title: the area, the road from the office, then Leave by or what the step
+/// says ("Kamla Nagar · 5.2 km · leave by 10:05").
+String visitRowLine(VisitBooking b, {DateTime? leave, double? km}) {
   String at(DateTime t) => OfficeTime.clock(t);
   final step = switch (b.step) {
     'confirm' => leave == null ? 'call before you leave' : 'call, then leave by ${at(leave)}',
-    'leave' => leave == null ? 'confirmed' : 'confirmed, leave by ${at(leave)}',
+    'leave' => leave == null ? 'confirmed' : 'leave by ${at(leave)}',
     'on_the_way' => 'on the way since ${at(b.leftAt!)}',
     'reached' => 'reached at ${at(b.reachedAt!)}',
     'waiting' => 'customer not here, waiting',
@@ -32,7 +32,7 @@ String visitRowLine(VisitBooking b, {DateTime? leave}) {
     _ => b.status == 'couldnt_meet' ? 'not done' : 'done',
   };
   final area = (b.area ?? '').trim();
-  return area.isEmpty ? step : '$area · $step';
+  return [if (area.isNotEmpty) area, if (km != null && b.isOpen) '${km.toStringAsFixed(1)} km', step].join(' · ');
 }
 
 /// Build 16 (F1, solution section 11 B): one row for the whole visit in My Day. The call before leaving and
@@ -45,6 +45,7 @@ class VisitDayRow extends StatelessWidget {
     required this.visit,
     required this.now,
     this.leave,
+    this.km,
     this.onTap,
     this.onStep,
     this.busy = false,
@@ -57,6 +58,9 @@ class VisitDayRow extends StatelessWidget {
 
   /// When to leave, from the office to the site's pin; null without both pins.
   final DateTime? leave;
+
+  /// The road from the office to the site, in km; null without both pins.
+  final double? km;
   final VoidCallback? onTap;
 
   /// The next step's button; null hides it (someone else's day, or the visit is over).
@@ -71,6 +75,23 @@ class VisitDayRow extends StatelessWidget {
     final button = visitRowButton(b);
     final over = !b.isOpen;
     final name = b.leadName ?? task.leadName;
+    Widget dash() => Container(width: 10, height: 1, margin: const EdgeInsets.symmetric(horizontal: 6), color: ArkaColors.ink3);
+    Widget step(int i, String n) {
+      final done = i < idx;
+      final words = n == 'Confirm' && done ? 'Confirmed' : n;
+      if (i == idx) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(border: Border.all(color: ArkaColors.ink), borderRadius: BorderRadius.circular(12)),
+          child: Text(words, style: ArkaType.tiny.copyWith(fontWeight: FontWeight.w700, color: ArkaColors.ink)),
+        );
+      }
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        if (done) ...[const Icon(ArkaIcons.check, size: 12, color: ArkaColors.ok), const SizedBox(width: 3)],
+        Text(words, style: ArkaType.tiny.copyWith(fontWeight: done ? FontWeight.w600 : FontWeight.w500, color: done ? ArkaColors.ok : ArkaColors.ink3)),
+      ]);
+    }
+
     return Material(
       color: ArkaColors.card,
       child: InkWell(
@@ -80,32 +101,29 @@ class VisitDayRow extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             DayTimeColumn(at: b.visitAt, now: now),
             const SizedBox(width: 10),
-            const TaskTile(icon: ArkaIcons.home, color: ArkaTileColor.blue, label: 'Site visit'),
-            const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(name == null ? 'Site visit' : 'Site visit, $name', style: ArkaType.titleSmall),
-                Padding(padding: const EdgeInsets.only(top: 2), child: Text(visitRowLine(b, leave: leave), style: ArkaType.sub)),
+                Padding(padding: const EdgeInsets.only(top: 2), child: Text(visitRowLine(b, leave: leave, km: km), style: ArkaType.sub)),
                 if (!over)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      for (final (i, n) in visitStepNames.indexed)
-                        Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (i < idx) ...[const Icon(ArkaIcons.check, size: 12, color: ArkaColors.ok), const SizedBox(width: 2)],
-                          Text(n == 'Confirm' && i < idx ? 'Confirmed' : n,
-                              style: ArkaType.tiny.copyWith(
-                                  fontWeight: i == idx ? FontWeight.w700 : FontWeight.w500,
-                                  color: i < idx ? ArkaColors.ok : (i == idx ? ArkaColors.ink : ArkaColors.ink3))),
-                        ]),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      for (final (i, n) in visitStepNames.indexed) ...[
+                        if (i > 0) dash(),
+                        step(i, n),
+                      ],
                     ]),
                   ),
+                if (button != null && onStep != null) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ArkaButton(busy ? 'Saving' : button, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
+                  ),
+                ],
               ]),
             ),
-            if (button != null && onStep != null) ...[
-              const SizedBox(width: 8),
-              ArkaButton(busy ? 'Saving' : button, small: true, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
-            ],
           ]),
         ),
       ),
@@ -116,3 +134,7 @@ class VisitDayRow extends StatelessWidget {
 /// Leave by for a visit row: from the office pin in the settings to the site's pin (null without both).
 DateTime? visitLeaveBy(VisitBooking b, {double? officeLat, double? officeLng, required double Function(double, double, double, double) meters}) =>
     leaveBy(b.visitAt, officeLat: officeLat, officeLng: officeLng, siteLat: b.leadLat, siteLng: b.leadLng, meters: meters);
+
+/// The road from the office to the site in km (1.3 times the straight line), as Leave by counts it.
+double? visitRoadKm(VisitBooking b, {double? officeLat, double? officeLng, required double Function(double, double, double, double) meters}) =>
+    officeLat == null || officeLng == null || b.leadLat == null || b.leadLng == null ? null : meters(officeLat, officeLng, b.leadLat!, b.leadLng!) * 1.3 / 1000;

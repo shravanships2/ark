@@ -32,7 +32,8 @@ VisitBooking? visitToday(LeadView v) {
 /// The steps in one line, as the boards draw them.
 const visitStepNames = ['Confirm', 'On the way', 'Reached', 'Meeting'];
 
-int visitStepIndex(String step) => switch (step) { 'confirm' || 'leave' => 0, 'on_the_way' => 1, 'reached' || 'waiting' => 2, 'meeting' => 3, _ => 4 };
+/// Confirmed and still to leave counts the confirm as done, with On the way next (the MyDay board).
+int visitStepIndex(String step) => switch (step) { 'confirm' => 0, 'leave' || 'on_the_way' => 1, 'reached' || 'waiting' => 2, 'meeting' => 3, _ => 4 };
 
 /// "6 of 15 min" while the customer is not here; null before the wait or once it is over.
 int waitedMinutes(VisitBooking b, DateTime now) => b.waitStartedAt == null ? 0 : now.toUtc().difference(b.waitStartedAt!.toUtc()).inMinutes;

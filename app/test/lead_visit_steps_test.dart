@@ -81,6 +81,6 @@ void main() {
     final b = d.visits['v1']!;
     expect(visitRowButton(b), 'Start the trip');
     expect(visitRowLine(b), 'Kamla Nagar · confirmed');
-    expect(visitRowLine(b, leave: DateTime.utc(2026, 11, 2, 6, 5)), 'Kamla Nagar · confirmed, leave by 11:35 am');
+    expect(visitRowLine(b, leave: DateTime.utc(2026, 11, 2, 6, 5), km: 5.24), 'Kamla Nagar · 5.2 km · leave by 11:35 am');
   });
 }
