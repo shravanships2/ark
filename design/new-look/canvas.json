@@ -3,7 +3,7 @@
   "attachments": {},
   "boards": {
     "AddLead.dc.html": {
-      "h": 720,
+      "h": 730,
       "page": "leads",
       "title": "Add a lead on the phone",
       "w": 390,
@@ -16,7 +16,7 @@
       "title": "The app icon",
       "w": 1200,
       "x": 940,
-      "y": 4340
+      "y": 4680
     },
     "Art.dc.html": {
       "h": 560,
@@ -24,7 +24,7 @@
       "title": "The first drawings (line style, 24 Nov, replaced)",
       "w": 1200,
       "x": 940,
-      "y": 3660
+      "y": 4000
     },
     "Art3D.dc.html": {
       "h": 1560,
@@ -32,7 +32,7 @@
       "title": "The pictures: the full set of 51",
       "w": 1200,
       "x": 2220,
-      "y": 3660
+      "y": 4000
     },
     "CallOutcome.dc.html": {
       "h": 844,
@@ -79,7 +79,7 @@
       "y": 2760
     },
     "LeadDetails.dc.html": {
-      "h": 1570,
+      "h": 1740,
       "page": "leads",
       "title": "Lead details on the phone",
       "w": 390,
@@ -87,7 +87,7 @@
       "y": 0
     },
     "LeadPage.dc.html": {
-      "h": 1790,
+      "h": 2030,
       "page": "leads",
       "title": "Lead page on the phone",
       "w": 390,
@@ -96,12 +96,12 @@
     },
     "LeadPageWindows.dc.html": {
       "expand": "fill",
-      "h": 1030,
+      "h": 1150,
       "page": "leads",
       "title": "Lead page on Windows",
       "w": 1366,
       "x": 2892,
-      "y": 2210
+      "y": 2410
     },
     "LeadsPipeline.dc.html": {
       "expand": "fill",
@@ -110,10 +110,10 @@
       "title": "Leads pipeline on Windows",
       "w": 1366,
       "x": 1446,
-      "y": 2210
+      "y": 2410
     },
     "LeadsQueue.dc.html": {
-      "h": 1000,
+      "h": 1090,
       "page": "leads",
       "title": "Leads on the phone",
       "w": 390,
@@ -122,12 +122,12 @@
     },
     "LeadsWindows.dc.html": {
       "expand": "fill",
-      "h": 1010,
+      "h": 1060,
       "page": "leads",
       "title": "Leads on Windows",
       "w": 1366,
       "x": 0,
-      "y": 2210
+      "y": 2410
     },
     "Look.dc.html": {
       "h": 780,
@@ -149,19 +149,19 @@
       "title": "More on the phone",
       "w": 390,
       "x": 470,
-      "y": 3660
+      "y": 4000
     },
     "MyDay.dc.html": {
-      "h": 1100,
+      "h": 1200,
       "page": "leads",
       "title": "My Day on the phone",
       "w": 390,
       "x": 0,
-      "y": 3660
+      "y": 4000
     },
     "HomeMorning.dc.html": {
       "x": 0,
-      "y": 5280,
+      "y": 5620,
       "w": 390,
       "h": 844,
       "title": "Home in the morning, with the pictures",
@@ -169,7 +169,7 @@
     },
     "LeadsRated.dc.html": {
       "x": 470,
-      "y": 5280,
+      "y": 5620,
       "w": 390,
       "h": 844,
       "title": "Leads with the rating and the new ring",
@@ -177,7 +177,7 @@
     },
     "LeadProgress.dc.html": {
       "x": 940,
-      "y": 5280,
+      "y": 5620,
       "w": 390,
       "h": 900,
       "title": "Lead page with Progress",
@@ -185,7 +185,7 @@
     },
     "MeetingVerified.dc.html": {
       "x": 1410,
-      "y": 5280,
+      "y": 5620,
       "w": 390,
       "h": 844,
       "title": "The meeting, verified",
@@ -193,11 +193,99 @@
     },
     "WonMoment.dc.html": {
       "x": 1880,
-      "y": 5280,
+      "y": 5620,
       "w": 390,
       "h": 844,
       "title": "Won",
       "page": "leads"
+    },
+    "VisitBar.dc.html": {
+      "h": 844,
+      "title": "The visit bar, over any screen",
+      "w": 390,
+      "x": 0,
+      "y": 0,
+      "page": "step1"
+    },
+    "VisitCode.dc.html": {
+      "h": 844,
+      "title": "The customer's code",
+      "w": 390,
+      "x": 470,
+      "y": 0,
+      "page": "step1"
+    },
+    "MeetingEnd.dc.html": {
+      "h": 844,
+      "title": "End the meeting",
+      "w": 390,
+      "x": 940,
+      "y": 0,
+      "page": "step1"
+    },
+    "AskOnce.dc.html": {
+      "h": 900,
+      "title": "Ask once, after a call",
+      "w": 390,
+      "x": 1410,
+      "y": 0,
+      "page": "step1"
+    },
+    "CloseLead.dc.html": {
+      "h": 900,
+      "title": "Close a lead with a reason",
+      "w": 390,
+      "x": 1880,
+      "y": 0,
+      "page": "step1"
+    },
+    "LocationPaste.dc.html": {
+      "h": 844,
+      "title": "A location pasted from WhatsApp",
+      "w": 390,
+      "x": 2350,
+      "y": 0,
+      "page": "step1"
+    },
+    "UpdatePopup.dc.html": {
+      "h": 844,
+      "title": "The update popup",
+      "w": 390,
+      "x": 2820,
+      "y": 0,
+      "page": "step1"
+    },
+    "FirstCallPhone.dc.html": {
+      "h": 2130,
+      "title": "The first call form, phone",
+      "w": 390,
+      "x": 3290,
+      "y": 0,
+      "page": "step1"
+    },
+    "VisitFlow.dc.html": {
+      "h": 960,
+      "title": "The site visit, step by step",
+      "w": 1200,
+      "x": 0,
+      "y": 1500,
+      "page": "step1"
+    },
+    "VisitWhenNot.dc.html": {
+      "h": 1745,
+      "title": "When the visit does not go to plan",
+      "w": 1200,
+      "x": 1280,
+      "y": 1500,
+      "page": "step1"
+    },
+    "FirstCallTablet.dc.html": {
+      "h": 940,
+      "title": "The first call form, tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 3745,
+      "page": "step1"
     }
   },
   "createdOnFiles": {
@@ -206,8 +294,8 @@
   },
   "designSystems": [],
   "launch": {
-    "page": "leads",
-    "view": "canvas"
+    "view": "canvas",
+    "page": "step1"
   },
   "notes": {
     "t1": {
@@ -242,7 +330,7 @@
       "text": "Leads on Windows, proposed",
       "w": 240,
       "x": 0,
-      "y": 1910
+      "y": 2110
     },
     "t5": {
       "kind": "title1",
@@ -251,7 +339,7 @@
       "text": "Outside Leads: My Day and More",
       "w": 240,
       "x": 0,
-      "y": 3360
+      "y": 3700
     },
     "t6": {
       "kind": "title1",
@@ -260,15 +348,39 @@
       "text": "Artwork: the drawings, the 3D pictures, the app icon",
       "w": 240,
       "x": 940,
-      "y": 3360
+      "y": 3700
     },
     "t7": {
       "kind": "title1",
       "maxW": 2270,
       "text": "Screens with the pictures, Progress and the rating",
       "x": 0,
-      "y": 4980,
+      "y": 5320,
       "page": "leads"
+    },
+    "t8": {
+      "kind": "title1",
+      "maxW": 3680,
+      "page": "step1",
+      "x": 0,
+      "y": -300,
+      "text": "Step 1, Part A: the new screens. The redrawn Leads boards are on the page Leads and the rest"
+    },
+    "t9": {
+      "kind": "title1",
+      "maxW": 2480,
+      "page": "step1",
+      "x": 0,
+      "y": 1200,
+      "text": "The visit and the meeting, card by card"
+    },
+    "t10": {
+      "kind": "title1",
+      "maxW": 1280,
+      "page": "step1",
+      "x": 0,
+      "y": 3445,
+      "text": "The first call on the tablet"
     }
   },
   "order": [
@@ -296,7 +408,18 @@
     "LeadsRated.dc.html",
     "LeadProgress.dc.html",
     "MeetingVerified.dc.html",
-    "WonMoment.dc.html"
+    "WonMoment.dc.html",
+    "VisitBar.dc.html",
+    "VisitCode.dc.html",
+    "MeetingEnd.dc.html",
+    "AskOnce.dc.html",
+    "CloseLead.dc.html",
+    "LocationPaste.dc.html",
+    "UpdatePopup.dc.html",
+    "FirstCallPhone.dc.html",
+    "VisitFlow.dc.html",
+    "VisitWhenNot.dc.html",
+    "FirstCallTablet.dc.html"
   ],
   "pages": [
     {
@@ -306,6 +429,10 @@
     {
       "id": "leads",
       "name": "Leads and the rest"
+    },
+    {
+      "id": "step1",
+      "name": "Step 1: new screens"
     }
   ],
   "title": "Arka UI polish: jobs and the product look"

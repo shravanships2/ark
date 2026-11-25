@@ -12,7 +12,7 @@ RATE = {'Hot': 'flame', 'Warm': 'sun', 'Cold': 'snow'}
 def ring4(size, lit, initials, bg=WHITE):
     inner = size - (12 if size >= 56 else 8)
     segs = ', '.join(f'{OK if lit[i] else TRACK} {i * 90}deg {(i + 1) * 90}deg' for i in range(4))
-    fs = {40: 13, 44: 14, 72: 22}.get(size, 14)
+    fs = {36: 12, 40: 13, 44: 14, 56: 17, 64: 19, 72: 22}.get(size, 14)
     names = ['Contact', 'Site visit', 'Quote', 'Booking']
     done = ', '.join(n for n, on in zip(names, lit) if on) or 'nothing yet'
     return (f'<span role="img" aria-label="Done: {done}" style="width: {size}px; height: {size}px; border-radius: 50%; flex: none; display: flex; '

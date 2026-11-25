@@ -11,11 +11,11 @@ import b_leads_phone as P  # noqa: E402
 
 BOARDS = [
     # file, title, width, height, builder, takes a measure flag
-    ('LeadsQueue', 'Leads on the phone, proposed', 390, 1000, P.leads_queue, True),
-    ('LeadPage', 'Lead page on the phone, proposed', 390, 1790, P.lead_page, True),
-    ('LeadDetails', 'Lead details on the phone, proposed', 390, 1570, P.lead_details, True),
+    ('LeadsQueue', 'Leads on the phone, proposed', 390, 1090, P.leads_queue, True),
+    ('LeadPage', 'Lead page on the phone, proposed', 390, 2030, P.lead_page, True),
+    ('LeadDetails', 'Lead details on the phone, proposed', 390, 1740, P.lead_details, True),
     ('CallOutcome', 'After a call, on the phone, proposed', 390, 844, P.call_outcome, False),
-    ('AddLead', 'Add a lead on the phone, proposed', 390, 720, P.add_lead, True),
+    ('AddLead', 'Add a lead on the phone, proposed', 390, 730, P.add_lead, True),
 ]
 
 try:
@@ -43,6 +43,11 @@ try:
     BOARDS += S3.BOARDS
 except ImportError:
     pass
+try:
+    import b_step1 as S1
+    BOARDS += S1.BOARDS
+except ImportError as e:
+    print('b_step1 not loaded:', e)
 
 
 def main():

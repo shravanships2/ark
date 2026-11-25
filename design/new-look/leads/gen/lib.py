@@ -67,6 +67,7 @@ ICONS = {
     'logout': '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"></path>',
     'download': '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"></path>',
     'close': '<path d="M6 6l12 12M18 6L6 18"></path>',
+    'navigate': '<path d="M12 3l7 18-7-4-7 4z"></path>',
     'image': '<path d="M4 5h16v14H4z"></path><circle cx="9" cy="10" r="1.6"></circle><path d="M4 17l5-4 4 3 3-2 4 3"></path>',
 }
 
@@ -77,7 +78,7 @@ THEME3D = {'home': 'house', 'myday': 'tasks', 'leads': 'people', 'jobs': 'roof',
            'chat': 'chat', 'pin': 'pin', 'doc': 'quote', 'search': 'search', 'filter': 'filter', 'plus': 'plus', 'clock': 'clock',
            'alert': 'note', 'calendar': 'calendar', 'user': 'user', 'rupee': 'coin', 'bank': 'bank', 'bolt': 'bolt', 'scan': 'scan',
            'trend': 'chart', 'target': 'target', 'okcircle': 'done', 'pencil': 'pencil', 'swap': 'swap', 'camera': 'camera',
-           'house': 'house', 'globe': 'globe', 'help': 'help', 'bell': 'bell', 'logout': 'logout', 'download': 'download', 'image': 'image'}
+           'house': 'house', 'navigate': 'navigate', 'globe': 'globe', 'help': 'help', 'bell': 'bell', 'logout': 'logout', 'download': 'download', 'image': 'image'}
 LINE_ONLY = set()
 
 
@@ -307,9 +308,9 @@ def nav(cur):
             f'grid-template-columns: repeat(5, minmax(0, 1fr))">\n' + '\n'.join(items) + '\n</nav>')
 
 
-def phone(h, body, tab=None, measure=False, extra=''):
+def phone(h, body, tab=None, measure=False, extra='', bar=''):
     hh = 'height: auto' if measure else f'height: {h}px'
-    foot = f'\n<div style="flex: 1; min-height: 16px"></div>\n{nav(tab)}' if tab else ''
+    foot = f'\n<div style="flex: 1; min-height: 16px"></div>\n{bar}{nav(tab)}' if tab else ''
     return (f'<div id="root" style="width: 390px; {hh}; box-sizing: border-box; background: {GROUND}; color: {INK}; font-family: {FONT}; '
             f'display: flex; flex-direction: column; overflow: hidden{extra}">\n{defs3d()}\n{body}{foot}\n</div>')
 

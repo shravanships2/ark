@@ -1,6 +1,8 @@
 # Leads on Windows, in the new look.
 from lib import *
 from b_leads_phone import hero_card, lead_timeline
+from b_parts import rating, ring4, tagx, why_card
+from b_leads_phone import ritu_progress
 
 H1 = 'margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em'
 
@@ -29,21 +31,25 @@ def w_drop(text):
             f'font-family: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 4px">{text}{icon("down", 14, 2)}</button>')
 
 
-COLS = '2.3fr 1.15fr 2.95fr 1.55fr 1.4fr 1.2fr'
+COLS = '2.2fr 0.75fr 1.1fr 2.3fr 1.5fr 1.55fr 1.35fr'
 
 
-def w_row(ini, name, meta, stage_no, tone, n, stage, who, what, due, due_color, wants, last, last_row=False):
-    sc = score(n, 5, 3) if n is not None else ''
+def w_row(ini, name, meta, lit, rate, stage, who, what, due, due_color, wants, last, last_row=False, visit_missing=False):
+    rt = rating(rate, 16) if rate else ''
     bd = '' if last_row else f'; border-bottom: 1px solid {HAIR}'
+    st = (f'<span style="display: flex; flex-direction: column"><span style="font-size: 14px; line-height: 20px; color: {MID}; white-space: nowrap">{stage}</span>'
+          f'<span style="font-size: 12.5px; line-height: 18px; font-weight: 600; color: {AMB_T}; white-space: nowrap">visit not done</span></span>'
+          if visit_missing else f'<span style="font-size: 14px; line-height: 20px; color: {MID}; white-space: nowrap">{stage}</span>')
     return f'''<li style="display: grid; grid-template-columns: {COLS}; gap: 16px; align-items: center; min-height: 60px; padding: 0 20px{bd}">
 <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
-{lead_ring(40, stage_no, tone, ini)}
+{ring4(40, lit, ini)}
 <div style="min-width: 0; display: flex; flex-direction: column">
-<span style="display: flex; align-items: center; gap: 8px; min-width: 0"><a href="LeadPageWindows.dc.html" style="font-size: 14px; line-height: 20px; font-weight: 600; color: {INK}; text-decoration: none; {ELL}">{name}</a>{sc}</span>
+<a href="LeadPageWindows.dc.html" style="font-size: 14px; line-height: 20px; font-weight: 600; color: {INK}; text-decoration: none; {ELL}">{name}</a>
 <span style="font-size: 12.5px; line-height: 18px; color: {QUIET}; {ELL}">{meta}</span>
 </div>
 </div>
-<span style="font-size: 14px; line-height: 20px; color: {MID}; white-space: nowrap">{stage}</span>
+<span style="display: flex">{rt or f'<span style="font-size: 12.5px; color: {QUIET}">New</span>'}</span>
+{st}
 <span style="font-size: 14px; line-height: 20px; color: {MID}; {ELL}"><span style="font-weight: 600; color: {INK}">{who}</span> · {what}</span>
 <span style="font-size: 13px; line-height: 18px; font-weight: 600; color: {due_color}; {NUM}; white-space: nowrap">{due}</span>
 <span style="font-size: 14px; line-height: 20px; color: {MID}; {ELL}">{wants}</span>
@@ -70,13 +76,13 @@ def leads_head(view):
 
 
 def leads_filters(cur='All 31'):
-    names = ['All 31', 'Due now 5', 'New 3', 'Follow-ups 9', 'Visits 2', 'Quotes 4', 'Nurture 6']
+    names = ['All 31', 'Due now 5', 'New 3', 'Hot 7', 'Follow-ups 9', 'Visits 2', 'Quotes 4', 'Nurture 6']
     return f'''<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
 {''.join(chip(n, n == cur) for n in names)}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
-{w_drop('Stage')}{w_drop('Owner')}{w_drop('Source')}{w_drop('Payment')}
+{w_drop('Rating')}{w_drop('Stage')}{w_drop('Owner')}{w_drop('Source')}{w_drop('Payment')}
 </div>
 </div>'''
 
@@ -113,37 +119,40 @@ def leads_windows(measure=False):
     filters = leads_filters()
 
     rows = [
-        ('VJ', 'Vikas Jain', 'Sikandra · JustDial', 1, RED, None, 'New', 'Anjali', 'First call, 4 tries so far', '1 h late', RED_T, 'Not asked yet', 'No contact yet'),
-        ('AS', 'Arvind Singhal', 'Kamla Nagar · Referral', 4, RED, 4, 'Survey done', 'Aryan', 'Make the quote, 2 options', '1 day late', RED_T, '5 kW · bank loan', 'Sat, survey visit'),
-        ('KS', 'Komal Sinha', 'Dayal Bagh · Meta ad', 1, OK, None, 'New', 'Anjali', 'First call', '3 min left', INK, 'Not asked yet', 'No contact yet'),
-        ('NR', 'Neha Rastogi', 'Shahganj · Website', 2, OK, 3, 'Contacted', 'Anjali', 'Call back, as she asked', 'Today 10:30 am', MID, '3 kW · not decided', 'Sat, spoke 3 min'),
-        ('RA', 'Ritu Agrawal', 'Sikandra · Meta ad', 5, OK, 4, 'Quote sent', 'Aryan', 'Follow-up call 1 of 4', 'Today 11:30 am', MID, '4 kW · own funds', 'Sat, survey visit'),
-        ('SG', 'Sunita Gupta', 'Sikandra · Referral', 5, OK, 4, 'Quote sent', 'Aryan', 'Follow-up call 2 of 4', 'Today 12:00 pm', MID, '3 kW · bank loan', 'Fri, spoke 7 min'),
-        ('SM', 'Sanjay Mittal', 'Trans Yamuna · Walk-in', 3, OK, 3, 'Survey booked', 'Anjali', 'Assign the survey, Sat 11:00', 'Today, by 7 pm', MID, '5 kW · own funds', 'Today 9:10 am'),
-        ('RS', 'Rakesh Sharma', 'Kamla Nagar · Website', 4, OK, 4, 'Survey done', 'Aryan', 'Send the quote', 'Today, by 7 pm', MID, '3 kW · bank loan', 'Fri, survey visit'),
-        ('SY', 'Sandeep Yadav', 'Shastripuram · Meta ad', 5, AMB, 3, 'Quote sent', 'Sandeep', 'Not answering, Anjali helps', '5 days quiet', AMB_T, '4 kW · bank loan', 'Wed, no answer'),
-        ('MS', 'Meena Saxena', 'Dayal Bagh · Referral', 5, AMB, 4, 'Quote sent', 'Meena', 'Decides after Diwali', 'By Tue 10 Nov', AMB_T, '5 kW · own funds', 'Thu, spoke 5 min'),
-        ('MJ', 'Mukesh Jain', 'Dayal Bagh · Website', 3, SLA, 3, 'Survey booked', 'Gaurav', 'Site survey', 'Tue 3 Nov, 11:30 am', MID, '5 kW · own funds', 'Sat, spoke 4 min'),
+        ('VJ', 'Vikas Jain', 'Sikandra · JustDial', [0, 0, 0, 0], None, 'New', 'Anjali', 'First call, 4 tries so far', '1 h late', RED_T, 'Not asked yet', 'No contact yet'),
+        ('AS', 'Arvind Singhal', 'Kamla Nagar · Referral', [1, 1, 0, 0], 'Hot', 'Visit done', 'Aryan', 'Quote with 2 options', '1 day late', RED_T, '5 kW · bank loan', 'Sat, site visit'),
+        ('KS', 'Komal Sinha', 'Dayal Bagh · Meta ad', [0, 0, 0, 0], None, 'New', 'Anjali', 'First call', '3 min left', INK, 'Not asked yet', 'No contact yet'),
+        ('NR', 'Neha Rastogi', 'Shahganj · Website', [1, 0, 0, 0], 'Warm', 'Contacted', 'Anjali', 'Call back, she asked', 'Today 10:30 am', MID, '3 kW · not decided', 'Sat, spoke 3 min'),
+        ('RA', 'Ritu Agrawal', 'Sikandra · Meta ad', [1, 1, 1, 0], 'Hot', 'Quote sent', 'Aryan', 'Follow-up call 1 of 4', 'Today 11:30 am', MID, '4 kW · own funds', 'Sat, site visit'),
+        ('SG', 'Sunita Gupta', 'Sikandra · Referral', [1, 0, 1, 0], 'Warm', 'Quote sent', 'Aryan', 'Follow-up call 2 of 4', 'Today 12:00 pm', MID, '3 kW · bank loan', 'Fri, spoke 7 min', True),
+        ('SM', 'Sanjay Mittal', 'Trans Yamuna · Walk-in', [1, 0, 0, 0], 'Hot', 'Visit booked', 'Anjali', 'Assign the Sat visit', 'Today, by 7 pm', MID, '5 kW · own funds', 'Today 9:10 am'),
+        ('RS', 'Rakesh Sharma', 'Kamla Nagar · Website', [1, 1, 0, 0], 'Hot', 'Visit done', 'Aryan', 'Send the quote', 'Today, by 7 pm', MID, '3 kW · bank loan', 'Fri, site visit'),
+        ('SY', 'Sandeep Yadav', 'Shastripuram · Meta ad', [1, 1, 1, 0], 'Cold', 'Quote sent', 'Sandeep', 'not answering', '5 days quiet', AMB_T, '4 kW · bank loan', 'Wed, no answer'),
+        ('MS', 'Meena Saxena', 'Dayal Bagh · Referral', [1, 1, 1, 0], 'Hot', 'Quote sent', 'Meena', 'Decides after Diwali', 'By Tue 10 Nov', AMB_T, '5 kW · own funds', 'Thu, spoke 5 min'),
+        ('MJ', 'Mukesh Jain', 'Dayal Bagh · Website', [1, 0, 0, 0], 'Warm', 'Visit booked', 'Gaurav', 'Site visit', 'Tue 3 Nov, 11:30 am', MID, '5 kW · own funds', 'Sat, spoke 4 min'),
     ]
-    body_rows = '\n'.join(w_row(*r, last_row=(i == len(rows) - 1)) for i, r in enumerate(rows))
+    body_rows = '\n'.join(w_row(*r[:12], last_row=(i == len(rows) - 1), visit_missing=(len(r) > 12 and r[12])) for i, r in enumerate(rows))
     table = f'''<div style="background: {WHITE}; border: 1px solid {LINE}; border-radius: 14px; overflow-x: auto">
 <div style="min-width: 980px">
 <div aria-hidden="true" style="display: grid; grid-template-columns: {COLS}; gap: 16px; align-items: center; height: 40px; padding: 0 20px; border-bottom: 1px solid {LINE}; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: {QUIET}">
-<span>Lead</span><span>Stage</span><span>Whose move</span><span>Due</span><span>Wants</span><span>Last contact</span>
+<span>Lead</span><span>Rating</span><span>Stage</span><span>Whose move</span><span>Due</span><span>Wants</span><span>Last contact</span>
 </div>
 <ul style="list-style: none; margin: 0; padding: 0">
 {body_rows}
 </ul>
 </div>
 </div>'''
-    return windows(1010, 'Leads', head + '\n' + strip + '\n' + filters + '\n' + table)
+    return windows(1060, 'Leads', head + '\n' + strip + '\n' + filters + '\n' + table)
 
 
-def p_card(name, n, what, owner, ini, due, due_color):
-    sc = score(n, 5, 3) if n is not None else ''
+def p_card(name, rate, what, owner, ini, due, due_color, visit_missing=False):
+    rt = rating(rate, 16) if rate else ''
+    vm = (f'<span style="align-self: flex-start">{tagx("Visit not done", "amber")}</span>' if visit_missing else '')
     return f'''<li style="padding: 12px; background: {WHITE}; border: 1px solid {LINE}; border-radius: 12px; display: flex; flex-direction: column; gap: 6px">
-<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><a href="LeadPageWindows.dc.html" style="font-size: 14px; line-height: 20px; font-weight: 600; color: {INK}; text-decoration: none; {ELL}">{name}</a>{sc}</span>
+<a href="LeadPageWindows.dc.html" style="font-size: 14px; line-height: 20px; font-weight: 600; color: {INK}; text-decoration: none; {ELL}">{name}</a>
+{f'<span style="display: flex">{rt}</span>' if rt else ''}
 <span style="font-size: 13px; line-height: 18px; color: {MID}">{what}</span>
+{vm}
 <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px">
 <span style="font-size: 12.5px; line-height: 18px; font-weight: 600; color: {due_color}; {NUM}; white-space: nowrap">{due}</span>
 <span title="{owner}" aria-label="Owner: {owner}" style="display: flex">{avatar(ini, 24)}</span>
@@ -172,28 +181,28 @@ def leads_pipeline(measure=False):
         p_col('New', 3, '1 late', RED_T, [
             p_card('Vikas Jain', None, 'First call, 4 tries so far', 'Anjali', 'AN', '1 h late', RED_T),
             p_card('Komal Sinha', None, 'First call', 'Anjali', 'AN', '3 min left', INK),
-            p_card('Deepak Verma', 1, 'Try 4 of 6, WhatsApp first', 'Anjali', 'AN', 'Today 2:00 pm', MID),
+            p_card('Deepak Verma', None, 'Try 4 of 6, WhatsApp first', 'Anjali', 'AN', 'Today 2:00 pm', MID),
         ], 0),
         p_col('Contacted', 5, '', MID, [
-            p_card('Neha Rastogi', 3, 'Call back, as she asked', 'Anjali', 'AN', 'Today 10:30 am', MID),
-            p_card('Anita Verma', 2, 'Call back this evening', 'Anjali', 'AN', 'Today 6:00 pm', MID),
-            p_card('Pooja Mittal', 3, 'Book the survey', 'Anjali', 'AN', 'Tue 11:00 am', MID),
+            p_card('Neha Rastogi', 'Warm', 'Call back, as she asked', 'Anjali', 'AN', 'Today 10:30 am', MID),
+            p_card('Anita Verma', 'Warm', 'Call back this evening', 'Anjali', 'AN', 'Today 6:00 pm', MID),
+            p_card('Pooja Mittal', 'Hot', 'Book the visit', 'Anjali', 'AN', 'Tue 11:00 am', MID),
         ], 2),
-        p_col('Survey booked', 4, '', MID, [
-            p_card('Sanjay Mittal', 3, 'Assign the Sat survey', 'Anjali', 'AN', 'Today, by 7 pm', MID),
-            p_card('Mukesh Jain', 3, 'Site survey, Dayal Bagh', 'Gaurav', 'GV', 'Tue 11:30 am', MID),
-            p_card('Nitin Garg', 2, 'Site survey, Sikandra', 'Aryan', 'AR', 'Wed 4:00 pm', MID),
+        p_col('Visit booked', 4, '', MID, [
+            p_card('Sanjay Mittal', 'Hot', 'Assign the Sat visit', 'Anjali', 'AN', 'Today, by 7 pm', MID),
+            p_card('Mukesh Jain', 'Warm', 'Site visit, Dayal Bagh', 'Gaurav', 'GV', 'Tue 11:30 am', MID),
+            p_card('Nitin Garg', 'Warm', 'Site visit, Sikandra', 'Aryan', 'AR', 'Wed 4:00 pm', MID),
         ], 1),
-        p_col('Survey done', 4, '1 late', RED_T, [
-            p_card('Arvind Singhal', 4, 'Make the quote, 2 options', 'Aryan', 'AR', '1 day late', RED_T),
-            p_card('Rakesh Sharma', 4, 'Send the quote, 3 kW', 'Aryan', 'AR', 'Today, by 7 pm', MID),
-            p_card('Amit Chaturvedi', 3, 'Make the quote, 5 kW', 'Gaurav', 'GV', 'Tue, by 7 pm', MID),
+        p_col('Visit done', 4, '1 late', RED_T, [
+            p_card('Arvind Singhal', 'Hot', 'Make the quote, 2 options', 'Aryan', 'AR', '1 day late', RED_T),
+            p_card('Rakesh Sharma', 'Hot', 'Send the quote, 3 kW', 'Aryan', 'AR', 'Today, by 7 pm', MID),
+            p_card('Amit Chaturvedi', 'Warm', 'Make the quote, 5 kW', 'Gaurav', 'GV', 'Tue, by 7 pm', MID),
         ], 1),
         p_col('Quote sent', 9, '', MID, [
-            p_card('Ritu Agrawal', 4, 'Follow-up call 1 of 4', 'Aryan', 'AR', 'Today 11:30 am', MID),
-            p_card('Sunita Gupta', 4, 'Follow-up call 2 of 4', 'Aryan', 'AR', 'Today 12:00 pm', MID),
-            p_card('Sandeep Yadav', 3, 'Not answering, 4 tries', 'Aryan', 'AR', '5 days quiet', AMB_T),
-            p_card('Meena Saxena', 4, 'Decides after Diwali', 'Gaurav', 'GV', 'By Tue 10 Nov', AMB_T),
+            p_card('Ritu Agrawal', 'Hot', 'Follow-up call 1 of 4', 'Aryan', 'AR', 'Today 11:30 am', MID),
+            p_card('Sunita Gupta', 'Warm', 'Follow-up call 2 of 4', 'Aryan', 'AR', 'Today 12:00 pm', MID, True),
+            p_card('Sandeep Yadav', 'Cold', 'Not answering, 4 tries', 'Aryan', 'AR', '5 days quiet', AMB_T),
+            p_card('Meena Saxena', 'Hot', 'Decides after Diwali', 'Gaurav', 'GV', 'By Tue 10 Nov', AMB_T),
         ], 5),
     ]
     board = ('<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">\n' + '\n'.join(cols) + '\n</div>')
@@ -213,11 +222,11 @@ def check_row(title, sub, done=True, last=False):
 def lead_page_windows(measure=False):
     head = f'''<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
 <div style="display: flex; align-items: center; gap: 16px; min-width: 0">
-{lead_ring(64, 5, AMB, 'RA', GROUND, 'Stage 5 of 6, quote sent; waiting on the customer')}
+{ring4(64, [1, 1, 1, 0], 'RA', GROUND)}
 <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
 <nav aria-label="Where you are" style="font-size: 12.5px; line-height: 18px; color: {QUIET}"><a href="LeadsWindows.dc.html" style="color: {GREEN}; text-decoration: none; font-weight: 600">Leads</a> / Ritu Agrawal</nav>
 <h1 style="{H1}">Ritu Agrawal</h1>
-<p style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: {QUIET}">{score(4)}Strong · Sikandra · 4 kW on-grid · own funds · with Aryan</p>
+<p style="margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: {QUIET}">{rating('Hot')}· Sikandra · 4 kW on-grid · own funds · with Aryan</p>
 </div>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
@@ -229,23 +238,13 @@ def lead_page_windows(measure=False):
 </div>
 </div>'''
 
-    stage = f'''<section style="padding: 16px 16px 4px; {CARD}; display: flex; flex-direction: column; gap: 12px">
-{card_head('Quote sent', f'<span style="font-size: 13px; line-height: 18px; color: {QUIET}">Stage 5 of 6 · next, Won</span>')}
-{seg_bar(6, 4, AMB)}
-<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
-{kv('Last contact', 'Today 11:40 am · spoke 6 min')}
-{kv('Quote', 'Q-0118 · valid until 15 Nov')}
-{kv('Enquiry', 'Website form, Thu 29 Oct', True)}
-</ul>
-</section>'''
-
     win = f'''<section style="padding: 16px 16px 4px; {CARD}; display: flex; flex-direction: column; gap: 8px">
 {card_head('To win', f'<span style="font-size: 13px; line-height: 18px; font-weight: 600; color: {MID}">4 of 5 done</span>')}
 <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
 {check_row('Who decides', 'Ritu, with her husband Rajesh')}
 {check_row('How they pay', 'Own funds')}
 {check_row('Requirement agreed', '4 kW on-grid, 8 panels')}
-{check_row('Quote the same day', 'Q-0118, on the day of the survey')}
+{check_row('Quote the same day', 'Q-0118, on the day of the site visit')}
 {check_row('Main worry answered', 'How long the load enhancement takes', False, True)}
 </ul>
 </section>'''
@@ -260,10 +259,12 @@ def lead_page_windows(measure=False):
 {icon('next', 18, 2)}</a>
 </section>'''
 
+    why = why_card('Hot', ['Own house, bill ₹3,800 a month', 'Decides by Fri 6 Nov', 'Spoke today'], 'comparing our quote with one more', '0')
     cols = f'''<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
 <div style="flex: 5 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 {hero_card('0', False)}
-{stage}
+{ritu_progress('0', False)}
+{why}
 {win}
 </div>
 <div style="flex: 7 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
@@ -271,11 +272,11 @@ def lead_page_windows(measure=False):
 {act}
 </div>
 </div>'''
-    return windows(1030, 'Leads', head + '\n' + cols)
+    return windows(1150, 'Leads', head + '\n' + cols)
 
 
 BOARDS = [
-    ('LeadsWindows', 'Leads on Windows, proposed', 1366, 1010, leads_windows, False),
+    ('LeadsWindows', 'Leads on Windows, proposed', 1366, 1060, leads_windows, False),
     ('LeadsPipeline', 'Leads pipeline on Windows, proposed', 1366, 1010, leads_pipeline, False),
-    ('LeadPageWindows', 'Lead page on Windows, proposed', 1366, 1030, lead_page_windows, False),
+    ('LeadPageWindows', 'Lead page on Windows, proposed', 1366, 1150, lead_page_windows, False),
 ]

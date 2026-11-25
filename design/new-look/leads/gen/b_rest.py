@@ -1,5 +1,6 @@
 # The shared screens outside Leads, in the new look: My Day and More.
 from lib import *
+from b_parts import steps_at, visit_row
 
 CHEV = '#9AA39C'
 
@@ -38,20 +39,19 @@ def my_day(measure=False):
                 f'color: {color}; {NUM}">{n}</span><span style="font-size: 12px; line-height: 16px; color: {QUIET}">{label}</span></div>')
 
     strip = f'''<section aria-label="Today in numbers" style="margin: 0 20px; padding: 14px 16px; background: {WHITE}; border: 1px solid {LINE}; border-radius: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none">
-{num(10, 'to do', INK, True)}
+{num(9, 'to do', INK, True)}
 {num(1, 'late', RED_T)}
-{num(0, 'done')}
+{num(1, 'done')}
 </section>'''
 
     late = list_card([
         day_row('9:30', RED_T, 'Call back Kavita Verma', 'Lead · she asked for a call after 9', 'call', 'Call Kavita'),
     ])
     today = list_card([
-        day_row('10:00', INK, 'Call Rakesh Sharma', 'Lead · before the 10:30 survey', 'call', 'Call Rakesh'),
-        day_row('10:30', MID, 'Site survey, Rakesh Sharma', 'Lead · Kamla Nagar · wants 3 kW'),
+        visit_row('10:30', INK, 'Site visit, Rakesh Sharma', 'Kamla Nagar · 5.2 km · leave by 10:05', steps_at(1), 'Start the trip'),
         day_row('11:30', MID, 'First call, Neha Rastogi', 'Lead · given by Anjali at 9:30', 'call', 'Call Neha'),
         day_row('12:00', MID, 'Follow up with Sunita Gupta', 'Lead · quote sent 3 days ago', 'call', 'Call Sunita'),
-        day_row('1:30 pm', MID, 'Site survey, Mukesh Jain', 'Lead · Dayal Bagh · wants 5 kW'),
+        visit_row('1:30 pm', MID, 'Site visit, Mukesh Jain', 'Dayal Bagh · call to confirm at 12:30', steps_at(0)),
         day_row('3:00 pm', MID, 'Check the loan at SBI', 'Job 1038 · Shalini Bhatia'),
         day_row('4:00 pm', MID, 'Collect ₹54,500', 'Job 1042 · Anil Bansal, by cheque'),
         day_row('5:30 pm', MID, 'Call Amit Chaturvedi', 'Lead · he takes your call after 5', 'call', 'Call Amit'),
@@ -69,14 +69,14 @@ def my_day(measure=False):
     main = f'''<main style="padding: 16px 20px 0; display: flex; flex-direction: column; gap: 8px; flex: none">
 {group_label('Late', 1, RED_T)}
 {late}
-{group_label('Today', 9, MID, '8px 0 0')}
+{group_label('Today', 8, MID, '8px 0 0')}
 {today}
 {group_label('Anjali is helping', 1, MID, '8px 0 0')}
 {waiting}
 </main>'''
     body = (head + '\n' + strip + '\n'
-            + segmented(['All 10', 'Calls 5', 'Visits 2', 'Quotes 1', 'Money 1'], 'All 10', 40, 12.5) + '\n' + main)
-    return phone(1100, body, 'My Day', measure)
+            + segmented(['All 9', 'Calls 4', 'Visits 2', 'Quotes 1', 'Money 1'], 'All 9', 40, 12.5) + '\n' + main)
+    return phone(1200, body, 'My Day', measure)
 
 
 def menu_row(ic, label, value='', badge=None):
@@ -114,6 +114,6 @@ def more(measure=False):
 
 
 BOARDS = [
-    ('MyDay', 'My Day on the phone, proposed', 390, 1100, my_day, True),
+    ('MyDay', 'My Day on the phone, proposed', 390, 1200, my_day, True),
     ('More', 'More on the phone, proposed', 390, 1030, more, True),
 ]
