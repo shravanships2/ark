@@ -293,8 +293,7 @@ class LeadWords {
 
   /// What the customer said after a connected call (note 24; lead_next_proposal's p_said and lead_log's
   /// p_details.said), in the order the outcome sheet offers them.
-  // Build 16 (D2): the first call form (solution section 12)
-  static const systemTypes = {'on_grid': 'On-grid', 'hybrid': 'Hybrid', 'off_grid': 'Off-grid'};
+  // Build 16 (D2): the first call form (solution section 12); the system types are the requirement's (above)
   static const structures = {'hot_dip': 'Hot-dip galvanised', 'zam': 'ZAM coated', 'pre_galvanised': 'Pre-galvanised'};
   static const registries = {'own_name': 'Applicant\'s name', 'family_name': 'Family member', 'none': 'No registry'};
   static const decidesWhen = {'this_month': 'This month', 'one_to_three_months': '1 to 3 months', 'later': 'Later'};
