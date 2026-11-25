@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 12:23 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 12:26 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -36,8 +36,8 @@ every thread continues the same plan instead of starting its own.
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
 | After the lock | 25 Nov (requests R32 to R34), design only: the official app icon is the ST Green roof from the logo; a set of 51 glossy 3D pictures in the logo's finish is approved and is now every icon and drawing in the app; all Leads boards are redrawn with them, and five new screens show them in use (Home, Leads with the rating, the lead page with Progress, the verified meeting, Won). Files: `design/new-look/art3d/` and `design/new-look/leads/` |
-| Newest | 25 Nov, 12:14 pm (request R35), docs only. Three things. The update popup: the strip and the Updates page exist (note 48); a popup on opening, at most 3 times a day, is noted for Step 1 (solution, section 17). The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, in place of the green bubble (section 14); the file must come from Bharat. The site's location: a Location line under the Address, filled by Paste location or Share to Arka from what the customer sent on WhatsApp, checked, and opened in the phone's maps app (section 16). That section is **proposed** with four defaults and is not built until he says yes. Notes 72 to 74 |
-| Waiting for | His word to start Step 1. From R35: his yes or changes on the location solution (section 16), and the WhatsApp icon file from Meta's brand page |
+| Newest | 25 Nov, 12:14 pm (request R35), docs only. Three things. The update popup: the strip and the Updates page exist (note 48); a popup on opening, at most 3 times a day, is noted for Step 1 (solution, section 17). The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, in place of the green bubble (section 14); the file must come from Bharat. The site's location: a Location line under the Address, filled by Paste location or Share to Arka from what the customer sent on WhatsApp, checked, and opened in the phone's maps app (section 16). Bharat said yes to all of it at 12:26 pm (request R36): sections 16 and 17 are approved and locked, built in Step 1, no code yet. Notes 72 to 74 |
+| Waiting for | His word to start Step 1, and the WhatsApp icon file from Meta's brand page |
 | Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -49,8 +49,7 @@ changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, sec
 quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
 requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the word to start Step 1; his
-yes on the location solution (section 16); the WhatsApp icon file; the
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): the word to start Step 1; the WhatsApp icon file; the
 WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
 (needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
 Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent

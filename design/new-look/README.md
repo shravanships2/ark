@@ -208,10 +208,10 @@ app to use them. This replaces the look's old rule "icons in one line weight".
 - **Not redrawn:** the Jobs boards on the canvas page "The look and jobs" keep their line icons, because
   Jobs are on hold.
 
-## Sketches shown 25 Nov (request R35)
+## Sketches shown 25 Nov (request R35), approved the same day (R36)
 
 Shown in the chat as one sketch with four small phone cards. They become boards in Step 1, Part A: the
-update popup at once, the Location pieces after Bharat's yes on the solution's section 16.
+update popup and the Location pieces (solution, sections 16 and 17).
 
 - **The Location line, empty.** In Details, the Address card: the address row with Directions, the
   landmark row, then a new row "Location: no location yet" with two buttons, Paste location (main) and

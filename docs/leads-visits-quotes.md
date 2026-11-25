@@ -7,8 +7,9 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   with the defaults of section 10. Sections 11 to 14 on 24 Nov, 4:23 pm (request R28): "yes to all".
   Section 15 on 24 Nov, 4:41 pm (request R31). Anything new after this is proposed first, in a few lines
   with the reason, and built only after his yes.
-- New on 25 Nov, 12:14 pm (request R35): **section 16, the site's location, is proposed and waits for
-  his yes.** Section 17, the update prompt, is noted as he asked. Section 14 has WhatsApp's own icon.
+- Sections 16 (the site's location, with its four defaults) and 17 (the update prompt), and WhatsApp's own
+  icon in section 14, came with request R35 on 25 Nov and were **approved and locked on 25 Nov, 12:26 pm
+  (request R36): "yes to all".** They are built in Step 1. No code until he says so.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
@@ -447,11 +448,10 @@ One case stays outside the rule: a meeting that ends as Lost or Disqualified nee
 It is built in Step 1, with the visit steps and the meeting (Part F). No task is made for missing photos
 and nothing is added to the phone's lists.
 
-## 16. The site's location: pasted from WhatsApp, opened in Maps (proposed 25 Nov, request R35)
+## 16. The site's location: pasted from WhatsApp, opened in Maps (approved and locked 25 Nov, 12:26 pm, request R36)
 
 Customers mostly send their location on WhatsApp. Bharat wants Anjali to put it on the lead beside the
-address, and the executive to open it straight in the maps app on his phone. **Proposed: it waits for his
-yes, with the four defaults at the end.**
+address, and the executive to open it straight in the maps app on his phone. **Approved with the four defaults at the end; built in Step 1.**
 
 **What Build 15 has.** The lead already keeps a pin (`leads.lat`, `leads.lng`). In Details the Address
 row has Directions, which opens Maps at the pin, or searches the typed address when there is no pin. But
@@ -509,7 +509,7 @@ and the visit's row says "No location" until there is one.
 code): Arka sends a message with a Send location button, and the customer's answer lands on the lead by
 itself, with no paste. Not part of Step 1.
 
-**The decisions, with their defaults.**
+**The decisions: Bharat said yes to all four defaults (R36).**
 
 | # | Decision | Default |
 | --- | --- | --- |
@@ -518,7 +518,7 @@ itself, with no paste. Not part of Step 1.
 | 3 | Share to Arka on Android, beside Paste location | Yes, in Step 1 |
 | 4 | A pasted pin that is wrong, found at the first meeting | One tap by the executive moves it; a move of more than 1 km shows in the CEO's list |
 
-Notes for the thread that builds it (Step 1, Part F, after his yes):
+Notes for the thread that builds it (Step 1, Part F):
 
 - `leads.lat` and `leads.lng` stay the pin, and `lead_update` keeps taking them, for Build 15 phones.
 - New columns at the end of `leads`: where the pin came from (pasted, shared, set at the site), the text
@@ -535,7 +535,7 @@ Notes for the thread that builds it (Step 1, Part F, after his yes):
 - No map inside Arka in this version: that needs a maps key and a bill. See on the map opens Maps.
 - Jobs are on hold, so nothing changes there. When Jobs come back, the job's site reads the same pin.
 
-## 17. The update prompt (noted 25 Nov, request R35)
+## 17. The update prompt (noted 25 Nov, request R35; approved and locked 25 Nov, 12:26 pm, request R36)
 
 Bharat asked: when a new version is pushed on GitHub, the app should ask the person to update when they
 open it, three times in a day, and the update should show in the Updates tab. Is that there already? If
