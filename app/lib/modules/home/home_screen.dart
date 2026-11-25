@@ -438,7 +438,8 @@ class _DayStrip extends StatelessWidget {
         line(),
         cell(visits, visits == 1 ? 'visit' : 'visits'),
         line(),
-        cell(quotes, quotes == 1 ? 'quote to make' : 'quotes to make'),
+        // with late as a fourth cell the words get shorter, so none is cut
+        cell(quotes, late > 0 ? (quotes == 1 ? 'quote' : 'quotes') : (quotes == 1 ? 'quote to make' : 'quotes to make')),
         if (late > 0) ...[line(), cell(late, 'late', red: true)],
       ]),
     );
