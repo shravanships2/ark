@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/contact.dart';
 import '../../core/data/live.dart';
 import 'calls_models.dart';
 import 'calls_repository.dart';
@@ -239,6 +240,12 @@ class NoticeFeed {
     final created = row['created_at'] is String ? DateTime.tryParse(row['created_at'] as String) : null;
     if (id.isEmpty || row['read_at'] != null || !_seen.add(id)) return;
     if (!ringsNow(kind, created, DateTime.now())) return;
+    // Build 16 (G1): Call on the tablet; the phone dials when it gets the notice, within two minutes
+    final phone = '${row['body'] ?? ''}'.trim();
+    if (kind == 'dial' && phone.isNotEmpty && created != null && DateTime.now().difference(created) < const Duration(minutes: 2)) {
+      await openDialer(phone);
+      return;
+    }
     final table = row['ref_table'] as String?;
     final refId = row['ref_id'] as String?;
     String? leadId;

@@ -1596,6 +1596,26 @@ Migration `20261125180000_build16_location.sql`; server function `maps-link`.
 | `lead_set_location(p_lead uuid, p_lat float8, p_lng float8, p_source text = 'pasted', p_text text = null, p_replace boolean = false)` | leads | works the lead | Sets the pin from what the customer sent (`pasted`, `shared`, `typed`); `outside_india` refused; a pin confirmed at the site needs `p_replace` (`pin_confirmed`); the timeline keeps the old pin |
 | `visit_move_pin(p_booking uuid)` | survey_bookings | the visit's executive, `leads.all` | Moves the lead's pin to where he reached (`not_reached` before I have reached), confirmed at the site; the move in `pin_moved_m` |
 
+### Push notifications (part G1, note 33)
+
+Migration `20261125190000_build16_push.sql`; server function `push`.
+
+- **push_devices** (token, staff_id, platform `android` or `windows`, updated_at): a phone's Firebase token;
+  each person reads only their own (push tokens stay personal, like notifications).
+- `notifications.pushed_at`: when the server function sent it. What rings (`private.push_kinds()`, and the
+  phone's own policy): `new_lead`, `missed_call`, `time_to_leave` (the call before leaving that just fell due,
+  made by the job each minute), `quote_request` (its maker, on a new request or when it is given on), `dial`.
+- The job `arka-push` (each minute, pg_cron) makes the time to leave notices and calls the function through
+  pg_net only when something waits; the function reads `push_due(p_token)`, sends with the Firebase service
+  account (the function's secret `FIREBASE_SERVICE_ACCOUNT_JSON`), and reports `push_done(p_token, p_ids,
+  p_gone)`; `push_hook(p_url)` keeps its address. These three are for the service role only.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `push_register(p_token text, p_platform text = 'android')` | void | anyone signed in | The phone's token, for its person |
+| `push_unregister(p_token text)` | void | its person | Forgets the token |
+| `dial_on_phone(p_lead uuid, p_phone text)` | boolean | works the lead | Call on the tablet: a `dial` notice for the person's own phone, which dials; false without an Android phone registered |
+
 ## Error codes
 
 | Code | Means |

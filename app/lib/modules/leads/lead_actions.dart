@@ -7,6 +7,7 @@ import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
 import '../calls/call_tracker.dart';
+import '../calls/phone_calls.dart' show phoneHasCalls;
 import '../people/people_repository.dart' show myRightsProvider;
 import 'assign_page.dart';
 import 'book_visit_page.dart';
@@ -71,7 +72,20 @@ Future<void> callLead(BuildContext context, LeadPage page, {LeadTask? task, Stri
   final tracker = ProviderScope.containerOf(context, listen: false).read(callTrackerProvider);
   final callTask = task ?? (page.nextTask?.isCall == true ? page.nextTask : null);
   final ok = await tracker.dial(phone: number, leadId: page.lead.id, taskId: callTask?.id);
-  if (!ok && context.mounted) await showNumberToDial(context, phone: number, name: page.lead.name);
+  if (ok || !context.mounted) return;
+  // Build 16 (G1): on the tablet or the PC, her own phone dials when she has one with Arka
+  if (!phoneHasCalls) {
+    try {
+      final rings = await ProviderScope.containerOf(context, listen: false).read(leadsRepositoryProvider).dialOnPhone(page.lead.id, number);
+      if (rings) {
+        if (context.mounted) leadToast(context, 'Your phone is calling ${page.lead.firstName}. Log the call there or here when it ends.');
+        return;
+      }
+    } catch (_) {
+      // show the number, as before
+    }
+  }
+  if (context.mounted) await showNumberToDial(context, phone: number, name: page.lead.name);
 }
 
 /// The outcome sheet for a call. After a call (from the call log) it cannot be swiped away: it closes

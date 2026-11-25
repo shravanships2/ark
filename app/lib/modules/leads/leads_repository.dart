@@ -350,6 +350,12 @@ class LeadsRepository {
   Future<void> leadSetLocation(String lead, double lat, double lng, {String source = 'pasted', String? text, bool replace = false}) =>
       _call('lead_set_location', {'p_lead': lead, 'p_lat': lat, 'p_lng': lng, 'p_source': source, 'p_text': text, 'p_replace': replace});
 
+  /// Build 16 (G1): Call on the tablet makes her own phone dial (dial_on_phone); false without a phone.
+  Future<bool> dialOnPhone(String lead, String phone) async {
+    final res = await _db.rpc('dial_on_phone', params: {'p_lead': lead, 'p_phone': phone.replaceAll(RegExp(r'[^0-9+]'), '')});
+    return res == true;
+  }
+
   /// The wrong pin moved to where the executive reached (visit_move_pin).
   Future<void> visitMovePin(String booking) => _call('visit_move_pin', {'p_booking': booking});
 

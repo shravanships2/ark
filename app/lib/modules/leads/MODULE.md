@@ -197,3 +197,10 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   `tool/platforms.sh`), filed on the lead opened last.
 - Open in Maps opens the route (`openMaps` in `core/contact.dart`); Start the trip opens it in the same tap;
   the visit bar has the route button; a pin found wrong at the visit moves here in one tap.
+
+## Build 16, G1 and G2: push and the update popup
+
+- `calls/push_service.dart`: Firebase on the phone (settings from the build's dart-defines), its token to
+  `push_register`, taps open the push's route, a dial push dials. The server function `push` sends.
+- Call on the tablet or the PC: `dial_on_phone` makes her own phone dial when she has one with Arka.
+- `updates/update_prompt.dart`: the popup on opening while a newer build is out (3 a day, 2 hours apart).

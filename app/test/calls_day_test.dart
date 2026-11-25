@@ -274,6 +274,12 @@ void main() {
       }
     });
 
+    test('Build 16: time to leave, a quote request and Call on the tablet ring too', () {
+      for (final k in ['time_to_leave', 'quote_request', 'dial']) {
+        expect(noticeLevel(k), NoticeLevel.ring, reason: k);
+      }
+    });
+
     test('a database notification rings only when it is new; an old one waits in My Day', () {
       expect(ringsNow('new_lead', now.subtract(const Duration(minutes: 2)), now), isTrue);
       expect(ringsNow('missed_call', now.subtract(const Duration(minutes: 40)), now), isFalse);

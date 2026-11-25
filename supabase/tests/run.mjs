@@ -2415,8 +2415,9 @@ for (const [label, sql, params] of WRITES.slice(0, 12)) {
 ok('and refuses whoever holds only View everything', voWrote.length === 0, JSON.stringify(voWrote));
 const readPolicies = await all(`select schemaname || '.' || tablename || '.' || policyname as p, qual from pg_policies
   where cmd = 'SELECT' and 'authenticated' = any (roles) and (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))`);
-const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && !/view\.all/.test(r.qual)).map(r => r.p);
-ok(`every read policy lets View everything read (${readPolicies.length - 1}, tables and buckets; notifications stay personal)`,
+// a phone's push token stays personal too (Build 16, G1)
+const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && r.p !== 'public.push_devices.push_devices_own' && !/view\.all/.test(r.qual)).map(r => r.p);
+ok(`every read policy lets View everything read (${readPolicies.length - 2}, tables and buckets; notifications and push tokens stay personal)`,
   readPolicies.length >= 46 && noViewAll.length === 0, JSON.stringify(noViewAll));
 const viewAllFns = await all(`select p.proname, p.provolatile from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%view.all%'`);
@@ -3622,6 +3623,33 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   const se = await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ whatsapp: wa })]);
   ok('Settings take the saved message that asks for the location', !se, String(se));
   await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as r`, [JSON.stringify({ whatsapp: crm.whatsapp ?? wa })]).catch(() => null);
+}
+
+// ================================================================ Build 16, G1: push notifications
+{
+  const tok = 'fcm-token-anjali-' + 'x'.repeat(40);
+  await as('Anjali', () => one(`select public.push_register($1, 'android')`, [tok]));
+  ok('a phone registers its token', (await asAll('Anjali', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('another person does not see it', !(await asAll('Aryan', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('a token must look like one', /invalid_value/.test(await err('Anjali', `select public.push_register('short')`)));
+  const hook = (await one(`select token from private.hooks where name = 'push'`)).token;
+  const L = await asOne('Shravan', `select * from public.lead_create('Push Lead One', '9811160091', 'Agra', 'website', '{}'::jsonb)`);
+  const due = (await one(`select public.push_due($1) as r`, [hook])).r.push;
+  const mine = due.filter((p) => p.to_staff === who.Anjali.staff && p.kind === 'new_lead');
+  ok('a new lead waits to be pushed to Anjali\'s phone, with her token', mine.length >= 1 && mine[0].tokens.includes(tok), JSON.stringify(due.map((p) => p.kind)));
+  const done = (await one(`select public.push_done($1, $2::uuid[], $3::text[]) as r`, [hook, mine.map((p) => p.id), []])).r;
+  ok('once sent it is not sent again', done.sent >= 1 && !(await one(`select public.push_due($1) as r`, [hook])).r.push.some((p) => p.id === mine[0].id));
+  ok('the job\'s calls need the hook token', /not_allowed/.test(await fails(`select public.push_due('wrong')`)));
+  const dial = await as('Anjali', () => one(`select public.dial_on_phone($1, '9811160091') as d`, [L.id]));
+  ok('Call on the tablet: a dial notice for her own phone', dial.d === true
+    && (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and kind = 'dial'`, [who.Anjali.staff])).n === 1);
+  ok('without a phone registered the tablet shows the number', (await as('Aryan', () => one(`select public.dial_on_phone($1, '9811160091') as d`, [L.id])).catch(() => ({ d: null }))).d !== true);
+  await one(`insert into public.tasks (kind, title, due_at, owner_id, lead_id, status) values ('call_before_visit', 'Call before you leave: Push Lead One', now() - interval '1 minute', $1, $2, 'open')`, [who.Anjali.staff, L.id]);
+  const n = (await one(`select private.push_time_to_leave() as n`)).n;
+  ok('time to leave: the call before leaving that fell due gives one notice', n === 1 && (await one(`select private.push_time_to_leave() as n`)).n === 0);
+  await one(`select public.push_done($1, '{}'::uuid[], $2::text[])`, [hook, [tok]]);
+  ok('a token Firebase says is gone is removed', !(await asAll('Anjali', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.push_kick()`)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
