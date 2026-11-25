@@ -1384,7 +1384,8 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 
 Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql`,
 `20261125110000_build16_hot_attention.sql`, `20261125120000_build16_first_call.sql`,
-`20261125130000_build16_close_reasons.sql` and `20261125140000_build16_progress.sql`.
+`20261125130000_build16_close_reasons.sql`, `20261125140000_build16_progress.sql` and
+`20261125150000_build16_visit_steps.sql`.
 
 ### The lead rating (part D1, solution section 2)
 
@@ -1487,6 +1488,35 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 - `lead_visit_facts(p_lead uuid)` returns `(visit_state, quote_before_visit)` for a lead the person may
   open (no row otherwise); `lead_list` ends with `visit_state` (`not_booked`, `booked`, `done`,
   `not_there`) and `quote_before_visit`, through it.
+
+### The site visit step by step (part F1, solution sections 4 and 5)
+
+New on `survey_bookings`: `confirm_result` (`confirmed`, `other_time`, `no_answer`, `go_anyway`,
+`not_reachable`), `confirm_tries`, `left_at`, `left_lat`, `left_lng`, `reached_distance_m`, `code_state`
+(`off`, `sent`, `ok`, `skipped`), `code_skip_reason` (`no_whatsapp`, `phone_away`, `not_arrived`, `refused`,
+`no_network`, `code_off`), `proof_path`, `meeting_started_at`, `meeting_ended_at`, `verified`,
+`wait_started_at`, `moves_by_customer`, `moves_by_us`, `missed_reason` (`not_reachable`, `not_there`),
+`late_minutes`, `handed_from`.
+
+Each step is for the visit's executive, or whoever gives leads out or sees every lead, on an open visit of
+an open or Nurture lead (`visit_not_open`, `lead_closed` otherwise); each returns the booking:
+
+| Function | What |
+| --- | --- |
+| `visit_confirm(p_booking, p_result, p_day = null, p_slot = null, p_time = null, p_reason = null)` | The call before leaving: `confirmed`; `no_answer` (a try counted); `go_anyway`; `not_reachable` (Couldn't meet, a call today to book it again); `other_time` (moved to the day and slot, counted as moved by the customer) |
+| `visit_leave(p_booking, p_lat = null, p_lng = null)` | Start the trip; one trip at a time for the executive (`trip_open`) |
+| `visit_reach(p_booking, p_lat = null, p_lng = null)` | I have reached: the distance to the site's pin, or this place becomes the pin; `code_state` `sent` when `crm.visit_code.on`, else `off` |
+| `visit_code_check(p_booking, p_code)` | `code_off` while the switch is off: the code waits for the WhatsApp updates number and its server function |
+| `visit_start_without_code(p_booking, p_reason, p_photo)` | The meeting without the code: after I have reached (`not_reached`), with a reason and the photo's path (`proof_required`); Not verified |
+| `visit_wait(p_booking)` | Customer not here: the wait clock (`meeting_started` once the meeting runs) |
+| `visit_end(p_booking, p_result, p_note = null)` | `met` (the meeting started first, `meeting_not_started`); `not_there` (after `crm.visit.wait_minutes`, `wait_not_over` before; Couldn't meet with a call today to book it again) |
+| `visit_late(p_booking, p_minutes)` | Running late, 5 to 240 minutes |
+| `visit_hand_over(p_booking, p_to, p_reason)` | Cannot go: to another executive, counted as moved by us |
+
+- `settings.crm.visit_code`: `on` false, `surveys` false. `settings.crm.visit`: `wait_minutes` 15,
+  `reach_radius_m` 200.
+- Lines on the timeline (`survey`): on the way, reached (with the metres), the meeting started not
+  verified, the meeting ended with its minutes (result `met`, so the rating counts it as a talk).
 
 ## Error codes
 
@@ -1608,3 +1638,9 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 | `unknown_answer` | the first call form got an answer Arka does not know; `details` names it (Build 16) |
 | `answers_required` | the first call cannot end while a must is open; `details` lists them (Build 16) |
 | `unknown_reason` | no such closing reason, or it is retired (Build 16) |
+| `trip_open` | the executive is on the way to another visit (Build 16) |
+| `not_reached` | tap I have reached first (Build 16) |
+| `code_off` | the customer's code is off until the WhatsApp updates number (Build 16) |
+| `meeting_started` | the meeting has started already (Build 16) |
+| `meeting_not_started` | start the meeting first (Build 16) |
+| `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |

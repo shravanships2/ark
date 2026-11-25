@@ -3397,5 +3397,56 @@ console.log('\nBuild 16: Progress in place of the stage line (part E1, solution 
     && (await asAll('Anjali', `select * from public.lead_visit_facts($1)`, [PH.id])).length === 1);
 }
 
+console.log('\nBuild 16: the site visit step by step (part F1, solution sections 4 and 5)');
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const v = (id) => one(`select * from public.survey_bookings where id = $1`, [id]);
+  const V1 = await mk('Visit Steps One', '9811160051', '{"lat": 27.2006, "lng": 78.0068}');
+  const b1 = await book(V1.id);
+  const c1 = await asOne('Aryan', `select * from public.visit_confirm($1, 'no_answer')`, [b1.id]);
+  ok('no answer before leaving: a try is counted and the visit stays', c1.confirm_tries === 1 && c1.status === b1.status, JSON.stringify([c1.confirm_tries, c1.status, b1.status]));
+  const c2 = await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b1.id]);
+  ok('confirmed on the call', c2.status === 'confirmed' && c2.confirm_result === 'confirmed');
+  const l1 = await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b1.id]);
+  ok('Start the trip: the time and the place', l1.left_at && l1.left_lat === 27.21);
+  const V2 = await mk('Visit Steps Two', '9811160052');
+  const b2 = await book(V2.id);
+  ok('one trip at a time', /trip_open/.test(await err('Aryan', `select public.visit_leave($1)`, [b2.id])));
+  ok('the meeting needs I have reached first', /not_reached/.test(await err('Aryan', `select public.visit_start_without_code($1, 'code_off', 'x.jpg')`, [b1.id])));
+  const r1 = await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b1.id]);
+  ok('I have reached: checked against the site\'s pin, the code off until the WhatsApp number', r1.reached_at && r1.reached_distance_m < 60 && r1.code_state === 'off', JSON.stringify([r1.reached_distance_m, r1.code_state]));
+  ok('the code answers code_off while its switch is off', /code_off/.test(await err('Aryan', `select public.visit_code_check($1, '1234')`, [b1.id])));
+  ok('without the code the meeting needs the photo', /proof_required/.test(await err('Aryan', `select public.visit_start_without_code($1, 'code_off', '')`, [b1.id])));
+  const m1 = await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [b1.id, `${V1.id}/visit/door.jpg`]);
+  ok('the meeting starts with the photo, Not verified', m1.meeting_started_at && m1.verified === false && m1.proof_path.endsWith('door.jpg'));
+  const e1 = await asOne('Aryan', `select * from public.visit_end($1, 'met')`, [b1.id]);
+  ok('the end: the visit is met, its line says the minutes and Not verified, Progress says Done', e1.status === 'met' && e1.meeting_ended_at
+    && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'survey' order by id desc limit 1`, [V1.id])).summary.includes('not verified')
+    && (await asOne('Anjali', `select visit_state from public.lead_list where id = $1`, [V1.id])).visit_state === 'done');
+  const r2 = await asOne('Aryan', `select * from public.visit_reach($1, 27.25, 78.05)`, [b2.id]);
+  ok('a site with no pin takes the place of I have reached as its pin', r2.reached_distance_m === null
+    && (await one(`select lat from public.leads where id = $1`, [V2.id])).lat === 27.25);
+  await asOne('Aryan', `select * from public.visit_wait($1)`, [b2.id]);
+  ok('Customer not here: Leave only after the wait', /wait_not_over/.test(await err('Aryan', `select public.visit_end($1, 'not_there')`, [b2.id])));
+  await one(`update public.survey_bookings set wait_started_at = now() - interval '16 minutes' where id = $1`, [b2.id]);
+  const e2 = await asOne('Aryan', `select * from public.visit_end($1, 'not_there')`, [b2.id]);
+  ok('after the wait: the customer was not there, and a call to book it again today', e2.status === 'couldnt_meet' && e2.missed_reason === 'not_there'
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and status = 'open' and title like 'Book the visit again%'`, [V2.id])).n === 1);
+  const V3 = await mk('Visit Steps Three', '9811160053');
+  const b3 = await book(V3.id);
+  const o3 = await asOne('Aryan', `select * from public.visit_confirm($1, 'other_time', $2::date, 'evening', null, 'Wants the evening')`, [b3.id, await workIST(3)]);
+  ok('another time: moved, counted as moved by the customer', o3.moves_by_customer === 1 && o3.slot === 'evening');
+  const h3 = await asOne('Anjali', `select * from public.visit_hand_over($1, $2, 'Aryan is on leave')`, [b3.id, who.Gaurav.staff]);
+  ok('cannot go: given to another executive with the reason, counted as moved by us', h3.executive_id === who.Gaurav.staff && h3.handed_from === who.Aryan.staff && h3.moves_by_us === 1);
+  ok('the visit\'s steps are for its executive or whoever gives leads out', /not_allowed/.test(await err('Aryan', `select public.visit_late($1, 15)`, [b3.id])));
+  const lt = await asOne('Gaurav', `select * from public.visit_late($1, 20)`, [b3.id]);
+  ok('running late: the minutes are kept', lt.late_minutes === 20);
+  const nr = await asOne('Gaurav', `select * from public.visit_confirm($1, 'not_reachable')`, [b3.id]);
+  ok('not reachable before leaving: back to be booked again, with a call today', nr.status === 'couldnt_meet' && nr.missed_reason === 'not_reachable');
+  ok('a visit that is over takes no more steps', /visit_not_open/.test(await err('Gaurav', `select public.visit_leave($1)`, [b3.id])));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visit_for($1, $2)`, [who.Aryan.staff, b3.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
