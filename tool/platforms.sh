@@ -99,6 +99,27 @@ open(path, 'w').write(text)
 PY
 fi
 
+# Build 16 (F3): Arka in Android's Share list, for a location shared from Maps or WhatsApp
+# (receive_sharing_intent reads it in MainActivity).
+if ! grep -q 'android.intent.action.SEND"' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+i = text.find('android:name=".MainActivity"')
+j = text.find('</activity>', i)
+block = '''    <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        '''
+if i >= 0 and j > i:
+    text = text[:j] + block + text[j:]
+open(path, 'w').write(text)
+PY
+fi
+
 # One-tap updates (ota_update) need Android 6.0 or later (API 23); the office phones are far newer.
 for g in android/app/build.gradle.kts android/app/build.gradle; do
   [ -f "$g" ] || continue

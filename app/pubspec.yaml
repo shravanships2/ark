@@ -34,6 +34,8 @@ dependencies:
   ota_update: ^7.0.2            # Android: download a new build and open the installer (one-tap updates; needs Android 6.0, minSdk 23)
   http: any                     # Windows updates: download the new build (the version supabase uses)
   archive: any                  # Windows updates: unzip the new build (the version image uses)
+  # Build 16
+  receive_sharing_intent: ^1.8.1   # Android: Arka in the Share list, for a location shared from Maps or WhatsApp
 
 dev_dependencies:
   flutter_test:

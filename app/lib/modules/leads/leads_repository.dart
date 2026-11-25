@@ -346,6 +346,21 @@ class LeadsRepository {
 
   Future<void> quoteRequestCancel(String request, String reason) => _call('quote_request_cancel', {'p_request': request, 'p_reason': reason});
 
+  /// Build 16 (F3): the site's location from what the customer sent (lead_set_location).
+  Future<void> leadSetLocation(String lead, double lat, double lng, {String source = 'pasted', String? text, bool replace = false}) =>
+      _call('lead_set_location', {'p_lead': lead, 'p_lat': lat, 'p_lng': lng, 'p_source': source, 'p_text': text, 'p_replace': replace});
+
+  /// The wrong pin moved to where the executive reached (visit_move_pin).
+  Future<void> visitMovePin(String booking) => _call('visit_move_pin', {'p_booking': booking});
+
+  /// A short map link opened on the server (maps-link): the pin behind it, or null.
+  Future<({double lat, double lng})?> pinOfShortLink(String url) async {
+    final res = await _db.functions.invoke('maps-link', body: {'url': url});
+    final data = res.data;
+    if (data is! Map || data['lat'] is! num || data['lng'] is! num) return null;
+    return (lat: (data['lat'] as num).toDouble(), lng: (data['lng'] as num).toDouble());
+  }
+
   Future<void> confirmVisit(String booking) => _call('survey_confirm', {'p_booking': booking});
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});
@@ -547,6 +562,9 @@ class LeadsRepository {
     'request_not_open': 'This quote request is already made, sent or called off.',
     'not_a_maker': 'That person does not make quotes. Give it to someone who does.',
     'no_quote_desk': 'Nobody holds the quote desk. Give the Quote desk right to someone in People.',
+    // Build 16 (F3)
+    'outside_india': 'That place is outside India. Check what the customer sent.',
+    'pin_confirmed': 'The pin was confirmed at the site. Say yes to replace it.',
     // Build 16 (D3): closing with a reason
     'unknown_reason': 'That reason is no longer in the list. Pick another one.',
     // Build 16 (D2): the first call form

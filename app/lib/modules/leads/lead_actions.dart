@@ -14,6 +14,7 @@ import 'close_lead.dart';
 import 'help_ask_page.dart';
 import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
+import 'lead_location_ui.dart' show askLocationAtBooking;
 import 'lead_log_sheet.dart';
 import 'lead_meeting_end.dart';
 import 'lead_next_sheet.dart';
@@ -249,7 +250,10 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
   final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking, byCustomer: byCustomer));
   if (booked != true || booking != null || !context.mounted) return;
   final lead = page.lead;
-  if (lead.billPhotoPath != null) return;
+  if (lead.billPhotoPath != null) {
+    if (lead.lat == null) await askLocationAtBooking(context, lead);
+    return;
+  }
   final settings = ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
   final message = leadMessages['bill_ask']!;
   if (!settings.whatsapp.containsKey(message.key) || lead.mainPhone == null) return;
@@ -270,6 +274,7 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
     ]),
   );
   if (send == true && context.mounted) await sendOnWhatsApp(context, page, [message]);
+  if (lead.lat == null && context.mounted) await askLocationAtBooking(context, lead);
 }
 
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));

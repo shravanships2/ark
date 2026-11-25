@@ -12,6 +12,7 @@ import '../calls/call_tracker.dart';
 import '../people/people_repository.dart';
 import 'lead_actions.dart';
 import 'lead_icons.dart';
+import 'lead_location_ui.dart' show lastLeadOpenProvider;
 import 'lead_outcome_sheet.dart';
 import 'lead_page_activity.dart';
 import 'lead_page_details.dart';
@@ -185,6 +186,11 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
   Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
     final async = ref.watch(leadPageProvider(widget.leadId));
+    // Build 16 (F3): Share to Arka files a location on the lead opened last
+    ref.listen<AsyncValue<LeadPage?>>(leadPageProvider(widget.leadId), (_, next) {
+      final p = next.valueOrNull;
+      if (p != null) ref.read(lastLeadOpenProvider.notifier).state = p.lead;
+    });
     final staff = ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []);
     final rights = LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{});
     final meId = ref.watch(meProvider).valueOrNull?.id;

@@ -4,6 +4,7 @@ library;
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
 import 'package:arka/modules/leads/lead_close_sheet.dart';
+import 'package:arka/modules/leads/lead_location_ui.dart';
 import 'package:arka/modules/leads/lead_meeting_end.dart';
 import 'package:arka/modules/leads/lead_screen.dart';
 import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider, crmSettingsProvider;
@@ -215,6 +216,14 @@ void main() {
   testWidgets('quotes page, windows (Shravan): the quote desk', (tester) async {
     await shootApp(tester, 'b16_quote_desk_windows', const AppShell(location: '/quotes', child: QuoteDeskScreen()), size: windows, height: 900, now: rituCallNow,
         overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...deskOverrides()]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (F3): the site's location
+
+  testWidgets('location check, phone (Anjali): a pasted pin 180 km away, the warning before saving', (tester) async {
+    await shootApp(tester, 'b16_location_check_far_phone',
+        Scaffold(backgroundColor: Colors.white, body: SafeArea(child: LocationCheckSheet(lead: rituPage15().lead, lat: 28.6139, lng: 77.2090, text: '28.6139, 77.2090'))),
+        height: 700, now: rituCallNow, overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15())]);
   });
 
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)

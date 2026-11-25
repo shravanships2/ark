@@ -171,7 +171,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
       'leave' => (
           b.lateMinutes == null ? 'Confirmed. Start the trip when you leave.' : 'Running ${b.lateMinutes} min late; $first knows.',
           [
-            main('Start the trip', () => _run(() => _moves.leave(b)), icon: ArkaIcons.directions),
+            main('Start the trip', () => _run(() => _moves.leave(b, lat: _lead.lat, lng: _lead.lng)), icon: ArkaIcons.directions),
             const ArkaGap(10),
             Wrap(spacing: 8, runSpacing: 8, children: [plain('Running late', _late), plain('Cannot go', _cannotGo)]),
           ],
@@ -191,7 +191,11 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
             const ArkaGap(6),
             const ArkaCaption('Until the customer\'s code is switched on, a photo at the site starts the meeting. It shows as Not verified.'),
             const ArkaGap(10),
-            plain('Customer not here', () => _run(() => _repo.visitWait(b.id))),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              plain('Customer not here', () => _run(() => _repo.visitWait(b.id))),
+              // Build 16 (F3): a pasted pin found wrong at the first meeting moves here in one tap
+              if ((b.reachedDistanceM ?? 0) > 200) plain('Move the pin here', () => _run(() => _repo.visitMovePin(b.id))),
+            ]),
           ],
         ),
       'waiting' => (

@@ -186,3 +186,14 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - Activity folds a visit's steps into one line (`ActivityVisit`, `VisitFoldRow`).
 - `quote_desk_screen.dart`: the quote desk (phone, from More) and the Windows Quotes page (`/quotes`): open
   requests by due time, ready to send, done in the last day; Open the lead, Being made, Give to, Call off.
+
+## Build 16, F3: the site's location
+
+- `lead_location.dart`: reads what the customer sent (coordinates, long Google and Apple links, plus codes,
+  a short link for the server function `maps-link`, a live location refused), `routeTo`.
+- `lead_location_ui.dart`: the Location line in Details (Paste location, Ask on WhatsApp, Open in Maps,
+  Change), the check before saving (far-away warning from `crm.location.far_km`, refused outside India),
+  the ask at booking, and Share to Arka (`share_in.dart`, Android; the manifest's SEND filter is added by
+  `tool/platforms.sh`), filed on the lead opened last.
+- Open in Maps opens the route (`openMaps` in `core/contact.dart`); Start the trip opens it in the same tap;
+  the visit bar has the route button; a pin found wrong at the visit moves here in one tap.

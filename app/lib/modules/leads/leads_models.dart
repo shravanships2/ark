@@ -154,6 +154,11 @@ class LeadRow {
     this.updatedAt,
     this.lat,
     this.lng,
+    this.pinSource,
+    this.pinText,
+    this.pinSetBy,
+    this.pinSetAt,
+    this.pinConfirmedAt,
     this.worry,
     this.createdBy,
     this.nextTaskId,
@@ -269,6 +274,11 @@ class LeadRow {
       updatedAt: readMoment(m['updated_at']),
       lat: readNum(m['lat']),
       lng: readNum(m['lng']),
+      pinSource: readText(m['pin_source']),
+      pinText: readText(m['pin_text']),
+      pinSetBy: readText(m['pin_set_by']),
+      pinSetAt: readMoment(m['pin_set_at']),
+      pinConfirmedAt: readMoment(m['pin_confirmed_at']),
       worry: readText(m['worry']),
       createdBy: readText(m['created_by']),
       nextTaskId: readText(m['next_task_id']),
@@ -394,6 +404,14 @@ class LeadRow {
   final DateTime? updatedAt;
   final double? lat;
   final double? lng;
+
+  /// Build 16 (F3): where the pin came from (pasted, shared, typed, site), the text as pasted, who set it
+  /// and when, and when it was confirmed at the site.
+  final String? pinSource;
+  final String? pinText;
+  final String? pinSetBy;
+  final DateTime? pinSetAt;
+  final DateTime? pinConfirmedAt;
 
   /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
   final String? worry;
@@ -1489,6 +1507,7 @@ class CrmSettings {
     this.cashPlan = const [35, 50, 15],
     this.officeLat,
     this.officeLng,
+    this.farKm = 60,
   });
 
   /// Settings rows by key (`crm`, `company`, `operations`, `attendance`), as the settings table holds them.
@@ -1512,6 +1531,7 @@ class CrmSettings {
       quoteValidDays: readInt(crm['quote_valid_days']) ?? 15,
       minTalkSeconds: readInt(calls['min_talk_seconds']) ?? 20,
       loanMaxAge: readInt(readMap(crm['loan_precheck'])['max_age']) ?? 55,
+      farKm: readInt(readMap(crm['location'])['far_km']) ?? 60,
       closeReasons: crm['close_reasons'] is Map ? CloseReason.listFrom(readMap(crm['close_reasons'])) : defaultCloseReasons,
       hasCloseReasons: crm['close_reasons'] is Map,
       visitWaitMinutes: readInt(readMap(crm['visit'])['wait_minutes']) ?? 15,
@@ -1573,6 +1593,9 @@ class CrmSettings {
   /// The office pin (Settings, attendance.office), for how far a customer is.
   final double? officeLat;
   final double? officeLng;
+
+  /// Build 16 (F3): a location further than this from the office is warned about before it is saved.
+  final int farKm;
 
   /// The follow-up time as hours and minutes ("11:00" is 11 and 0).
   ({int hour, int minute}) get followUp => _clock(followUpTime);

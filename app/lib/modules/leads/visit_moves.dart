@@ -1,3 +1,4 @@
+import '../../core/contact.dart';
 import '../../core/data/photos.dart';
 import '../../core/location.dart';
 import 'leads_models.dart';
@@ -16,10 +17,11 @@ class VisitMoves {
     return (p.latitude, p.longitude);
   }
 
-  /// Start the trip: the time and the place.
-  Future<void> leave(VisitBooking b) async {
+  /// Start the trip: the time and the place; with the site's pin, the route opens in the same tap (F3).
+  Future<void> leave(VisitBooking b, {double? lat, double? lng}) async {
     final p = await here();
     await repo.visitLeave(b.id, lat: p?.$1, lng: p?.$2);
+    if (lat != null && lng != null) await openMaps(lat: lat, lng: lng);
   }
 
   /// I have reached: checked against the site's pin, or the pin set from here.

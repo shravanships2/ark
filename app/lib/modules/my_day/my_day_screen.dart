@@ -102,7 +102,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     try {
       switch (b.step) {
         case 'leave':
-          await moves.leave(b);
+          await moves.leave(b, lat: b.leadLat, lng: b.leadLng);
         case 'on_the_way':
           await moves.reach(b);
         case 'reached' || 'waiting':

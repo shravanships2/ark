@@ -82,8 +82,8 @@ void main() {
     expect([for (final t in d.tasks) t.id], ['t1', 'c2']);
     final b = d.visits['v1']!;
     expect(visitRowButton(b), 'Start the trip');
-    expect(visitRowLine(b), 'Kamla Nagar · confirmed');
-    expect(visitRowLine(b, leave: DateTime.utc(2026, 11, 2, 6, 5), km: 5.24), 'Kamla Nagar · 5.2 km · leave by 11:35 am');
+    expect(visitRowLine(b), 'Kamla Nagar · confirmed · no location');
+    expect(visitRowLine(b, leave: DateTime.utc(2026, 11, 2, 6, 5), km: 5.24), 'Kamla Nagar · 5.2 km · leave by 11:35 am · no location');
   });
 
   // Build 16, F2: End the meeting, the folded visit

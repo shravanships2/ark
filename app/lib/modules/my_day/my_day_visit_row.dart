@@ -32,7 +32,8 @@ String visitRowLine(VisitBooking b, {DateTime? leave, double? km}) {
     _ => b.status == 'couldnt_meet' ? 'not done' : 'done',
   };
   final area = (b.area ?? '').trim();
-  return [if (area.isNotEmpty) area, if (km != null && b.isOpen) '${km.toStringAsFixed(1)} km', step].join(' · ');
+  final noPin = b.isOpen && b.leadLat == null && (b.step == 'confirm' || b.step == 'leave');
+  return [if (area.isNotEmpty) area, if (km != null && b.isOpen) '${km.toStringAsFixed(1)} km', step, if (noPin) 'no location'].join(' · ');
 }
 
 /// Build 16 (F1, solution section 11 B): one row for the whole visit in My Day. The call before leaving and

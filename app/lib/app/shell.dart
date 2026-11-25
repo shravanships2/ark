@@ -9,6 +9,8 @@ import '../core/ui/arka_ui.dart';
 import '../modules/calls/call_tracker.dart';
 import '../modules/calls/phone_calls.dart';
 import '../modules/home/home_attention.dart';
+import '../modules/leads/lead_location_ui.dart' show onSharedText;
+import '../modules/leads/share_in.dart';
 import '../modules/leads/visit_bar.dart';
 import '../modules/location/location_screens.dart';
 import '../modules/location/location_trail.dart';
@@ -156,10 +158,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       trail.onlyWhileOpen.addListener(_onTrail);
       _onTrail();
     }
+    // Build 16 (F3): Share to Arka, a location shared from Maps or WhatsApp lands on the lead opened last
+    if (phoneHasCalls && Env.isConfigured) _shares = listenForShares((text) {
+      if (mounted) onSharedText(context, ref, text);
+    });
   }
+
+  StreamSubscription<void>? _shares;
 
   @override
   void dispose() {
+    _shares?.cancel();
     _openCall?.cancel();
     _trailAsk?.cancel();
     _tracker?.pending.removeListener(_onPending);

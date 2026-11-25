@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/clock.dart';
+import '../../core/contact.dart';
 import '../../core/data/live.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
@@ -124,6 +125,9 @@ class _VisitBarState extends ConsumerState<VisitBar> {
                 Text(words.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: ArkaType.caption),
               ]),
             ),
+            // Build 16 (F3): the route to the site, while on the way
+            if (b.step == 'on_the_way' && b.leadLat != null && b.leadLng != null)
+              ArkaIconButton(icon: ArkaIcons.directions, label: 'Open in Maps', onPressed: () => openMaps(lat: b.leadLat, lng: b.leadLng)),
             if (words.button != null) ...[
               const SizedBox(width: 10),
               ArkaButton(_busy ? 'Saving' : words.button!, small: true, onPressed: _busy ? null : () => _go(b)),
