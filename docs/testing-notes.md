@@ -562,6 +562,26 @@ written here: Shravan sets a new one in More, People, or the "Make or reset a lo
 | 16 | Any | On opening while a newer build is out: the popup with What is new, at most 3 times a day; Later works |
 | 17 | Any | The new look everywhere (lighter ground, one green, hairline cards), Jobs included, with the label that Jobs show sample data |
 
+Added on 26 Nov (request R41, the last agreed items for leads and quotes; same logins):
+
+| # | As | Check |
+| --- | --- | --- |
+| 18 | Aryan | Send a quote to a Hot lead: the first follow-up is the next day, then day 2, 4 and 7. To a Cold lead: day 3 and 10, then the call sheet proposes Nurture. A Warm lead keeps day 1, 3, 7 and 15 |
+| 19 | Shravan | Settings, Sales: After the quote shows the Hot, Warm and Cold days; Location shows the far-away warning distance (60 km). Change one and save |
+| 20 | Aryan | On a lead, Make a quote task, The office: a note, the budget, Urgent, who sends the finished quote; it lands on Shravan's Quote desk with its due time |
+| 21 | Aryan | End the meeting: The office makes it has Urgent and who sends; the bill and the connection facts sit on the page with Edit and the bill photo |
+| 22 | Aryan | A lead with a location: the visit card says Leave by on the call before leaving and once confirmed; My Day's visit row has a Maps button |
+| 23 | Aryan | After a visit closed as Customer not there, a Connected call: the first pick reads Book the visit again |
+| 24 | Aryan | End a meeting with "The customer did not allow photos": Progress says "no photos, customer did not allow", and the quote after it says "Estimate, roof not seen" |
+| 25 | Anjali | Add a lead: Location, Paste, with a WhatsApp link copied; the lead opens with its location. In the first call form the Home block has the Location line |
+| 26 | Anjali (phone) | With no lead opened since Arka started, share a location from Google Maps to Arka: it asks whose location it is |
+| 27 | Saurav | A technical survey task has Open in Maps |
+| 28 | Aryan | Pictures: Leads with nothing due says All calls done for today with the house; My Day with nothing left; the loan pre-check result has its mark; waiting at the door shows the clock |
+| 29 | Aryan | Booking amount received: after saving, the Won moment (the trophy, Booked, the amount and the job), with Open the job and Back to Leads |
+| 30 | Aryan (phone) | Home: Good morning with the sun, the counts (calls, visits, quotes to make, late), the next visit with its steps and its button, Today with See all |
+| 31 | Anjali (phone) | Leads: the count line under the title, the views in one row that scrolls, Up next with Call and WhatsApp, rows in two lines with how they pay on the right |
+| 32 | Any (phone) | More: one-line rows in Work, Team and Settings; the first row opens the profile with the photo, the month's numbers and Change password |
+
 Not in this build, because they need the WhatsApp updates number and Meta's verification: the customer's
 code at the visit (the meeting starts with a photo and shows Not verified until then), the messages Arka
 would send itself (the reminder the evening before, running late, after no answer), the location arriving
