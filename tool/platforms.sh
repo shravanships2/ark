@@ -152,4 +152,9 @@ fi
 
 runner=windows/runner/main.cpp
 [ -f "$runner" ] && sed -i 's/L"arka"/L"Arka"/' "$runner"
+
+# Build 16 (B3): the app icon, the ST Green roof (design/new-look/art3d, R32), made by tool/app_icons.py into
+# platform/: Android's launcher and adaptive icons and the notification mark, and the Windows .ico.
+[ -d platform/android/res ] && cp -r platform/android/res/. android/app/src/main/res/
+[ -f platform/windows/runner/resources/app_icon.ico ] && cp platform/windows/runner/resources/app_icon.ico windows/runner/resources/app_icon.ico
 echo "platform folders ready"

@@ -61,7 +61,8 @@ class ArkaNotifications {
       tzdata.initializeTimeZones();
       _office = tz.getLocation('Asia/Kolkata');
       await _plugin.initialize(
-        const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        // Build 16 (B3): the status bar shows the ST Green roof mark, white on clear (tool/app_icons.py)
+        const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_arka')),
         onDidReceiveNotificationResponse: _onTap,
         onDidReceiveBackgroundNotificationResponse: arkaNoticeInBackground,
       );
