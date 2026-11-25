@@ -50,7 +50,7 @@ build; the Build 15 quote task stays as it is.
 
 ## The merge (part H)
 
-Merged into `main` on 25 Nov at 11:59 pm (483f2a3), after 983 database tests, 407 unit tests and 181 screenshots passed, both apps built. Test list: `docs/testing-notes.md`, "Build 16: what to test".
+Merged into `main` on 25 Nov at 11:57 pm (483f2a3), after 983 database tests, 407 unit tests and 181 screenshots passed, both apps built. Test list: `docs/testing-notes.md`, "Build 16: what to test".
 
 ## Not in this build
 
