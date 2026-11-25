@@ -24,7 +24,6 @@ import '../location/location_screens.dart';
 import '../location/location_trail.dart';
 import '../my_day/my_day_models.dart';
 import '../my_day/my_day_repository.dart';
-import '../my_day/my_day_rows.dart' show DayTaskRow;
 import '../my_day/my_day_sections.dart';
 import '../my_day/my_day_time.dart';
 import '../my_day/my_day_visit_row.dart' show VisitStepChips, visitLeaveBy, visitRowButton, visitRowLine;
@@ -534,7 +533,36 @@ class _NextVisitCardState extends ConsumerState<_NextVisitCard> {
   }
 }
 
-/// Today: the next few things after the headline, as My Day rows, with See all.
+/// The time on a Today row: "11:30" today, "Thu" on another day.
+String homeClock(DateTime at, DateTime now) {
+  if (OfficeTime.dayDiff(now, at) != 0) return DateFormat('EEE').format(OfficeTime.wall(at));
+  return DateFormat('h:mm').format(OfficeTime.wall(at));
+}
+
+/// A Today row's title as the board words it: "Call Ritu Agrawal", "Site visit, Nitin Garg", "Quote for
+/// Sanjay Mittal"; the task's own title for the rest.
+String homeRowTitle(DayTask t) {
+  final name = t.leadName ?? t.customerName;
+  if (name == null) return t.title;
+  return switch (t.filterGroup) {
+    'calls' => 'Call $name',
+    'visits' => 'Site visit, $name',
+    'quotes' => 'Quote for $name',
+    _ => t.title,
+  };
+}
+
+/// The line under it: "Lead · day 3 after the quote", "Sikandra", "3 kW on-grid with the loan".
+String homeRowLine(DayTask t, MyDayData day) {
+  final area = t.jobId == null ? t.leadArea : day.jobs[t.jobId]?.area;
+  return switch (t.filterGroup) {
+    'calls' => [if (t.leadId != null) 'Lead', if (t.reason != null) t.reason!].join(' · '),
+    'visits' => [if (area != null) area, if (t.reason != null) t.reason!].join(' · '),
+    _ => [if (t.reason != null) t.reason! else if (area != null) area].join(' · '),
+  };
+}
+
+/// Today: the next few things after the headline, one line each as the board draws them, with See all.
 class _TodayList extends ConsumerWidget {
   const _TodayList({required this.day, required this.now, this.skip});
 
@@ -545,8 +573,9 @@ class _TodayList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final counts = countDay(day.tasks, now);
+    // what comes next today (late work is the red count in the strip, and My Day leads with it)
     final rows = [
-      for (final t in nextUp(day.tasks, now, count: 8))
+      for (final t in nextUp(day.tasks, now, count: 8, skipLate: true))
         if (t.id != skip?.id && !(t.kind == 'call_before_visit' && t.leadId != null && t.leadId == skip?.leadId)) t,
     ].take(4).toList();
     if (rows.isEmpty) return _MyDayCell(now: now);
@@ -557,14 +586,18 @@ class _TodayList extends ConsumerWidget {
       if (counts.done > 0) '${counts.done} done',
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaLabel('Today', trailing: Text('${counts.toDo}', style: ArkaType.label), action: 'See all', onAction: () => context.go('/my-day')),
+      ArkaLabel('Today ${counts.toDo}', action: 'See all', onAction: () => context.go('/my-day')),
       ArkaGroup(inset: ArkaInset.none, children: [
         for (final t in rows)
-          DayTaskRow(
-            task: t,
-            section: sectionOf(t, now) ?? DaySection.later,
-            now: now,
-            job: t.jobId == null ? null : day.jobs[t.jobId],
+          ArkaCell(
+            leading: SizedBox(
+              width: 52,
+              child: Text(homeClock(t.dueAt, now), style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600, fontFeatures: ArkaType.tabular)),
+            ),
+            title: homeRowTitle(t),
+            titleStyle: ArkaType.titleBold,
+            subtitle: homeRowLine(t, day),
+            chevron: routeFor(t) != null,
             onTap: routeFor(t) == null ? null : () => context.push(routeFor(t)!),
           ),
       ]),

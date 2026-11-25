@@ -229,9 +229,11 @@ DayTask _task(
   String status = 'open',
   DateTime? doneAt,
   int sort = 0,
+  String? ref,
 }) =>
     DayTask(
       id: id,
+      refId: ref,
       kind: kind,
       filterGroup: group,
       title: title,
@@ -250,7 +252,7 @@ DayTask _task(
 
 final List<DayTask> demoTasks = [
   _task('t1', 'call_before_visit', 'calls', 'Call before you leave', at(10, 0), reason: 'tried 9:35, no answer', leadId: 'l1', leadName: 'Rakesh Sharma', area: 'Kamla Nagar', dots: 4, sort: 1),
-  _task('t2', 'visit', 'visits', 'Site survey, Rakesh Sharma', at(10, 30), reason: '3 kW need', leadId: 'l1', leadName: 'Rakesh Sharma', area: 'Kamla Nagar', dots: 4, sort: 2),
+  _task('t2', 'visit', 'visits', 'Site survey, Rakesh Sharma', at(10, 30), reason: '3 kW need', leadId: 'l1', leadName: 'Rakesh Sharma', area: 'Kamla Nagar', dots: 4, sort: 2, ref: 'b1'),
   _task('t3', 'first_call', 'calls', 'First call, Komal Sinha', at(11, 15), reason: 'came in from the website', leadId: 'l2', leadName: 'Komal Sinha', area: 'Dayal Bagh', dots: 1, sort: 3),
   _task('t4', 'follow_up', 'calls', 'Follow-up, Sunita Gupta', at(12, 0), reason: 'day 3 after the quote', leadId: 'l3', leadName: 'Sunita Gupta', area: 'Sikandra', dots: 5, sort: 4),
   _task('t5', 'visit', 'visits', 'Site survey, Meena Saxena', at(13, 0), leadId: 'l4', leadName: 'Meena Saxena', area: 'Dayal Bagh', dots: 3, sort: 5),
@@ -263,6 +265,18 @@ final List<DayTask> demoTasks = [
 
 final MyDayData demoMyDay = MyDayData(
   tasks: demoTasks,
+  // Build 16: the 10:30 visit's booking, so Home and My Day show it through its steps
+  visits: {
+    'b1': VisitBooking.fromMap({
+      'id': 'b1',
+      'lead_id': 'l1',
+      'day': demoNow.toIso8601String().substring(0, 10),
+      'slot': 'morning',
+      'visit_at': at(10, 30).toUtc().toIso8601String(),
+      'status': 'pencilled',
+      'leads': {'name': 'Rakesh Sharma', 'area': 'Kamla Nagar'},
+    }),
+  },
   jobs: const {'j1': JobFacts(id: 'j1', jobNo: 'STG-2026-041', customerName: 'Anil Bansal', area: 'Sikandra', stageLabel: '2 Registration')},
   names: const {'aryan': 'Aryan', 'anjali': 'Anjali', 'shravan': 'Shravan', 'gaurav': 'Gaurav'},
 );

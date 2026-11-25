@@ -348,16 +348,10 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final open = all.where((l) => isWorked(l) && l.isOpen).length;
     final date = DateFormat('EEEE, d MMMM').format(officeWall(s.now));
     final isList = _view == LeadsView.list;
-    final title = s.rights.queueView ? 'Leads' : 'My leads';
+    const title = 'Leads';
     final rated = all.any((l) => l.hasRating);
     final order = rated ? 'late first, Hot first each day' : 'late first, then by time';
     final sub = isList ? '$open open · $date, ${officeClock(s.now)} · $order' : '$open open, by stage · $date, ${officeClock(s.now)}';
-    final attention = ref.watch(needsAttentionProvider).valueOrNull;
-    final due = queueLeads(all, LeadQueue.dueNow, now: s.now, viewer: s.viewer);
-    final late = due.where((l) => l.isLateAt(s.now)).length;
-    final visits = queueLeads(all, LeadQueue.visits, now: s.now, viewer: s.viewer);
-    final nextVisit = ([for (final l in visits) if (l.visitAt != null && l.visitAt!.isAfter(s.now)) l.visitAt!]..sort()).firstOrNull;
-    final help = [for (final l in all) if (isWorked(l) && l.isOpen && (l.helpOpen || l.nextKind == 'help_request')) l];
     final shown = _windowRows(s, all);
     final closed = _closedMatches();
     final rows = [...shown, ...closed];
@@ -377,38 +371,17 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
           ArkaWinSearch(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
           if (s.rights.canAdd) ArkaButton('Add lead', icon: ArkaIcons.add, small: true, onPressed: () => context.push('/leads/new')),
         ]),
-        ArkaKpiRow(columns: 5, children: [
-          ArkaKpi(label: 'Open leads', number: '$open', onTap: () => _pick(LeadQueue.all)),
-          ArkaKpi(
-            label: 'Due now',
-            number: '${counts[LeadQueue.dueNow] ?? 0}',
-            small: late == 0 ? 'none late' : (late == 1 ? '1 late' : '$late late'),
-            look: late > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
-            onTap: () => _pick(LeadQueue.dueNow),
-          ),
-          ArkaKpi(
-            label: 'Visits to come',
-            number: '${visits.length}',
-            small: nextVisit == null ? 'none booked' : 'next ${dayWord(nextVisit, s.now)} ${officeClock(nextVisit)}',
-            onTap: () => _pick(LeadQueue.visits),
-          ),
-          if (s.rights.queueView)
-            ArkaKpi(
-              label: 'Help asked',
-              number: '${help.length}',
-              small: help.isEmpty ? 'nobody waiting' : namesInWords([for (final l in help.take(2)) l.name]) + (help.length > 2 ? ' and more' : ''),
-              look: help.isEmpty ? ArkaKpiLook.plain : ArkaKpiLook.gold,
-            )
-          else
-            ArkaKpi(label: 'Quotes to make', number: '${counts[LeadQueue.quotes] ?? 0}', small: 'after the survey', onTap: () => _pick(LeadQueue.quotes)),
-          ArkaKpi(
-            label: 'Needs attention',
-            number: attention == null ? '...' : '${attention.length}',
-            small: 'late first calls, follow-ups, outcomes',
-            look: (attention?.length ?? 0) > 0 ? ArkaKpiLook.red : ArkaKpiLook.plain,
-            onTap: () => context.push('/leads/attention'),
-          ),
-        ]),
+        // one count strip with its bar, in place of the number tiles (the LeadsWindows board)
+        Builder(builder: (context) {
+          final m = whoseMoveCounts(all, s.now);
+          return WhoseMoveStrip(
+            late: m.late,
+            today: m.today,
+            customer: m.customer,
+            later: m.later,
+            onTap: (_) => _pick(LeadQueue.dueNow),
+          );
+        }),
         if (isList)
           ArkaChips(padding: EdgeInsets.zero, children: [
             for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),

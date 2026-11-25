@@ -179,7 +179,7 @@ class MoreScreen extends ConsumerWidget {
         const ArkaLargeTitle(title: 'More'),
         ArkaGroup(children: [
           ArkaCell(
-            leading: PersonAvatar(staffId: me?.id, name: name, me: true),
+            leading: PersonAvatar(staffId: me?.id, name: name, me: true, diameter: 52, fontSize: 19),
             title: name,
             titleStyle: ArkaType.titleBold,
             subtitle: [if (role != null) role, 'profile and password'].join(' · '),
