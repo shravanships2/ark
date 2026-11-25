@@ -152,7 +152,8 @@ void main() {
       tester,
       'b15_lead_pick_phone',
       const AppShell(location: '/jobs/shalini', child: JobScreen(id: 'shalini')),
-      height: 2600,
+      // taller since Jobs take the 3D pictures (R39): the Team section must be built to be found
+      height: 3400,
       overrides: [...demoOverrides(me: demoShravan, rights: _ceoRights), ...b15Overrides()],
       act: (tester) async {
         // the phone's Team section, below the stages, says Pick, or Change when the rule already names a lead
