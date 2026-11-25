@@ -1383,8 +1383,8 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 ## Build 16 (Nov 2026): what is new
 
 Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql`,
-`20261125110000_build16_hot_attention.sql`, `20261125120000_build16_first_call.sql` and
-`20261125130000_build16_close_reasons.sql`.
+`20261125110000_build16_hot_attention.sql`, `20261125120000_build16_first_call.sql`,
+`20261125130000_build16_close_reasons.sql` and `20261125140000_build16_progress.sql`.
 
 ### The lead rating (part D1, solution section 2)
 
@@ -1474,6 +1474,19 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 - `close_installers()` returns text[]: the installers named before, most named first, at most 30; for
   whoever works leads.
 - `lead_list` ends with `close_reason_key`, `close_facts`, after the first call answers.
+
+### Progress in place of the stage line (part E1, solution section 3)
+
+- The stage words change: `survey_booked` is Visit booked, `survey_done` is Visit done (`stage_names`).
+  The stage stays as "the furthest point reached".
+- `lead_progress(p_lead uuid)` returns jsonb `{contact, visit, survey, quote, booking}`, one line per fact,
+  for whoever may open the lead (`not_allowed` otherwise): contact `not_reached {tries}` or `connected {at,
+  by}`; visit `not_booked`, `booked {at, status, by}`, `done {at, by}`, `not_there {at, by}`; survey (the
+  technical survey, null unless asked) `asked` or `done {at, by, result}`; quote `not_asked`, `to_make {by,
+  due}`, `sent {no, amount, valid_until, at, before_visit}`; booking `open {decides_by}` or `won {at}`.
+- `lead_visit_facts(p_lead uuid)` returns `(visit_state, quote_before_visit)` for a lead the person may
+  open (no row otherwise); `lead_list` ends with `visit_state` (`not_booked`, `booked`, `done`,
+  `not_there`) and `quote_before_visit`, through it.
 
 ## Error codes
 

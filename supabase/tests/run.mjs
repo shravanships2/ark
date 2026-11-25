@@ -3364,5 +3364,38 @@ console.log('\nBuild 16: closing a lead with a reason (part D3, solution section
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_close($1, now(), $2, 'x')`, [who.Aryan.staff, C7.id])));
 }
 
+console.log('\nBuild 16: Progress in place of the stage line (part E1, solution section 3)');
+{
+  const mk = (name, phone) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', '{"monthly_bill": 3000, "own_house": true}')`, [name, phone]);
+  const prog = (lead, who_ = 'Anjali') => asOne(who_, `select public.lead_progress($1) as p`, [lead]).then(r => r.p);
+  ok('the stage words: Visit booked and Visit done', (await all(`select label from public.stage_names where pipeline = 'lead' and key in ('survey_booked', 'survey_done') order by position`))
+    .map(r => r.label).join(',') === 'Visit booked,Visit done');
+  const P1 = await mk('Progress One', '9811160041');
+  const p1 = await prog(P1.id);
+  ok('a new lead: not reached, no visit, no quote, open', p1.contact.state === 'not_reached' && p1.visit.state === 'not_booked'
+    && p1.survey === null && p1.quote.state === 'not_asked' && p1.booking.state === 'open', JSON.stringify(p1));
+  await asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, '{}', $2)`, [P1.id, await atDay(2, '11:00')]);
+  const p2 = await prog(P1.id);
+  ok('after a Connected call: Connected, with when and who', p2.contact.state === 'connected' && p2.contact.by === 'Anjali' && p2.contact.at);
+  await one(`insert into public.quotes (lead_id, version, quote_no, status, price, discount, sent_at, valid_until, made_by, made_at)
+             values ($1, 1, 'Q-9001', 'sent', 205000, 5000, now(), private.local_day(now()) + 15, $2, now())`, [P1.id, who.Aryan.staff]);
+  const p3 = await prog(P1.id);
+  const l3 = await asOne('Anjali', `select visit_state, quote_before_visit from public.lead_list where id = $1`, [P1.id]);
+  ok('a quote sent before any visit: the quote line says so, the visit keeps its own answer', p3.quote.state === 'sent' && p3.quote.no === 'Q-9001'
+    && Number(p3.quote.amount) === 200000 && p3.quote.before_visit === true && p3.visit.state === 'not_booked'
+    && l3.visit_state === 'not_booked' && l3.quote_before_visit === true, JSON.stringify([p3.quote, l3]));
+  await asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [P1.id, await workIST(2), who.Aryan.staff]);
+  const p4 = await prog(P1.id);
+  ok('a visit booked: Booked, with the time and the executive', p4.visit.state === 'booked' && p4.visit.at && p4.visit.by === 'Aryan', JSON.stringify(p4.visit));
+  await one(`update public.survey_bookings set status = 'met' where lead_id = $1`, [P1.id]);
+  const p5 = await prog(P1.id);
+  ok('the visit met: Done; the quote still says it went first', p5.visit.state === 'done' && p5.quote.before_visit === true);
+  const PH = await mk('Progress Hidden', '9811160042');
+  ok('someone who may not open the lead gets nothing', /not_allowed/.test(await err('Aryan', `select public.lead_progress($1)`, [PH.id])));
+  ok('the list reads the visit through a public function that answers only for leads the person may open',
+    (await asAll('Aryan', `select * from public.lead_visit_facts($1)`, [PH.id])).length === 0
+    && (await asAll('Anjali', `select * from public.lead_visit_facts($1)`, [PH.id])).length === 1);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
