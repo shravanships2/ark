@@ -206,9 +206,12 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           for (final (i, n) in visitStepNames.indexed)
-            Text(i < idx ? '✓ $n' : n,
-                style: ArkaType.tiny.copyWith(
-                    fontWeight: i == idx ? FontWeight.w700 : FontWeight.w500, color: i < idx ? ArkaColors.ok : (i == idx ? ArkaColors.ink : ArkaColors.ink3))),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (i < idx) ...[const Icon(ArkaIcons.check, size: 12, color: ArkaColors.ok), const SizedBox(width: 2)],
+              Text(n,
+                  style: ArkaType.tiny.copyWith(
+                      fontWeight: i == idx ? FontWeight.w700 : FontWeight.w500, color: i < idx ? ArkaColors.ok : (i == idx ? ArkaColors.ink : ArkaColors.ink3))),
+            ]),
         ]),
         const SizedBox(height: 10),
         Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
