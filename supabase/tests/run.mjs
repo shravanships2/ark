@@ -3579,5 +3579,50 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_desk_owner()`)));
 }
 
+// ================================================================ Build 16, F3: the site's location
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const P1 = await mk('Location One', '9811160081');
+  const s1 = await asOne('Anjali', `select * from public.lead_set_location($1, 27.1767, 78.0081, 'pasted', 'https://maps.google.com/?q=27.1767,78.0081')`, [P1.id]);
+  ok('a pasted location: the pin, where it came from, who set it', s1.lat === 27.1767 && s1.pin_source === 'pasted' && s1.pin_set_by === who.Anjali.staff && s1.pin_confirmed_at === null
+    && (await one(`select summary from public.timeline where lead_id = $1 order by id desc limit 1`, [P1.id])).summary.startsWith('Location set by Anjali'));
+  ok('a place outside India is refused', /outside_india/.test(await err('Anjali', `select public.lead_set_location($1, 51.5, -0.12)`, [P1.id])));
+  ok('only who works the lead sets it', /not_allowed/.test(await err('Gaurav', `select public.lead_set_location($1, 27.18, 78.01)`, [P1.id])));
+  const b1 = await book(P1.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b1.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b1.id]);
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.1768, 78.0082)`, [b1.id]);
+  ok('reached within 200 m: the pasted pin is confirmed at the site', (await one(`select pin_confirmed_at from public.leads where id = $1`, [P1.id])).pin_confirmed_at);
+  ok('a confirmed pin is not replaced without a clear yes', /pin_confirmed/.test(await err('Anjali', `select public.lead_set_location($1, 27.19, 78.03)`, [P1.id])));
+  const s2 = await asOne('Anjali', `select * from public.lead_set_location($1, 27.19, 78.03, 'shared', null, true)`, [P1.id]);
+  ok('with the yes it is replaced, and is a guide again', s2.lat === 27.19 && s2.pin_source === 'shared' && s2.pin_confirmed_at === null);
+  await one(`update public.survey_bookings set status = 'cancelled' where id = $1`, [b1.id]);   // one trip at a time
+  const P2 = await mk('Location Two', '9811160082');
+  await asOne('Anjali', `select * from public.lead_set_location($1, 27.25, 78.10)`, [P2.id]);
+  const b2 = await book(P2.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b2.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b2.id]);
+  const r2 = await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b2.id]);
+  ok('reached far from a pasted pin: the distance shows, the pin stays a guide', r2.reached_distance_m > 1000
+    && (await one(`select pin_confirmed_at from public.leads where id = $1`, [P2.id])).pin_confirmed_at === null);
+  const mv = await asOne('Aryan', `select * from public.visit_move_pin($1)`, [b2.id]);
+  const l2 = await one(`select lat, pin_source, pin_confirmed_at from public.leads where id = $1`, [P2.id]);
+  ok('one tap moves the pin to the site; a move over 1 km is kept for the CEO', mv.pin_moved_m > 1000 && l2.lat === 27.2008 && l2.pin_source === 'site' && l2.pin_confirmed_at);
+  await one(`update public.survey_bookings set status = 'cancelled' where id = $1`, [b2.id]);
+  const P3 = await mk('Location Three', '9811160083');
+  const b3 = await book(P3.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b3.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b3.id]);
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.30, 78.20)`, [b3.id]);
+  ok('no pin yet: I have reached sets it, set at the site', (await one(`select pin_source from public.leads where id = $1`, [P3.id])).pin_source === 'site');
+  ok('the far-away warning is 60 km in Settings', (await one(`select (value->'location'->>'far_km')::int as k from public.settings where key = 'crm'`)).k === 60);
+  const crm = (await one(`select value from public.settings where key = 'crm'`)).value;
+  const wa = { intro: 'a', bill_ask: 'b', documents_list: 'c', visit_confirm: 'd', quote_follow_up: 'e', nurture: 'f', referral_ask: 'g', location_ask: 'Please send the location' };
+  const se = await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ whatsapp: wa })]);
+  ok('Settings take the saved message that asks for the location', !se, String(se));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as r`, [JSON.stringify({ whatsapp: crm.whatsapp ?? wa })]).catch(() => null);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

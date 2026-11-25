@@ -1576,6 +1576,26 @@ went out, else `ready`: with `send_by` asker the maker's task is done and the as
 | `quote_request_start(p_request uuid)` | quote_requests | its maker, `quotes.desk`, `leads.all` | Being made |
 | `quote_request_cancel(p_request uuid, p_reason text)` | quote_requests | its asker, `quotes.desk`, `leads.all` | Called off with the reason (`reason_required`); its task is cancelled |
 
+### The site's location (part F3, solution section 16)
+
+Migration `20261125180000_build16_location.sql`; server function `maps-link`.
+
+- `leads` gains `pin_source` (`pasted`, `shared`, `typed`, `site`), `pin_text` (as pasted, up to 500), `pin_set_by`,
+  `pin_set_at`, `pin_confirmed_at`; `lead_list` carries them, appended. `leads.lat`, `leads.lng` stay the pin.
+- `survey_bookings.pin_moved_m`: how far the executive moved the pin at that visit (over 1 km: the CEO's list).
+- `visit_reach` now confirms a pasted pin reached within `crm.visit.reach_radius_m`, and a pin set there is
+  `site` and confirmed.
+- Settings: `crm.location.far_km` (5 to 500, default 60): the warning in the app for a location far from the
+  office; `crm.whatsapp.location_ask` (optional): the saved message that asks for the location.
+- `maps-link` (POST `{url}` with the login): opens a short map link (maps.app.goo.gl, goo.gl, g.co) and answers
+  `{url, lat, lng}` (lat null when the long link has no pin); errors `not_logged_in`, `bad_request`,
+  `not_a_map_link`, `link_failed`.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `lead_set_location(p_lead uuid, p_lat float8, p_lng float8, p_source text = 'pasted', p_text text = null, p_replace boolean = false)` | leads | works the lead | Sets the pin from what the customer sent (`pasted`, `shared`, `typed`); `outside_india` refused; a pin confirmed at the site needs `p_replace` (`pin_confirmed`); the timeline keeps the old pin |
+| `visit_move_pin(p_booking uuid)` | survey_bookings | the visit's executive, `leads.all` | Moves the lead's pin to where he reached (`not_reached` before I have reached), confirmed at the site; the move in `pin_moved_m` |
+
 ## Error codes
 
 | Code | Means |
@@ -1707,4 +1727,6 @@ went out, else `ready`: with `send_by` asker the maker's task is done and the as
 | `request_not_open` | the quote request is already made, sent or called off (Build 16) |
 | `not_a_maker` | the person does not make quotes (Build 16) |
 | `no_quote_desk` | nobody holds the quote desk (Build 16) |
+| `outside_india` | the location is outside India (Build 16) |
+| `pin_confirmed` | the pin was confirmed at the site; replace it only with a clear yes (Build 16) |
 | `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |
