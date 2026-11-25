@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 25 Nov 2026, 6:03 pm IST.
+- Last updated: 25 Nov 2026, 6:29 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -48,7 +48,7 @@ then inventory and attendance.
 ## 3. Next: Step 1 and Step 2
 
 The spec for both steps is `docs/leads-visits-quotes.md`: sections 1 to 15 are approved and locked (24 Nov),
-sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Step 1 started on 25 Nov, 4:47 pm (R37), with Part A. Nothing is coded yet.
+sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Step 1 started on 25 Nov, 4:47 pm (R37), with Part A; the code started at 5:17 pm (R38) on the `build16` branch, piece by piece in the order of `docs/build-16.md`: B1 (the 3D pictures, the WhatsApp icon, the Jobs label) and D1 (the rating) are done.
 Each step is one build with one release and a test list in `docs/testing-notes.md`. Inside a step the
 parts are done one after the other, each saved on GitHub with its checks passing before the next starts.
 
@@ -57,9 +57,9 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | Part | What | State |
 | --- | --- | --- |
 | A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet, the update popup (section 17) and the Location line with its check card (section 16). What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | Drawn 25 Nov (R37): 11 new boards on the canvas page "Step 1: new screens" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-step1) and 9 Leads boards redrawn; the list is in `design/new-look/README.md`. Approved 25 Nov, 5:17 pm (R38) |
-| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines). WhatsApp buttons carry WhatsApp's own icon, unchanged (section 14; the file comes from Bharat) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov |
+| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines). WhatsApp buttons carry WhatsApp's own icon, unchanged (section 14; the file comes from Bharat) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov. The 3D pictures, the WhatsApp icon and the Jobs label done 25 Nov (B1); the tokens (B2) and the app icon (B3) next |
 | C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
-| D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). The first call form with the loan pre-check (section 12) and closing with a reason (section 13) | Approved 24 Nov |
+| D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). The first call form with the loan pre-check (section 12) and closing with a reason (section 13) | Approved 24 Nov. The rating done 25 Nov (D1): every Leads screen, Why Hot, the Hot queue, Hot first each day, Hot leads not touched on Needs attention; the follow-up days after a quote by rating come with Step 2 |
 | E | Progress in place of the stage line, and the stage words (section 3) | Approved 24 Nov |
 | F | The visit steps, the meeting and its results, the customer's code behind its switch (sections 4 to 6). The visit bar, one row per visit, Ask once (section 11). The small drawings at their places (section 14, files in `design/new-look/art/`). The requirement and the photos as a must at every meeting (section 15). The site's location: Paste location, Share to Arka, the check, Open in Maps (section 16) | Approved 24 Nov; the code needs the WhatsApp updates number; section 16 approved 25 Nov |
 | G | Push notifications through Firebase (note 33): a new lead, a missed call from a customer, time to leave for a visit; nothing else rings. With section 12: Call on the tablet makes her own phone dial. The update popup on opening, at most 3 times a day (section 17, note 72) | Planned 14 Nov; the popup approved 25 Nov |
