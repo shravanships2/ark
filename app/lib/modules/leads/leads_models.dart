@@ -1332,6 +1332,7 @@ class SurveyFacts {
     this.bookingId,
     this.keen,
     this.notes,
+    this.noPhotosReason,
   });
 
   factory SurveyFacts.fromMap(Map<String, dynamic> m) {
@@ -1365,8 +1366,13 @@ class SurveyFacts {
       bookingId: readText(m['booking_id']),
       keen: readText(m['keen']),
       notes: readText(m['notes']),
+      noPhotosReason: readText(m['no_photos_reason']),
     );
   }
+
+  /// Build 16 (solution, section 15): why the customer did not allow photos at this meeting (`price_first`,
+  /// `roof_locked`, `another_day`, `other`); null when the photos were taken.
+  final String? noPhotosReason;
 
   final String id;
   final DateTime doneAt;

@@ -3673,5 +3673,47 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.site_check_for($1, $2)`, [who.Aryan.staff, c.id])));
 }
 
+// ================================================================ Build 16, finishing: the follow-ups after a quote by the rating
+console.log('\nBuild 16: the follow-ups after a quote by the rating (solution section 2)');
+{
+  const rated = async (name, phone, decides, tags) => {
+    const L = await Lx(name, phone, 'Aryan', IST('2026-11-27', '10:00'), { monthly_bill: 4200, own_house: true });
+    await one(`select private.lead_update($1, $2, $3, $4::jsonb)`, [who.Aryan.staff, IST('2026-11-27', '10:05'), L.id, JSON.stringify({ decides_by: decides })]);
+    await one(`insert into public.timeline (lead_id, at, kind, summary, result, tags) values ($1, $2, 'call', 'Talked', 'talked', $3::text[])`, [L.id, IST('2026-11-27', '10:10'), tags]);
+    await one(`select private.lead_refresh($1)`, [L.id]);
+    return L;
+  };
+  const ratingOf = async (L) => (await one(`select rating from public.leads where id = $1`, [L.id])).rating;
+  const H = await rated('Quote Days Hot', '9811160201', '2026-12-02', ['asked_quote_or_visit']);
+  const C = await rated('Quote Days Cold', '9811160202', '2027-02-20', []);
+  ok('one Hot lead and one Cold lead', await ratingOf(H) === 'hot' && await ratingOf(C) === 'cold');
+  await one(`select * from private.quote_add($1, $2, $3, null, '{"price": 200000, "system_kw": 3.24, "quote_no": "R-301"}')`, [who.Aryan.staff, IST('2026-11-30', '15:00'), H.id]);
+  await one(`select * from private.quote_add($1, $2, $3, null, '{"price": 200000, "system_kw": 3.24, "quote_no": "R-302"}')`, [who.Aryan.staff, IST('2026-11-30', '15:00'), C.id]);
+  const hfu = await openTask(H, 'follow_up');
+  const cfu = await openTask(C, 'follow_up');
+  ok('Hot: 4 follow-ups after the quote, the first on day 1', hfu.cadence === 'proposal' && hfu.cadence_step === 1 && hfu.cadence_of === 4
+    && await istOf(hfu.due_at) === '2026-12-01 11:00:00', JSON.stringify(hfu));
+  const hp = await propose('Aryan', H, IST('2026-12-01', '11:05'), 'no_answer', hfu.id);
+  await db.query(`update public.tasks set cadence_step = 3 where id = $1`, [hfu.id]);
+  const hp4 = await propose('Aryan', H, IST('2026-12-04', '11:05'), 'no_answer', hfu.id);
+  ok('Hot: then day 2, 4 and 7', hp.step === 2 && hp.of === 4 && await istOf(hp.at) === '2026-12-02 11:00:00'
+    && hp4.step === 4 && await istOf(hp4.at) === '2026-12-07 11:00:00' && hp4.label === 'Follow-up 4 of 4 after the quote', JSON.stringify([hp, hp4]));
+  ok('Cold: 2 follow-ups after the quote, the first on day 3', cfu.cadence_of === 2 && await istOf(cfu.due_at) === '2026-12-03 11:00:00', JSON.stringify(cfu));
+  const cp = await propose('Aryan', C, IST('2026-12-03', '11:05'), 'no_answer', cfu.id);
+  await db.query(`update public.tasks set cadence_step = 2 where id = $1`, [cfu.id]);
+  const cp2 = await propose('Aryan', C, IST('2026-12-10', '11:05'), 'no_answer', cfu.id);
+  ok('Cold: then day 10, then Nurture', cp.step === 2 && cp.of === 2 && await istOf(cp.at) === '2026-12-10 11:00:00'
+    && cp2.close === 'nurture' && cp2.until === '2027-01-09' && cp2.why.startsWith('Cold, the follow-ups after the quote are done'), JSON.stringify([cp, cp2]));
+  const base = { bill_min: 2500, hot_decides_within_days: 15, hot_talk_within_days: 7, cold_decides_after_days: 60, cold_no_answer_tries: 3, cold_quiet_days: 21 };
+  const sq = await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: { ...base, hot_quote_days: [1, 2, 3, 5], cold_quote_days: [4, 12] } })]);
+  const cfirst = await one(`select private.quote_days($1) as d`, [C.id]);
+  ok('the days by rating are in Settings, Sales, and the rules read them', JSON.stringify(sq.v.rating.hot_quote_days) === '[1,2,3,5]'
+    && JSON.stringify(cfirst.d) === '[4,12]', JSON.stringify([sq.v.rating, cfirst]));
+  ok('days out of order or out of range are refused', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ rating: { ...base, cold_quote_days: [10, 3] } })]))
+    && /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ rating: { ...base, hot_quote_days: [0, 2] } })])));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ rating: base })]);
+  ok('the new private function is closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_days($1)`, [C.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

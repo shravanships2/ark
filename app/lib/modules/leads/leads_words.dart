@@ -525,6 +525,13 @@ class MeetingWords {
     'now': 'The quote right here, the price typed by hand until the price list',
   };
 
+  /// Who sends the finished quote to the customer (quote_requests.send_by).
+  static const sendBy = {'asker': 'Back to me, I send it', 'maker': 'The maker sends it'};
+
+  /// When a quote request is due, in the words of quote_request_due (solution, section 7).
+  static const requestDue = 'Asked before 4 pm it is due today by 7 pm, else by noon the next working day.';
+  static const requestUrgent = 'Urgent: due within 2 office hours.';
+
   /// A quote request's state.
   static const states = {
     'asked': 'Asked',

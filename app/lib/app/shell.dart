@@ -165,9 +165,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       _updates!.state.addListener(_promptSoon);
     }
     // Build 16 (F3): Share to Arka, a location shared from Maps or WhatsApp lands on the lead opened last
-    if (phoneHasCalls && Env.isConfigured) _shares = listenForShares((text) {
-      if (mounted) onSharedText(context, ref, text);
-    });
+    if (phoneHasCalls && Env.isConfigured) {
+      _shares = listenForShares((text) {
+        if (mounted) onSharedText(context, ref, text);
+      });
+    }
   }
 
   StreamSubscription<void>? _shares;

@@ -129,9 +129,115 @@ class QueueDue extends StatelessWidget {
   }
 }
 
-/// One lead on a phone queue (.c in a .g.ia group): the next action's tile, the name, the next action with
-/// its reason, the lead score with how they pay (or where they are and where the lead came from), and when
-/// on the right.
+String _join(List<String?> parts) => [for (final p in parts) if (p != null && p.trim().isNotEmpty) p.trim()].join(' · ');
+
+/// What the customer wants, for the Windows table: "3 kW · bank loan".
+String wantsWords(QueueLead l) {
+  final kw = l.suggestedKw;
+  return _join([
+    if (kw != null && kw > 0) '${kw == kw.roundToDouble() ? kw.round() : kw} kW',
+    if (l.payWay != 'not_asked') payWords(l.payWay).toLowerCase(),
+  ]);
+}
+
+/// The last real conversation, for the table's column: "Today 11:40 am", "Yesterday", "Mon", "12 Nov".
+String lastContactCell(DateTime at, DateTime now) {
+  final d = officeDaysBetween(at, now);
+  if (d == 0) return 'Today ${officeClock(at)}';
+  if (d == 1) return 'Yesterday';
+  final day = dayWord(at, now);
+  return '${day[0].toUpperCase()}${day.substring(1)}';
+}
+
+/// The counts above the Windows list (the LeadsWindows board): our move and late, our move today, on the
+/// customer, another day; open leads the person works.
+({int late, int today, int customer, int later}) whoseMoveCounts(Iterable<QueueLead> leads, DateTime now) {
+  var late = 0, today = 0, customer = 0, later = 0;
+  for (final l in leads) {
+    if (!isWorked(l) || !l.isOpen) continue;
+    final tone = dueWords(l, now).tone;
+    final at = l.nextAt;
+    if (tone == DueTone.customer || tone == DueTone.help) {
+      customer++;
+    } else if (tone == DueTone.late) {
+      late++;
+    } else if (at != null && officeDaysBetween(now, at) == 0) {
+      today++;
+    } else if (at != null) {
+      later++;
+    }
+  }
+  return (late: late, today: today, customer: customer, later: later);
+}
+
+/// The count strip with its bar, in place of number tiles (the look's rule: one summary strip).
+class WhoseMoveStrip extends StatelessWidget {
+  const WhoseMoveStrip({super.key, required this.late, required this.today, required this.customer, required this.later, this.onTap});
+
+  final int late;
+  final int today;
+  final int customer;
+  final int later;
+  final ValueChanged<String>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      ('late', late, 'our move, late', ArkaColors.late),
+      ('today', today, 'our move today', ArkaColors.tint),
+      ('customer', customer, 'on the customer', ArkaColors.cust),
+      ('later', later, 'another day', ArkaColors.ink3),
+    ];
+    final total = late + today + customer + later;
+    return ArkaWinCard(children: [
+      if (total > 0)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            height: 6,
+            child: Row(children: [
+              for (final p in parts)
+                if (p.$2 > 0) Expanded(flex: p.$2, child: Container(color: p.$4)),
+            ]),
+          ),
+        ),
+      const SizedBox(height: 12),
+      Row(children: [
+        for (final p in parts)
+          Expanded(
+            child: InkWell(
+              onTap: onTap == null ? null : () => onTap!(p.$1),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text('${p.$2}', style: ArkaType.widgetNumber.copyWith(color: p.$1 == 'late' && p.$2 > 0 ? ArkaColors.late : ArkaColors.ink)),
+                const SizedBox(width: 6),
+                Flexible(child: Text(p.$3, style: ArkaType.widgetLabel, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}
+
+/// The colour of the words on the right of a row, by their tone.
+Color dueToneColor(DueTone tone) => switch (tone) {
+      DueTone.late => ArkaColors.late,
+      DueTone.help || DueTone.customer => ArkaColors.cust,
+      DueTone.paused || DueTone.lost => ArkaColors.ink3,
+      DueTone.won => ArkaColors.ok,
+      DueTone.plain || DueTone.soon => ArkaColors.ink,
+    };
+
+/// The next action split for the row: the action in bold, then its context ("Call back", "she asked for
+/// 10:30").
+(String, String?) actionParts(String line) {
+  final i = line.indexOf(' · ');
+  return i < 0 ? (line, null) : (line.substring(0, i), line.substring(i + 3));
+}
+
+/// One lead on a phone queue, in two lines as the LeadsQueue board draws it: the ring, the name with its
+/// rating and when on the right; then the next action in bold with its context, and how they pay on the
+/// right where it is known.
 class QueueRow extends StatelessWidget {
   const QueueRow({super.key, required this.lead, required this.now, this.owner, this.onTap});
 
@@ -144,7 +250,9 @@ class QueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final second = lead.payWay == 'not_asked' || lead.isClosed ? Text(placeLine(lead, now), style: ArkaType.sub) : QueuePay(lead.payWay);
+    final due = dueWords(lead, now);
+    final (action, context_) = actionParts(actionLine(lead, owner: owner));
+    final pay = lead.payWay == 'not_asked' || lead.isClosed ? null : payWords(lead.payWay);
     return Material(
       color: ArkaColors.card,
       child: InkWell(
@@ -158,31 +266,99 @@ class QueueRow extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  // Build 16: the rating beside the name, as the new boards draw it; nothing for a lead nobody has
-                  // talked to yet
-                  Row(children: [
-                    Flexible(child: Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Row(children: [
+                        Flexible(child: Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        // Build 16: the rating beside the name; nothing for a lead nobody has talked to yet
+                        if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
+                          const SizedBox(width: 8),
+                          LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                        ],
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(due.tag ?? due.strong ?? '',
+                        style: ArkaType.sub.copyWith(color: dueToneColor(due.tone), fontWeight: FontWeight.w600, height: 20 / 13), textAlign: TextAlign.right),
+                  ]),
+                  const SizedBox(height: 2),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: action, style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w600)),
+                          if (context_ != null) TextSpan(text: ' · $context_'),
+                        ]),
+                        style: ArkaType.sub,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (pay != null) ...[
                       const SizedBox(width: 8),
-                      LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                      Text(pay, style: ArkaType.sub.copyWith(color: lead.payWay == 'not_decided' ? ArkaColors.cust : ArkaColors.ink3)),
                     ],
                   ]),
-                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(actionLine(lead, owner: owner), style: ArkaType.sub)),
-                  // as the board's flex line: the dots and the words side by side, or on their own lines
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: lead.hasRating
-                        ? second
-                        : Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [ArkaDots(lead.score), second]),
-                  ),
                 ]),
               ),
-              const SizedBox(width: 14),
-              QueueDue(dueWords(lead, now)),
             ]),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Up next card on top of Due now (the LeadsQueue board, approved 24 Nov): the most urgent lead with
+/// what is due and how late, where it came from, and the screen's one green button, Call, with WhatsApp.
+class UpNextCard extends StatelessWidget {
+  const UpNextCard({super.key, required this.lead, required this.now, this.onOpen, this.onCall, this.onWhatsApp});
+
+  final QueueLead lead;
+  final DateTime now;
+  final VoidCallback? onOpen;
+
+  /// Null hides the button (read only, or no number).
+  final VoidCallback? onCall;
+  final VoidCallback? onWhatsApp;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = dueWords(lead, now);
+    final when = due.tag ?? due.strong;
+    final first = lead.name.trim().split(RegExp(r'\s+')).first;
+    final place = placeLine(lead, now);
+    return ArkaCard(
+      onTap: onOpen,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ArkaEyebrow(when == null ? 'Up next' : 'Up next · $when', color: due.tone == DueTone.late ? ArkaColors.late : ArkaColors.tint),
+        const SizedBox(height: 10),
+        Row(children: [
+          QueueTile(lead: lead, now: now),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(lead.name, style: ArkaType.cardName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
+                  const SizedBox(width: 8),
+                  LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                ],
+              ]),
+              Text(actionLine(lead), style: ArkaType.sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (place.isNotEmpty) Text(place, style: ArkaType.sub.copyWith(color: ArkaColors.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ]),
+        if (onCall != null || onWhatsApp != null) ...[
+          const SizedBox(height: 14),
+          Row(children: [
+            if (onCall != null) Expanded(child: ArkaButton('Call $first', icon: ArkaIcons.call, onPressed: onCall)),
+            if (onCall != null && onWhatsApp != null) const SizedBox(width: 10),
+            if (onWhatsApp != null) Expanded(child: ArkaButton('WhatsApp', kind: ArkaButtonKind.white, icon: ArkaIcons.whatsapp, onPressed: onWhatsApp)),
+          ]),
+        ],
+      ]),
     );
   }
 }
@@ -203,7 +379,8 @@ class QueueChip extends StatelessWidget {
       button: true,
       selected: on,
       child: Material(
-        color: on ? ArkaColors.tint : ArkaColors.card,
+        // the chosen view is dark ink, as the new boards draw it
+        color: on ? ArkaColors.ink : ArkaColors.card,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -330,15 +507,16 @@ class QueueTable extends StatelessWidget {
           child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onOpen(l), child: child),
         );
     return ArkaTable(
+      // the LeadsWindows board: Lead, Rating, Stage, Whose move, Due, Wants, Last contact
       columns: [
         if (picking) const ArkaTableColumn('', width: 50),
-        ArkaTableColumn(leads.any((l) => l.hasRating) ? 'Lead and rating' : 'Lead and score', flex: 1.8),
-        const ArkaTableColumn('Payment', width: 140),
-        const ArkaTableColumn('Stage', width: 124),
-        const ArkaTableColumn('Next action', flex: 2.1),
-        const ArkaTableColumn('Due', flex: 1.35),
-        const ArkaTableColumn('Owner', width: 92),
-        const ArkaTableColumn('Status', flex: 1.5),
+        const ArkaTableColumn('Lead', flex: 1.8),
+        const ArkaTableColumn('Rating', width: 92),
+        const ArkaTableColumn('Stage', width: 116),
+        const ArkaTableColumn('Whose move', flex: 2.2),
+        const ArkaTableColumn('Due', flex: 1.2),
+        const ArkaTableColumn('Wants', flex: 1.3),
+        const ArkaTableColumn('Last contact', width: 120),
       ],
       rows: [
         for (final l in leads)
@@ -360,27 +538,32 @@ class QueueTable extends StatelessWidget {
                 ),
               tap(
                 l,
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(l.name, style: ArkaType.tableName),
-                    if (!l.hasRating && l.temperature == 'hot') const ArkaTag('Hot', status: ArkaStatus.gold, small: true),
-                    if (LeadScoreMark.shows(hasRating: l.hasRating, rating: l.rating)) LeadScoreMark(hasRating: l.hasRating, rating: l.rating, dots: l.score, size: 16),
-                  ]),
-                  Text(tableLine(l, now), style: ArkaType.tableTiny),
+                Row(children: [
+                  QueueTile(lead: l, now: now),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(l.name, style: ArkaType.tableName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(_join([l.area, sourceShort(l.source)]), style: ArkaType.tableTiny, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ]),
+                  ),
                 ]),
               ),
-              tap(l, QueuePay(l.payWay, size: 13.5)),
+              tap(
+                l,
+                LeadScoreMark.shows(hasRating: l.hasRating, rating: l.rating)
+                    ? LeadScoreMark(hasRating: l.hasRating, rating: l.rating, dots: l.score, size: 16)
+                    : Text(l.hasRating ? 'New' : '', style: ArkaType.tableTiny),
+              ),
               tap(l, ArkaTableText(stageWords(l.stage))),
-              tap(l, ArkaTableText(actionLine(l))),
+              tap(l, ArkaTableText(_join([_owner(l), actionLine(l)]))),
               tap(l, Builder(builder: (context) {
-                final late = l.isLateAt(now);
-                return Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: late ? ArkaColors.late : ArkaColors.ink, fontWeight: late ? FontWeight.w600 : FontWeight.w400));
+                final tone = dueWords(l, now).tone;
+                final strong = tone == DueTone.late || tone == DueTone.customer || tone == DueTone.help;
+                return Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: dueToneColor(tone), fontWeight: strong ? FontWeight.w600 : FontWeight.w400));
               })),
-              tap(l, ArkaTableText(_owner(l))),
-              tap(l, Builder(builder: (context) {
-                final s = statusWordsOf(l, now);
-                return ArkaTag(s.words, status: s.tone == DueTone.plain ? ArkaStatus.ok : statusOfTone(s.tone), small: true, wrap: true);
-              })),
+              tap(l, ArkaTableText(wantsWords(l))),
+              tap(l, Text(l.lastTalkAt == null ? 'No contact yet' : lastContactCell(l.lastTalkAt!, now), style: ArkaType.tableTiny)),
             ],
           ),
       ],

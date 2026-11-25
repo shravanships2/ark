@@ -77,7 +77,7 @@ class QuoteDeskScreen extends ConsumerWidget {
       if (all.isLoading && all.valueOrNull == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
       if (all.hasError) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: LeadsRepository.explain(all.error!)),
       if (all.valueOrNull != null && rows.isEmpty)
-        const ArkaCard(child: Text('No quote requests. When an executive asks the office for a quote at a meeting, it lands here with its due time.')),
+        const ArkaMoment(picture: 'quote', title: 'No quote requests', line: 'When an executive asks the office for a quote, it lands here with its due time.'),
       if (open.isNotEmpty) ...[ArkaLabel('Open', trailing: Text('${open.length}', style: ArkaType.caption)), ArkaGroup(children: [for (final r in open) row(r)])],
       if (ready.isNotEmpty) ...[ArkaLabel('Ready to send', trailing: Text('${ready.length}', style: ArkaType.caption)), ArkaGroup(children: [for (final r in ready) row(r)])],
       if (done.isNotEmpty) ...[const ArkaLabel('Done in the last day'), ArkaGroup(children: [for (final r in done) row(r)])],

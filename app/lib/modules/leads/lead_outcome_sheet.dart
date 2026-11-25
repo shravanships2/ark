@@ -17,6 +17,7 @@ import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
+import 'won_moment.dart';
 
 /// A call to give its outcome: one Arka read from the phone's call log (verified, with its call record),
 /// or one logged by hand (not verified), or a WhatsApp call (never verified).
@@ -57,9 +58,12 @@ class OutcomeCall {
 
 /// What the sheet saved, for the page to finish: the message and the WhatsApp messages to send now.
 class OutcomeSaved {
-  const OutcomeSaved({required this.words, this.doNow = const []});
+  const OutcomeSaved({required this.words, this.doNow = const [], this.won});
   final String words;
   final List<LeadMessage> doNow;
+
+  /// Booked on this call: the Won moment follows.
+  final WonMade? won;
 }
 
 /// How did the call go? One tap for the disposition; when Connected the picks, the person's own words and
@@ -104,6 +108,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   // Steps that went through, so a second Save does not repeat them.
   bool _visitBooked = false;
   bool _wonDone = false;
+  WonMade? _won;
 
   // Build 16 (D2): the first call form, at a lead's first Connected call
   FirstCallAnswers? _first;
@@ -293,9 +298,10 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         _visitBooked = true;
       }
       if (_needsNext && choice?.type == 'won' && !_wonDone) {
-        final job = await navigator.push<JobLink>(MaterialPageRoute(builder: (_) => WonPage(page: widget.page)));
-        if (job == null) return;
+        final made = await navigator.push<WonMade>(MaterialPageRoute(builder: (_) => WonPage(page: widget.page)));
+        if (made == null) return;
         _wonDone = true;
+        _won = made;
       }
       final next = _needsNext && choice != null ? nextPayload(choice, proposal) : null;
       final note = _note.text.trim();
@@ -332,7 +338,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
       final doNow = [for (final m in doNowMessages(widget.page, settings)) if (_doNow.contains(m.key)) m];
       final when = choice == null || choice.at == null ? '' : ' Next: ${LeadWords.of(LeadWords.actionVerbs, choice.type).toLowerCase()}, ${OfficeTime.dayAndTime(choice.at!, now: now)}.';
-      navigator.pop(OutcomeSaved(words: 'Call saved.$when', doNow: doNow));
+      navigator.pop(OutcomeSaved(words: 'Call saved.$when', doNow: doNow, won: _won));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {
@@ -354,6 +360,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final talked = _result == 'talked';
     final first = talked ? _first : null;
     final missing = talked && first == null ? askOnceAnswers(lead) : const <String>[];
+    // a visit that was not done: the visit pick says Book the visit again (solution, section 4)
+    final missed = talked ? missedVisit(widget.page.visits) : null;
     // nothing to send someone who is not interested
     final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
@@ -393,9 +401,11 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
           for (final k in LeadWords.saidPicks)
             ArkaCell(
               leading: ArkaCheck(state: _said == k ? ArkaCheckState.done : ArkaCheckState.open),
-              title: LeadWords.said[k]!,
+              title: k == 'wants_visit' && missed != null ? 'Book the visit again' : LeadWords.said[k]!,
               titleStyle: ArkaType.titleSmall,
-              subtitle: LeadWords.saidLines[k],
+              subtitle: k == 'wants_visit' && missed != null
+                  ? 'The visit of ${OfficeTime.shortDay(missed.visitAt)} was not done: ${missedVisitWords(missed)}'
+                  : LeadWords.saidLines[k],
               dense: true,
               onTap: () => _setSaid(k),
             ),

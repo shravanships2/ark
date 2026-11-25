@@ -30,6 +30,7 @@ class ArkaNote extends StatelessWidget {
     this.strong,
     this.kind = ArkaNoteKind.plain,
     this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    this.picture,
   });
 
   final IconData icon;
@@ -37,6 +38,9 @@ class ArkaNote extends StatelessWidget {
   final String? strong;
   final ArkaNoteKind kind;
   final EdgeInsets margin;
+
+  /// A picture of the 3D set in place of the icon: a result said in words (done, note, no), section 14.
+  final String? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +50,10 @@ class ArkaNote extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(color: kind.background, borderRadius: BorderRadius.circular(ArkaRadius.panel)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 0.5), child: ArkaGlyph(icon, size: 16, color: kind.foreground, pictureSize: 20)),
+        Padding(
+          padding: const EdgeInsets.only(top: 0.5),
+          child: picture != null ? ArkaPicture(picture!, size: 20) : ArkaGlyph(icon, size: 16, color: kind.foreground, pictureSize: 20),
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Text.rich(

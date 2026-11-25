@@ -139,12 +139,29 @@ class _LocationCheckSheetState extends ConsumerState<LocationCheckSheet> {
 /// Build 16 (F3, solution section 16): the Location line under the Address. Empty: "No location yet" with
 /// Paste location and Ask on WhatsApp. Filled: how far from the office and where it came from, with Open in
 /// Maps, Copy and Change.
+/// The Location line in a group that follows the lead as it is saved: in the first call form's Home block
+/// (solution, section 16), where the sheet holds a copy of the lead from when it opened.
+class LeadLocationLine extends ConsumerWidget {
+  const LeadLocationLine({super.key, required this.lead});
+
+  final LeadRow lead;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fresh = ref.watch(leadPageProvider(lead.id)).valueOrNull?.lead ?? lead;
+    return ArkaGroup(inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true, stacked: true)]);
+  }
+}
+
 class LocationCell extends ConsumerWidget {
-  const LocationCell({super.key, required this.lead, required this.canWork, this.setByName});
+  const LocationCell({super.key, required this.lead, required this.canWork, this.setByName, this.stacked = false});
 
   final LeadRow lead;
   final bool canWork;
   final String? setByName;
+
+  /// The buttons under the words, for a narrow column (the first call form on the tablet).
+  final bool stacked;
 
   Future<void> _paste(BuildContext context, WidgetRef ref) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -161,35 +178,43 @@ class LocationCell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final has = lead.lat != null && lead.lng != null;
+    // the words, and the buttons beside them, or under them in a narrow column
+    Widget cell({required String title, TextStyle? titleStyle, required String line, required List<Widget> buttons}) => ArkaCell(
+          dense: true,
+          leading: const ArkaTile(icon: ArkaIcons.place),
+          title: title,
+          titleStyle: titleStyle,
+          subtitle: stacked ? null : line,
+          subtitleWidget: !stacked
+              ? null
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(line, style: ArkaType.sub),
+                  if (buttons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 6, children: buttons)),
+                ]),
+          trailing: stacked || buttons.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: buttons),
+        );
     if (!has) {
-      return ArkaCell(
-        dense: true,
-        leading: const ArkaTile(icon: ArkaIcons.place),
+      return cell(
         title: 'No location yet',
         titleStyle: ArkaType.titleSmall.copyWith(color: ArkaColors.cust),
-        subtitle: 'Paste what the customer sent on WhatsApp: the location link or its plus code',
-        trailing: !canWork
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                ArkaButton('Ask', kind: ArkaButtonKind.plain, onPressed: () => askLocationOnWhatsApp(context, lead)),
-                ArkaButton('Paste location', kind: ArkaButtonKind.tint, small: true, onPressed: () => _paste(context, ref)),
-              ]),
+        line: 'Paste what the customer sent on WhatsApp: the location link or its plus code',
+        buttons: [
+          if (canWork) ArkaButton('Ask', kind: ArkaButtonKind.plain, onPressed: () => askLocationOnWhatsApp(context, lead)),
+          if (canWork) ArkaButton('Paste location', kind: ArkaButtonKind.tint, small: true, onPressed: () => _paste(context, ref)),
+        ],
       );
     }
     final km = pinKmFromOffice(lead.lat, lead.lng, settings);
-    return ArkaCell(
-      dense: true,
-      leading: const ArkaTile(icon: ArkaIcons.place),
+    return cell(
       title: kmWords(km),
-      subtitle: pinFromWords(lead, setByName: setByName),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (canWork)
-          ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _paste(context, ref)),
+      line: pinFromWords(lead, setByName: setByName),
+      buttons: [
+        if (canWork) ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _paste(context, ref)),
         ArkaButton('Open in Maps', kind: ArkaButtonKind.tint, small: true, onPressed: () async {
           final ok = await openMaps(lat: lead.lat, lng: lead.lng);
           if (!ok && context.mounted) leadToast(context, 'Maps did not open on this device.');
         }),
-      ]),
+      ],
     );
   }
 }
@@ -226,12 +251,94 @@ Future<void> askLocationAtBooking(BuildContext context, LeadRow lead) async {
 /// The last lead whose page was open, for Share to Arka ("Set as Ritu Agrawal's location?").
 final lastLeadOpenProvider = StateProvider<LeadRow?>((ref) => null);
 
-/// What another app shared to Arka (Android's Share list): filed on the lead opened last, after the check.
+/// What another app shared to Arka (Android's Share list): filed on the lead opened last, after the check;
+/// with no lead opened yet, Arka asks which lead (solution, section 16).
 Future<void> onSharedText(BuildContext context, WidgetRef ref, String text) async {
-  final lead = ref.read(lastLeadOpenProvider);
+  var lead = ref.read(lastLeadOpenProvider);
   if (lead == null) {
-    leadToast(context, 'Open the lead first, then share the location to Arka again.');
-    return;
+    var open = const <LeadRow>[];
+    try {
+      open = await ref.read(leadsRepositoryProvider).list('open');
+    } catch (_) {
+      // offline: nothing to pick from
+    }
+    if (!context.mounted) return;
+    if (open.isEmpty) {
+      leadToast(context, 'No open lead to put this location on.');
+      return;
+    }
+    lead = await pickLeadForLocation(context, open);
+    if (lead == null || !context.mounted) return;
   }
   await setLocationFrom(context, ref, lead, text, source: 'shared');
+}
+
+/// The leads to choose from, as the picker shows them: the ones without a pin first, then by name; [query]
+/// matches a part of the name, the phone or the area.
+List<LeadRow> leadsForLocation(List<LeadRow> leads, String query) {
+  final q = query.trim().toLowerCase();
+  final digits = q.replaceAll(RegExp(r'[^0-9]'), '');
+  bool hit(LeadRow l) =>
+      q.isEmpty ||
+      l.name.toLowerCase().contains(q) ||
+      (l.area ?? '').toLowerCase().contains(q) ||
+      (digits.length >= 3 && (l.mainPhone ?? '').replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+  final list = [for (final l in leads) if (hit(l)) l];
+  list.sort((a, b) {
+    final pa = a.lat == null ? 0 : 1, pb = b.lat == null ? 0 : 1;
+    return pa != pb ? pa - pb : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+  return list;
+}
+
+/// "Whose location is this?": a sheet with a search box and the open leads, the ones with no location first.
+Future<LeadRow?> pickLeadForLocation(BuildContext context, List<LeadRow> leads) => showLeadSheet<LeadRow>(
+      context,
+      builder: (sheet) => _LeadPicker(leads: leads),
+    );
+
+class _LeadPicker extends StatefulWidget {
+  const _LeadPicker({required this.leads});
+
+  final List<LeadRow> leads;
+
+  @override
+  State<_LeadPicker> createState() => _LeadPickerState();
+}
+
+class _LeadPickerState extends State<_LeadPicker> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = leadsForLocation(widget.leads, _query.text);
+    return LeadSheetBody(children: [
+      const LeadSheetTitle(title: 'Whose location is this?', line: 'Pick the lead; the location is checked before it is saved.'),
+      const ArkaGap(10),
+      ArkaSearchField(controller: _query, hint: 'Name, phone or area', onChanged: (_) => setState(() {})),
+      const ArkaGap(8),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: shown.isEmpty
+            ? Padding(padding: const EdgeInsets.all(20), child: Text('No lead matches.', style: ArkaType.sub))
+            : ListView(shrinkWrap: true, children: [
+                ArkaGroup(children: [
+                  for (final l in shown.take(40))
+                    ArkaCell(
+                      dense: true,
+                      title: l.name,
+                      subtitle: [if ((l.area ?? '').trim().isNotEmpty) l.area!.trim(), l.lat == null ? 'No location yet' : 'Has a location'].join(' · '),
+                      onTap: () => Navigator.of(context).pop(l),
+                    ),
+                ]),
+              ]),
+      ),
+    ]);
+  }
 }

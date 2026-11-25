@@ -224,10 +224,13 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           ArkaGroup(children: [CallsToLogCell(calls: calls, onTap: () => _open('/calls/to-log'))]),
         ],
         if (v.groups.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: _message(false, ArkaIcons.myDay, _emptyWords(v)),
-          ),
+          // My Day done: the moment of the empty list (solution, section 14); a filter with nothing stays a row
+          v.filter == null && !_watched
+              ? const ArkaMoment(picture: 'house', title: 'Nothing left for today', line: 'A task shows here as soon as it is yours.')
+              : Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: _message(false, ArkaIcons.myDay, _emptyWords(v)),
+                ),
         for (final g in v.groups) ...[
           ArkaLabel(groupLabel(g, names: d.names, helper: _helper(g, d)), color: _labelColor(g.section), trailing: _count(g)),
           ArkaGroup(inset: ArkaInset.none, children: [for (final t in g.tasks) _row(t, g, d, now, act: act)]),
@@ -373,7 +376,10 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           trailing: Text('${g.tasks.length}', style: ArkaType.small.copyWith(color: _labelColor(g.section))),
           children: [ArkaRows(children: [for (final t in g.tasks) _row(t, g, d, now, act: act, wide: true)])],
         ),
-      if (v.groups.isEmpty) _message(true, ArkaIcons.myDay, _emptyWords(v)),
+      if (v.groups.isEmpty)
+        v.filter == null && !_watched
+            ? const ArkaWinCard(children: [ArkaMoment(picture: 'house', title: 'Nothing left for today', line: 'A task shows here as soon as it is yours.')])
+            : _message(true, ArkaIcons.myDay, _emptyWords(v)),
     ];
     final side = <Widget>[
       _SummaryCard(view: v, wide: true),

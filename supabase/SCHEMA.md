@@ -1410,6 +1410,12 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
   `settings.crm.rating.hot_quiet_minutes` office minutes (optional key, default 540, one working day; 30 to
   14400), in the name of whoever works it (the owner, else the telecaller). Its `due_at` is when the limit
   passed; `detail` is `{"words", "touched_at"}`. Older phones show it under a plain heading.
+- The follow-ups after a quote go by the rating (`private.quote_days(p_lead)`, read by `private.quote_went` and
+  `private.proposal_for`): Hot `settings.crm.rating.hot_quote_days` (optional, default [1, 2, 4, 7]); Cold
+  `cold_quote_days` (optional, default [3, 10]); Warm, New and the rest `cadences.proposal.days` (default [1, 3,
+  7, 15]). Each list is days after the quote, rising, 1 to 90. A Cold lead whose follow-ups are done gets the
+  proposal `{"close": "nurture", "until", "why"}` (Nurture for `cadences.speed_to_lead.nurture_days`, 30) in
+  place of the re-quote. The `cadence_of` of the follow-up task carries the length of the lead's own list.
 - `private.lead_last_contact(p_lead)`: the last time someone reached out to the customer: a call record (any
   result) or a call, WhatsApp, visit, survey or meeting line by staff. Not `lead_last_touch`, which the erasure
   reads ("anything a person did").

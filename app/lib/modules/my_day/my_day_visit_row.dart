@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/contact.dart' show openMaps;
 import '../../core/ui/arka_ui.dart';
 import '../leads/lead_visit_steps.dart' show visitStepIndex, visitStepNames;
 import '../leads/leads_models.dart';
@@ -76,22 +77,7 @@ class VisitDayRow extends StatelessWidget {
     final button = visitRowButton(b);
     final over = !b.isOpen;
     final name = b.leadName ?? task.leadName;
-    Widget dash() => Container(width: 10, height: 1, margin: const EdgeInsets.symmetric(horizontal: 6), color: ArkaColors.ink3);
-    Widget step(int i, String n) {
-      final done = i < idx;
-      final words = n == 'Confirm' && done ? 'Confirmed' : n;
-      if (i == idx) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(border: Border.all(color: ArkaColors.ink), borderRadius: BorderRadius.circular(12)),
-          child: Text(words, style: ArkaType.tiny.copyWith(fontWeight: FontWeight.w700, color: ArkaColors.ink)),
-        );
-      }
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        if (done) ...[const Icon(ArkaIcons.check, size: 12, color: ArkaColors.ok), const SizedBox(width: 3)],
-        Text(words, style: ArkaType.tiny.copyWith(fontWeight: done ? FontWeight.w600 : FontWeight.w500, color: done ? ArkaColors.ok : ArkaColors.ink3)),
-      ]);
-    }
+    final pin = !over && b.leadLat != null && b.leadLng != null;
 
     return Material(
       color: ArkaColors.card,
@@ -109,19 +95,21 @@ class VisitDayRow extends StatelessWidget {
                 if (!over)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Wrap(runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      for (final (i, n) in visitStepNames.indexed) ...[
-                        if (i > 0) dash(),
-                        step(i, n),
-                      ],
-                    ]),
+                    child: VisitStepChips(step: b.step),
                   ),
-                if (button != null && onStep != null) ...[
+                if ((button != null && onStep != null) || pin) ...[
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ArkaButton(busy ? 'Saving' : button, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
-                  ),
+                  Row(children: [
+                    if (button != null && onStep != null)
+                      Expanded(
+                        child: ArkaButton(busy ? 'Saving' : button, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
+                      ),
+                    // Open in Maps, the route to the site's pin (solution, section 16)
+                    if (pin) ...[
+                      if (button != null && onStep != null) const SizedBox(width: 8),
+                      ArkaButton('Maps', kind: ArkaButtonKind.gray, icon: ArkaIcons.directions, onPressed: () => openMaps(lat: b.leadLat, lng: b.leadLng)),
+                    ],
+                  ]),
                 ],
               ]),
             ),
@@ -129,6 +117,41 @@ class VisitDayRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The visit's four steps in a line, the current one outlined in ink, the done ones in green with a tick.
+class VisitStepChips extends StatelessWidget {
+  const VisitStepChips({super.key, required this.step});
+
+  final String step;
+
+  @override
+  Widget build(BuildContext context) {
+    final idx = visitStepIndex(step);
+    Widget dash() => Container(width: 10, height: 1, margin: const EdgeInsets.symmetric(horizontal: 6), color: ArkaColors.ink3);
+    Widget one(int i, String n) {
+      final done = i < idx;
+      final words = n == 'Confirm' && done ? 'Confirmed' : n;
+      if (i == idx) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(border: Border.all(color: ArkaColors.ink), borderRadius: BorderRadius.circular(12)),
+          child: Text(words, style: ArkaType.tiny.copyWith(fontWeight: FontWeight.w700, color: ArkaColors.ink)),
+        );
+      }
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        if (done) ...[const Icon(ArkaIcons.check, size: 12, color: ArkaColors.ok), const SizedBox(width: 3)],
+        Text(words, style: ArkaType.tiny.copyWith(fontWeight: done ? FontWeight.w600 : FontWeight.w500, color: done ? ArkaColors.ok : ArkaColors.ink3)),
+      ]);
+    }
+
+    return Wrap(runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (final (i, n) in visitStepNames.indexed) ...[
+        if (i > 0) dash(),
+        one(i, n),
+      ],
+    ]);
   }
 }
 

@@ -105,7 +105,12 @@ const Map<String, dynamic> crmDefaults = {
     'cold_no_answer_tries': 3,
     'cold_quiet_days': 21,
     'hot_quiet_minutes': 540,
+    // Build 16, finishing (solution section 2): the follow-ups after a quote for a Hot and a Cold lead
+    'hot_quote_days': [1, 2, 4, 7],
+    'cold_quote_days': [3, 10],
   },
+  // Build 16 (solution section 16): a pasted location farther than this from the office gets a warning
+  'location': {'far_km': 60},
 };
 
 /// A setting's values read by path with their defaults filled in, and the patch for settings_update that

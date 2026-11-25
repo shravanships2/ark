@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/ui/arka_ui.dart' show ArkaTextArea;
 import '../../core/widgets/grouped.dart';
 import '../attendance/attendance_repository.dart';
 import '../people/people_repository.dart';
@@ -10,10 +11,13 @@ import 'lead_widgets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
+import 'leads_words.dart' show MeetingWords;
 
-/// Make a quote task: one per lead, for me, a named person (those who assign) or the office queue, due
-/// today by 7 pm unless another time is set. An open quote task takes the new owner and time instead.
-/// Calls task_add with kind quote. Quote Maker itself arrives in sprint 3f.
+/// Make a quote task: one per lead, for me or a named person (those who assign), due today by 7 pm unless
+/// another time is set; an open quote task takes the new owner and time instead (task_add, kind quote).
+/// Build 16 (solution, section 7): "The office" is a quote request to the quote desk in place of the old
+/// office queue, with a note, the customer's budget, Urgent and who sends the finished quote; the database
+/// sets its due time (quote_request_add).
 class QuoteTaskSheet extends ConsumerStatefulWidget {
   const QuoteTaskSheet({super.key, required this.page});
 
@@ -24,8 +28,19 @@ class QuoteTaskSheet extends ConsumerStatefulWidget {
 }
 
 class _QuoteTaskSheetState extends ConsumerState<QuoteTaskSheet> {
-  /// 'me', 'queue' or a staff id.
+  /// 'me', 'office' (a quote request to the quote desk) or a staff id.
   String _who = 'me';
+  bool _urgent = false;
+  String _sendBy = 'asker';
+  final _note = TextEditingController();
+  final _budget = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    _budget.dispose();
+    super.dispose();
+  }
   String _when = 'today';
   DateTime? _at;
   bool _busy = false;
@@ -60,7 +75,7 @@ class _QuoteTaskSheetState extends ConsumerState<QuoteTaskSheet> {
     if (_busy) return;
     final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final due = _dueWall(settings);
-    if (_when == 'picked' && (due == null || !OfficeTime.moment(due).isAfter(DateTime.now().toUtc()))) {
+    if (_who != 'office' && _when == 'picked' && (due == null || !OfficeTime.moment(due).isAfter(DateTime.now().toUtc()))) {
       setState(() => _error = 'Pick a time that has not passed.');
       return;
     }
@@ -74,15 +89,24 @@ class _QuoteTaskSheetState extends ConsumerState<QuoteTaskSheet> {
       _error = null;
     });
     try {
-      await repo.addQuoteTask(
-        widget.page.lead.id,
-        owner: _who == 'queue' ? null : (_who == 'me' ? meId : _who),
-        queue: _who == 'queue',
-        dueAt: due == null ? null : OfficeTime.moment(due),
-      );
+      if (_who == 'office') {
+        await repo.quoteRequestAdd(
+          widget.page.lead.id,
+          note: _note.text,
+          budget: num.tryParse(_budget.text.replaceAll(RegExp(r'[^0-9.]'), '')),
+          urgent: _urgent,
+          sendBy: _sendBy,
+        );
+      } else {
+        await repo.addQuoteTask(
+          widget.page.lead.id,
+          owner: _who == 'me' ? meId : _who,
+          dueAt: due == null ? null : OfficeTime.moment(due),
+        );
+      }
       refreshAfterAction(container, widget.page.lead.id);
       navigator.pop(true);
-      messenger.showSnackBar(const SnackBar(content: Text('Quote task made.')));
+      messenger.showSnackBar(SnackBar(content: Text(_who == 'office' ? 'The quote request is on the quote desk.' : 'Quote task made.')));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {
@@ -117,7 +141,7 @@ class _QuoteTaskSheetState extends ConsumerState<QuoteTaskSheet> {
                   style: const TextStyle(fontSize: 13, color: ArkaColors.ink2),
                 ),
               ),
-              if (open != null)
+              if (open != null && _who != 'office')
                 Note(
                   icon: Icons.info_outline,
                   text: 'A quote task is already open, due ${OfficeTime.dayAndTime(open.dueAt)}. Saving gives it the owner and time picked here.',
@@ -125,27 +149,50 @@ class _QuoteTaskSheetState extends ConsumerState<QuoteTaskSheet> {
               const SectionLabel('Who makes the quotes'),
               ChipWrap(children: [
                 ArkaChip(label: 'Me', selected: _who == 'me', onTap: () => setState(() => _who = 'me')),
-                ArkaChip(label: 'Office queue', selected: _who == 'queue', onTap: () => setState(() => _who = 'queue')),
+                ArkaChip(label: 'The office', selected: _who == 'office', onTap: () => setState(() => _who = 'office')),
                 if (rights.canAssign)
                   for (final p in people) ArkaChip(label: p.name, selected: _who == p.id, onTap: () => setState(() => _who = p.id)),
               ]),
-              const Caption('Office queue: anyone in the office takes it. Quote Maker opens it once that module arrives.'),
-              const SectionLabel('Quotes due'),
-              ChipWrap(children: [
-                ArkaChip(label: 'Today by 7 pm', selected: _when == 'today', onTap: () => setState(() => _when = 'today')),
-                ArkaChip(label: 'Next working day by 7 pm', selected: _when == 'tomorrow', onTap: () => setState(() => _when = 'tomorrow')),
-                ArkaChip(label: 'Pick a day and time', selected: _when == 'picked', onTap: _pick),
-              ]),
-              if (_when == 'picked' && _at != null) ...[
-                const SizedBox(height: 10),
-                PickedField(icon: Icons.event_outlined, text: OfficeTime.dayAndTime(OfficeTime.moment(_at!)), onTap: _pick),
+              if (_who == 'office') ...[
+                const Caption('A quote request to the quote desk: whoever holds it makes the quote or gives it to someone who makes quotes.'),
+                const SectionLabel('For the office'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ArkaTextArea(hint: 'What the customer wants, anything special', controller: _note, lines: 2),
+                    const SizedBox(height: 8),
+                    ArkaTextArea(hint: 'The customer\'s budget, if he said (rupees)', controller: _budget, lines: 1),
+                  ]),
+                ),
+                const SectionLabel('How soon'),
+                ChipWrap(children: [
+                  ArkaChip(label: 'As usual', selected: !_urgent, onTap: () => setState(() => _urgent = false)),
+                  ArkaChip(label: 'Urgent', selected: _urgent, onTap: () => setState(() => _urgent = true)),
+                ]),
+                Caption(_urgent ? MeetingWords.requestUrgent : MeetingWords.requestDue),
+                const SectionLabel('Who sends the finished quote'),
+                ChipWrap(children: [
+                  for (final e in MeetingWords.sendBy.entries)
+                    ArkaChip(label: e.value, selected: _sendBy == e.key, onTap: () => setState(() => _sendBy = e.key)),
+                ]),
+              ] else ...[
+                const SectionLabel('Quotes due'),
+                ChipWrap(children: [
+                  ArkaChip(label: 'Today by 7 pm', selected: _when == 'today', onTap: () => setState(() => _when = 'today')),
+                  ArkaChip(label: 'Next working day by 7 pm', selected: _when == 'tomorrow', onTap: () => setState(() => _when = 'tomorrow')),
+                  ArkaChip(label: 'Pick a day and time', selected: _when == 'picked', onTap: _pick),
+                ]),
+                if (_when == 'picked' && _at != null) ...[
+                  const SizedBox(height: 10),
+                  PickedField(icon: Icons.event_outlined, text: OfficeTime.dayAndTime(OfficeTime.moment(_at!)), onTap: _pick),
+                ],
               ],
               if (_error != null) Note(icon: Icons.info_outline, text: _error!, gold: true),
               const SizedBox(height: 8),
             ]),
           ),
         ),
-        ActionBar(label: 'Make the quote task', busy: _busy, onPressed: _save),
+        ActionBar(label: _who == 'office' ? 'Ask the office' : 'Make the quote task', busy: _busy, onPressed: _save),
       ]),
     );
   }

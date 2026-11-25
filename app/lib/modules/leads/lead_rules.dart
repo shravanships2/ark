@@ -837,6 +837,29 @@ List<String> askOnceAnswers(LeadRow lead) => [
       if (lead.decidesBy == null) 'decides_by',
     ];
 
+/// A quote made after a meeting where the customer did not allow photos is an estimate with the roof not
+/// seen (solution, section 15); other estimates were made before any survey.
+bool roofNotSeen(LeadPage page, QuoteRow q) {
+  if (page.surveys.isEmpty) return false;
+  final latest = page.surveys.reduce((a, b) => a.doneAt.isAfter(b.doneAt) ? a : b);
+  return latest.noPhotosReason != null && (q.madeAt == null || !q.madeAt!.isBefore(latest.doneAt));
+}
+
+/// The visit to book again (solution, section 4): the lead's latest visit when it was not done (the
+/// customer was not there, or could not be reached) and no other visit is open. Null otherwise.
+VisitBooking? missedVisit(List<VisitBooking> visits) {
+  if (visits.isEmpty || visits.any((b) => b.isOpen)) return null;
+  final last = visits.reduce((a, b) => b.visitAt.isAfter(a.visitAt) ? b : a);
+  return last.status == 'couldnt_meet' ? last : null;
+}
+
+/// Why that visit was not done, in words for the outcome sheet.
+String missedVisitWords(VisitBooking b) => switch (b.missedReason) {
+      'not_there' => 'the customer was not there',
+      'not_reachable' => 'the customer could not be reached',
+      _ => 'it was not done',
+    };
+
 /// When they decide, as Ask once offers it: this month (its last day), in 1 to 3 months (45 days), later
 /// (120 days), the same days the first call form sets.
 Map<String, DateTime> decidesChoices(DateTime today) => {

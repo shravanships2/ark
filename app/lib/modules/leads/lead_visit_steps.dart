@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../location/location_models.dart' show metersBetween;
 import 'lead_actions.dart';
 import 'lead_page_parts.dart';
 import 'lead_sheets.dart';
@@ -147,6 +148,10 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
     final first = _lead.firstName;
     String since(DateTime t) => OfficeTime.clock(OfficeTime.wall(t));
     final idx = visitStepIndex(step);
+    // Leave by, from the office pin to the site's pin (solution, section 4); none without both pins
+    final crm = widget.v.settings;
+    final leave = leaveBy(b.visitAt, officeLat: crm.officeLat, officeLng: crm.officeLng, siteLat: _lead.lat, siteLng: _lead.lng, meters: metersBetween);
+    final leaveWords = leave == null ? '' : ' Leave by ${OfficeTime.clock(OfficeTime.wall(leave))}.';
 
     Widget main(String label, VoidCallback onPressed, {IconData? icon}) =>
         ArkaButton(_busy ? 'Saving' : label, icon: icon, onPressed: _busy ? null : onPressed);
@@ -155,7 +160,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
 
     final (String line, List<Widget> actions) = switch (step) {
       'confirm' => (
-          b.confirmTries == 0 ? 'Call $first before you leave.' : 'No answer ${b.confirmTries == 1 ? 'once' : '${b.confirmTries} times'}. Try again, or go anyway.',
+          (b.confirmTries == 0 ? 'Call $first before you leave.' : 'No answer ${b.confirmTries == 1 ? 'once' : '${b.confirmTries} times'}. Try again, or go anyway.') + leaveWords,
           [
             main('Call $first', () => callLead(context, widget.v.page), icon: ArkaIcons.call),
             const ArkaGap(10),
@@ -169,7 +174,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
           ],
         ),
       'leave' => (
-          b.lateMinutes == null ? 'Confirmed. Start the trip when you leave.' : 'Running ${b.lateMinutes} min late; $first knows.',
+          b.lateMinutes == null ? 'Confirmed. Start the trip when you leave.$leaveWords' : 'Running ${b.lateMinutes} min late; $first knows.',
           [
             main('Start the trip', () => _run(() => _moves.leave(b, lat: _lead.lat, lng: _lead.lng)), icon: ArkaIcons.directions),
             const ArkaGap(10),
@@ -233,7 +238,15 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
             ]),
         ]),
         const SizedBox(height: 10),
-        Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
+        // the wait at the door: the clock picture beside the words (solution, section 14)
+        if (step == 'waiting')
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const ArkaPicture('clock', size: 44),
+            const SizedBox(width: 12),
+            Expanded(child: Text(line, style: ArkaType.body.copyWith(fontSize: 15))),
+          ])
+        else
+          Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
         const SizedBox(height: 12),
         ...actions,
         if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!, margin: const EdgeInsets.only(top: 10)),

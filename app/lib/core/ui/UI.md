@@ -20,7 +20,7 @@ for every component once.
 | `ArkaPicture`, `ArkaGlyph`, `arkaPictureFor`, `ArkaLineIcons` | `design/new-look/art3d` | The 3D pictures (approved 25 Nov 2026): every icon place in the design system (tiles, quick actions, buttons that are not filled, round buttons that are not filled, the tab bar, the sidebar, notes, the search fields, inputs, icon buttons) draws the picture of its icon through `ArkaGlyph`; an icon with no picture stays a line. Arrows, ticks, the three dots, chips, tags and the glyph on a filled button stay lines. `ArkaPictureLook.quiet` for an unselected tab, `.disabled` for a disabled control. WhatsApp draws `assets/brand/whatsapp.png`, Bharat's file, as it is. `ArkaLineIcons` turns the pictures off below it; since 25 Nov (R39) nothing uses it, as the Jobs pages take the pictures too. |
 | `ArkaFrame` | `.p` / `.win` | Which frame the screen is in: `ArkaFrame.isWide(context)` (the shell sets it; 900 px without a shell). |
 | `ArkaPage` | `.p` | A phone page: the gray ground, the status bar's room, a scrolling list, room under the tab bar; `onRefresh` pulls to refresh; `navBar` for a pushed page. |
-| `ArkaLargeTitle` | `.lt .ey h1` | The eyebrow and the 32 px title at the top of a tab, with something on the right. |
+| `ArkaLargeTitle` | `.lt .ey h1` | The eyebrow and the 32 px title at the top of a tab, with something on the right; `sub` is a quiet line under the title ("31 open, 5 due now"). |
 | `ArkaEyebrow` | `.ey` | A small uppercase line (give `color: ArkaColors.tint` for the green one on a card). |
 | `ArkaNavBar`, `ArkaIconButton` | `.nb .bk .tt .ra .ib` | The bar of a pushed page: Back with the previous page's name, the title, round icon buttons on the right. |
 | `ArkaSectionHeader` | `.sh h2 .a` | A 20 px section title with an action on the right. |
@@ -34,7 +34,7 @@ for every component once.
 | `ArkaRoundButton` | `.cb` | A 40 px round button with an icon. |
 | `ArkaActions` | `.acts` | Buttons stacked 10 px apart, or in `columns`. |
 | `ArkaQuickActions`, `ArkaQuickAction` | `.qa` | The row of four white squares (Call, WhatsApp, ...). A null `onTap` draws a square disabled (the icon and word in the disabled gray), as ArkaButton does: give it only when the action can be done. |
-| `ArkaChip`, `ArkaChips` | `.chip .on .sel .chips` | Round chips: plain, `on` (green), `selected` (mint with a ring); chips that wrap. |
+| `ArkaChip`, `ArkaChips` | `.chip .on .sel .chips` | Round chips: plain, `on` (green), `selected` (mint with a ring); chips that wrap, or one row that scrolls sideways with `scroll: true` (the views of a list). |
 | `ArkaSegmented`, `ArkaSegment` | `.seg` | The gray segmented control with a white choice and counts; `compact` for a Windows header. |
 | `ArkaSearchField`, `ArkaWinSearch` | `.sf`, `.search` | The phone search field and the Windows one. |
 | `ArkaTag`, `ArkaDot` | `.tg .ok .late .out .cust .wait .gold .mint .sm .dt` | A status tag, always with words; `ArkaStatus` is the five colours plus gold and mint; `small`, `dot`. |
@@ -47,7 +47,8 @@ for every component once.
 | `ArkaCheck` | `.ck .on .part .warn` | The round check on a step. |
 | `ArkaProgress` | `.pr .segs` | A 6 px bar, or `ArkaProgress.segments` one per stage. |
 | `ArkaLadder` | `.ladder` | The jobs won this month, 1 3 5 7 10. |
-| `ArkaNote` | `.nt .gold .mint .blue .red` | A small coloured note with an icon; `strong` is a bold start. |
+| `ArkaNote` | `.nt .gold .mint .blue .red` | A small coloured note with an icon; `strong` is a bold start; `picture` puts a 3D mark in place of the icon (a result said in words: `done`, `note`, `no`). |
+| `ArkaMoment` | the moments of `design/new-look/leads` | A moment or an empty list (solution, section 14): one 3D picture (at most 120 px), a title and one line, centred, buttons under it. One on a screen at most: all calls done, My Day, the quote desk, Won. |
 | `ArkaInput`, `ArkaForm`, `ArkaField`, `ArkaFieldText`, `ArkaTextArea`, `ArkaSwitch` | `.inp .frm .fld .ta`, the switch | A white text field; a card of fields with a label over each value; a text box; the green switch. `ArkaFieldText` takes `inputFormatters` (digits only, a length). Every Arka field sits in its own box and draws no line of its own: `arkaBareDecoration` turns off the theme's outline in every state, so focus shows only the cursor. A screen's own `TextField` inside an Arka box uses it too. |
 | `ArkaSheet`, `showArkaSheet` | `.sheet .grab .scrim` | A bottom sheet on the gray ground with the grab handle, a centred title and line. |
 | `ArkaWinPage` | `.main` | A Windows page: 22 26 30 inside, 16 px between the pieces. |

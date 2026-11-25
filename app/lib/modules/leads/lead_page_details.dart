@@ -218,17 +218,7 @@ class DetailsTab extends ConsumerWidget {
           subtitle: 'Landmark, to find the house',
         ),
       ]),
-      label('Electricity connection', _connectionFields(lead)),
-      ArkaGroup(margin: _margin(wide), inset: ArkaInset.none, children: [
-        DetailRow('DISCOM', lead.discom),
-        DetailRow('Consumer no.', lead.consumerNo),
-        DetailRow('Name on bill', lead.nameOnBill, good: lead.namesMatch == true),
-        DetailRow('Sanctioned', sanctionedWords(lead)),
-        // with the bill photo in, the bill's row shows it; without, a row asks for it
-        DetailRow('Monthly bill', billWords(lead), icon: lead.billPhotoPath == null ? null : ArkaIcons.camera, onTap: lead.billPhotoPath == null ? null : () => showBillPhoto(context, v)),
-        if (lead.billPhotoPath == null) _BillPhotoRow(v: v),
-        eligibilityFlag(v),
-      ]),
+      ConnectionGroup(v: v, wide: wide),
       if (size != null) ArkaCaption(size),
       LeadDocumentsCard(v: v, wide: wide),
       label('Payment', _paymentFields(lead)),
@@ -352,6 +342,36 @@ class _PaymentCard extends ConsumerWidget {
         ),
       ]),
     );
+  }
+}
+
+/// The Electricity connection on the phone: the bill's facts, the bill photo (or a row that asks for it)
+/// and the eligibility note, with its own Edit. On the Details tab and in End the meeting (solution,
+/// section 6: the bill photo and the connection facts sit on the meeting's screen).
+class ConnectionGroup extends StatelessWidget {
+  const ConnectionGroup({super.key, required this.v, this.wide = false, this.title = 'Electricity connection'});
+
+  final LeadView v;
+  final bool wide;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = v.lead;
+    final fields = _connectionFields(lead);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ArkaLabel(title, action: v.works ? 'Edit' : null, onAction: () => _openEdit(context, v.page, 'Electricity connection', fields)),
+      ArkaGroup(margin: _margin(wide), inset: ArkaInset.none, children: [
+        DetailRow('DISCOM', lead.discom),
+        DetailRow('Consumer no.', lead.consumerNo),
+        DetailRow('Name on bill', lead.nameOnBill, good: lead.namesMatch == true),
+        DetailRow('Sanctioned', sanctionedWords(lead)),
+        // with the bill photo in, the bill's row shows it; without, a row asks for it
+        DetailRow('Monthly bill', billWords(lead), icon: lead.billPhotoPath == null ? null : ArkaIcons.camera, onTap: lead.billPhotoPath == null ? null : () => showBillPhoto(context, v)),
+        if (lead.billPhotoPath == null) _BillPhotoRow(v: v),
+        eligibilityFlag(v),
+      ]),
+    ]);
   }
 }
 

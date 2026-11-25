@@ -75,11 +75,14 @@ class ArkaPage extends StatelessWidget {
 /// .lt: the eyebrow and the large title at the top of a tab, with something on the right (the
 /// person's avatar on Home). Padding 6 20 14; the title is 32/38 bold.
 class ArkaLargeTitle extends StatelessWidget {
-  const ArkaLargeTitle({super.key, required this.title, this.eyebrow, this.trailing});
+  const ArkaLargeTitle({super.key, required this.title, this.eyebrow, this.trailing, this.sub});
 
   final String title;
   final String? eyebrow;
   final Widget? trailing;
+
+  /// A quiet line under the title ("31 open, 5 due now"), as the new boards draw it.
+  final String? sub;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +93,7 @@ class ArkaLargeTitle extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             if (eyebrow != null) ArkaEyebrow(eyebrow!),
             Text(title, style: ArkaType.largeTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (sub != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub!, style: ArkaType.sub, maxLines: 1, overflow: TextOverflow.ellipsis)),
           ]),
         ),
         if (trailing != null) ...[const SizedBox(width: 12), trailing!],
