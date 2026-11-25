@@ -55,10 +55,11 @@ class ArkaTabBar extends StatelessWidget {
                         tabs[i].icon,
                         size: 25,
                         color: i == index ? ArkaColors.tint : ArkaColors.muted,
-                        pictureSize: 25, // the line icon's room, so the tab keeps its height
+                        pictureSize: 28,
                         look: i == index ? ArkaPictureLook.normal : ArkaPictureLook.quiet,
                       ),
-                      const SizedBox(height: 7.5),
+                      // a picture is 3 px taller than the line icon, so the gap under it is 3 px less
+                      SizedBox(height: !ArkaLineIcons.of(context) && arkaPictureFor(tabs[i].icon) != null ? 4.5 : 7.5),
                       Text(
                         tabs[i].label,
                         style: i == index ? ArkaType.tab.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600) : ArkaType.tab,
