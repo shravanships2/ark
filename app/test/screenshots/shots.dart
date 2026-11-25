@@ -98,12 +98,17 @@ Future<void> shoot(
 }
 
 
-/// Decodes every image on the screen (the 3D pictures are PNG assets), so a screenshot shows them.
+/// Decodes every image on the screen (the 3D pictures are PNG assets), so a screenshot shows them. Rows that
+/// arrive while the pictures decode bring new images, so it looks again, up to three times.
 Future<void> precachePictures(WidgetTester tester) async {
-  await tester.runAsync(() async {
-    for (final element in find.byType(Image).evaluate().toList()) {
-      final image = element.widget as Image;
-      await precacheImage(image.image, element);
-    }
-  });
+  for (var round = 0; round < 3; round++) {
+    final images = find.byType(Image).evaluate().toList();
+    await tester.runAsync(() async {
+      for (final element in images) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await tester.pump();
+    if (find.byType(Image).evaluate().length == images.length) break;
+  }
 }
