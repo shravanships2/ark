@@ -16,12 +16,15 @@ build; the Build 15 quote task stays as it is.
 - Jobs are on hold. The only Jobs change is the label below. Shared pieces must not change how Jobs screens
   look: the 3D pictures are turned off under the Jobs routes (`ArkaLineIcons`).
 - After each piece: this file's table, `docs/HANDOVER.md` (Now) and `docs/PLAN.md` (request log), pushed.
+- The Check workflow's screenshots job reports success even when tests fail (its `tee`): read the last line of
+  `ci/shots/shots.log` ("167 tests passed") and check its commit (`git log -1 FETCH_HEAD` on `shots/<branch>`).
+  `tool/ci_check.sh` now brings the screenshots back every run (a pipe cut by `head` used to stop it first).
 
 ## The parts
 
 | Part | Piece | What | State |
 | --- | --- | --- | --- |
-| B | B1 | The 3D pictures as app assets (`app/assets/art3d/`, the 51 PNG at 288 px), `ArkaPicture`, and the design system's icon places (tiles, quick actions, buttons that are not filled, the tab bar, the sidebar, notes, search, round buttons) drawing the picture for an icon that has one (`arkaPictureFor`). Arrows, ticks, the three dots, tags and the glyph on a filled button stay lines. WhatsApp buttons draw `app/assets/brand/whatsapp.png`. Jobs: line icons kept (`ArkaLineIcons` around the Jobs routes) and the label "Sample data. Jobs are not fully built yet" on the Jobs list and the job page | In progress |
+| B | B1 | The 3D pictures as app assets (`app/assets/art3d/`, the 51 PNG at 288 px), `ArkaPicture`, and the design system's icon places (tiles, quick actions, buttons that are not filled, the tab bar, the sidebar, notes, search, round buttons) drawing the picture for an icon that has one (`arkaPictureFor`). Arrows, ticks, the three dots, tags and the glyph on a filled button stay lines. WhatsApp buttons draw `app/assets/brand/whatsapp.png`. Jobs: line icons kept (`ArkaLineIcons` around the Jobs routes) and the label "Preview. Jobs show sample data and are not fully built yet" over every Jobs page (the shell, `JobsPreview`) | Done 25 Nov on `build16` (167 screenshots pass) |
 | B | B2 | The new look's tokens and components (`app/lib/core/ui`, `UI.md`): ground `#F4F5F2`, ink `#14201A`, one green `#1F6B3A`, cards white with a hairline and corners 14 to 16 and no shadow, Inter in six sizes, the segmented control, chips, buttons 44 high on the phone | |
 | B | B3 | The app icon: Android adaptive icon (foreground `design/new-look/art3d/app-icon-foreground.svg` on white) and the notification mark, the Windows `.ico`, set by `tool/platforms.sh` | |
 | C | C1 | Home, the Leads list, the lead page, Details, the sheet after a call, Add a lead, My Day and More to their boards (phone and Windows) | |

@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 5:20 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 5:57 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -38,7 +38,7 @@ every thread continues the same plan instead of starting its own.
 | After the lock | 25 Nov (requests R32 to R34), design only: the official app icon is the ST Green roof from the logo; a set of 51 glossy 3D pictures in the logo's finish is approved and is now every icon and drawing in the app; all Leads boards are redrawn with them, and five new screens show them in use (Home, Leads with the rating, the lead page with Progress, the verified meeting, Won). Files: `design/new-look/art3d/` and `design/new-look/leads/` |
 | Newest | 25 Nov, 12:14 pm (request R35), docs only. Three things. The update popup: the strip and the Updates page exist (note 48); a popup on opening, at most 3 times a day, is noted for Step 1 (solution, section 17). The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, in place of the green bubble (section 14); the file must come from Bharat. The site's location: a Location line under the Address, filled by Paste location or Share to Arka from what the customer sent on WhatsApp, checked, and opened in the phone's maps app (section 16). Bharat said yes to all of it at 12:26 pm (request R36): sections 16 and 17 are approved and locked, built in Step 1, no code yet. Notes 72 to 74 |
 | Now | 25 Nov, 4:47 pm (request R37): Bharat said "let's go, build Step 1". Part A is drawn: 11 new boards on the canvas page "Step 1: new screens" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-step1) and 9 Leads boards redrawn on "Leads and the rest" (the 4-part ring, the rating, Progress, visit words, the Location line, one row per visit). The list and six small drawing choices are in `design/new-look/README.md`, section "Step 1, Part A". No app code until he says yes to them |
-| Code | 25 Nov, 5:17 pm (request R38): he approved Part A and said "start coding Step 1, the leads, leave the quotes". The code is built on the `build16` branch in the order of `docs/build-16.md`. Jobs change in one way only: a label saying they are sample data and not fully built |
+| Code | 25 Nov, 5:17 pm (request R38): he approved Part A and said "start coding Step 1, the leads, leave the quotes". The code is built on the `build16` branch in the order of `docs/build-16.md`. Done: B1 (the 3D pictures at every icon place, his WhatsApp icon, the Jobs label; checks green). At 5:35 pm he said: no work on Jobs, only the leads, all of it. Next: the rest of `docs/build-16.md` in order |
 | Waiting for | Nothing on Step 1. Before a public release, Meta's official WhatsApp icon in place of the one he attached |
 | Next step | After his yes on Part A: code Parts B to H of Step 1 (Build 16, Leads), one part at a time on a `build16` branch with `check/*` branches and `tool/ci_check.sh`, each matched to its board with `tool/compare.py`. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
