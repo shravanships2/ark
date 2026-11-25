@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 11:59 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 26 Nov 2026, 12:18 am IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: Build 16, merged 25 Nov (commit 483f2a3) for Bharat to test; the release is the App
   workflow's run on that commit ("Latest test build").
@@ -31,7 +31,7 @@ every thread continues the same plan instead of starting its own.
 
 | | |
 | --- | --- |
-| Test build | Build 15, released 14 Nov 2026 ("Latest test build" on GitHub, from commit ca69a39) |
+| Test build | Build 16, released 26 Nov 2026 at 12:15 am IST ("Latest test build" on GitHub, from commit 483f2a3, with What is new); the Database workflow applied its migrations to `arka-test` and deployed the server functions `maps-link` and `push` |
 | Live use | None yet. Everything runs on the test database `arka-test` |
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
