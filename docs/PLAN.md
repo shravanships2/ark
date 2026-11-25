@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 25 Nov 2026, 12:26 pm IST.
+- Last updated: 25 Nov 2026, 4:48 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -48,7 +48,7 @@ then inventory and attendance.
 ## 3. Next: Step 1 and Step 2
 
 The spec for both steps is `docs/leads-visits-quotes.md`: sections 1 to 15 are approved and locked (24 Nov),
-sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Nothing is coded yet. Step 1 starts on Bharat's word, with Part A.
+sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Step 1 started on 25 Nov, 4:47 pm (R37), with Part A. Nothing is coded yet.
 Each step is one build with one release and a test list in `docs/testing-notes.md`. Inside a step the
 parts are done one after the other, each saved on GitHub with its checks passing before the next starts.
 
@@ -56,7 +56,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 
 | Part | What | State |
 | --- | --- | --- |
-| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet, the update popup (section 17) and the Location line with its check card (section 16). What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
+| A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet, the update popup (section 17) and the Location line with its check card (section 16). What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | In progress since 25 Nov, 4:47 pm (R37): the boards need his yes before the code |
 | B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines). WhatsApp buttons carry WhatsApp's own icon, unchanged (section 14; the file comes from Bharat) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov |
 | C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
 | D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). The first call form with the loan pre-check (section 12) and closing with a reason (section 13) | Approved 24 Nov |
@@ -116,7 +116,6 @@ says so.
 
 | What | Since | Needed for |
 | --- | --- | --- |
-| The word to start Step 1. It begins with the boards of Part A, which need his yes before the code | 24 Nov | Step 1 |
 | The WhatsApp icon file: the logo pack from Meta's brand page (https://about.meta.com/brand/resources/whatsapp/whatsapp-brand; the page asks him to accept Meta's rules). The green icon goes into the project or the chat | 25 Nov | The boards, and Step 1, Part B |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
 | The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
@@ -172,6 +171,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R37 | 25 Nov, 4:47 pm | Yes, let's go: build Step 1 | Step 1 has started, in the locked order: Part A first, the boards for everything that changes, on the canvas for his yes; then the code, Parts B to H, one part at a time on a `build16` branch | In progress: Part A, the boards |
 | R36 | 25 Nov, 12:26 pm | Yes to all. Note it, do not build yet. This is done in Step 1, the leads | Sections 16 (the site's location, with its four defaults) and 17 (the update popup, with the 2 hour gap and no popup over a visit or a form) of the solution are approved and locked, with WhatsApp's own icon in section 14. All three are part of Step 1. Notes 72 to 74, the handover and the design notes say so. No code | Done and locked; Step 1 waits for his word. The WhatsApp icon file is still needed from him |
 | R35 | 25 Nov, 12:14 pm | When a new version is pushed on GitHub, a popup to update when they open the app, 3 times in a day, and the update shown in the Updates tab: is this there already? If not, note it. Make the WhatsApp icon like the real WhatsApp, because the picture looks like text. In the customer's details, beside the address, add the location: customers mostly send it on WhatsApp, so Anjali can copy and paste it and the executive opens it straight in the maps app on his phone. A solution for this, no code yet | Answered. The update: the strip on opening and the Updates page exist since Build 15 (note 48); the popup with its limit of 3 a day does not, and is noted as section 17 of the solution, for Step 1, Part G. The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, from Meta's brand page (solution section 14). It is not drawn here, because Meta allows only its own file and no look-alikes; the file is needed from Bharat. The location: the lead already has a pin and Directions, but the pin can only be set by someone standing at the house. The solution is section 16: Paste location, Share to Arka, the check before saving, Open in Maps, and the pin made sure at the visit, with four defaults for him. A sketch was shown in the chat and is described in `design/new-look/README.md`. Notes 72 to 74. No code | Approved 25 Nov, 12:26 pm (R36). The WhatsApp icon waits for the file |
 | R34 | 25 Nov, 11:58 am | Yes, now the app looks lively. Make the remaining icons too: WhatsApp, Log, Visit and Quote are not updated. Update everything, artwork and icons, with the new theme icons | The 3D set is approved and grows from 25 to 51 pictures. Every Leads board on the canvas is redrawn with them (tab bar, quick actions, menus, rows, timeline, the Windows sidebar with the app icon); arrows, a tick in text and the glyph on a filled button stay plain lines. Files: `design/new-look/art3d/` (SVG and PNG) and `design/new-look/leads/`; the rules and the mapping are in `design/new-look/README.md`; solution section 14; note 71. No code | Done in the design; built in Step 1 |
