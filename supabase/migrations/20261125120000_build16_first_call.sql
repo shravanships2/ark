@@ -166,7 +166,8 @@ $$;
 -- Saves the answers as she types (p_end null): only the lead's fields change, nothing is logged. With p_end
 -- the call ends: the musts must be in (the bill, own house, how they pay, when they decide; a house that is
 -- not their own is enough on its own), the lead gets first_call_at, its answers go on Activity, and the
--- Connected call is logged with its ending as lead_log does (p_end: note, tags, said, next, task, call).
+-- Connected call is logged with its ending as lead_log does (p_end: kind, a call or a WhatsApp call; note,
+-- tags, said, next, task, call).
 -- An ending that closes the lead (Nurture, Lost, Disqualified in p_end.next.close) needs no musts.
 -- Returns {saved, precheck, missing, line}.
 create or replace function private.lead_first_call(p_by uuid, p_at timestamptz, p_lead uuid, p_answers jsonb,
@@ -212,7 +213,8 @@ begin
   update public.leads set first_call_at = coalesce(first_call_at, p_at) where id = p_lead;
   perform private.log_event(p_by, p_at, 'details', private.first_call_words(p_lead), p_lead => p_lead);
   select coalesce(array_agg(x), '{}') into v_tags from jsonb_array_elements_text(coalesce(p_end->'tags', '[]')) x;
-  r := private.lead_log(p_by, p_at, p_lead, 'call', 'talked', p_end->>'note', v_tags,
+  r := private.lead_log(p_by, p_at, p_lead, case when p_end->>'kind' = 'whatsapp_call' then 'whatsapp_call' else 'call' end,
+         'talked', p_end->>'note', v_tags,
          jsonb_strip_nulls(jsonb_build_object('said', p_end->>'said')), p_end->'next',
          (p_end->>'task')::uuid, (p_end->>'call')::uuid, true);
   select * into v from public.leads where id = p_lead;

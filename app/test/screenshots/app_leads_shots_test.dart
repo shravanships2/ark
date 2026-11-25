@@ -102,6 +102,31 @@ void main() {
     );
   });
 
+  // ---------------------------------------------------------------- Build 16 (D2): the first call form
+
+  testWidgets('first call, phone (Anjali): Kavita, the form in the call sheet, a bank loan with a note', (tester) async {
+    await shootApp(
+      tester,
+      'b16_first_call_phone',
+      _lead('kavita', call: 'c-kavita'),
+      height: 2600,
+      now: appNow,
+      overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaFirstCallPage(), call: kavitaCall)],
+    );
+  });
+
+  testWidgets('first call, windows (Anjali): the form in two columns', (tester) async {
+    await shootApp(
+      tester,
+      'b16_first_call_windows',
+      _lead('kavita', call: 'c-kavita'),
+      size: windows,
+      height: 1500,
+      now: appNow,
+      overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaFirstCallPage(), call: kavitaCall)],
+    );
+  });
+
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)
 
   testWidgets('quotes tab, phone (Aryan): Q-0118 replaced by R2, Open and Share, Before technical check', (tester) async {

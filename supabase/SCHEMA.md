@@ -1440,8 +1440,8 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
   missing, line}`. Who works the lead (full access, an open lead). `p_answers`: `monthly_bill`,
   `size_wanted_kw`, `system_type`, `phase`, `structure`, `own_house`, `pay_way`, `registry`,
   `bill_same_name`, `applicant_over_age`, `itr`, `decides_when`, `decider`; any other key is
-  `unknown_answer`. With no `p_end` it saves as she types and logs nothing. With `p_end` (`note`, `tags`,
-  `said`, `next`, `task`, `call`, as `lead_log` takes them) the call ends: the musts (the bill, own house,
+  `unknown_answer`. With no `p_end` it saves as she types and logs nothing. With `p_end` (`kind`: `call` or
+  `whatsapp_call`; `note`, `tags`, `said`, `next`, `task`, `call`, as `lead_log` takes them) the call ends: the musts (the bill, own house,
   how they pay, when they decide; a house that is not their own is enough) or `answers_required` with the
   keys in `details`, unless `next.close` closes the lead; then `first_call_at`, a `details` line "First
   call: bill ₹4,200 a month, 4 kW on-grid, ..." and the Connected call through `lead_log`.

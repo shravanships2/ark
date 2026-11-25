@@ -347,6 +347,15 @@ class LeadsRepository {
     return TimelineLine.fromMap(row);
   }
 
+  /// Build 16 (D2): the first call form. With no [end] it saves the answers as she types; with [end] (kind,
+  /// note, tags, said, next, task, call, as [log] takes them) it ends the Connected call. The answers keys
+  /// are lead_list's (`monthly_bill`, `size_wanted_kw`, `system_type`, `phase`, `structure`, `own_house`,
+  /// `pay_way`, `registry`, `bill_same_name`, `applicant_over_age`, `itr`, `decides_when`, `decider`).
+  Future<FirstCallSaved> firstCall(String lead, Map<String, dynamic> answers, {Map<String, dynamic>? end}) async {
+    final res = await _db.rpc('lead_first_call', params: {'p_lead': lead, 'p_answers': answers, if (end != null) 'p_end': end});
+    return FirstCallSaved.fromMap(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
   /// What the follow-up plan proposes after this outcome (or now, without a result). [said] is the quick
   /// pick after a connected call (note 24): `wants_visit` `thinking` `call_later` `not_interested`.
   Future<NextProposal> nextProposal(String lead, {String? result, String? task, String? said}) async {
@@ -424,6 +433,9 @@ class LeadsRepository {
   }
 
   static const _words = {
+    // Build 16 (D2): the first call form
+    'unknown_answer': 'The form sent an answer Arka does not know. Update Arka and try again.',
+    'answers_required': 'Some answers are still a must: the bill, own house, how they pay and when they decide.',
     // Build 15 (docs/build-15.md, 4.5), first: a longer code must match before a shorter one in it
     'quote_not_found': 'That quote is no longer on this lead. Refresh and try again.',
     'not_a_lead_document': 'That document is not on this lead any more: it has joined the job, or it was taken off.',

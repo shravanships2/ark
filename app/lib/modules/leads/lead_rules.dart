@@ -139,6 +139,10 @@ class NextChoice {
   /// Lost: anything else, in the person's words.
   final String? note;
 
+  /// Whether this ending closes the lead (Nurture, Lost, Disqualified): the first call form's musts do not
+  /// hold it up (Build 16).
+  bool get closes => type == 'nurture' || type == 'lost' || type == 'disqualified';
+
   bool get timed => timedTypes.contains(type);
   bool get closes => type == 'nurture' || type == 'lost' || type == 'disqualified' || type == 'won';
 

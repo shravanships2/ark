@@ -283,6 +283,58 @@ Map<String, dynamic> kavitaRow() => {
       'next_owner_name': 'Anjali',
     };
 
+/// Build 16 (D2): Kavita's first Connected call, with what Anjali has tapped so far on the first call form:
+/// a ₹4,200 bill, 4 kW on-grid, single phase, own house, a bank loan with the pre-check done, this month.
+Map<String, dynamic> kavitaFirstCallRow() => {
+      ...kavitaRow(),
+      'monthly_bill': 4200,
+      'size_wanted_kw': 4,
+      'system_type': 'on_grid',
+      'phase': 'single',
+      'pay_way': 'bank_loan',
+      'registry': 'family_name',
+      'bill_same_name': true,
+      'applicant_over_age': false,
+      'precheck': {
+        'verdict': 'note',
+        'notes': ['Registry in a family member\'s name: that person joins as co-applicant'],
+      },
+      'decides_when': 'this_month',
+      'first_call_at': null,
+    };
+
+LeadPage kavitaFirstCallPage() {
+  final p = kavitaPage();
+  return LeadPage(
+    lead: LeadRow.fromMap(kavitaFirstCallRow()),
+    tasks: p.tasks,
+    visits: p.visits,
+    checks: p.checks,
+    lines: p.lines,
+    quotes: p.quotes,
+    timeline: p.timeline,
+    help: p.help,
+    helperIds: p.helperIds,
+    jobs: p.jobs,
+    surveys: p.surveys,
+    documents: p.documents,
+  );
+}
+
+/// The call Anjali just made to Kavita: 4 min, from Arka, waiting for its outcome.
+final CallRecord kavitaCall = CallRecord(
+  id: 'c-kavita',
+  phone: '9837010033',
+  direction: 'outgoing',
+  startedAt: ist(11, 13, 11, 12),
+  seconds: 240,
+  status: 'to_log',
+  staffId: 'anjali',
+  leadId: 'kavita',
+  taskId: 't-first',
+  source: 'arka',
+);
+
 final LeadTask kavitaFirstCall = LeadTask(
   id: 't-first',
   kind: 'first_call',
@@ -496,11 +548,11 @@ final List<JobAttentionItem> attentionJobs15 = [
 // ------------------------------------------------------------------ the overrides
 
 /// The lead page's providers with [page] (and its status card and files), beside demoOverrides.
-List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = const []}) => [
+List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = const [], CallRecord? call}) => [
       leadPageProvider(page.lead.id).overrideWith((ref) async => page),
       leadStaffProvider.overrideWith((ref) async => rituStaff),
       crmSettingsProvider.overrideWith((ref) async => rituSettings),
-      callRecordProvider.overrideWith((ref, id) async => id == rituCall.id ? rituCall : null),
+      callRecordProvider.overrideWith((ref, id) async => id == (call ?? rituCall).id ? (call ?? rituCall) : null),
       leadProposalProvider.overrideWith((ref, key) async => rituProposal),
       leadJobStatusProvider.overrideWith((ref, id) async => id == page.lead.id ? status : const <LeadJobStatus>[]),
       leadFileLinksProvider.overrideWith((ref, paths) async => const <String, String>{}),

@@ -59,6 +59,7 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `lead_documents.dart` | Documents before booking (note 36) on Details: the ones the customer offered (`lead_document_add`, `lead_document_remove`) |
 | `lead_status_card.dart` | The won lead's status card (`lead_job_status`) with the owner's call button and Pass a message (`job_message`) |
 | `needs_attention_screen.dart` | Needs attention in two sides (note 43): Leads (`needs_attention`) and Jobs (`job_attention`) |
+| `lead_first_call.dart` | Build 16 (D2): the first call form inside the call sheet at a lead's first Connected call: the need, the home, the money with the loan pre-check, the decision; saved as she types (`lead_first_call`), two columns on a wide screen |
 | `lead_rating.dart` | Build 16 (D1): the rating's words and pictures (flame, sun, snow), `LeadScoreMark` where the lead score used to be (the dots on a database from before Build 16), and the "Why Hot" card with the reasons, the last talk, the risks and what is still to ask |
 
 ## What each screen reads and calls
@@ -116,6 +117,13 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   action (not Next step), Booking amount (not Token), one Log
   button. Lines the database wrote are shown through `LeadWords.glossary`.
 - Android only things (the dialler, the call log) go through `CallTracker`, which is inert on Windows.
+- The first call form (Build 16, D2; solution section 12): at the first Connected call of an open lead
+  (`lead_list.first_call_at` empty) the call sheet shows the form above "What she said". What the lead came
+  with is filled in; each tap is saved at once (`lead_first_call` with no ending); the bill suggests the
+  size (about 1 kW for every ₹1,000 a month); three phase only from 5 kW; Bank loan opens the pre-check and
+  Arka's result in words. Save checks the musts (the bill, own house, how they pay, when they decide; not
+  for an ending that closes the lead) and ends the call through `lead_first_call` with its ending. After that
+  call the form does not come back; later calls ask only what is missing.
 - The rating (Build 16, D1; solution section 2): the database works it out (`leads.rating`, `rating_why`,
   `last_talk_at`); nobody types it. Every Leads screen shows its word with its picture beside the name: the
   queue rows, the Windows table, the Pipeline cards, the lead page header, Ask to help and the technical

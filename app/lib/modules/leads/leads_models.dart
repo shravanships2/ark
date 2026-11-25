@@ -189,6 +189,17 @@ class LeadRow {
     this.ratingRisks = const [],
     this.ratingAsk = const [],
     this.lastTalkAt,
+    this.hasFirstCall = false,
+    this.firstCallAt,
+    this.sizeWantedKw,
+    this.systemType,
+    this.structure,
+    this.registry,
+    this.billSameName,
+    this.applicantOverAge,
+    this.itr,
+    this.precheck,
+    this.decidesWhen,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -292,6 +303,18 @@ class LeadRow {
       ratingRisks: readTexts(readMap(m['rating_why'])['risks']),
       ratingAsk: readTexts(readMap(m['rating_why'])['ask']),
       lastTalkAt: readMoment(m['last_talk_at']),
+      // Build 16 (D2): the first call form's answers; a database without them leaves hasFirstCall false
+      hasFirstCall: m.containsKey('first_call_at'),
+      firstCallAt: readMoment(m['first_call_at']),
+      sizeWantedKw: readNum(m['size_wanted_kw']),
+      systemType: readText(m['system_type']),
+      structure: readText(m['structure']),
+      registry: readText(m['registry']),
+      billSameName: m['bill_same_name'] is bool ? m['bill_same_name'] as bool : null,
+      applicantOverAge: m['applicant_over_age'] is bool ? m['applicant_over_age'] as bool : null,
+      itr: m['itr'] is bool ? m['itr'] as bool : null,
+      precheck: m['precheck'] is Map ? LoanPrecheck.fromMap(Map<String, dynamic>.from(m['precheck'] as Map)) : null,
+      decidesWhen: readText(m['decides_when']),
     );
   }
 
@@ -431,6 +454,33 @@ class LeadRow {
 
   /// The last real conversation: a Connected call, a meeting, a WhatsApp reply.
   final DateTime? lastTalkAt;
+
+  /// Build 16 (D2, solution section 12): the first call form. [hasFirstCall] is false on a database from
+  /// before Build 16; [firstCallAt] is null until the form ended a call.
+  final bool hasFirstCall;
+  final DateTime? firstCallAt;
+  final double? sizeWantedKw;
+
+  /// `on_grid`, `hybrid`, `off_grid`.
+  final String? systemType;
+
+  /// Only when mentioned: `hot_dip`, `zam`, `pre_galvanised`.
+  final String? structure;
+
+  /// The loan pre-check: `own_name`, `family_name`, `none`; the bill in the registry's name; at or over the
+  /// age limit; files ITR (asked only with no registry); and Arka's result.
+  final String? registry;
+  final bool? billSameName;
+  final bool? applicantOverAge;
+  final bool? itr;
+  final LoanPrecheck? precheck;
+
+  /// What she tapped: `this_month`, `one_to_three_months`, `later`.
+  final String? decidesWhen;
+
+  /// Whether the first call form belongs to this lead's next Connected call: Build 16, an open lead, never
+  /// done before.
+  bool get wantsFirstCall => hasFirstCall && firstCallAt == null && isOpen;
 
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';
@@ -1344,6 +1394,7 @@ class CrmSettings {
     this.whatsapp = const {},
     this.quoteValidDays = 15,
     this.minTalkSeconds = 20,
+    this.loanMaxAge = 55,
     this.companyName = 'ST Green Energy',
     this.cashPlan = const [35, 50, 15],
     this.officeLat,
@@ -1370,6 +1421,7 @@ class CrmSettings {
       whatsapp: templates,
       quoteValidDays: readInt(crm['quote_valid_days']) ?? 15,
       minTalkSeconds: readInt(calls['min_talk_seconds']) ?? 20,
+      loanMaxAge: readInt(readMap(crm['loan_precheck'])['max_age']) ?? 55,
       companyName: (company == null || company.trim().isEmpty) ? 'ST Green Energy' : company.trim(),
       cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
       officeLat: readNum(office['lat']),
@@ -1407,6 +1459,9 @@ class CrmSettings {
 
   /// A connected call shorter than this is a try (Settings, crm.calls.min_talk_seconds).
   final int minTalkSeconds;
+
+  /// Build 16 (D2): the loan pre-check's age limit (Settings, Sales, crm.loan_precheck.max_age).
+  final int loanMaxAge;
 
   /// The company's name in messages (Settings, company).
   final String companyName;
@@ -1568,4 +1623,30 @@ class LeadPage {
 
   /// The quote the customer is deciding on: the newest sent (or booked) one.
   QuoteRow? get latestQuote => firstOr(quotes, (q) => q.status == 'sent' || q.status == 'booked');
+}
+
+/// Build 16 (D2): Arka's loan pre-check result: `fine` (Loan looks fine), `note` (Loan possible, with a
+/// note), `no` (Loan will not work), with the notes in words.
+class LoanPrecheck {
+  const LoanPrecheck({required this.verdict, this.notes = const []});
+
+  factory LoanPrecheck.fromMap(Map<String, dynamic> m) => LoanPrecheck(verdict: readText(m['verdict']) ?? 'note', notes: readTexts(m['notes']));
+
+  final String verdict;
+  final List<String> notes;
+}
+
+/// What lead_first_call answers: the pre-check now, the musts still open, and the call's line once it ended.
+class FirstCallSaved {
+  const FirstCallSaved({this.precheck, this.missing = const [], this.ended = false});
+
+  factory FirstCallSaved.fromMap(Map<String, dynamic> m) => FirstCallSaved(
+        precheck: m['precheck'] is Map ? LoanPrecheck.fromMap(Map<String, dynamic>.from(m['precheck'] as Map)) : null,
+        missing: readTexts(m['missing']),
+        ended: m['line'] is Map,
+      );
+
+  final LoanPrecheck? precheck;
+  final List<String> missing;
+  final bool ended;
 }
