@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 4:48 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 5:07 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -37,9 +37,9 @@ every thread continues the same plan instead of starting its own.
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
 | After the lock | 25 Nov (requests R32 to R34), design only: the official app icon is the ST Green roof from the logo; a set of 51 glossy 3D pictures in the logo's finish is approved and is now every icon and drawing in the app; all Leads boards are redrawn with them, and five new screens show them in use (Home, Leads with the rating, the lead page with Progress, the verified meeting, Won). Files: `design/new-look/art3d/` and `design/new-look/leads/` |
 | Newest | 25 Nov, 12:14 pm (request R35), docs only. Three things. The update popup: the strip and the Updates page exist (note 48); a popup on opening, at most 3 times a day, is noted for Step 1 (solution, section 17). The WhatsApp icon: Arka will carry WhatsApp's own official icon, unchanged, in place of the green bubble (section 14); the file must come from Bharat. The site's location: a Location line under the Address, filled by Paste location or Share to Arka from what the customer sent on WhatsApp, checked, and opened in the phone's maps app (section 16). Bharat said yes to all of it at 12:26 pm (request R36): sections 16 and 17 are approved and locked, built in Step 1, no code yet. Notes 72 to 74 |
-| Now | 25 Nov, 4:47 pm (request R37): Bharat said "let's go, build Step 1". Part A has started: the boards for everything that changes, drawn with the generator in `design/new-look/leads/gen/` and put on the canvas. No app code until he says yes to them |
-| Waiting for | The WhatsApp icon file from Meta's brand page. After Part A: his yes on the boards |
-| Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
+| Now | 25 Nov, 4:47 pm (request R37): Bharat said "let's go, build Step 1". Part A is drawn: 11 new boards on the canvas page "Step 1: new screens" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-step1) and 9 Leads boards redrawn on "Leads and the rest" (the 4-part ring, the rating, Progress, visit words, the Location line, one row per visit). The list and six small drawing choices are in `design/new-look/README.md`, section "Step 1, Part A". No app code until he says yes to them |
+| Waiting for | His yes or changes on the Part A boards. The WhatsApp icon file from Meta's brand page |
+| Next step | After his yes on Part A: code Parts B to H of Step 1 (Build 16, Leads), one part at a time on a `build16` branch with `check/*` branches and `tool/ci_check.sh`, each matched to its board with `tool/compare.py`. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
 **Scope since 24 Nov:** leads, quotes, inventory and attendance, everything but Jobs. **Jobs are on
@@ -50,8 +50,8 @@ changes unless Bharat asks. What waits for Jobs is listed in `docs/PLAN.md`, sec
 quotes and the technical survey (Build 17); then inventory and attendance, once he gives the
 requirements. Push notifications (Firebase set up 14 Nov) are part of Step 1.
 
-**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): his yes on the Part A boards once they are
-shown; the WhatsApp icon file; the
+**Waiting on Bharat** (full list with dates: `docs/PLAN.md`, section 5): his yes on the Part A boards; the
+WhatsApp icon file; the
 WhatsApp updates number and Meta's verification (now also needed for the customer's code); the price list
 (needed for Step 2); testing Build 15; the Drive connection; the signing key; the website form and
 Make.com; Agentive and domain access. The Jobs questions (the loan process, the DVVNL point, the Torrent
@@ -206,9 +206,9 @@ for what the solution says, or after his yes.
   and the generator that draws them; `design/new-look/README.md` has the table). Phone: LeadsQueue,
   LeadPage, LeadDetails, CallOutcome, AddLead. Windows: LeadsWindows (list), LeadsPipeline (one column per
   stage), LeadPageWindows. Outside Leads: MyDay, More.
-- **The lead's picture (to redraw):** the boards still show a ring of 6 segments, one per stage, and the
-  lead score as 5 small dots. Approved in their place: a ring of 4 parts (Contact, Site visit, Quote,
-  Booking), each lit by its own fact, the Progress card, and the rating as a word (Hot, Warm, Cold).
+- **The lead's picture (redrawn 25 Nov, Part A):** a ring of 4 parts (Contact, Site visit, Quote, Booking),
+  each lit by its own fact, the Progress card, and the rating as a word with its picture (Hot, Warm, Cold).
+  The 6-part ring and the score dots are gone from every Leads board.
 - **The queue:** one "Up next" card on top (the most urgent lead, the only green button), then two-line
   rows in groups (Due now, Later today): the name, the score and when it is due; then the action and its
   context, with the payment way on the right where it is known (decision 81 kept). The views are one row
@@ -242,8 +242,9 @@ for what the solution says, or after his yes.
   arrows, a tick in text and the glyph on a filled button stay plain lines. All Leads boards on the canvas
   are redrawn with them. Files and rules: `design/new-look/art3d/` and `design/new-look/README.md`.
 - **Sketches approved in the chat (24 Nov):** the Progress card, the visit bar, the visit row, Ask once
-  and the first call form were shown to Bharat as rough sketches in the chat, not as boards. What each
-  showed is written in `design/new-look/README.md`; Step 1, Part A draws them as boards.
+  and the first call form were shown to Bharat as rough sketches in the chat. Since 25 Nov they are boards
+  (Step 1, Part A): the canvas page "Step 1: new screens" and `design/new-look/README.md`, section "Step 1,
+  Part A".
 - **To change a board:** change `design/new-look/leads/gen/`, rebuild, send to the canvas, copy the
   files back into `design/new-look/leads/` (the drawings: `b_art.py`, into `design/new-look/art/`). Read
   the live `canvas.json` first: people move boards by hand.
@@ -274,7 +275,7 @@ People, or the "Make or reset a login" workflow does.
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
 | `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 71) and the Build 14 and 15 test lists |
-| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (all 15 sections approved and locked 24 Nov): the spec for Steps 1 and 2 |
+| `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (all 17 sections approved and locked: 1 to 15 on 24 Nov, 16 and 17 on 25 Nov): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
 | `docs/ACCOUNTS.md` | Accounts, secrets, the first login, the signing key, the Drive steps |

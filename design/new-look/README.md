@@ -102,7 +102,8 @@ draws them (`python3 design/new-look/leads/gen/b_art.py design/new-look/art`).
 
 ## Approved sketches to draw as boards (Step 1, Part A)
 
-Bharat approved these on 24 Nov from rough sketches in the chat. They are not boards yet. Draw each in the
+Drawn on 25 Nov as the Part A boards (section "Step 1, Part A" below). Bharat approved these on 24 Nov from rough
+sketches in the chat. What each sketch showed stays here for reference. Draw each in the
 new look with the pieces in `leads/gen/lib.py`, put it on the canvas, and get his yes before the code.
 The rules are in `docs/leads-visits-quotes.md`; this is what each sketch showed.
 
@@ -194,10 +195,8 @@ app to use them. This replaces the look's old rule "icons in one line weight".
 - **The mapping** from the old line names to the pictures is `THEME3D` in `leads/gen/lib.py` (34 names).
   The app itself uses 82 line icons: in Step 1 each gets its picture from the set, and one that has none
   is drawn first in `leads/gen/b_art3d.py` in the same finish.
-- **Still in the old design on purpose:** the boards of 24 Nov (LeadsQueue, LeadPage, LeadsWindows,
-  LeadsPipeline, LeadPageWindows) keep the 6-part ring, the stage card and the score dots until Step 1,
-  Part A redraws them. LeadsRated and LeadProgress show the locked versions: the 4-part ring, the rating
-  and the Progress card.
+- **Redrawn in Part A (25 Nov):** the boards of 24 Nov (LeadsQueue, LeadPage, LeadsWindows, LeadsPipeline,
+  LeadPageWindows) now show the 4-part ring, the rating and the Progress card, like LeadsRated and LeadProgress.
 - **One exception, WhatsApp (25 Nov, request R35):** Bharat found that the set's `chat` picture, a green
   bubble with three dots, reads as a text message, and wants the real WhatsApp icon. WhatsApp buttons and
   WhatsApp lines carry WhatsApp's own icon: the official file from Meta's brand page
@@ -225,3 +224,46 @@ update popup and the Location pieces (solution, sections 16 and 17).
 - **The update popup.** A centred card: the update picture from the 3D set, "A new version of Arka is
   ready", "Build 17, you have Build 16", up to three lines of what is new, and the buttons Update now
   (main) and Later. At most 3 times a day (solution, section 17).
+
+## Step 1, Part A: the boards (25 Nov 2026, request R37, waiting for his yes)
+
+Bharat said "let's go, build Step 1". Part A draws everything that changes, for his yes before any code. On the
+canvas the new boards are on the page "Step 1: new screens" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-step1); the redrawn ones stay on "Leads and the
+rest". Files: `leads/` (HTML and a PNG at twice the size). Generator: `leads/gen/b_step1.py` (new boards) and
+`leads/gen/b_parts.py` (the shared pieces: the Progress card, the visit steps, the visit bar, the visit row, the
+Location line, the one-tap choices, the sheet).
+
+**New boards**
+
+| Board | What it shows | Solution |
+| --- | --- | --- |
+| VisitFlow | The lead page's first card through the visit: to confirm (60 minutes before), the one tap after the call, on the way, reached with the code sent, typing the code, in the meeting with the two musts | 4, 5, 15 |
+| VisitWhenNot | Nine ways out: no answer, another time (who moved it), the customer is not here (the wait clock), running late (the WhatsApp text), cannot go (give to another executive), no code (reason and photo, Not verified), no photos (the one way out), the pin is far from here (move it), still in the meeting | 4, 5, 15, 16 |
+| VisitBar | The visit bar above the tab bar on any screen: the customer, the step and the next button | 11 A |
+| VisitCode | The customer's code: four boxes, the time left, Send again, the distance to the pin, No code | 5 |
+| MeetingEnd | End the meeting: the two musts done, how ready the customer is with the day, what comes next (the quote three ways, a technical survey, booked, close) | 6, 15 |
+| AskOnce | The sheet after a call with "Still to ask, for the rating": own house, the bill, decides when; only what is missing | 11 C |
+| CloseLead | Closing with a reason: the groups, the reasons of the group, the facts that reason asks, and how it closes (Lost) | 13 |
+| LocationPaste | Details with an empty Location line (Paste location, Ask on WhatsApp, how to copy one) and the check sheet after a paste | 16 |
+| UpdatePopup | The update popup on opening: the build, what is new, Update now, Later, which of the 3 times today | 17 |
+| FirstCallPhone | The first call form on the phone: Need, Home, Money with the loan pre-check, Decision, Notes, what the call does to the rating, how the call ends | 12 |
+| FirstCallTablet | The same form on the tablet: what we know on the left, the blocks in two columns, the endings in a bar | 12 |
+
+**Redrawn to the locked solution:** LeadsQueue, LeadPage, LeadDetails, CallOutcome, AddLead, LeadsWindows,
+LeadsPipeline, LeadPageWindows and MyDay. The 6-part ring, the score dots and the stage card are gone: the
+4-part ring, the rating word with its picture (none for a lead with no talk yet), the Progress card, "Why Hot" on
+Windows, visit words in place of survey (Visit booked, Visit done), "visit not done" when the quote went first,
+a visit as one folded line in Activity, the Location line in Details and Add a lead, and one row per visit in
+My Day.
+
+**Choices made while drawing** (inside the locked solution; say if any should change):
+
+- The visit bar shows the customer's name with the step under it ("On the way since 10:07"), so it fits a
+  phone; the sketch had "On the way to Ritu Agrawal" in one line.
+- On Windows the rating is its own column in the Leads list and a Rating filter, so it can be sorted. A Hot
+  view sits beside the other views on the phone and on Windows.
+- The Location line, when set, has Open in Maps as its button, with Copy and Change as links. With no pin,
+  Open in Maps on the visit searches the typed address, as Directions does today.
+- The first call form on the tablet is a full page without the sidebar, with what we know on the left.
+- On the phone the registry choices stack in three lines, so their full words fit.
+- Make it now in End the meeting shows greyed, "with the price list, in Step 2".
