@@ -19,9 +19,9 @@ build; the Build 15 quote task stays as it is.
 - The Check workflow's screenshots job reports success even when tests fail (its `tee`): read the last line of
   `ci/shots/shots.log` ("167 tests passed") and check its commit (`git log -1 FETCH_HEAD` on `shots/<branch>`).
   `tool/ci_check.sh` now brings the screenshots back every run (a pipe cut by `head` used to stop it first).
-- Five database tests fail in the IST evening on `main` too (Aryan's day, Calls to log, the unlogged calls count,
-  two trip tests): they depend on the time of day. Run the tests in office hours, or pin their clock, before the
-  final merge (the Database workflow runs them on `main`).
+- The database tests run on a fixed clock: `run.mjs` sets the date to Wednesday 18 Nov 2026, 11:00 am IST, moving on
+  in real time, so the tests that depend on the hour pass at any time of day. `ARKA_TEST_REAL_CLOCK=1` uses the real
+  clock. 920 pass (25 Nov, commit 6da6a7f).
 
 ## The parts
 
