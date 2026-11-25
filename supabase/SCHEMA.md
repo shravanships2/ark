@@ -1382,8 +1382,8 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 
 ## Build 16 (Nov 2026): what is new
 
-Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql` and
-`20261125110000_build16_hot_attention.sql`.
+Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql`,
+`20261125110000_build16_hot_attention.sql` and `20261125120000_build16_first_call.sql`.
 
 ### The lead rating (part D1, solution section 2)
 
@@ -1413,6 +1413,41 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
   reads ("anything a person did").
 - The app orders each queue by the rating inside one day (Hot, Warm, Cold) and has a Hot queue. The follow-up
   days after a quote by rating (section 2) wait for Step 2, with the quotes.
+
+### The first call form (part D2, solution section 12)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.size_wanted_kw` | numeric | The size the customer asks for (over 0, up to 500) |
+| `leads.system_type` | text | `on_grid`, `hybrid`, `off_grid` |
+| `leads.structure` | text | Only when they mention it: `hot_dip` (hot-dip galvanised), `zam` (zinc, aluminium and magnesium coated), `pre_galvanised` |
+| `leads.registry` | text | The property papers: `own_name` (the applicant's), `family_name` (a family member's), `none` |
+| `leads.bill_same_name` | boolean | The electricity bill in the registry's name |
+| `leads.applicant_over_age` | boolean | The applicant is at or over `settings.crm.loan_precheck.max_age` (55) |
+| `leads.itr` | boolean | Files income tax returns (asked only with no registry) |
+| `leads.precheck` | jsonb | For a bank loan, once the taps are in: `{verdict: fine | note | no, notes: [...]}` (Loan looks fine; Loan possible, with a note; Loan will not work); null otherwise |
+| `leads.decides_when` | text | What she tapped: `this_month`, `one_to_three_months`, `later` |
+| `leads.first_call_at` | timestamptz | When the first call ended with the form |
+
+- The trigger `leads_answers_fill` (before insert or update of the pre-check's fields, `pay_way` or
+  `decides_when`) works out `precheck` with `private.loan_precheck(registry, bill_same_name,
+  applicant_over_age, itr)`; with a result, `loan_precheck_done` turns on (the rating's risk goes). A new
+  `decides_when` sets `decides_by` (this month: its last day; 1 to 3 months: in 45 days; later: in 120 days)
+  unless a day comes in the same change.
+- `private.lead_apply` (so `lead_update` and `lead_create` too) takes the new fields, with
+  `invalid_value` for a value off its list.
+- `lead_first_call(p_lead uuid, p_answers jsonb, p_end jsonb = null)` returns jsonb `{saved, precheck,
+  missing, line}`. Who works the lead (full access, an open lead). `p_answers`: `monthly_bill`,
+  `size_wanted_kw`, `system_type`, `phase`, `structure`, `own_house`, `pay_way`, `registry`,
+  `bill_same_name`, `applicant_over_age`, `itr`, `decides_when`, `decider`; any other key is
+  `unknown_answer`. With no `p_end` it saves as she types and logs nothing. With `p_end` (`note`, `tags`,
+  `said`, `next`, `task`, `call`, as `lead_log` takes them) the call ends: the musts (the bill, own house,
+  how they pay, when they decide; a house that is not their own is enough) or `answers_required` with the
+  keys in `details`, unless `next.close` closes the lead; then `first_call_at`, a `details` line "First
+  call: bill ₹4,200 a month, 4 kW on-grid, ..." and the Connected call through `lead_log`.
+- `settings.crm.loan_precheck`: `max_age` 55 (18 to 100).
+- `lead_list` ends with `size_wanted_kw`, `system_type`, `structure`, `registry`, `bill_same_name`,
+  `applicant_over_age`, `itr`, `precheck`, `decides_when`, `first_call_at`, after the rating.
 
 ## Error codes
 
@@ -1531,3 +1566,5 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 | `radius_invalid` | the office radius is outside 50 to 1000 m |
 | `unknown_setting` | a setting or a key that Arka does not know; `details` is the key |
 | `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |
+| `unknown_answer` | the first call form got an answer Arka does not know; `details` names it (Build 16) |
+| `answers_required` | the first call cannot end while a must is open; `details` lists them (Build 16) |

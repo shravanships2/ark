@@ -3246,5 +3246,73 @@ console.log('\nBuild 16: a Hot lead nobody touched shows on Needs attention (par
   ok('the last contact is closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_last_contact($1)`, [HQ.id])));
 }
 
+console.log('\nBuild 16: the first call form (part D2, solution section 12)');
+{
+  const mk = (name, phone, details = {}) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'meta_form', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const fc = (lead, answers, end = null) => asOne('Anjali', `select public.lead_first_call($1, $2::jsonb, $3::jsonb) as r`, [lead, JSON.stringify(answers), end && JSON.stringify(end)]).then(x => x.r);
+  const lead = (id) => one(`select * from public.leads where id = $1`, [id]);
+  const lines = (id) => all(`select kind, summary from public.timeline where lead_id = $1 order by id`, [id]);
+  const later = async (h) => (await one(`select (now() + make_interval(hours => $1))::text as t`, [h])).t;
+
+  const F1 = await mk('First Call One', '9811160021', { monthly_bill: 4000 });
+  const before = (await lines(F1.id)).length;
+  const s1 = await fc(F1.id, { monthly_bill: 4200, size_wanted_kw: 4, system_type: 'on_grid', phase: 'single' });
+  const l1 = await lead(F1.id);
+  ok('saved as she types: the answers are on the lead, nothing is logged, and it says what is still a must', s1.saved
+    && Number(l1.monthly_bill) === 4200 && Number(l1.size_wanted_kw) === 4 && l1.system_type === 'on_grid'
+    && (await lines(F1.id)).length === before && ['own_house', 'pay_way', 'decides_by'].every(k => s1.missing.includes(k)), JSON.stringify(s1));
+  ok('an answer Arka does not know is refused, and so is a value off its list', /unknown_answer/.test(await err('Anjali', `select public.lead_first_call($1, '{"colour": "blue"}')`, [F1.id]))
+    && /invalid_value/.test(await err('Anjali', `select public.lead_first_call($1, '{"system_type": "grid"}')`, [F1.id])));
+
+  const s2 = await fc(F1.id, { pay_way: 'bank_loan', registry: 'own_name', bill_same_name: true, applicant_over_age: false });
+  const l2 = await lead(F1.id);
+  ok('a bank loan with the registry and the bill in one name, under 55: Loan looks fine, and the pre-check counts as done',
+    s2.precheck.verdict === 'fine' && l2.loan_precheck_done === true, JSON.stringify(s2.precheck));
+  const s3 = await fc(F1.id, { registry: 'family_name', bill_same_name: false, applicant_over_age: true });
+  ok('a family member\'s registry, the bill in another name, 55 or more: possible, with a note for each', s3.precheck.verdict === 'note'
+    && s3.precheck.notes.length === 3 && s3.precheck.notes[0] === '55 or more: a co-applicant may be needed', JSON.stringify(s3.precheck));
+  const s4 = await fc(F1.id, { registry: 'none', itr: null });
+  ok('no registry: the result waits for the ITR answer', s4.precheck === null);
+  const s5 = await fc(F1.id, { itr: false });
+  ok('no registry and no ITR: the loan will not work, and Arka says what to offer', s5.precheck.verdict === 'no'
+    && /offer own funds/.test(s5.precheck.notes[0]), JSON.stringify(s5.precheck));
+  await fc(F1.id, { registry: 'own_name', bill_same_name: true, applicant_over_age: false, itr: null });
+
+  const s6 = await fc(F1.id, { decides_when: 'this_month', decider: 'With family' });
+  const l6 = await lead(F1.id);
+  const monthEnd = (await one(`select (date_trunc('month', private.local_day(now())) + interval '1 month - 1 day')::date::text as d`)).d;
+  ok('This month sets the decision day to the month\'s last day', l6.decides_when === 'this_month' && String(l6.decides_by).slice(0, 10) === monthEnd || l6.decides_by?.toISOString?.().slice(0, 10) === monthEnd, JSON.stringify([l6.decides_by, monthEnd]));
+  const first = await openTask(F1, 'first_call');
+  ok('the call cannot end while a must is open', /answers_required/.test(await err('Anjali', `select public.lead_first_call($1, '{}', $2::jsonb)`, [F1.id, JSON.stringify({ next: { type: 'call', at: await later(48), reason: 'She asked for Friday' } })])));
+  const e1 = await fc(F1.id, { own_house: true }, { note: 'Wants it before summer', task: first.id, next: { type: 'call', at: await later(48), reason: 'She asked for Friday' } });
+  const l7 = await lead(F1.id);
+  const ls = await lines(F1.id);
+  ok('with the musts in, the call ends: the first call time, the answers on Activity, the Connected call logged', e1.saved && l7.first_call_at
+    && ls.some(x => x.kind === 'details' && x.summary.startsWith('First call: bill ₹4,200 a month, 4 kW on-grid, single phase, own house, bank loan (loan looks fine), decides this month'))
+    && e1.line.kind === 'call' && /Connected/.test(e1.line.summary)
+    && (await one(`select status from public.tasks where id = $1`, [first.id])).status === 'done', JSON.stringify([ls.slice(-2), e1.line?.summary]));
+  ok('the rating follows at once: own house, a bill over 2,500, a talk today, decides this month', ['hot', 'warm'].includes(l7.rating) && l7.last_talk_at !== null, l7.rating);
+  ok('the Leads list carries the answers after the rating', await asOne('Anjali', `select size_wanted_kw, precheck, decides_when, first_call_at from public.lead_list where id = $1`, [F1.id])
+    .then(r => Number(r.size_wanted_kw) === 4 && r.precheck.verdict === 'fine' && r.decides_when === 'this_month' && r.first_call_at !== null));
+
+  const F2 = await mk('First Call Rented', '9811160022');
+  const e2 = await fc(F2.id, { own_house: false }, { next: { close: 'disqualified', reason: 'Rented house' } });
+  ok('a house that is not their own needs no other answer; the lead is Not a fit', e2.saved && (await lead(F2.id)).rating === 'not_fit');
+  const F3 = await mk('First Call Not Now', '9811160023');
+  const e3 = await fc(F3.id, {}, { next: { close: 'nurture', reason: 'Not now', until: await dayIST(30) } });
+  ok('an ending that closes the lead (Not now) needs no musts', e3.saved && (await lead(F3.id)).status === 'later');
+  ok('someone who does not work the lead cannot use it', /not_allowed/.test(await err('Aryan', `select public.lead_first_call($1, '{"monthly_bill": 3000}')`, [F3.id])));
+
+  await asOne('Shravan', `select public.settings_update('crm', '{"loan_precheck": {"max_age": 60}}') as v`);
+  const F4 = await mk('First Call Age', '9811160024');
+  const s8 = await fc(F4.id, { pay_way: 'bank_loan', registry: 'own_name', bill_same_name: true, applicant_over_age: true });
+  ok('the age limit is in Settings, Sales, and the note says it', s8.precheck.notes[0] === '60 or more: a co-applicant may be needed', JSON.stringify(s8.precheck));
+  await asOne('Shravan', `select public.settings_update('crm', '{"loan_precheck": {"max_age": 55}}') as v`);
+  ok('Details takes the new answers too (lead_update)', await asOne('Anjali', `select * from public.lead_update($1, '{"structure": "zam", "size_wanted_kw": 5}')`, [F4.id])
+    .then(r => r.structure === 'zam' && Number(r.size_wanted_kw) === 5));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.loan_precheck('own_name', true, false, null)`))
+    && /permission denied/.test(await err('Aryan', `select private.first_call_words($1)`, [F4.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
