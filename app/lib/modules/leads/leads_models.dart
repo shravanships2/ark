@@ -740,6 +740,20 @@ class VisitBooking {
     this.bookedBy,
     this.outcomeNote,
     this.leadName,
+    this.confirmResult,
+    this.confirmTries = 0,
+    this.leftAt,
+    this.reachedAt,
+    this.reachedDistanceM,
+    this.codeState,
+    this.meetingStartedAt,
+    this.meetingEndedAt,
+    this.verified,
+    this.waitStartedAt,
+    this.movesByCustomer = 0,
+    this.movesByUs = 0,
+    this.missedReason,
+    this.lateMinutes,
   });
 
   factory VisitBooking.fromMap(Map<String, dynamic> m) {
@@ -759,6 +773,21 @@ class VisitBooking {
       bookedBy: readText(m['booked_by']),
       outcomeNote: readText(m['outcome_note']),
       leadName: readText(lead['name']),
+      // Build 16 (F1): the visit's steps
+      confirmResult: readText(m['confirm_result']),
+      confirmTries: readInt(m['confirm_tries']) ?? 0,
+      leftAt: readMoment(m['left_at']),
+      reachedAt: readMoment(m['reached_at']),
+      reachedDistanceM: readInt(m['reached_distance_m']),
+      codeState: readText(m['code_state']),
+      meetingStartedAt: readMoment(m['meeting_started_at']),
+      meetingEndedAt: readMoment(m['meeting_ended_at']),
+      verified: m['verified'] is bool ? m['verified'] as bool : null,
+      waitStartedAt: readMoment(m['wait_started_at']),
+      movesByCustomer: readInt(m['moves_by_customer']) ?? 0,
+      movesByUs: readInt(m['moves_by_us']) ?? 0,
+      missedReason: readText(m['missed_reason']),
+      lateMinutes: readInt(m['late_minutes']),
     );
   }
 
@@ -776,6 +805,37 @@ class VisitBooking {
   final String? bookedBy;
   final String? outcomeNote;
   final String? leadName;
+
+  /// Build 16 (F1, solution section 4): the call before leaving (`confirmed`, `other_time`, `no_answer`,
+  /// `go_anyway`, `not_reachable`) and its unanswered tries; Start the trip; I have reached (and how far from
+  /// the pin); the code (`off`, `sent`, `ok`, `skipped`); the meeting clock and Verified; the wait; the moves
+  /// by the customer and by us; why it was missed; Running late.
+  final String? confirmResult;
+  final int confirmTries;
+  final DateTime? leftAt;
+  final DateTime? reachedAt;
+  final int? reachedDistanceM;
+  final String? codeState;
+  final DateTime? meetingStartedAt;
+  final DateTime? meetingEndedAt;
+  final bool? verified;
+  final DateTime? waitStartedAt;
+  final int movesByCustomer;
+  final int movesByUs;
+  final String? missedReason;
+  final int? lateMinutes;
+
+  /// Where the visit stands among its steps: `confirm`, `leave`, `on_the_way`, `reached`, `waiting`,
+  /// `meeting`, `over`.
+  String get step {
+    if (!isOpen) return 'over';
+    if (meetingStartedAt != null) return 'meeting';
+    if (waitStartedAt != null) return 'waiting';
+    if (reachedAt != null) return 'reached';
+    if (leftAt != null) return 'on_the_way';
+    if (confirmResult == 'confirmed' || confirmResult == 'go_anyway' || status == 'confirmed') return 'leave';
+    return 'confirm';
+  }
 
   /// Still to happen: it can be moved, confirmed or called off.
   bool get isOpen => status == 'pencilled' || status == 'confirmed';
@@ -1411,6 +1471,7 @@ class CrmSettings {
     this.loanMaxAge = 55,
     this.closeReasons = defaultCloseReasons,
     this.hasCloseReasons = false,
+    this.visitWaitMinutes = 15,
     this.companyName = 'ST Green Energy',
     this.cashPlan = const [35, 50, 15],
     this.officeLat,
@@ -1440,6 +1501,7 @@ class CrmSettings {
       loanMaxAge: readInt(readMap(crm['loan_precheck'])['max_age']) ?? 55,
       closeReasons: crm['close_reasons'] is Map ? CloseReason.listFrom(readMap(crm['close_reasons'])) : defaultCloseReasons,
       hasCloseReasons: crm['close_reasons'] is Map,
+      visitWaitMinutes: readInt(readMap(crm['visit'])['wait_minutes']) ?? 15,
       companyName: (company == null || company.trim().isEmpty) ? 'ST Green Energy' : company.trim(),
       cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
       officeLat: readNum(office['lat']),
@@ -1485,6 +1547,9 @@ class CrmSettings {
   /// ones included; [hasCloseReasons] is false on a database from before Build 16 (the old Lost sheet then).
   final List<CloseReason> closeReasons;
   final bool hasCloseReasons;
+
+  /// Build 16 (F1): how long the executive waits when nobody is home (crm.visit.wait_minutes).
+  final int visitWaitMinutes;
 
   /// The company's name in messages (Settings, company).
   final String companyName;

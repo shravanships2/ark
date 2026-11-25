@@ -22,6 +22,7 @@ import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
 import 'lead_status_card.dart';
+import 'lead_visit_steps.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 
@@ -251,6 +252,11 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       if (siteOnly) const ArkaNote(icon: ArkaIcons.info, text: 'You see this lead for a technical check: the address and your check.'),
       // a won lead: the status card says it all (the job, who has it, the won day)
       if (lead.status == 'won') ...[const ArkaGap(12), LeadStatusCard(v)],
+      // Build 16 (F1): on the day of the visit, its steps come first
+      if (!siteOnly && lead.status != 'won' && visitToday(v) != null) ...[
+        const ArkaGap(12),
+        VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
+      ],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
       if (!siteOnly && lead.status != 'won') RatingCard(v),
@@ -362,6 +368,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           text: 'You see every lead as it stands; whoever works it makes the changes.',
           margin: EdgeInsets.zero,
         ),
+      if (lead.status != 'won' && visitToday(v) != null) VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
       if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
       if (lead.status != 'won' && lead.hasRating && ratingWord(lead.rating) != null && lead.rating != 'not_fit') RatingCard(v, wide: true),

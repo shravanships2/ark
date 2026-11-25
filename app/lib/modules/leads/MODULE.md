@@ -62,6 +62,7 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `lead_close_sheet.dart` | Build 16 (D3): Close the lead with a reason: the group, its reason, only the facts it asks, the line saying how it closes; `lead_close`, with the installers named before as picks (`close_installers`) |
 | `lead_first_call.dart` | Build 16 (D2): the first call form inside the call sheet at a lead's first Connected call: the need, the home, the money with the loan pre-check, the decision; saved as she types (`lead_first_call`), two columns on a wide screen |
 | `lead_progress.dart` | Build 16 (E1): Progress in place of the stage line (Contact, Site visit, the technical survey when asked, Quote, Booking, each with its own state), read from the lead page's facts as `lead_progress` does; the ring of 4 parts around the initials (`LeadRing`, `ringOf`) |
+| `lead_visit_steps.dart` | Build 16 (F1): on the day of the visit, the lead page's first card takes the executive through the steps (confirm, Start the trip, I have reached, the meeting with a photo while the code is off, the end) and the exceptions (no answer, go anyway, another time, not reachable, running late, cannot go, the customer not here with the wait) |
 | `lead_rating.dart` | Build 16 (D1): the rating's words and pictures (flame, sun, snow), `LeadScoreMark` where the lead score used to be (the dots on a database from before Build 16), and the "Why Hot" card with the reasons, the last talk, the risks and what is still to ask |
 
 ## What each screen reads and calls

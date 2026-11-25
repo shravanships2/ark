@@ -170,6 +170,18 @@ void main() {
     );
   });
 
+  // ---------------------------------------------------------------- Build 16 (F1): the visit step by step
+
+  testWidgets('visit day, phone (Aryan): confirm before leaving, one no answer', (tester) async {
+    await shootApp(tester, 'b16_visit_confirm_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('confirm'))]);
+  });
+
+  testWidgets('visit day, phone (Aryan): reached 35 m from the pin, start the meeting with a photo', (tester) async {
+    await shootApp(tester, 'b16_visit_reached_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('reached'))]);
+  });
+
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)
 
   testWidgets('quotes tab, phone (Aryan): Q-0118 replaced by R2, Open and Share, Before technical check', (tester) async {

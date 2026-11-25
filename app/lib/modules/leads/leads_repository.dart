@@ -356,6 +356,26 @@ class LeadsRepository {
     return FirstCallSaved.fromMap(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 
+  /// Build 16 (F1): the visit's steps (visit_confirm, visit_leave, visit_reach, visit_start_without_code,
+  /// visit_wait, visit_end, visit_late, visit_hand_over). The place is read only at Start the trip and I have
+  /// reached.
+  Future<void> visitConfirm(String visit, String result, {DateTime? day, String? slot, String? time, String? reason}) => _call('visit_confirm', {
+        'p_booking': visit,
+        'p_result': result,
+        'p_day': day == null ? null : OfficeTime.dayKey(day),
+        'p_slot': slot,
+        'p_time': time,
+        'p_reason': reason,
+      });
+  Future<void> visitLeave(String visit, {double? lat, double? lng}) => _call('visit_leave', {'p_booking': visit, 'p_lat': lat, 'p_lng': lng});
+  Future<void> visitReach(String visit, {double? lat, double? lng}) => _call('visit_reach', {'p_booking': visit, 'p_lat': lat, 'p_lng': lng});
+  Future<void> visitStartWithoutCode(String visit, String reason, String photo) =>
+      _call('visit_start_without_code', {'p_booking': visit, 'p_reason': reason, 'p_photo': photo});
+  Future<void> visitWait(String visit) => _call('visit_wait', {'p_booking': visit});
+  Future<void> visitEnd(String visit, String result, {String? note}) => _call('visit_end', {'p_booking': visit, 'p_result': result, 'p_note': note});
+  Future<void> visitLate(String visit, int minutes) => _call('visit_late', {'p_booking': visit, 'p_minutes': minutes});
+  Future<void> visitHandOver(String visit, String to, String reason) => _call('visit_hand_over', {'p_booking': visit, 'p_to': to, 'p_reason': reason});
+
   /// Build 16 (D3): closes the lead with a reason from Settings; the reason decides Lost, Nurture or
   /// Disqualified. [facts] are only those the reason asks (`budget`, `installer`, `price`, `why_bought`,
   /// `until`, `bank`, `paper`, `which`, `what`, `words`, and `closes` for Other).
@@ -445,6 +465,13 @@ class LeadsRepository {
   }
 
   static const _words = {
+    // Build 16 (F1): the visit's steps
+    'trip_open': 'You are on the way to another visit. Finish that one first.',
+    'not_reached': 'Tap I have reached first.',
+    'code_off': 'The customer\'s code is not switched on yet. Start the meeting with a photo at the site.',
+    'meeting_not_started': 'Start the meeting first.',
+    'meeting_started': 'The meeting has started already.',
+    'wait_not_over': 'Wait the full time before you leave. Call and send a WhatsApp meanwhile.',
     // Build 16 (D3): closing with a reason
     'unknown_reason': 'That reason is no longer in the list. Pick another one.',
     // Build 16 (D2): the first call form

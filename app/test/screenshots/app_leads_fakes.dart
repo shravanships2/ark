@@ -564,3 +564,42 @@ List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = con
 List<Override> jobAttentionOverrides({List<JobAttentionItem> jobs = const []}) => [
       jobAttentionProvider.overrideWith((ref) async => jobs),
     ];
+
+// ------------------------------------------------------------------ Build 16 (F1): Ritu's visit today, step by step
+
+/// Ritu's page on a visit day: Aryan's visit at 12 noon, at [step] (confirm with one no answer, or reached
+/// 35 m from the pin).
+LeadPage rituVisitPage(String step) {
+  final p = rituPage15();
+  final visit = VisitBooking(
+    id: 'v-today',
+    leadId: p.lead.id,
+    day: DateTime(2026, 11, 2),
+    slot: 'morning',
+    visitAt: ist(11, 2, 12, 0),
+    status: step == 'confirm' ? 'pencilled' : 'confirmed',
+    overCap: false,
+    exactTime: '12:00',
+    executiveId: 'aryan',
+    confirmResult: step == 'confirm' ? 'no_answer' : 'confirmed',
+    confirmTries: step == 'confirm' ? 1 : 0,
+    leftAt: step == 'confirm' ? null : ist(11, 2, 11, 20),
+    reachedAt: step == 'reached' ? ist(11, 2, 11, 44) : null,
+    reachedDistanceM: step == 'reached' ? 35 : null,
+    codeState: step == 'reached' ? 'off' : null,
+  );
+  return LeadPage(
+    lead: p.lead,
+    tasks: p.tasks,
+    visits: [visit, ...p.visits],
+    checks: p.checks,
+    lines: p.lines,
+    quotes: p.quotes,
+    timeline: p.timeline,
+    help: p.help,
+    helperIds: p.helperIds,
+    jobs: p.jobs,
+    surveys: p.surveys,
+    documents: p.documents,
+  );
+}
