@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// One of the five tabs at the bottom of the phone.
@@ -50,7 +51,13 @@ class ArkaTabBar extends StatelessWidget {
                     minHeight: 0,
                     maxHeight: 48,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(tabs[i].icon, size: 25, color: i == index ? ArkaColors.tint : ArkaColors.muted),
+                      ArkaGlyph(
+                        tabs[i].icon,
+                        size: 25,
+                        color: i == index ? ArkaColors.tint : ArkaColors.muted,
+                        pictureSize: 28,
+                        look: i == index ? ArkaPictureLook.normal : ArkaPictureLook.quiet,
+                      ),
                       const SizedBox(height: 7.5),
                       Text(
                         tabs[i].label,

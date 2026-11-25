@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// The kinds of button (.bt): f filled green for the main action, tn mint for the second one, gy
@@ -52,7 +53,13 @@ class ArkaButton extends StatelessWidget {
     final content = FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (icon != null) ...[Icon(icon, size: small ? 16 : 18, color: foreground), const SizedBox(width: 8)],
+        // the glyph on a filled button stays a line; on the other kinds it is the icon's picture
+        if (icon != null) ...[
+          kind == ArkaButtonKind.filled
+              ? Icon(icon, size: small ? 16 : 18, color: foreground)
+              : ArkaGlyph(icon!, size: small ? 16 : 18, color: foreground, pictureSize: small ? 20 : 24, look: enabled ? ArkaPictureLook.normal : ArkaPictureLook.disabled),
+          const SizedBox(width: 8),
+        ],
         Text(label, style: style, maxLines: 1, softWrap: false),
       ]),
     );
@@ -110,7 +117,15 @@ class ArkaRoundButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           customBorder: const CircleBorder(),
-          child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.45, color: fg)),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Center(
+              child: kind == ArkaRoundKind.filled
+                  ? Icon(icon, size: size * 0.45, color: fg)
+                  : ArkaGlyph(icon, size: size * 0.45, color: fg, pictureSize: (size * 0.62).roundToDouble()),
+            ),
+          ),
         ),
       ),
     );
@@ -198,7 +213,10 @@ class ArkaQuickAction extends StatelessWidget {
           child: SizedBox(
             height: 66,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconTheme(data: IconThemeData(color: color, size: 21), child: child ?? Icon(icon, size: 21, color: color)),
+              IconTheme(
+                data: IconThemeData(color: color, size: 21),
+                child: child ?? ArkaGlyph(icon, size: 21, color: color, pictureSize: 30, look: enabled ? ArkaPictureLook.normal : ArkaPictureLook.disabled),
+              ),
               const SizedBox(height: 6),
               Text(label, style: ArkaType.quickAction.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),

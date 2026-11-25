@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import 'icons.dart';
 import 'inputs.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// The state of a chip (.chip): plain white, on (green, for a filter that is active), or sel (mint with
@@ -169,7 +170,7 @@ class ArkaSearchField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(color: ArkaColors.control, borderRadius: BorderRadius.circular(ArkaRadius.search)),
       child: Row(children: [
-        const Icon(ArkaIcons.search, size: 17, color: ArkaColors.muted),
+        const ArkaGlyph(ArkaIcons.search, size: 17, color: ArkaColors.muted, pictureSize: 22),
         const SizedBox(width: 7),
         Expanded(
           child: TextField(
@@ -205,7 +206,7 @@ class ArkaWinSearch extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: ArkaColors.control, borderRadius: BorderRadius.circular(ArkaRadius.winSearch)),
       child: Row(children: [
-        const Icon(ArkaIcons.search, size: 16, color: ArkaColors.muted),
+        const ArkaGlyph(ArkaIcons.search, size: 16, color: ArkaColors.muted, pictureSize: 20),
         const SizedBox(width: 8),
         Expanded(
           child: TextField(

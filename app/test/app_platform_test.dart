@@ -514,9 +514,12 @@ void main() {
           ]),
         ),
       ));
-      expect(tester.widget<Icon>(find.byIcon(ArkaIcons.directions)).color, ArkaColors.disabledText);
+      // the icons are 3D pictures since 25 Nov (R34): a disabled square draws its picture gray and faint
+      ArkaPicture picture(String name) => tester.widget<ArkaPicture>(find.byWidgetPredicate((w) => w is ArkaPicture && w.name == name));
+      expect(picture('navigate').look, ArkaPictureLook.disabled);
       expect(tester.widget<Text>(find.text('Maps')).style?.color, ArkaColors.disabledText);
-      expect(tester.widget<Icon>(find.byIcon(ArkaIcons.call)).color, ArkaColors.tint);
+      expect(picture('phone').look, ArkaPictureLook.normal);
+      expect(tester.widget<Text>(find.text('Call')).style?.color, ArkaColors.tint);
       await tester.tap(find.text('Maps'));
       expect(tester.takeException(), isNull);
     });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// The colours of a note (.nt): plain white, gold (a warning), mint (thanks, good news), blue
@@ -45,7 +46,7 @@ class ArkaNote extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(color: kind.background, borderRadius: BorderRadius.circular(ArkaRadius.panel)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 1.5), child: Icon(icon, size: 16, color: kind.foreground)),
+        Padding(padding: const EdgeInsets.only(top: 0.5), child: ArkaGlyph(icon, size: 16, color: kind.foreground, pictureSize: 20)),
         const SizedBox(width: 10),
         Expanded(
           child: Text.rich(

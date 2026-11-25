@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'icons.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// Which frame a screen is in: the phone (tab bar, 390 wide boards) or Windows (sidebar, 1366 wide
@@ -198,7 +199,7 @@ class ArkaIconButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onPressed,
-        child: SizedBox(width: 40, height: 40, child: Icon(icon, size: size, color: color)),
+        child: SizedBox(width: 40, height: 40, child: Center(child: ArkaGlyph(icon, size: size, color: color))),
       ),
     );
   }

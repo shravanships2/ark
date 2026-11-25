@@ -91,5 +91,19 @@ Future<void> shoot(
   // pump a few frames rather than pumpAndSettle: some screens keep a timer running
   await tester.pump();
   await tester.pump(settle);
+  // the 3D pictures are images: decode them for real before the picture is taken, then draw again
+  await precachePictures(tester);
+  await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+}
+
+
+/// Decodes every image on the screen (the 3D pictures are PNG assets), so a screenshot shows them.
+Future<void> precachePictures(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate().toList()) {
+      final image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+  });
 }

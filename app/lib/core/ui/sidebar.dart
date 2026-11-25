@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import 'avatar.dart';
 import 'icons.dart';
+import 'picture.dart';
 import 'status.dart';
 import 'type.dart';
 
@@ -153,7 +154,7 @@ class _Link extends StatelessWidget {
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(children: [
-            Icon(link.icon, size: 18, color: ArkaColors.tint),
+            ArkaGlyph(link.icon, size: 18, color: ArkaColors.tint, pictureSize: 22),
             const SizedBox(width: 10),
             Expanded(child: Text(link.label, style: on ? ArkaType.sideLinkOn : ArkaType.sideLink, maxLines: 1, overflow: TextOverflow.ellipsis)),
             if (link.badge != null && link.badge! > 0) ArkaBadge(link.badge!),
