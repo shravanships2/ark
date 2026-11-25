@@ -402,6 +402,7 @@ String matchLine(PhoneMatch m) {
 
 const attentionTitles = {
   'first_call_late': 'First calls late',
+  'hot_quiet': 'Hot leads not touched',
   'attempt_overdue': 'Follow-ups overdue',
   'outcome_missing': 'Calls waiting for an outcome',
   'survey_unassigned': 'Surveys without an executive',
@@ -418,6 +419,13 @@ String attentionLine(AttentionItem i, DateTime now) {
   if (i.kind == 'unlogged_calls') {
     final n = i.count;
     return n == null ? 'Calls today with no outcome' : (n == 1 ? '1 call today with no outcome' : '$n calls today with no outcome');
+  }
+  if (i.kind == 'hot_quiet') {
+    final t = i.touchedAt;
+    return _join([
+      if (i.ownerName != null) 'with ${i.ownerName}',
+      t == null ? 'never touched' : 'no touch since ${sameOfficeDay(t, now) ? compactClock(t) : dayWord(t, now)}',
+    ]);
   }
   final due = i.dueAt;
   return _join([

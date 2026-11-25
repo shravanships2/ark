@@ -89,6 +89,14 @@ Map<String, dynamic> rituLeadRow({String access = 'full'}) => {
         'grey': false,
       },
       'dots_word': 'Strong',
+      // Build 16 (D1): the rating, as lead_refresh works it out
+      'rating': 'hot',
+      'rating_why': {
+        'why': ['Own house', 'Bill ₹3,800 a month', 'Decides by 6 Nov', 'A visit is booked or done'],
+        'risks': ['Comparing other installers'],
+        'ask': <String>[],
+      },
+      'last_talk_at': _iso(ist(11, 2, 11, 40)),
       'help_open': false,
       'form_answers': <String, dynamic>{},
       'next_step': 'Call Ritu Agrawal',

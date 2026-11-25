@@ -59,6 +59,7 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `lead_documents.dart` | Documents before booking (note 36) on Details: the ones the customer offered (`lead_document_add`, `lead_document_remove`) |
 | `lead_status_card.dart` | The won lead's status card (`lead_job_status`) with the owner's call button and Pass a message (`job_message`) |
 | `needs_attention_screen.dart` | Needs attention in two sides (note 43): Leads (`needs_attention`) and Jobs (`job_attention`) |
+| `lead_rating.dart` | Build 16 (D1): the rating's words and pictures (flame, sun, snow), `LeadScoreMark` where the lead score used to be (the dots on a database from before Build 16), and the "Why Hot" card with the reasons, the last talk, the risks and what is still to ask |
 
 ## What each screen reads and calls
 
@@ -111,9 +112,19 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - Actions show only to those whose rights allow them (`LeadRights`); the database checks again and its
   error codes become plain words in `LeadsRepository.explain`.
 - Glossary: Nurture (not Later), Disqualified (not Not a fit), Connected (not Talked), Tentative (not
-  Pencilled in), Lead score (not dots), Next action (not Next step), Booking amount (not Token), one Log
+  Pencilled in), Hot, Warm, Cold (the rating; Lead score only on a database from before Build 16), Next
+  action (not Next step), Booking amount (not Token), one Log
   button. Lines the database wrote are shown through `LeadWords.glossary`.
 - Android only things (the dialler, the call log) go through `CallTracker`, which is inert on Windows.
+- The rating (Build 16, D1; solution section 2): the database works it out (`leads.rating`, `rating_why`,
+  `last_talk_at`); nobody types it. Every Leads screen shows its word with its picture beside the name: the
+  queue rows, the Windows table, the Pipeline cards, the lead page header, Ask to help and the technical
+  check. A lead nobody has talked to shows nothing ("No talk yet" on its page); Not a fit is a quiet tag.
+  The lead page has "Why Hot" (or Warm, Cold) under the stage card. Leads gets a Hot queue after New (first
+  for an executive). Inside one day of a queue Hot comes first, Warm second, Cold last (`compareQueue`), a new
+  lead waiting for its first call with the Hot ones; late still comes first, and visits, the rest of today
+  and Nurture keep to the clock. Needs attention has Hot leads not touched (`hot_quiet`). The numbers are in
+  Settings, Sales, Lead rating. The follow-up days after a quote by rating come with Step 2 (quotes).
 
 ## Not built yet, and why
 

@@ -6,6 +6,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/grouped.dart';
 import '../../core/widgets/marks.dart';
 import 'lead_actions.dart';
+import 'lead_rating.dart';
 import 'lead_widgets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
@@ -121,7 +122,10 @@ class _SiteCheckPageState extends ConsumerState<SiteCheckPage> {
               child: Row(children: [
                 Flexible(child: Text(lead.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5))),
                 const SizedBox(width: 10),
-                Dots(lead.dots, size: 8),
+                if (lead.hasRating)
+                  LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.dots, emptyWords: 'No talk yet')
+                else
+                  Dots(lead.dots, size: 8),
               ]),
             ),
             Padding(

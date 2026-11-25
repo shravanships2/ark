@@ -183,6 +183,12 @@ class LeadRow {
     this.nextOwnerName,
     this.landmark,
     this.bestTime,
+    this.hasRating = false,
+    this.rating,
+    this.ratingWhy = const [],
+    this.ratingRisks = const [],
+    this.ratingAsk = const [],
+    this.lastTalkAt,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -279,6 +285,13 @@ class LeadRow {
       nextOwnerName: readText(m['next_owner_name']),
       landmark: readText(m['landmark']),
       bestTime: readText(m['best_time']),
+      // Build 16 (D1): the rating; a database without it (before the Build 16 migration) leaves hasRating false
+      hasRating: m.containsKey('rating'),
+      rating: readText(m['rating']),
+      ratingWhy: readTexts(readMap(m['rating_why'])['why']),
+      ratingRisks: readTexts(readMap(m['rating_why'])['risks']),
+      ratingAsk: readTexts(readMap(m['rating_why'])['ask']),
+      lastTalkAt: readMoment(m['last_talk_at']),
     );
   }
 
@@ -404,6 +417,20 @@ class LeadRow {
   /// be called ("After 6 pm").
   final String? landmark;
   final String? bestTime;
+
+  /// Build 16 (D1, solution section 2): the lead rating, Hot, Warm or Cold (`hot`, `warm`, `cold`, `not_fit`), null
+  /// for a lead nobody has talked to yet. [hasRating] is false on a database from before Build 16: the screens
+  /// then show the lead score as before.
+  final bool hasRating;
+  final String? rating;
+
+  /// The reasons in words, the risks (shown, never counted) and the keys still to ask while the fit is not known.
+  final List<String> ratingWhy;
+  final List<String> ratingRisks;
+  final List<String> ratingAsk;
+
+  /// The last real conversation: a Connected call, a meeting, a WhatsApp reply.
+  final DateTime? lastTalkAt;
 
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';

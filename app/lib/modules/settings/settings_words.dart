@@ -215,9 +215,22 @@ String officeMinutesWords(int minutes, {int dayMinutes = 540}) {
 /// The limits in office time a sheet offers: an hour, two, four, then one to three working days.
 List<int> officeMinuteChoices(int dayMinutes) => {60, 120, 240, dayMinutes, 2 * dayMinutes, 3 * dayMinutes}.toList()..sort();
 
+/// Rupees with Indian grouping: 2500 is "₹2,500", 150000 is "₹1,50,000".
+String _rupees(int n) {
+  final whole = n.abs().toString();
+  if (whole.length <= 3) return '${n < 0 ? '-' : ''}₹$whole';
+  final head = whole.substring(0, whole.length - 3);
+  final parts = <String>[];
+  for (var i = head.length; i > 0; i -= 2) {
+    parts.insert(0, head.substring(i - 2 < 0 ? 0 : i - 2, i));
+  }
+  return '${n < 0 ? '-' : ''}₹${parts.join(',')},${whole.substring(whole.length - 3)}';
+}
+
 /// A number with its unit: "20 seconds", "1 day", "3 tries", "1 try".
 String unitWords(int n, String unit) {
   if (unit == 'minutes') return minutesWords(n);
+  if (unit == 'rupees') return _rupees(n);
   if (unit == 'office_minutes') return officeMinutesWords(n);
   if (unit.isEmpty) return '$n';
   const one = {'seconds': 'second', 'hours': 'hour', 'days': 'day', 'tries': 'try', 'rounds': 'round', 'photos': 'photo'};
@@ -287,6 +300,13 @@ const _outcome = ['sla', 'outcome_missing_minutes'];
 const _quoteLate = ['sla', 'quote_late_minutes'];
 const _checkLate = ['sla', 'check_late_minutes'];
 const _valid = ['quote_valid_days'];
+const _rBill = ['rating', 'bill_min'];
+const _rHotDays = ['rating', 'hot_decides_within_days'];
+const _rHotTalk = ['rating', 'hot_talk_within_days'];
+const _rColdDays = ['rating', 'cold_decides_after_days'];
+const _rColdTries = ['rating', 'cold_no_answer_tries'];
+const _rColdQuiet = ['rating', 'cold_quiet_days'];
+const _rHotQuiet = ['rating', 'hot_quiet_minutes'];
 
 /// The sales settings page, in its groups (Settings, Sales settings). The default telecaller and the WhatsApp
 /// messages have sheets of their own.
@@ -391,11 +411,49 @@ final List<SettingGroup> salesGroups = [
       summary: (s) => 'Late after ${officeMinutesWords(s.number(_quoteLate), dayMinutes: s.officeDayMinutes)}',
     ),
     SettingItem(
+      title: 'A Hot lead not touched',
+      help: 'A lead rated Hot that nobody called, sent a WhatsApp or met for this long shows on Needs attention, in the '
+          'name of whoever works it. Counted in office hours only.',
+      parts: const [SettingPart(_rHotQuiet, 'After', SettingPartKind.one, [], unit: 'office_minutes')],
+      summary: (s) => 'After ${officeMinutesWords(s.number(_rHotQuiet), dayMinutes: s.officeDayMinutes)} with no touch',
+    ),
+    SettingItem(
       title: 'A technical check overdue',
       help: 'A technical check not done this long after its time shows on Needs attention, in the name of the person '
           'doing it. The quote never waits for it. Counted in office hours only.',
       parts: const [SettingPart(_checkLate, 'Late after', SettingPartKind.one, [], unit: 'office_minutes')],
       summary: (s) => 'Late after ${officeMinutesWords(s.number(_checkLate), dayMinutes: s.officeDayMinutes)}',
+    ),
+  ]),
+  // Build 16 (D1, solution section 2): the numbers the rating runs on
+  SettingGroup('Lead rating', caption: 'Arka rates every lead Hot, Warm or Cold by itself, after each action and every night. Nobody types the rating.', [
+    SettingItem(
+      title: 'Fit',
+      help: 'A lead fits when the house is their own and the monthly bill is at least this much.',
+      parts: const [SettingPart(_rBill, 'Monthly bill at least', SettingPartKind.one, [1500, 2000, 2500, 3000, 4000, 5000], unit: 'rupees')],
+      summary: (s) => 'Own house and a bill of ${unitWords(s.number(_rBill), 'rupees')} a month or more',
+    ),
+    SettingItem(
+      title: 'Hot',
+      help: 'The fit is confirmed, there was a talk within these days, and a buying sign: decides soon, asked for the visit or '
+          'the quote, a visit is booked or done, or said ready to book.',
+      parts: const [
+        SettingPart(_rHotDays, 'Decides within', SettingPartKind.one, [7, 10, 15, 21, 30], unit: 'days'),
+        SettingPart(_rHotTalk, 'A talk within', SettingPartKind.one, [3, 5, 7, 10, 14], unit: 'days'),
+      ],
+      summary: (s) => 'Decides within ${unitWords(s.number(_rHotDays), 'days')}, a talk in the last ${unitWords(s.number(_rHotTalk), 'days')}',
+    ),
+    SettingItem(
+      title: 'Cold',
+      help: 'Decides later than this or is only asking, no answer on this many tries in a row, or no talk for this long. '
+          'Every other lead with a talk is Warm.',
+      parts: const [
+        SettingPart(_rColdDays, 'Decides after', SettingPartKind.one, [30, 45, 60, 90, 120], unit: 'days'),
+        SettingPart(_rColdTries, 'No answer on', SettingPartKind.one, [2, 3, 4, 5, 6], unit: 'tries'),
+        SettingPart(_rColdQuiet, 'No talk for', SettingPartKind.one, [14, 21, 30, 45, 60], unit: 'days'),
+      ],
+      summary: (s) => 'Decides after ${unitWords(s.number(_rColdDays), 'days')}, ${unitWords(s.number(_rColdTries), 'tries')} '
+          'with no answer, or ${unitWords(s.number(_rColdQuiet), 'days')} with no talk',
     ),
   ]),
   SettingGroup('Quotes', [

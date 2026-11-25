@@ -17,6 +17,7 @@ import 'lead_page_activity.dart';
 import 'lead_page_details.dart';
 import 'lead_page_parts.dart';
 import 'lead_page_tabs.dart';
+import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
 import 'lead_status_card.dart';
@@ -251,6 +252,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       if (lead.status == 'won') ...[const ArkaGap(12), LeadStatusCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
+      if (!siteOnly && lead.status != 'won') RatingCard(v),
       const SizedBox(height: 16),
     ];
     final bottom = MediaQuery.paddingOf(context).bottom + 24;
@@ -328,7 +330,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
             Text('·', style: ArkaType.winSub),
             PayWayMark(lead),
             Text('·', style: ArkaType.winSub),
-            ArkaDots(lead.dotsGrey ? 0 : lead.dots),
+            LeadScoreMark(hasRating: lead.hasRating, rating: lead.rating, dots: lead.dotsGrey ? 0 : lead.dots, emptyWords: 'No talk yet'),
             Text('·', style: ArkaType.winSub),
             Text(ownerWords(v), style: ArkaType.winSub),
             if (!lead.isOpen) ArkaTag(leadStatusTag(v).text, status: leadStatusTag(v).status, small: true),
@@ -358,6 +360,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         ),
       if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
+      if (lead.status != 'won' && lead.hasRating && ratingWord(lead.rating) != null && lead.rating != 'not_fit') RatingCard(v, wide: true),
       if (lead.isOpen || lead.isNurture) WinChecklistCard(v),
       WinConnectionCard(v),
     ];

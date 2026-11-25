@@ -3205,5 +3205,46 @@ console.log('\nBuild 16: the lead rating, Hot, Warm or Cold (part D1, solution s
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_refresh($1)`, [RW.id])));
 }
 
+console.log('\nBuild 16: a Hot lead nobody touched shows on Needs attention (part D1, solution section 2)');
+{
+  const mk = (name, phone, details) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const talk = async (lead) => asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, array[]::text[], $2)`, [lead, await atDay(2, '11:00')]);
+  const quiet = async (lead, days) => {
+    await one(`update public.timeline set at = now() - make_interval(days => $2)
+                where lead_id = $1 and kind in ('call', 'whatsapp', 'visit', 'survey', 'meeting')`, [lead, days]);
+    await one(`update public.call_records set started_at = now() - make_interval(days => $2) where lead_id = $1`, [lead, days]);
+    await one(`select private.lead_refresh($1)`, [lead]);
+  };
+  const rows = async (name) => (await asAll(name, `select * from public.needs_attention()`)).filter(r => r.kind === 'hot_quiet');
+
+  const HQ = await mk('Quiet Hot', '9811160011', { monthly_bill: 4500, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [HQ.id, JSON.stringify({ decides_by: await dayIST(10) })]);
+  await talk(HQ.id);
+  ok('a Hot lead spoken to today is not on Needs attention', !(await rows('Shravan')).some(r => r.lead_id === HQ.id));
+
+  await quiet(HQ.id, 4);
+  const hq = await one(`select rating from public.leads where id = $1`, [HQ.id]);
+  const seen = (await rows('Shravan')).find(r => r.lead_id === HQ.id);
+  ok('a Hot lead with no touch for a working day shows, in the name of whoever works it', hq.rating === 'hot' && seen
+    && seen.owner_name === 'Anjali' && seen.late_minutes > 0 && seen.detail.touched_at && /^Hot, no touch since /.test(seen.detail.words), JSON.stringify(seen));
+  ok('the telecaller sees it on her own list too', (await rows('Anjali')).some(r => r.lead_id === HQ.id));
+  ok('an executive who does not work it does not', !(await rows('Aryan')).some(r => r.lead_id === HQ.id));
+
+  const WQ = await mk('Quiet Warm', '9811160012', { monthly_bill: 3000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [WQ.id, JSON.stringify({ decides_by: await dayIST(30) })]);
+  await talk(WQ.id);
+  await quiet(WQ.id, 4);
+  ok('a Warm lead with no touch is not on it', !(await rows('Shravan')).some(r => r.lead_id === WQ.id));
+
+  const base = { bill_min: 2500, hot_decides_within_days: 15, hot_talk_within_days: 7, cold_decides_after_days: 60, cold_no_answer_tries: 3, cold_quiet_days: 21 };
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: { ...base, hot_quiet_minutes: 5 * 540 } })]);
+  ok('the limit is in Settings, Sales: five working days and the lead waits', !(await rows('Shravan')).some(r => r.lead_id === HQ.id));
+  ok('a limit under half an hour is refused', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ rating: { ...base, hot_quiet_minutes: 10 } })])));
+  const back = await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: base })]);
+  ok('a phone that does not send the limit keeps working, and one working day is the default', !('hot_quiet_minutes' in back.v.rating)
+    && (await rows('Shravan')).some(r => r.lead_id === HQ.id));
+  ok('the last contact is closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_last_contact($1)`, [HQ.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

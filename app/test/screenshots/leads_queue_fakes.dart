@@ -65,6 +65,8 @@ QueueLead demoLead(
   DateTime? created,
   String? temperature,
   bool helpOpen = false,
+  String? rating,
+  bool rated = true,
 }) {
   _n++;
   return QueueLead(
@@ -101,6 +103,8 @@ QueueLead demoLead(
     createdAt: created ?? ist(10, 20, 11, 0),
     temperature: temperature,
     helpOpen: helpOpen,
+    hasRating: rated,
+    rating: rating,
   );
 }
 
@@ -113,11 +117,11 @@ final List<QueueLead> demoAnjaliLeads = [
   // Due now
   demoLead('Vikas Jain', stage: 'new', kind: 'first_call', title: 'First call: Vikas Jain', next: ist(10, 30, 9, 0), tries: 4, score: 1, area: 'Sikandra', source: 'justdial', created: ist(10, 29, 18, 40)),
   demoLead('Komal Sinha', stage: 'new', kind: 'first_call', title: 'First call: Komal Sinha', next: ist(10, 30, 10, 8), score: 1, area: 'Dayal Bagh', source: 'meta_form', created: ist(10, 30, 10, 3)),
-  demoLead('Neha Rastogi', kind: 'call_back', title: 'Call back: Neha Rastogi', next: ist(10, 30, 10, 30), score: 3, area: 'Kamla Nagar', source: 'website', payWay: 'not_decided'),
-  demoLead('Sanjay Mittal', stage: 'survey_booked', kind: 'assign_visit', action: 'site_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0), score: 3, area: 'Sikandra', source: 'meta_form', payWay: 'own_funds', visitStatus: 'pencilled', visitAt: ist(10, 31, 11, 0)),
-  demoLead('Sandeep Yadav', stage: 'quote_sent', kind: 'help_request', action: 'other', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try the office number', next: ist(10, 30, 9, 56), owner: 'aryan', nextOwner: 'anjali', score: 3, area: 'Shahganj', source: 'meta_form', payWay: 'bank_loan', helpOpen: true),
+  demoLead('Neha Rastogi', rating: 'warm', kind: 'call_back', title: 'Call back: Neha Rastogi', next: ist(10, 30, 10, 30), score: 3, area: 'Kamla Nagar', source: 'website', payWay: 'not_decided'),
+  demoLead('Sanjay Mittal', rating: 'hot', stage: 'survey_booked', kind: 'assign_visit', action: 'site_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0), score: 3, area: 'Sikandra', source: 'meta_form', payWay: 'own_funds', visitStatus: 'pencilled', visitAt: ist(10, 31, 11, 0)),
+  demoLead('Sandeep Yadav', rating: 'cold', stage: 'quote_sent', kind: 'help_request', action: 'other', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try the office number', next: ist(10, 30, 9, 56), owner: 'aryan', nextOwner: 'anjali', score: 3, area: 'Shahganj', source: 'meta_form', payWay: 'bank_loan', helpOpen: true),
   // later today
-  demoLead('Anita Verma', kind: 'call_back', title: 'Call back: Anita Verma', reason: 'she asked for the evening', next: ist(10, 30, 18, 0), score: 2, area: 'Khandari', source: 'ivr', payWay: 'not_decided'),
+  demoLead('Anita Verma', rating: 'warm', kind: 'call_back', title: 'Call back: Anita Verma', reason: 'she asked for the evening', next: ist(10, 30, 18, 0), score: 2, area: 'Khandari', source: 'ivr', payWay: 'not_decided'),
   demoLead('Deepak Verma', kind: 'whatsapp', action: 'whatsapp', title: 'WhatsApp: the brochure, then call 4 of 6', next: ist(10, 30, 14, 0), score: 1, area: 'Shahganj', source: 'ivr'),
   // the rest of the 31, a week or more away
   demoLead('Pooja Bansal', stage: 'new', kind: 'follow_up', title: 'Call 3 of 6: Pooja Bansal', next: ist(11, 6, 11, 0), score: 1, area: 'Rambagh', source: 'website'),
@@ -129,42 +133,42 @@ final List<QueueLead> demoAnjaliLeads = [
     ('Vinod Kumar', 'Dayal Bagh', 11),
     ('Asha Gupta', 'Shahganj', 12),
   ])
-    demoLead(name, kind: 'follow_up', title: 'Follow-up 2 of 3: $name', next: ist(11, day, 11, 0), score: 2, area: area, source: 'ivr', payWay: 'not_decided'),
-  demoLead('Yogesh Saini', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Yogesh Saini, Avas Vikas', next: ist(11, 7, 12, 0), score: 3, area: 'Avas Vikas', owner: 'gaurav', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(11, 7, 12, 0)),
-  for (final (name, area, day) in [
-    ('Ramesh Bhardwaj', 'Shahganj', 6),
-    ('Kamlesh Tomar', 'Shahganj', 7),
-    ('Deepa Chauhan', 'Kalindi Vihar', 9),
-    ('Suresh Tyagi', 'Kamla Nagar', 9),
-    ('Manju Devi', 'Lohamandi', 10),
-    ('Alok Mishra', 'Sikandra', 11),
-    ('Nisha Jain', 'Dayal Bagh', 12),
-    ('Pradeep Singh', 'Tajganj', 13),
+    demoLead(name, rating: 'warm', kind: 'follow_up', title: 'Follow-up 2 of 3: $name', next: ist(11, day, 11, 0), score: 2, area: area, source: 'ivr', payWay: 'not_decided'),
+  demoLead('Yogesh Saini', rating: 'hot', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Yogesh Saini, Avas Vikas', next: ist(11, 7, 12, 0), score: 3, area: 'Avas Vikas', owner: 'gaurav', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(11, 7, 12, 0)),
+  for (final (name, area, day, rating) in [
+    ('Ramesh Bhardwaj', 'Shahganj', 6, 'warm'),
+    ('Kamlesh Tomar', 'Shahganj', 7, 'cold'),
+    ('Deepa Chauhan', 'Kalindi Vihar', 9, 'warm'),
+    ('Suresh Tyagi', 'Kamla Nagar', 9, 'warm'),
+    ('Manju Devi', 'Lohamandi', 10, 'cold'),
+    ('Alok Mishra', 'Sikandra', 11, 'warm'),
+    ('Nisha Jain', 'Dayal Bagh', 12, 'warm'),
+    ('Pradeep Singh', 'Tajganj', 13, 'cold'),
   ])
-    demoLead(name, stage: 'quote_sent', kind: 'quote', action: 'quote', title: 'Re-quote: $name', next: ist(11, day, 19, 0), score: 2, area: area, payWay: 'own_funds', quoteNo: 'R-1$day', quoteValidUntil: DateTime(2026, 11, day)),
-  for (final (name, area, day) in [
-    ('Shree Balaji Traders', 'Lohamandi', 6),
-    ('Arvind Singhal', 'Balkeshwar', 9),
-    ('Meena Saxena', 'Dayal Bagh', 10),
-    ('Sushil Goel', 'Kamla Nagar', 11),
-    ('Geeta Devi', 'Sikandra', 12),
-    ('Anil Bansal', 'Shahganj', 13),
-    ('Rohit Chahar', 'Tajganj', 16),
-    ('Lata Kushwaha', 'Rambagh', 17),
+    demoLead(name, rating: rating, stage: 'quote_sent', kind: 'quote', action: 'quote', title: 'Re-quote: $name', next: ist(11, day, 19, 0), score: 2, area: area, payWay: 'own_funds', quoteNo: 'R-1$day', quoteValidUntil: DateTime(2026, 11, day)),
+  for (final (name, area, day, rating) in [
+    ('Shree Balaji Traders', 'Lohamandi', 6, 'warm'),
+    ('Arvind Singhal', 'Balkeshwar', 9, 'hot'),
+    ('Meena Saxena', 'Dayal Bagh', 10, 'hot'),
+    ('Sushil Goel', 'Kamla Nagar', 11, 'warm'),
+    ('Geeta Devi', 'Sikandra', 12, 'hot'),
+    ('Anil Bansal', 'Shahganj', 13, 'hot'),
+    ('Rohit Chahar', 'Tajganj', 16, 'hot'),
+    ('Lata Kushwaha', 'Rambagh', 17, 'warm'),
   ])
-    demoLead(name, stage: 'survey_done', kind: 'other', action: 'other', title: 'Send the documents list: $name', next: ist(11, day, 12, 0), score: 3, area: area, payWay: 'bank_loan'),
+    demoLead(name, rating: rating, stage: 'survey_done', kind: 'other', action: 'other', title: 'Send the documents list: $name', next: ist(11, day, 12, 0), score: 3, area: area, payWay: 'bank_loan'),
   // Nurture
   for (final (name, day) in [('Ravi Tiwari', 10), ('Sunil Yadav', 12), ('Pankhuri Jain', 15), ('Om Prakash', 18), ('Kiran Bala', 20), ('Shalini Gupta', 25)])
-    demoLead(name, status: 'later', kind: 'call_back', title: 'Call back: $name', next: ist(11, day, 11, 0), score: 1, reviveOn: DateTime(2026, 11, day)),
+    demoLead(name, rating: 'cold', status: 'later', kind: 'call_back', title: 'Call back: $name', next: ist(11, day, 11, 0), score: 1, reviveOn: DateTime(2026, 11, day)),
 ];
 
 /// The same with Team: Anjali reads the sales team's leads (leads.watch).
 final List<QueueLead> demoTeamLeads = [
-  demoLead('Ritu Agrawal', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 2 of 4 after the quote: Ritu Agrawal', reason: 'decides by Friday', next: ist(10, 30, 11, 0), access: 'watch', owner: 'aryan', score: 4, payWay: 'own_funds'),
-  demoLead('Sunita Gupta', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 30, 9, 45), access: 'watch', owner: 'aryan', score: 5, payWay: 'bank_loan'),
-  demoLead('Rakesh Sharma', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Rakesh Sharma, Kamla Nagar', next: ist(10, 30, 14, 0), access: 'watch', owner: 'aryan', score: 4, area: 'Kamla Nagar', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 30, 14, 0)),
-  demoLead('Kamlesh Tomar', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Kamlesh Tomar', reason: 'no answer since Tue', tries: 6, next: ist(10, 30, 9, 30), access: 'watch', owner: 'gaurav', score: 2, payWay: 'own_funds'),
-  demoLead('Shree Balaji Traders', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Shree Balaji Traders', reason: 'wants more instalments', next: ist(10, 30, 15, 0), access: 'watch', owner: 'gaurav', score: 3, payWay: 'own_funds'),
+  demoLead('Ritu Agrawal', rating: 'hot', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 2 of 4 after the quote: Ritu Agrawal', reason: 'decides by Friday', next: ist(10, 30, 11, 0), access: 'watch', owner: 'aryan', score: 4, payWay: 'own_funds'),
+  demoLead('Sunita Gupta', rating: 'warm', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 30, 9, 45), access: 'watch', owner: 'aryan', score: 5, payWay: 'bank_loan'),
+  demoLead('Rakesh Sharma', rating: 'hot', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Rakesh Sharma, Kamla Nagar', next: ist(10, 30, 14, 0), access: 'watch', owner: 'aryan', score: 4, area: 'Kamla Nagar', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 30, 14, 0)),
+  demoLead('Kamlesh Tomar', rating: 'cold', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Kamlesh Tomar', reason: 'no answer since Tue', tries: 6, next: ist(10, 30, 9, 30), access: 'watch', owner: 'gaurav', score: 2, payWay: 'own_funds'),
+  demoLead('Shree Balaji Traders', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Shree Balaji Traders', reason: 'wants more instalments', next: ist(10, 30, 15, 0), access: 'watch', owner: 'gaurav', score: 3, payWay: 'own_funds'),
 ];
 
 // ------------------------------------------------------------------ LeadQueueExec: Aryan, Wednesday 28 October, 11:50 am
@@ -173,17 +177,17 @@ final DateTime demoExecNow = ist(10, 28, 11, 50);
 
 /// Aryan's 12 open leads and 2 in Nurture: Due now 3, Visits 2, Follow-ups 5, Quotes to make 1, All 12.
 final List<QueueLead> demoAryanLeads = [
-  demoLead('Sunita Gupta', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 28, 10, 45), owner: 'aryan', score: 5, payWay: 'bank_loan', area: 'Kamla Nagar'),
-  demoLead('Rakesh Sharma', stage: 'survey_booked', kind: 'call_before_visit', title: 'Call before you leave: Rakesh Sharma', next: ist(10, 28, 12, 0), owner: 'aryan', score: 4, payWay: 'bank_loan', area: 'Kamla Nagar', visitStatus: 'confirmed', visitAt: ist(10, 28, 12, 30)),
-  demoLead('Neeraj Goyal', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Neeraj Goyal', next: ist(10, 28, 12, 30), owner: 'aryan', score: 3, payWay: 'own_funds', area: 'Avas Vikas'),
-  demoLead('Ritu Agrawal', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 2 of 4: Ritu Agrawal', reason: 'decides by Friday', next: ist(10, 30, 11, 0), owner: 'aryan', score: 4, payWay: 'own_funds', area: 'Sikandra'),
-  demoLead('Manoj Kushwaha', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30), owner: 'aryan', score: 3, payWay: 'not_decided', area: 'Kamla Nagar', visitStatus: 'confirmed', visitAt: ist(10, 31, 10, 30)),
+  demoLead('Sunita Gupta', rating: 'warm', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 28, 10, 45), owner: 'aryan', score: 5, payWay: 'bank_loan', area: 'Kamla Nagar'),
+  demoLead('Rakesh Sharma', rating: 'hot', stage: 'survey_booked', kind: 'call_before_visit', title: 'Call before you leave: Rakesh Sharma', next: ist(10, 28, 12, 0), owner: 'aryan', score: 4, payWay: 'bank_loan', area: 'Kamla Nagar', visitStatus: 'confirmed', visitAt: ist(10, 28, 12, 30)),
+  demoLead('Neeraj Goyal', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Neeraj Goyal', next: ist(10, 28, 12, 30), owner: 'aryan', score: 3, payWay: 'own_funds', area: 'Avas Vikas'),
+  demoLead('Ritu Agrawal', rating: 'hot', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 2 of 4: Ritu Agrawal', reason: 'decides by Friday', next: ist(10, 30, 11, 0), owner: 'aryan', score: 4, payWay: 'own_funds', area: 'Sikandra'),
+  demoLead('Manoj Kushwaha', rating: 'warm', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30), owner: 'aryan', score: 3, payWay: 'not_decided', area: 'Kamla Nagar', visitStatus: 'confirmed', visitAt: ist(10, 31, 10, 30)),
   for (final (name, day) in [('Harish Pal', 5), ('Kavita Rawat', 6), ('Mohit Arora', 9)])
-    demoLead(name, stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: $name', next: ist(11, day, 11, 0), owner: 'aryan', score: 3, payWay: 'own_funds'),
-  for (final (name, day) in [('Geeta Devi', 5), ('Anil Bansal', 6), ('Sushil Goel', 9), ('Lata Kushwaha', 10)])
-    demoLead(name, stage: 'quote_sent', kind: 'other', action: 'other', title: 'Loan papers to the bank: $name', next: ist(11, day, 12, 0), owner: 'aryan', score: 3, payWay: 'bank_loan'),
+    demoLead(name, rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: $name', next: ist(11, day, 11, 0), owner: 'aryan', score: 3, payWay: 'own_funds'),
+  for (final (name, day, rating) in [('Geeta Devi', 5, 'hot'), ('Anil Bansal', 6, 'hot'), ('Sushil Goel', 9, 'warm'), ('Lata Kushwaha', 10, 'warm')])
+    demoLead(name, rating: rating, stage: 'quote_sent', kind: 'other', action: 'other', title: 'Loan papers to the bank: $name', next: ist(11, day, 12, 0), owner: 'aryan', score: 3, payWay: 'bank_loan'),
   for (final (name, day) in [('Ravi Tiwari', 10), ('Sunil Yadav', 20)])
-    demoLead(name, status: 'later', kind: 'call_back', title: 'Call back: $name', next: ist(11, day, 11, 0), owner: 'aryan', score: 1, reviveOn: DateTime(2026, 11, day)),
+    demoLead(name, rating: 'cold', status: 'later', kind: 'call_back', title: 'Call back: $name', next: ist(11, day, 11, 0), owner: 'aryan', score: 1, reviveOn: DateTime(2026, 11, day)),
 ];
 
 /// One conversation waiting for its outcome: Ritu Agrawal, 6 min at 11:40 am.
@@ -218,18 +222,18 @@ final List<PhoneMatch> demoKnownMatches = [
 final List<QueueLead> demoPipelineLeads = [
   demoLead('Vikas Jain', stage: 'new', kind: 'follow_up', title: 'Call 4 of 6: Vikas Jain', next: ist(10, 29, 10, 0), score: 1, area: 'Sikandra', bill: 1900, source: 'justdial'),
   demoLead('Komal Sinha', stage: 'new', kind: 'first_call', title: 'First call: Komal Sinha', next: ist(10, 30, 10, 10), score: 1, area: 'Dayal Bagh', source: 'meta_form', created: ist(10, 30, 10, 2)),
-  demoLead('Sandeep Yadav', stage: 'quote_sent', kind: 'help_request', action: 'other', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try from the office number', next: ist(10, 30, 9, 56), owner: 'aryan', nextOwner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'bank_loan', quoteNo: 'R-112', quoteValidUntil: DateTime(2026, 11, 8), helpOpen: true),
-  demoLead('Neha Rastogi', kind: 'understand_call', title: 'First call by Aryan, from Anjali\'s task: Neha Rastogi', next: ist(10, 30, 10, 30), owner: 'aryan', score: 3, area: 'Kamla Nagar', source: 'website', payWay: 'not_decided'),
-  demoLead('Ramesh Bhardwaj', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Ramesh Bhardwaj', next: ist(10, 30, 12, 0), owner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'not_decided', quoteNo: 'R-109', quoteValidUntil: DateTime(2026, 11, 1)),
-  demoLead('Rakesh Sharma', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit with Aryan, moved at his request: Rakesh Sharma', next: ist(10, 30, 14, 0), owner: 'aryan', score: 4, area: 'Kamla Nagar', kw: 3, source: 'ivr', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 30, 14, 0)),
-  demoLead('Shree Balaji Traders', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Shree Balaji Traders', reason: 'wants more instalments', next: ist(10, 30, 15, 0), owner: 'gaurav', score: 3, area: 'Lohamandi', kw: 10, source: 'indiamart', payWay: 'own_funds', quoteNo: 'R-116', quoteValidUntil: DateTime(2026, 11, 14)),
-  demoLead('Anita Verma', kind: 'call_back', title: 'Call back: Anita Verma', reason: 'she asked for the evening', next: ist(10, 30, 18, 0), score: 2, area: 'Khandari', bill: 2600, source: 'ivr', payWay: 'not_decided'),
-  demoLead('Kamlesh Tomar', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Kamlesh Tomar', reason: 'no answer since Tue', tries: 6, next: ist(10, 30, 11, 0), owner: 'gaurav', score: 2, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'own_funds', quoteNo: 'R-111', quoteValidUntil: DateTime(2026, 11, 2)),
-  demoLead('Sanjay Mittal', stage: 'survey_booked', kind: 'assign_visit', action: 'site_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0), score: 3, area: 'Sikandra', source: 'meta_form', payWay: 'own_funds', visitStatus: 'pencilled', visitAt: ist(10, 31, 11, 0)),
-  demoLead('Sunita Gupta', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Sunita Gupta, Kamla Nagar', next: ist(10, 31, 10, 30), owner: 'aryan', score: 5, area: 'Kamla Nagar', source: 'meta_form', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 31, 10, 30), temperature: 'hot'),
-  demoLead('Neeraj Goyal', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Neeraj Goyal, Avas Vikas', next: ist(10, 31, 12, 0), owner: 'aryan', score: 3, area: 'Avas Vikas', kw: 4, source: 'referral', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 31, 12, 0)),
-  demoLead('Meena Saxena', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Meena Saxena', reason: '5 kW fits the roof', next: ist(10, 30, 19, 0), owner: 'gaurav', score: 4, area: 'Dayal Bagh', kw: 5, source: 'website', payWay: 'own_funds'),
-  demoLead('Deepa Chauhan', status: 'later', stage: 'quote_sent', kind: 'call_back', title: 'Call back after Diwali: Deepa Chauhan', next: ist(11, 10, 11, 0), score: 2, area: 'Kalindi Vihar', kw: 2, source: 'meta_form', payWay: 'own_funds', quoteNo: 'R-104', reviveOn: DateTime(2026, 11, 10)),
+  demoLead('Sandeep Yadav', rating: 'cold', stage: 'quote_sent', kind: 'help_request', action: 'other', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try from the office number', next: ist(10, 30, 9, 56), owner: 'aryan', nextOwner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'bank_loan', quoteNo: 'R-112', quoteValidUntil: DateTime(2026, 11, 8), helpOpen: true),
+  demoLead('Neha Rastogi', rating: 'warm', kind: 'understand_call', title: 'First call by Aryan, from Anjali\'s task: Neha Rastogi', next: ist(10, 30, 10, 30), owner: 'aryan', score: 3, area: 'Kamla Nagar', source: 'website', payWay: 'not_decided'),
+  demoLead('Ramesh Bhardwaj', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Ramesh Bhardwaj', next: ist(10, 30, 12, 0), owner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'not_decided', quoteNo: 'R-109', quoteValidUntil: DateTime(2026, 11, 1)),
+  demoLead('Rakesh Sharma', rating: 'hot', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit with Aryan, moved at his request: Rakesh Sharma', next: ist(10, 30, 14, 0), owner: 'aryan', score: 4, area: 'Kamla Nagar', kw: 3, source: 'ivr', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 30, 14, 0)),
+  demoLead('Shree Balaji Traders', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Shree Balaji Traders', reason: 'wants more instalments', next: ist(10, 30, 15, 0), owner: 'gaurav', score: 3, area: 'Lohamandi', kw: 10, source: 'indiamart', payWay: 'own_funds', quoteNo: 'R-116', quoteValidUntil: DateTime(2026, 11, 14)),
+  demoLead('Anita Verma', rating: 'warm', kind: 'call_back', title: 'Call back: Anita Verma', reason: 'she asked for the evening', next: ist(10, 30, 18, 0), score: 2, area: 'Khandari', bill: 2600, source: 'ivr', payWay: 'not_decided'),
+  demoLead('Kamlesh Tomar', rating: 'cold', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Kamlesh Tomar', reason: 'no answer since Tue', tries: 6, next: ist(10, 30, 11, 0), owner: 'gaurav', score: 2, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'own_funds', quoteNo: 'R-111', quoteValidUntil: DateTime(2026, 11, 2)),
+  demoLead('Sanjay Mittal', rating: 'hot', stage: 'survey_booked', kind: 'assign_visit', action: 'site_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0), score: 3, area: 'Sikandra', source: 'meta_form', payWay: 'own_funds', visitStatus: 'pencilled', visitAt: ist(10, 31, 11, 0)),
+  demoLead('Sunita Gupta', rating: 'warm', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Sunita Gupta, Kamla Nagar', next: ist(10, 31, 10, 30), owner: 'aryan', score: 5, area: 'Kamla Nagar', source: 'meta_form', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 31, 10, 30), temperature: 'hot'),
+  demoLead('Neeraj Goyal', rating: 'warm', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit: Neeraj Goyal, Avas Vikas', next: ist(10, 31, 12, 0), owner: 'aryan', score: 3, area: 'Avas Vikas', kw: 4, source: 'referral', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 31, 12, 0)),
+  demoLead('Meena Saxena', rating: 'hot', stage: 'survey_done', kind: 'quote', action: 'quote', title: 'Make the quote: Meena Saxena', reason: '5 kW fits the roof', next: ist(10, 30, 19, 0), owner: 'gaurav', score: 4, area: 'Dayal Bagh', kw: 5, source: 'website', payWay: 'own_funds'),
+  demoLead('Deepa Chauhan', rating: 'cold', status: 'later', stage: 'quote_sent', kind: 'call_back', title: 'Call back after Diwali: Deepa Chauhan', next: ist(11, 10, 11, 0), score: 2, area: 'Kalindi Vihar', kw: 2, source: 'meta_form', payWay: 'own_funds', quoteNo: 'R-104', reviveOn: DateTime(2026, 11, 10)),
 ];
 
 // ------------------------------------------------------------------ Needs attention

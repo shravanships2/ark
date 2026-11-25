@@ -1103,7 +1103,7 @@ telecaller_name, can_open, last_activity_at, job_no`.
 | `calls_sync(p_calls jsonb)` | jsonb | any staff member, for their own phone | Saves call log entries (Things to know 20). `p_calls`: up to 500 of `{"device_id", "phone", "direction", "started_at", "seconds", "sim", "from_arka", "lead_id", "task_id"}`. Returns `{"calls": [{"device_id", "call_id", "lead_id", "lead_name", "status", "seconds", "direction", "started_at"}]}`; `status` `ignored` (and no `call_id`) for a number the person does not see. The same `device_id` again returns the saved call |
 | `my_lead_phones()` | list: `phone`, `lead_id`, `job_id`, `name`, `line` | any staff member | The numbers the phone may match: the open and Nurture leads the person works or watches (with second contacts) and the customers of active jobs they see. `line` is the caller card: "Quote sent · with Aryan · decides by Fri" |
 | `my_calls_to_log()` | list: `call_id`, `lead_id`, `lead_name`, `phone`, `direction`, `started_at`, `seconds`, `calls` | yourself | Your conversations waiting for an outcome, newest first (`seconds` is the conversation's talk time, `calls` how many calls), after your older ones are settled |
-| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's) |
+| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) |
 
 `needs_attention` returns rows of: `kind, lead_id, lead_name, task_id, call_id, owner_id, owner_name
 ("Office queue" for none), due_at, late_minutes, detail` (`{"words": "..."}` in plain words for the kinds
@@ -1382,7 +1382,8 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 
 ## Build 16 (Nov 2026): what is new
 
-Step 1, the leads (`docs/build-16.md`). Migration `20261125100000_build16_rating.sql`.
+Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql` and
+`20261125110000_build16_hot_attention.sql`.
 
 ### The lead rating (part D1, solution section 2)
 
@@ -1403,6 +1404,15 @@ Step 1, the leads (`docs/build-16.md`). Migration `20261125100000_build16_rating
   `cold_decides_after_days` 60, `cold_no_answer_tries` 3, `cold_quiet_days` 21 (`settings_update('crm', ...)`).
 - `lead_list` ends with `rating`, `rating_why`, `last_talk_at`, after every Build 15 column.
 - `dots`, `dots_why` and `dots_word` stay filled for Build 15 phones.
+- Needs attention: `needs_attention` gains the kind `hot_quiet`, an open Hot lead nobody reached out to for
+  `settings.crm.rating.hot_quiet_minutes` office minutes (optional key, default 540, one working day; 30 to
+  14400), in the name of whoever works it (the owner, else the telecaller). Its `due_at` is when the limit
+  passed; `detail` is `{"words", "touched_at"}`. Older phones show it under a plain heading.
+- `private.lead_last_contact(p_lead)`: the last time someone reached out to the customer: a call record (any
+  result) or a call, WhatsApp, visit, survey or meeting line by staff. Not `lead_last_touch`, which the erasure
+  reads ("anything a person did").
+- The app orders each queue by the rating inside one day (Hot, Warm, Cold) and has a Hot queue. The follow-up
+  days after a quote by rating (section 2) wait for Step 2, with the quotes.
 
 ## Error codes
 

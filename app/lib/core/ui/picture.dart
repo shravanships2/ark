@@ -71,6 +71,7 @@ final Map<IconData, String> _pictures = {
   LucideIcons.globe: 'globe',
   LucideIcons.trophy: 'trophy',
   LucideIcons.flag: 'target',
+  LucideIcons.flame: 'flame',
 };
 
 /// The picture an icon draws, or null when it stays a line icon.

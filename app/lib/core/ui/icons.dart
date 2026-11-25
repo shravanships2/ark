@@ -20,6 +20,8 @@ class ArkaIcons {
   static const IconData visits = LucideIcons.calendar;
   static const IconData quotes = LucideIcons.fileText;
   static const IconData attention = LucideIcons.alertTriangle;
+  // Build 16: a Hot lead (the rating's flame)
+  static const IconData hot = LucideIcons.flame;
   static const IconData money = LucideIcons.indianRupee;
   static const IconData bank = LucideIcons.landmark;
   static const IconData discom = LucideIcons.zap;

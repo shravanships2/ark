@@ -96,6 +96,16 @@ const Map<String, dynamic> crmDefaults = {
   'limits': {'attempts_per_day': 3, 'min_gap_minutes': 60, 'whatsapp_quiet_from': '21:00', 'whatsapp_quiet_to': '08:00'},
   // Build 15 (note 27): the quote and technical check limits, in office minutes (540 is one working day)
   'sla': {'first_call_minutes': 30, 'attempt_overdue_minutes': 120, 'outcome_missing_minutes': 30, 'quote_late_minutes': 540, 'check_late_minutes': 540},
+  // Build 16 (D1): the rating's numbers, and the Hot lead with no touch on Needs attention (office minutes)
+  'rating': {
+    'bill_min': 2500,
+    'hot_decides_within_days': 15,
+    'hot_talk_within_days': 7,
+    'cold_decides_after_days': 60,
+    'cold_no_answer_tries': 3,
+    'cold_quiet_days': 21,
+    'hot_quiet_minutes': 540,
+  },
 };
 
 /// A setting's values read by path with their defaults filled in, and the patch for settings_update that

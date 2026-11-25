@@ -91,6 +91,8 @@ class QueueLead {
     this.checkOwnerName,
     this.checkAt,
     this.checkLate = false,
+    this.hasRating = false,
+    this.rating,
   });
 
   factory QueueLead.fromMap(Map<String, dynamic> m) => QueueLead(
@@ -106,6 +108,8 @@ class QueueLead {
         stageLabel: _text(m['stage_label']),
         status: _text(m['status']) ?? 'open',
         score: _score(m['dots']),
+        hasRating: m.containsKey('rating'),
+        rating: _text(m['rating']),
         temperature: _text(m['temperature']),
         monthlyBill: _num(m['monthly_bill']),
         suggestedKw: _num(m['suggested_kw']),
@@ -161,6 +165,10 @@ class QueueLead {
 
   /// The lead score, 0 to 5 (the database's dots).
   final int score;
+
+  /// Build 16 (D1): the rating, as on LeadRow; [hasRating] is false on a database from before Build 16.
+  final bool hasRating;
+  final String? rating;
   final String? temperature;
   final double? monthlyBill;
   final double? suggestedKw;
@@ -329,14 +337,18 @@ class QueueRights {
   bool get readsJobAttention => rights.contains('jobs.all') || viewsAll || rights.contains('tasks.give');
 }
 
-/// The queues on the Leads tab.
-enum LeadQueue { dueNow, fresh, followUps, visits, quotes, nurture, all, team }
+/// The queues on the Leads tab. Hot (Build 16) is the open leads rated Hot.
+enum LeadQueue { dueNow, fresh, hot, followUps, visits, quotes, nurture, all, team }
 
 /// The queues a person has, in the order the boards draw them: the telecaller's (LeadQueue board) or an
-/// executive's My leads (LeadQueueExec board); Team for watchers and those who see every lead.
-List<LeadQueue> queuesFor(QueueRights r) => [
+/// executive's My leads (LeadQueueExec board); Team for watchers and those who see every lead. Hot comes
+/// after New once the leads carry the rating ([rated]: a database from Build 16 on).
+List<LeadQueue> queuesFor(QueueRights r, {bool rated = false}) => [
       LeadQueue.dueNow,
-      if (r.queueView) ...[LeadQueue.fresh, LeadQueue.followUps, LeadQueue.visits] else ...[LeadQueue.visits, LeadQueue.followUps, LeadQueue.quotes],
+      if (r.queueView)
+        ...[LeadQueue.fresh, if (rated) LeadQueue.hot, LeadQueue.followUps, LeadQueue.visits]
+      else
+        ...[if (rated) LeadQueue.hot, LeadQueue.visits, LeadQueue.followUps, LeadQueue.quotes],
       LeadQueue.nurture,
       LeadQueue.all,
       if (r.showsTeam) LeadQueue.team,
@@ -382,6 +394,8 @@ bool inQueue(QueueLead l, LeadQueue q, {required DateTime now, required QueueVie
       return isDueNow(l, now);
     case LeadQueue.fresh:
       return l.isOpen && l.stage == 'new';
+    case LeadQueue.hot:
+      return l.isOpen && l.rating == 'hot';
     case LeadQueue.followUps:
       if (!l.isOpen || (what != 'call' && what != 'whatsapp')) return false;
       // the telecaller's New queue has the new leads and their first calls
@@ -399,9 +413,26 @@ bool inQueue(QueueLead l, LeadQueue q, {required DateTime now, required QueueVie
   }
 }
 
-/// The order of every queue: late first, then by the next action's time, then the stronger lead score, then
-/// by name. Nothing planned counts as the latest of all.
-int compareQueue(QueueLead a, QueueLead b, DateTime now) {
+/// Where the rating puts a lead inside one day of a queue (Build 16, solution section 2): Hot first, Warm
+/// second, Cold last, Not a fit after. A new lead waiting for its first call goes with the Hot ones (the
+/// first call is a lead's best moment; the first call rules decide among them, by time); a lead with no
+/// rating yet past New sits between Warm and Cold. Before Build 16 every lead counts the same.
+int ratingRank(QueueLead l) {
+  if (!l.hasRating) return 0;
+  return switch (l.rating) {
+    'hot' => 0,
+    'warm' => 1,
+    'cold' => 3,
+    'not_fit' => 4,
+    _ => l.stage == 'new' ? 0 : 2,
+  };
+}
+
+/// The order of every queue: late first; then by the day of the next action, nothing planned counting as
+/// the latest of all; inside one day Hot first, Warm second, Cold last ([byRating]); then by the time, the
+/// stronger lead score and the name. Lists that keep to the clock (visits, the rest of today, this week,
+/// Nurture) pass [byRating] false: there the rating only breaks a tie.
+int compareQueue(QueueLead a, QueueLead b, DateTime now, {bool byRating = true}) {
   final la = a.isLateAt(now);
   final lb = b.isLateAt(now);
   if (la != lb) return la ? -1 : 1;
@@ -409,18 +440,30 @@ int compareQueue(QueueLead a, QueueLead b, DateTime now) {
   final db = b.nextAt;
   if (da == null && db != null) return -1;
   if (da != null && db == null) return 1;
+  final ra = ratingRank(a);
+  final rb = ratingRank(b);
   if (da != null && db != null) {
+    if (byRating) {
+      final day = officeDayOf(da).compareTo(officeDayOf(db));
+      if (day != 0) return day;
+      if (ra != rb) return ra.compareTo(rb);
+    }
     final c = da.compareTo(db);
     if (c != 0) return c;
   }
+  if (ra != rb) return ra.compareTo(rb);
   final s = b.score.compareTo(a.score);
   if (s != 0) return s;
   return a.name.toLowerCase().compareTo(b.name.toLowerCase());
 }
 
+/// Whether [q] keeps to the clock rather than the rating: visits are appointments, Nurture waits for its
+/// call-back day.
+bool queueByClock(LeadQueue q) => q == LeadQueue.visits || q == LeadQueue.nurture;
+
 /// The leads of [q], in the queue's order.
 List<QueueLead> queueLeads(List<QueueLead> all, LeadQueue q, {required DateTime now, required QueueViewer viewer}) =>
-    [for (final l in all) if (inQueue(l, q, now: now, viewer: viewer)) l]..sort((a, b) => compareQueue(a, b, now));
+    [for (final l in all) if (inQueue(l, q, now: now, viewer: viewer)) l]..sort((a, b) => compareQueue(a, b, now, byRating: !queueByClock(q)));
 
 /// How many leads each queue has.
 Map<LeadQueue, int> queueCounts(List<QueueLead> all, List<LeadQueue> queues, {required DateTime now, required QueueViewer viewer}) => {
@@ -478,7 +521,7 @@ List<QueueSection> queueSections(List<QueueLead> all, LeadQueue q, {required Dat
       final coming = [
         for (final l in all)
           if (isWorked(l) && !l.isClosed && !due.contains(l.id) && l.nextAt != null && l.nextAt!.isAfter(now)) l,
-      ]..sort((a, b) => compareQueue(a, b, now));
+      ]..sort((a, b) => compareQueue(a, b, now, byRating: false));
       final today = [for (final l in coming) if (sameOfficeDay(l.nextAt!, now)) l];
       final week = [
         for (final l in coming)
@@ -507,6 +550,7 @@ List<QueueSection> queueSections(List<QueueLead> all, LeadQueue q, {required Dat
 const queueWords = {
   LeadQueue.dueNow: 'Due now',
   LeadQueue.fresh: 'New',
+  LeadQueue.hot: 'Hot',
   LeadQueue.followUps: 'Follow-ups',
   LeadQueue.visits: 'Visits',
   LeadQueue.quotes: 'Quotes to make',
@@ -672,6 +716,9 @@ class AttentionItem {
   /// For unlogged_calls: how many of the person's calls today have no outcome.
   int? get count => _int(detail['count']) ?? _int(detail['calls']);
 
+  /// For hot_quiet (Build 16): the lead's last touch, a call, a WhatsApp or a visit; null when never touched.
+  DateTime? get touchedAt => _moment(detail['touched_at']);
+
   /// The lead page, with the call's outcome sheet open for a call that waits for one.
   String? get path {
     final id = leadId;
@@ -684,6 +731,8 @@ class AttentionItem {
 /// The kinds of needs_attention, in the order the page shows them.
 const attentionKinds = [
   'first_call_late',
+  // Build 16: a Hot lead nobody touched for a working day
+  'hot_quiet',
   'attempt_overdue',
   'outcome_missing',
   'survey_unassigned',

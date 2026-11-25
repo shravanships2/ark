@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
 import 'lead_icons.dart';
+import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
 import 'leads_models.dart';
@@ -189,7 +190,7 @@ class LeadHeader extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               PayWayMark(lead),
               _dot(),
-              ArkaDots(lead.dotsGrey ? 0 : lead.dots),
+              LeadScoreMark(hasRating: lead.hasRating, rating: lead.rating, dots: lead.dotsGrey ? 0 : lead.dots, emptyWords: 'No talk yet'),
               _dot(),
               OwnerMark(v),
               if (!lead.isOpen) ArkaTag(status.text, status: status.status, small: true),

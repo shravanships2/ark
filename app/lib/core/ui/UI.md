@@ -57,7 +57,7 @@ for every component once.
 | `ArkaWinCard`, `ArkaWinCardHeader`, `ArkaRows`, `ArkaRow` | `.wc .ph .row` | A white card with a header line and rows with a thin line between them. |
 | `ArkaWinColumns` | | Cards side by side, 16 px apart, with flex shares. |
 | `ArkaTable`, `ArkaTableColumn`, `ArkaTableRow`, `ArkaTableName`, `ArkaTableText` | `.tw .tbl th td .r .att .tiny .nm` | The white table with the gray heading row; `right` columns; `attention` rows on soft gold. |
-| `ArkaBoardColumn`, `ArkaBoardCard` | `.col .colh .kc` | A board column on the gray ground with its cards. |
+| `ArkaBoardColumn`, `ArkaBoardCard` | `.col .colh .kc` | A board column on the gray ground with its cards; a card's `mark` sits beside its title (a lead's rating). |
 | `ArkaSidebar`, `ArkaSideGroup`, `ArkaSideLink` | `.side .brand .grp .glbl .badge .me` | The Windows sidebar (the shell builds it). |
 | `ArkaTabBar`, `ArkaTab` | `.tb` | The phone's five tabs (the shell builds it). |
 | `BeingBuiltScreen`, `beingBuiltPages` | | The page for a route whose module is not built yet. |

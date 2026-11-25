@@ -133,6 +133,7 @@ class SettingsRepository {
       'cadences' => 'Check the follow-up days: each one after the one before, and within what Arka allows.',
       'limits' => 'Check the tries a day, the time between them and the quiet hours.',
       'sla' => 'Check the response times.',
+      'rating' => 'Check the rating numbers and the time a Hot lead may go without a touch.',
       'calls' => 'Check the talk line and the redial minutes.',
       'quote_valid_days' => 'Check how many days a quote is valid.',
       'whatsapp' => 'Check the message: at most $maxTemplateLength letters.',

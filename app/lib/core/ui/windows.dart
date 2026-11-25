@@ -428,7 +428,7 @@ class ArkaBoardColumn extends StatelessWidget {
 
 /// .kc: a card on a board column: a name, a small line, a tag, a line of who and what.
 class ArkaBoardCard extends StatelessWidget {
-  const ArkaBoardCard({super.key, required this.title, this.line, this.tag, this.note, this.onTap});
+  const ArkaBoardCard({super.key, required this.title, this.line, this.tag, this.note, this.onTap, this.mark});
 
   final String title;
   final String? line;
@@ -436,12 +436,18 @@ class ArkaBoardCard extends StatelessWidget {
   final String? note;
   final VoidCallback? onTap;
 
+  /// A small mark beside the title, such as a lead's rating (Build 16).
+  final Widget? mark;
+
   @override
   Widget build(BuildContext context) {
     final body = Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: ArkaType.boardCardTitle),
+        if (mark == null)
+          Text(title, style: ArkaType.boardCardTitle)
+        else
+          Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [Text(title, style: ArkaType.boardCardTitle), mark!]),
         if (line != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text(line!, style: ArkaType.boardCardSub)),
         if (tag != null) Padding(padding: const EdgeInsets.only(top: 5), child: tag),
         if (note != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text(note!, style: ArkaType.boardCardSub)),

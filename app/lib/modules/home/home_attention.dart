@@ -75,6 +75,8 @@ class AttentionRow {
 /// The kinds in the order Home lists them, with their words for one and for many.
 const List<(String, String, String)> attentionKinds = [
   ('first_call_late', 'first call late', 'first calls late'),
+  // Build 16: a Hot lead nobody touched for a working day
+  ('hot_quiet', 'Hot lead not touched', 'Hot leads not touched'),
   ('outcome_missing', 'call without what happened', 'calls without what happened'),
   ('attempt_overdue', 'follow-up overdue', 'follow-ups overdue'),
   ('survey_unassigned', 'visit not given to anyone', 'visits not given to anyone'),

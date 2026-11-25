@@ -115,6 +115,14 @@ Map<String, dynamic> poojaRow() => {
       'visit_at': _iso(ist(11, 4, 11, 0)),
       'created_at': _iso(ist(11, 2, 10, 0)),
       'missing': <String>['decides_by'],
+      // Build 16 (D1): Warm, the visit 9 days ago; when she decides is still to ask
+      'rating': 'warm',
+      'rating_why': {
+        'why': ['Own house', 'Bill ₹3,800 a month', 'A visit is booked or done'],
+        'risks': <String>[],
+        'ask': ['decides_by'],
+      },
+      'last_talk_at': _iso(ist(11, 4, 12, 20)),
       'check_id': 'sc-pooja',
       'check_at': _iso(ist(11, 5, 10, 0)),
       'check_owner_name': 'Saurav',
@@ -252,6 +260,10 @@ Map<String, dynamic> kavitaRow() => {
       'status': 'open',
       'dots': 1,
       'dots_why': {'adds': <String>[], 'takes': <String>[], 'grey': false},
+      // Build 16 (D1): nobody has talked to her yet, so no rating
+      'rating': null,
+      'rating_why': <String, dynamic>{},
+      'last_talk_at': null,
       'form_answers': <String, dynamic>{},
       'created_at': _iso(ist(11, 13, 10, 40)),
       'updated_at': _iso(ist(11, 13, 10, 40)),
