@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 25 Nov 2026, 11:48 am IST.
+- Last updated: 25 Nov 2026, 12:05 pm IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -57,7 +57,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | Part | What | State |
 | --- | --- | --- |
 | A | Boards for what changes: the Progress card and the 4-part ring (the lead page on the phone and on Windows, the rows, the pipeline cards), the visit steps, the meeting and its results, the visit bar, the visit row, Ask once, the first call form on the phone and the tablet, the close sheet. What each approved sketch showed is in `design/new-look/README.md`. On the UI polish canvas and in `design/new-look/leads/` | Next: the boards need his yes before the code |
-| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) from `design/new-look/art3d/` | Approved 23 Nov; the app icon decided 25 Nov |
+| B | The new look's shared pieces: the boards rendered to PNG; the tokens and components in `app/lib/core/ui` (`docs/HANDOVER.md`, section 5). The Jobs screens keep their layout. The official app icon (Android adaptive icon and notification mark, Windows `.ico`) and every icon as a picture from the 3D set in `design/new-look/art3d/` (each of the app's 82 line icons gets its picture; arrows, a tick in text and the glyph on a filled button stay lines) | Approved 23 Nov; the app icon and the 3D icons approved 25 Nov |
 | C | Home, the Leads screens, My Day and More to their boards | Approved 23 and 24 Nov |
 | D | The lead rating, Hot, Warm or Cold, in the database and on every Leads screen (solution, section 2). The first call form with the loan pre-check (section 12) and closing with a reason (section 13) | Approved 24 Nov |
 | E | Progress in place of the stage line, and the stage words (section 3) | Approved 24 Nov |
@@ -75,7 +75,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
 | E | The merge, the release, and the Build 17 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 71 onward in `docs/testing-notes.md`.
+- If Bharat sends Build 15 test results first, they become notes 72 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
   rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
@@ -116,7 +116,6 @@ says so.
 
 | What | Since | Needed for |
 | --- | --- | --- |
-| Yes or changes on the 3D pictures (the canvas board "The 3D pictures, proposed"; solution, section 14): the set itself, and its three uses that change a locked rule: the flame, sun and snow ball beside the rating word; the discs beside a result; the sun on Home | 25 Nov | Step 1, Parts B and C |
 | The word to start Step 1. It begins with the boards of Part A, which need his yes before the code | 24 Nov | Step 1 |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
 | The price list (items, costs, margins), worked out together at the start of Step 2 (note 35) | 11 Nov | Step 2: the quote at the site |
@@ -164,11 +163,13 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 | 24 Nov, 4:23 pm | Yes to all of sections 11 to 14: the visit bar, one row per visit, Ask once; the first call form with the loan pre-check (three phase only from 5 kW; a loan is easy under 55; ITR is asked only when they have no registry; with no registry and no ITR no loan); closing with a reason, where the reason files the lead as Lost, Nurture or Disqualified; small drawings at empty lists and moments, no emojis inside the app. No code until he says so |
 | 24 Nov, 4:41 pm | At every meeting the requirement and the photos are a must. Photos can be skipped only when the customer does not allow them, with a reason. Then the quote as before: a request to the office, the executive's own task, or made right there. No task for missing photos. Part of Step 1 |
 | 25 Nov, 12:31 am | The official app icon is the ST Green roof with its solar panel and the sun, from logo sheet 11A. The artwork is to follow the logo's glossy 3D finish where that looks good (the 3D set is drawn and waits for his yes) |
+| 25 Nov, 11:58 am | The 3D pictures are approved and every icon and drawing in the app uses them: 51 pictures so far; the rating is a flame, a sun or a snow ball beside its word. Only arrows, a tick in text and the glyph on a filled button stay plain lines. This replaces the look's rule of line icons and the line drawings of 24 Nov |
 
 ## 8. Request log (newest first)
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R34 | 25 Nov, 11:58 am | Yes, now the app looks lively. Make the remaining icons too: WhatsApp, Log, Visit and Quote are not updated. Update everything, artwork and icons, with the new theme icons | The 3D set is approved and grows from 25 to 51 pictures. Every Leads board on the canvas is redrawn with them (tab bar, quick actions, menus, rows, timeline, the Windows sidebar with the app icon); arrows, a tick in text and the glyph on a filled button stay plain lines. Files: `design/new-look/art3d/` (SVG and PNG) and `design/new-look/leads/`; the rules and the mapping are in `design/new-look/README.md`; solution section 14; note 71. No code | Done in the design; built in Step 1 |
 | R33 | 25 Nov, 11:45 am | Are all the icons covered, whatever the app needs so far? Show some screens with these icons used | Answered: the 82 line icons in the app stay; the 25 pictures cover every planned picture place in leads, visits, quotes and the technical survey; not drawn yet are six states (no search results, no network, an error, Lost, an update, check-in), inventory and Jobs. Five phone screens drawn with the pictures in use: Home in the morning, Leads with the rating and the 4-part ring, the lead page with the Progress card, the verified meeting with its two musts, Won. On the canvas (row "Screens with the pictures, Progress and the rating") and in `design/new-look/leads/`. Note 70. No code | Shown; the 3D set and these screens wait for his yes or changes |
 | R32 | 25 Nov, 12:31 am | Work again on the artwork, the icons and the emojis: 3D and glossy like the ST Green logo he attached (sheet 11A), where that looks good. Make that logo's roof the official app icon. Design everything the app needs, on the design page. (Before it, on 24 Nov at 4:47 pm, he asked whether the stage display is updated on the design page. Answered no: it is locked in the docs and is redrawn in Step 1, Part A) | The app icon redrawn as a vector from the logo sheet, with Android and Windows sizes, the notification mark and a sign-in sample. A set of 25 small 3D pictures in the logo's finish with their uses (moments, the Home greeting, the rating, results). On the canvas: "The app icon" and "The 3D pictures, proposed" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#artboard-Art3D). In the repository: `design/new-look/art3d/` (SVG, PNG, the sheets) and the generator `leads/gen/b_art3d.py`. Solution section 14, the design README, note 69. No code | The app icon: decided. The 3D set: proposed, waiting for his yes or changes |
 | R31 | 24 Nov, 4:41 pm | A simple solution: make the requirement and the photos mandatory at the meeting; only when the lead does not allow photos can the executive choose from options; then a requirement for the quote or the quote right there, as before. Note it, do not code, lock it in Step 1 | Section 15 of the solution rewritten as he said and locked: End the meeting stays closed until the requirement and the photos are in; the one way out for photos is "The customer did not allow photos" with a reason; the quote goes on as in section 6. Note 68. The solution is now locked in full, sections 1 to 15. No code | Done and locked; Step 1 waits for his word |

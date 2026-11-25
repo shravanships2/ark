@@ -8,7 +8,7 @@ H1 = 'margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; letter-sp
 def w_btn(text, kind='outline', ic=None):
     st = {'primary': f'border: 0; background: {GREEN}; color: {WHITE}',
           'outline': f'border: 1px solid #C9D0C9; background: {WHITE}; color: {INK}'}[kind]
-    i = icon(ic, 16, 2) if ic else ''
+    i = icon(ic, 16, 2, flat=kind == 'primary') if ic else ''
     return (f'<button style="height: 40px; padding: 0 14px; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 600; '
             f'display: flex; align-items: center; gap: 8px; {st}">{i}{text}</button>')
 

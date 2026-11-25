@@ -61,3 +61,6 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+import lib as _lib
+print('still plain lines:', sorted(_lib.LINE_ONLY))

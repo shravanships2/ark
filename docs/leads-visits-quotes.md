@@ -404,12 +404,13 @@ is new is the list, the groups and the rule that the reason picks how the lead c
   of the ST Green logo, and made the logo's roof with its solar panel and sun the official app icon. Both
   are drawn: the app icon, and a set of 25 small 3D pictures in the same finish, in
   `design/new-look/art3d/` and on the canvas ("The app icon", "The 3D pictures, proposed").
-  **The app icon is decided. The 3D set is proposed and waits for his yes.** With his yes it replaces the
-  line drawings above, and is used at these places only: the moments and empty lists listed above; the
-  Home greeting (the sun); the rating word on a lead (a small flame for Hot, sun for Warm, snow ball for
-  Cold, in place of the three-bar mark of section 2); a result said in words (the green, amber and red
-  discs). Lists, forms, sheets, the tab bar and the buttons keep their line icons, so the work screens
-  stay calm.
+  **Approved 25 Nov, 11:58 am (request R34): "now the app looks lively".** The set, now 51 pictures,
+  replaces the line drawings above, and **every icon in the app comes from it**: the tab bar, the quick
+  actions (WhatsApp, Log, Visit, Quote), menus, rows, the timeline, the moments and the empty lists. The
+  rating on a lead is a small flame for Hot, sun for Warm and snow ball for Cold beside the word, in place
+  of the three-bar mark of section 2. Three things stay plain lines, because a picture cannot do their
+  job: arrows (back, next, open), a tick inside a line of text, and the glyph on a filled green button,
+  where a picture in colour would not show.
 - **Emojis** stay out of Arka's own screens: they look different on Android and on Windows, so the app
   would not look the same on the phone and the PC. They are used in the WhatsApp messages Arka sends to
   customers, where they read as friendly.

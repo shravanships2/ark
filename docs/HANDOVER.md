@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 11:48 am IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 12:05 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -35,8 +35,8 @@ every thread continues the same plan instead of starting its own.
 | Live use | None yet. Everything runs on the test database `arka-test` |
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
-| After the lock | 25 Nov, 12:31 am (request R32): he asked for the artwork in the glossy 3D finish of the ST Green logo and made the logo's roof the official app icon. Designed, no code: the app icon (decided) and a set of 25 small 3D pictures (proposed), in `design/new-look/art3d/` and on the canvas |
-| Waiting for | His yes or changes on the 3D pictures and on the five screens that use them (25 Nov, request R33: Home, Leads, the lead page with Progress, the verified meeting, Won), and his word to start Step 1 |
+| After the lock | 25 Nov (requests R32 to R34), design only: the official app icon is the ST Green roof from the logo; a set of 51 glossy 3D pictures in the logo's finish is approved and is now every icon and drawing in the app; all Leads boards are redrawn with them, and five new screens show them in use (Home, Leads with the rating, the lead page with Progress, the verified meeting, Won). Files: `design/new-look/art3d/` and `design/new-look/leads/` |
+| Waiting for | His word to start Step 1. Nothing else is open on the leads |
 | Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -176,8 +176,8 @@ the new colours and type that come with the shared pieces (decision 10 of the so
   always comes with words. Inter in six sizes (28, 22, 16, 14, 12.5 and 12 in capitals), numbers that line
   up. One card style: white, hairline `#E2E5DF`, corners 14 to 16, no shadow. Ground `#F4F5F2`, ink
   `#14201A`, quiet text `#5E6A62`. Space in steps of 4. One summary strip instead of number tiles. One main
-  button per screen. Controls 44 high on the phone and 36 to 40 on Windows. Icons in one line weight, with
-  no coloured tiles behind them.
+  button per screen. Controls 44 high on the phone and 36 to 40 on Windows. Icons: since 25 Nov every icon is a picture from the 3D set
+  (below); only arrows, a tick in text and the glyph on a filled button are plain lines.
 - **Statuses:** we are late `#D93025` (text `#B42318`); on the customer `#C77700` (text `#8A5300`); an
   office over its time `#2F6FDE` (text `#1E4FA8`); waiting in time `#6F7B74` (text `#48524B`); on track
   `#2E8B4E` (text `#1B6B38`).
@@ -233,10 +233,11 @@ for what the solution says, or after his yes.
   section 14).
 - **The app icon and the 3D pictures (25 Nov, request R32):** the official app icon is the ST Green roof
   with its solar panel and the sun, redrawn as a vector from logo sheet 11A (canvas "ST Green Logo
-  Concepts", https://claude.ai/artifact/4CEmQVaz98UVBvcevFZk7H). A set of 25 small pictures in the same
-  glossy 3D finish is drawn and proposed: with his yes it replaces the line drawings and is used at the
-  moments, on the Home greeting, beside the rating word and beside a result in words; everything else
-  keeps line icons. Files and rules: `design/new-look/art3d/` and `design/new-look/README.md`.
+  Concepts", https://claude.ai/artifact/4CEmQVaz98UVBvcevFZk7H). A set of 51 small pictures in the same
+  glossy 3D finish is approved (R34) and is every icon and drawing in the app: tab bar, quick actions,
+  menus, rows, the timeline, the moments, and the rating (flame, sun, snow ball beside the word). Only
+  arrows, a tick in text and the glyph on a filled button stay plain lines. All Leads boards on the canvas
+  are redrawn with them. Files and rules: `design/new-look/art3d/` and `design/new-look/README.md`.
 - **Sketches approved in the chat (24 Nov):** the Progress card, the visit bar, the visit row, Ask once
   and the first call form were shown to Bharat as rough sketches in the chat, not as boards. What each
   showed is written in `design/new-look/README.md`; Step 1, Part A draws them as boards.
@@ -269,7 +270,7 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 70) and the Build 14 and 15 test lists |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 71) and the Build 14 and 15 test lists |
 | `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (all 15 sections approved and locked 24 Nov): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
@@ -278,7 +279,7 @@ People, or the "Make or reset a login" workflow does.
 | `app/lib/core/ui/UI.md` | The design system in Flutter |
 | `app/lib/modules/<name>/MODULE.md` | Each module's guide |
 | `design/README.md`, `design/boards/` | The 1 Nov boards: the layout reference |
-| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards, approved 24 Nov (the stage card and the ring on them are redrawn as Progress in Step 1); `art/` holds the small drawings and marks; `art3d/` holds the official app icon and the proposed 3D pictures; the README lists the approved sketches still to draw as boards |
+| `design/new-look/` | The new UI boards, approved 23 Nov; `leads/` holds the Leads boards, approved 24 Nov (the stage card and the ring on them are redrawn as Progress in Step 1); `art/` holds the small drawings and marks; `art3d/` holds the official app icon and the approved set of 51 3D pictures; the README lists the approved sketches still to draw as boards |
 
 **In claude.ai**
 
@@ -291,7 +292,7 @@ People, or the "Make or reset a login" workflow does.
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
   `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings and the
   approved sketches still to draw);
-  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 70 are in the repository
+  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 71 are in the repository
   file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer

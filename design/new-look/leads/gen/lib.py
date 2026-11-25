@@ -71,7 +71,27 @@ ICONS = {
 }
 
 
-def icon(name, size=20, sw=1.8, color='currentColor', extra=''):
+# Since 25 Nov (R34) every icon is a picture from the new set (b_art3d). Only arrows, ticks inside text and the
+# glyph on a filled button stay as plain lines.
+THEME3D = {'home': 'house', 'myday': 'tasks', 'leads': 'people', 'jobs': 'roof', 'more': 'grid', 'phone': 'phone', 'phoneoff': 'missed',
+           'chat': 'chat', 'pin': 'pin', 'doc': 'quote', 'search': 'search', 'filter': 'filter', 'plus': 'plus', 'clock': 'clock',
+           'alert': 'note', 'calendar': 'calendar', 'user': 'user', 'rupee': 'coin', 'bank': 'bank', 'bolt': 'bolt', 'scan': 'scan',
+           'trend': 'chart', 'target': 'target', 'okcircle': 'done', 'pencil': 'pencil', 'swap': 'swap', 'camera': 'camera',
+           'house': 'house', 'globe': 'globe', 'help': 'help', 'bell': 'bell', 'logout': 'logout', 'download': 'download', 'image': 'image'}
+LINE_ONLY = set()
+
+
+def defs3d():
+    from b_art3d import HIDDEN_DEFS
+    return HIDDEN_DEFS
+
+
+def icon(name, size=20, sw=1.8, color='currentColor', extra='', flat=False):
+    if not flat and name in THEME3D:
+        from b_art3d import ic
+        return ic(THEME3D[name], round(size * 1.35), extra.lstrip('; '))
+    if not flat:
+        LINE_ONLY.add(name)
     return (f'<svg viewBox="0 0 24 24" width="{size}" height="{size}" aria-hidden="true" style="fill: none; '
             f'stroke: {color}; stroke-width: {sw}; stroke-linecap: round; stroke-linejoin: round; flex: none{extra}">'
             f'{ICONS[name]}</svg>')
@@ -195,7 +215,7 @@ def btn(text, kind='primary', h=48, ic=None, extra=''):
           'outline': f'border: 1px solid #C9D0C9; background: {WHITE}; color: {INK}',
           'green-outline': f'border: 1px solid {GREEN}; background: {WHITE}; color: {GREEN}',
           'disabled': f'border: 0; background: #E7EAE4; color: #7C877F'}[kind]
-    i = icon(ic, 18, 2) if ic else ''
+    i = icon(ic, 18, 2, flat=kind in ('primary', 'disabled')) if ic else ''
     r = 12 if h >= 44 else 10
     fs = 15 if h >= 44 else 14
     return (f'<button style="height: {h}px; padding: 0 16px; border-radius: {r}px; font-family: inherit; font-size: {fs}px; '
@@ -208,7 +228,7 @@ def icon_btn(ic, label, size=44, kind='outline'):
           'plain': f'border: 0; background: transparent; color: {INK}',
           'round': f'border: 1px solid {LINE}; background: {WHITE}; color: {GREEN}'}[kind]
     rad = '50%' if kind == 'round' else '12px'
-    inner = dots_icon() if ic == 'dots' else icon(ic, 20, 2 if kind == 'primary' else 1.8)
+    inner = dots_icon() if ic == 'dots' else icon(ic, 20, 2 if kind == 'primary' else 1.8, flat=kind == 'primary')
     return (f'<button aria-label="{label}" style="width: {size}px; height: {size}px; border-radius: {rad}; flex: none; display: flex; '
             f'align-items: center; justify-content: center; padding: 0; box-sizing: border-box; {st}">{inner}</button>')
 
@@ -220,7 +240,7 @@ def quick_actions(items, margin='12px 20px 0'):
             f'<button style="border: 0; background: transparent; padding: 0; font-family: inherit; display: flex; flex-direction: column; '
             f'align-items: center; gap: 6px; color: {INK}; font-size: 12px; font-weight: 500">'
             f'<span style="width: 48px; height: 48px; border-radius: 50%; background: {WHITE}; border: 1px solid {LINE}; display: flex; '
-            f'align-items: center; justify-content: center; color: {GREEN}; box-sizing: border-box">{icon(ic, 20)}</span>{name}</button>')
+            f'align-items: center; justify-content: center; color: {GREEN}; box-sizing: border-box">{icon(ic, 24)}</span>{name}</button>')
     return (f'<div style="margin: {margin}; display: grid; grid-template-columns: repeat({len(items)}, minmax(0, 1fr)); gap: 8px; flex: none">'
             + '\n'.join(cells) + '</div>')
 
@@ -282,7 +302,7 @@ def nav(cur):
         cur_attr = ' aria-current="page"' if on else ''
         items.append(f'<a href="{href}"{cur_attr} style="display: flex; flex-direction: column; align-items: center; justify-content: center; '
                      f'gap: 3px; text-decoration: none; color: {GREEN if on else QUIET}; font-size: 11px; font-weight: {600 if on else 500}">\n'
-                     f'{icon(ic, 22, 2 if on else 1.8)}\n{name}</a>')
+                     f'{icon(ic, 22, 2 if on else 1.8, extra="" if on else "; filter: grayscale(1); opacity: 0.72")}\n{name}</a>')
     return (f'<nav aria-label="Main" style="flex: none; height: 64px; background: {WHITE}; border-top: 1px solid {LINE}; display: grid; '
             f'grid-template-columns: repeat(5, minmax(0, 1fr))">\n' + '\n'.join(items) + '\n</nav>')
 
@@ -291,7 +311,7 @@ def phone(h, body, tab=None, measure=False, extra=''):
     hh = 'height: auto' if measure else f'height: {h}px'
     foot = f'\n<div style="flex: 1; min-height: 16px"></div>\n{nav(tab)}' if tab else ''
     return (f'<div id="root" style="width: 390px; {hh}; box-sizing: border-box; background: {GROUND}; color: {INK}; font-family: {FONT}; '
-            f'display: flex; flex-direction: column; overflow: hidden{extra}">\n{body}{foot}\n</div>')
+            f'display: flex; flex-direction: column; overflow: hidden{extra}">\n{defs3d()}\n{body}{foot}\n</div>')
 
 
 def top_bar(back, back_href, title=None, right=True):
@@ -312,12 +332,15 @@ SIDE = [
 ]
 
 
+def _app_icon():
+    from b_art3d import app_icon
+    return app_icon(36, True, 0)
+
+
 def sidebar(cur):
     out = [f'<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 12px">'
-           f'<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 10px; flex: none; background: {GREEN}; color: {WHITE}; '
-           f'display: flex; align-items: center; justify-content: center"><svg viewBox="0 0 24 24" width="22" height="22" style="fill: none; '
-           f'stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round">'
-           f'<path d="M7 14a5 5 0 0 1 10 0M12 4v2M5.6 7.6l1.4 1.4M18.4 7.6L17 9M3 14h2M19 14h2M4 18h16"></path></svg></span>'
+           f'<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 10px; flex: none; overflow: hidden; display: flex; '
+           f'box-shadow: 0 1px 3px rgba(20, 32, 26, 0.18)">{_app_icon()}</span>'
            f'<span style="display: flex; flex-direction: column"><span style="font-size: 16px; line-height: 20px; font-weight: 700">Arka</span>'
            f'<span style="font-size: 12px; line-height: 16px; color: {QUIET}">ST Green Energy</span></span></div>',
            '<nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">']
@@ -346,7 +369,7 @@ def sidebar(cur):
 
 
 def windows(min_h, cur, main):
-    return (f'<div id="root" style="min-height: {min_h}px; display: flex; flex-wrap: wrap; background: {GROUND}; color: {INK}; font-family: {FONT}">\n{sidebar(cur)}\n'
+    return (f'<div id="root" style="min-height: {min_h}px; display: flex; flex-wrap: wrap; background: {GROUND}; color: {INK}; font-family: {FONT}">\n{defs3d()}\n{sidebar(cur)}\n'
             f'<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 28px 32px; display: flex; flex-direction: column; '
             f'gap: 16px">\n{main}\n</main>\n</div>')
 

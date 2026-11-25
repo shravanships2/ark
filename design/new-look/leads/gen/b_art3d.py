@@ -28,7 +28,7 @@ DEFS = ''.join([
     lin('silver', '#FFFFFF', '#D9E1EB', 0, 1), lin('steel', '#CBD5E2', '#8496AD'), lin('frame', '#FFFFFF', '#DCE4EE'),
     lin('red', '#FF9A82', '#D12A20'), lin('amber', '#FFCB66', '#C77700'), lin('fire', '#FF8A3D', '#DE3A1C', 0, 1),
     lin('ink', '#66756D', '#1E2B24'), lin('cream', '#FFFFFF', '#F3ECD8'), lin('creamD', '#EDE3C8', '#D5C8A6'),
-    lin('mint', '#F1FAF1', '#BFE3C2', 0, 1),
+    lin('mint', '#F1FAF1', '#BFE3C2', 0, 1), lin('sky', '#8DBBF3', '#2A62B8'),
     rad('ice', [(0, '#F4FBFF'), (0.5, '#A6D8F8'), (1, '#4C9EDD')]),
     '<filter id="a3-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>',
     '<filter id="a3-blur2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>',
@@ -193,6 +193,83 @@ USE = {
     'trophy': 'Won', 'clock': 'Waiting, Nurture', 'bell': 'Notifications', 'done': 'Fine', 'note': 'With a note', 'no': 'Will not work',
 }
 
+ICONS.update({
+    'tasks': ('My Day', sh() + '<rect x="18" y="14" width="60" height="68" rx="10" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+              + ''.join(f'<circle cx="32" cy="{y}" r="6.5" fill="url(#a3-green)"/><path d="M28.8 {y}l2.4 2.4 4.2-4.6" stroke="#fff" stroke-width="2.2" '
+                        f'stroke-linecap="round" stroke-linejoin="round" fill="none"/>' for y in (32, 48))
+              + '<circle cx="32" cy="64" r="5.5" fill="#fff" stroke="#B9C4D2" stroke-width="2"/>'
+              + '<path d="M45 32H66M45 48H66M45 64H58" stroke="#B9C4D2" stroke-width="4" stroke-linecap="round"/>'),
+    'people': ('Leads', sh(48, 86, 30, 4.5) + '<circle cx="66" cy="34" r="11" fill="#9BD49F"/><path d="M46 80C46 62 55 54 66 54C77 54 86 62 86 80Z" fill="#9BD49F"/>'
+               + '<circle cx="38" cy="34" r="14" fill="url(#a3-green)"/><path d="M10 82C10 62 23 53 38 53C53 53 66 62 66 82Z" fill="url(#a3-green)"/>'
+               + gl(32, 27, 6, 3.5)),
+    'grid': ('More', sh(48, 87, 26, 4)
+             + ''.join(f'<rect x="{x}" y="{y}" width="28" height="28" rx="8" fill="url(#a3-{g})"/>'
+                       for x, y, g in ((16, 14, 'green'), (52, 14, 'goldL'), (16, 50, 'blue'), (52, 50, 'steel')))
+             + gl(26, 21, 6, 2.5, -20, 0.35) + gl(62, 21, 6, 2.5, -20, 0.35)),
+    'missed': ('Missed call', PHONE + '<circle cx="48" cy="45" r="11.5" fill="url(#a3-red)"/>'
+               + '<path d="M43.5 40.5L52.5 49.5M52.5 40.5L43.5 49.5" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>'),
+    'search': ('Search', sh() + '<path d="M60 60L78 78" stroke="#3B4A42" stroke-width="10" stroke-linecap="round"/>'
+               + '<circle cx="42" cy="42" r="27" fill="url(#a3-steel)"/><circle cx="42" cy="42" r="20" fill="url(#a3-blueL)"/>' + gl(35, 33, 7, 4)),
+    'filter': ('Filters', sh(48, 87, 26, 4) + '<path d="M16 28H80M16 48H80M16 68H80" stroke="#C3CEDC" stroke-width="7" stroke-linecap="round"/>'
+               + '<circle cx="34" cy="28" r="10" fill="url(#a3-green)"/><circle cx="62" cy="48" r="10" fill="url(#a3-goldL)"/><circle cx="42" cy="68" r="10" fill="url(#a3-blue)"/>'),
+    'plus': ('Add', disc('green', f'<path d="M48 31V61M33 46H63" {W75}/>')),
+    'user': ('A person', sh(48, 86, 28, 4.5) + '<circle cx="48" cy="33" r="16" fill="url(#a3-green)"/>'
+             + '<path d="M16 84C16 62 31 53 48 53C65 53 80 62 80 84Z" fill="url(#a3-green)"/>' + gl(41, 25, 7, 3.5)),
+    'bolt': ('Electricity', sh(48, 87, 16, 4) + '<polygon points="56,10 22,52 44,52 38,86 74,40 52,40" fill="url(#a3-goldL)"/>' + gl(40, 38, 3, 9, 38, 0.35)),
+    'chart': ('Reports', sh(48, 87, 30, 4) + '<rect x="16" y="54" width="18" height="26" rx="5" fill="url(#a3-blue)"/>'
+              + '<rect x="39" y="38" width="18" height="42" rx="5" fill="url(#a3-green)"/><rect x="62" y="20" width="18" height="60" rx="5" fill="url(#a3-goldL)"/>'),
+    'target': ('Targets', sh() + '<circle cx="48" cy="46" r="30" fill="url(#a3-red)"/><circle cx="48" cy="46" r="21" fill="#fff"/>'
+               + '<circle cx="48" cy="46" r="12" fill="url(#a3-red)"/><circle cx="48" cy="46" r="4" fill="#fff"/>' + gl(36, 28, 9, 4, -30, 0.3)),
+    'pencil': ('Log', sh() + '<rect x="14" y="22" width="52" height="60" rx="9" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+               + '<path d="M24 40H50M24 52H44M24 64H38" stroke="#B9C4D2" stroke-width="3.6" stroke-linecap="round"/>'
+               + '<g transform="rotate(38 62 46)"><rect x="56" y="10" width="13" height="10" rx="3" fill="url(#a3-red)"/>'
+                 '<rect x="56" y="18" width="13" height="44" fill="url(#a3-goldL)"/><path d="M56 62H69L62.5 76Z" fill="#F3D9B1"/>'
+                 '<path d="M60.3 71.2H64.7L62.5 76Z" fill="#1E2B24"/></g>'),
+    'swap': ('Give to', sh(48, 88, 28, 3.5) + '<path d="M16 24H58V14L80 30L58 46V36H16Z" fill="url(#a3-green)"/>'
+             + '<path d="M80 60H38V50L16 66L38 82V72H80Z" fill="url(#a3-blue)"/>'),
+    'globe': ('Website', sh() + '<circle cx="48" cy="46" r="30" fill="url(#a3-sky)"/>'
+              + '<g stroke="#fff" stroke-width="2.6" fill="none" opacity="0.85"><ellipse cx="48" cy="46" rx="13" ry="30"/><path d="M18 46H78M22.5 31H73.5M22.5 61H73.5"/></g>'
+              + gl(37, 29, 9, 4.5)),
+    'help': ('Help', disc('sky', f'<path d="M39 38C39 27 57 27 57 38.5C57 46 48 46 48 54" {W75}/><circle cx="48" cy="64.5" r="4.4" fill="#fff"/>')),
+    'logout': ('Log out', sh(44, 86, 24, 4.5) + '<rect x="16" y="14" width="38" height="68" rx="7" fill="url(#a3-steel)"/>'
+               + '<rect x="23" y="21" width="24" height="54" rx="3" fill="#F4F7FA"/><path d="M38 41H62V30L84 48L62 66V55H38Z" fill="url(#a3-red)"/>'),
+    'download': ('Download', sh(48, 88, 26, 3.5) + '<path d="M18 60V72A8 8 0 0 0 26 80H70A8 8 0 0 0 78 72V60" stroke="#9AABC0" stroke-width="8" stroke-linecap="round" fill="none"/>'
+                 + '<path d="M40 12H56V38H70L48 62L26 38H40Z" fill="url(#a3-green)"/>'),
+    'image': ('A photo', sh() + '<rect x="12" y="18" width="72" height="60" rx="11" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+              + '<rect x="19" y="25" width="58" height="46" rx="6" fill="url(#a3-blueL)"/><circle cx="34" cy="38" r="6" fill="url(#a3-gold)"/>'
+              + '<path d="M19 65L38 46L50 58L60 50L77 65A6 6 0 0 1 71 71H25A6 6 0 0 1 19 65Z" fill="url(#a3-green)"/>'),
+    'offline': ('No network', sh() + '<path d="M30 68A17 17 0 0 1 28 34A22 22 0 0 1 70 36A16 16 0 0 1 68 68Z" fill="url(#a3-silver)" stroke="#C3CEDC" stroke-width="1.5"/>'
+                + '<circle cx="66" cy="64" r="14" fill="url(#a3-red)" stroke="#fff" stroke-width="2.5"/><path d="M59 57L73 71" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>'),
+    'error': ('Something went wrong', sh(48, 88, 30, 3.5)
+              + '<path d="M48 12C51 12 53.5 13.5 55 16L84 68C87 74 83 82 76 82H20C13 82 9 74 12 68L41 16C42.5 13.5 45 12 48 12Z" fill="url(#a3-amber)"/>'
+              + '<path d="M48 34V56" stroke="#fff" stroke-width="7.5" stroke-linecap="round"/><circle cx="48" cy="68" r="4.4" fill="#fff"/>'),
+    'archive': ('Lost', sh() + '<rect x="16" y="36" width="64" height="46" rx="7" fill="url(#a3-steel)"/>'
+                + '<rect x="11" y="20" width="74" height="20" rx="6" fill="url(#a3-silver)" stroke="#C3CEDC"/><rect x="37" y="50" width="22" height="7" rx="3.5" fill="#5B6B7C"/>'),
+    'update': ('An update is ready', disc('sky', f'<path d="M48 62V33M35 45L48 32L61 45" {W75}/>')),
+    'checkin': ('Check-in', sh() + '<rect x="41" y="10" width="14" height="16" rx="4" fill="url(#a3-steel)"/>'
+                + '<rect x="20" y="20" width="56" height="62" rx="10" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+                + '<circle cx="48" cy="42" r="9" fill="url(#a3-blue)"/><path d="M32 66C32 56 39 52 48 52C57 52 64 56 64 66Z" fill="url(#a3-blue)"/>'
+                + '<path d="M34 73H56" stroke="#B9C4D2" stroke-width="3.6" stroke-linecap="round"/>'
+                + '<circle cx="70" cy="70" r="12" fill="url(#a3-green)" stroke="#fff" stroke-width="2.5"/>'
+                + '<path d="M64.5 70.3l3.8 3.8 7-7.6" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'),
+    'box': ('Inventory', sh(48, 87, 30, 4.5) + '<polygon points="48,16 82,30 48,44 14,30" fill="#EFD19A"/><polygon points="14,30 48,44 48,84 14,68" fill="#DDAE68"/>'
+            + '<polygon points="48,44 82,30 82,68 48,84" fill="#C4904A"/><polygon points="27,24.6 35,21.4 69,35.4 61,38.6" fill="#F8E7BD"/>'),
+    'gear': ('Settings', sh() + ''.join(f'<rect x="42" y="14" width="12" height="18" rx="3.5" fill="#9AABC0" transform="rotate({i * 45} 48 48)"/>' for i in range(8))
+             + '<circle cx="48" cy="48" r="23" fill="url(#a3-steel)"/><circle cx="48" cy="48" r="9.5" fill="#F4F7FA"/>'),
+    'scan': ('Scan a document', sh() + '<rect x="28" y="22" width="40" height="54" rx="6" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+             + '<path d="M36 38H60M36 48H60M36 58H50" stroke="#B9C4D2" stroke-width="3.4" stroke-linecap="round"/>'
+             + '<path d="M14 30V20A6 6 0 0 1 20 14H30M66 14H76A6 6 0 0 1 82 20V30M82 66V76A6 6 0 0 1 76 82H66M30 82H20A6 6 0 0 1 14 76V66" '
+               'stroke="#2E7D32" stroke-width="5.5" stroke-linecap="round" fill="none"/>'),
+})
+
+USE.update({
+    'tasks': 'My Day tab', 'people': 'Leads tab', 'grid': 'More tab', 'missed': 'Missed call', 'search': 'Search, no results',
+    'filter': 'Filters', 'plus': 'Add', 'user': 'Profile, a person', 'bolt': 'DISCOM, electricity', 'chart': 'Reports', 'target': 'Targets',
+    'pencil': 'Log, edit', 'swap': 'Give to', 'globe': 'Website, language', 'help': 'Help', 'logout': 'Log out',
+    'download': 'Export, download', 'image': 'A photo', 'offline': 'No network', 'error': 'Something went wrong', 'archive': 'Lost',
+    'update': 'An update is ready', 'checkin': 'Attendance check-in', 'box': 'Inventory', 'gear': 'Settings', 'scan': 'Scan a document',
+})
+
 HIDDEN_DEFS = f'<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>{DEFS}</defs></svg>'
 
 
@@ -271,9 +348,8 @@ def result(name, text, last=False):
 
 
 def art3d(measure=False):
-    h = 'min-height: 100px' if measure else 'height: 1100px'
-    order = ['roof', 'sun', 'house', 'flame', 'snow', 'phone', 'chat', 'calendar', 'navigate', 'pin', 'door', 'code', 'shield', 'camera',
-             'clipboard', 'quote', 'coin', 'bank', 'helmet', 'trophy', 'clock', 'bell', 'done', 'note', 'no']
+    h = 'min-height: 100px' if measure else 'height: 1560px'
+    order = list(ICONS)
     grid = '\n'.join(tile(n) for n in order)
     moments = '\n'.join([
         moment('Home, in the morning', 'sun', 'Good morning, Aryan', '4 calls and 2 visits today'),
@@ -291,7 +367,7 @@ def art3d(measure=False):
     return f'''<div id="root" style="width: 1200px; {h}; box-sizing: border-box; padding: 40px; background: {GROUND}; font-family: {FONT}; color: {INK}; display: flex; flex-direction: column; gap: 20px">
 {HIDDEN_DEFS}
 <div style="{CARD}; padding: 20px 24px 24px">
-<p style="margin: 0 0 16px; {CAPS}; color: {QUIET}">The set: 25 pictures in the finish of the ST Green logo</p>
+<p style="margin: 0 0 16px; {CAPS}; color: {QUIET}">The set: {len(ICONS)} pictures in the finish of the ST Green logo</p>
 <div style="display: flex; flex-wrap: wrap; gap: 20px 12px">
 {grid}
 </div>
@@ -346,7 +422,7 @@ def app_icon_board(measure=False):
 
 BOARDS = [
     ('AppIcon', 'The app icon', 1200, 520, app_icon_board, True),
-    ('Art3D', 'The 3D pictures, proposed', 1200, 1100, art3d, True),
+    ('Art3D', 'The pictures: the full set', 1200, 1560, art3d, True),
 ]
 
 if __name__ == '__main__':

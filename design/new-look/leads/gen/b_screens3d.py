@@ -1,6 +1,6 @@
 # Screens that show the 3D pictures in use (request R33), in the approved look, with the Progress card,
 # the 4-part ring and the rating word as locked in docs/leads-visits-quotes.md.
-from b_art3d import HIDDEN_DEFS, ic
+from b_art3d import ic
 from lib import (AMB_T, CAPS, CARD, ELL, GREEN, GROUND, HAIR, INK, LINE, MID, NUM, OK, QUIET, RED_T, TRACK, WHITE, btn, chip,
                  group_label, icon, icon_btn, list_card, phone, quick_actions, top_bar)
 
@@ -42,8 +42,7 @@ def lead_row(ini, lit, name, rate, due, due_color, action, context):
 
 
 def leads_rated(measure=False):
-    body = f'''{HIDDEN_DEFS}
-<div style="padding: 16px 20px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none">
+    body = f'''<div style="padding: 16px 20px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none">
 <div><h1 style="{H1}">Leads</h1><p style="margin: 2px 0 0; font-size: 13px; line-height: 18px; color: {QUIET}">31 open · Monday, 2 November</p></div>
 {icon_btn('plus', 'Add a lead')}
 </div>
@@ -89,8 +88,7 @@ def home_morning(measure=False):
         f'<span style="font-size: 12px; line-height: 16px; font-weight: 600; padding: 3px 8px; border-radius: 999px; {st}">{t}</span>'
         for t, st in [('To confirm', f'border: 1px solid {INK}; color: {INK}'), ('On the way', f'color: #7C877F'), ('Reached', 'color: #7C877F'),
                       ('Meeting', 'color: #7C877F')])
-    body = f'''{HIDDEN_DEFS}
-<div style="padding: 18px 20px 6px; display: flex; align-items: center; gap: 12px; flex: none">
+    body = f'''<div style="padding: 18px 20px 6px; display: flex; align-items: center; gap: 12px; flex: none">
 {ic('sun', 56)}
 <div><h1 style="{H2}">Good morning, Aryan</h1><p style="margin: 2px 0 0; font-size: 13px; line-height: 18px; color: {QUIET}">Monday, 2 November</p></div>
 </div>
@@ -129,8 +127,7 @@ def lead_progress(measure=False):
     def why(text):
         return (f'<li style="display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px"><span style="color: {OK}; display: flex">'
                 f'{icon("check", 16, 2.4)}</span>{text}</li>')
-    body = f'''{HIDDEN_DEFS}
-{top_bar('Leads', 'LeadsRated.dc.html')}
+    body = f'''{top_bar('Leads', 'LeadsRated.dc.html')}
 <header style="padding: 4px 20px 16px; display: flex; align-items: center; gap: 16px; flex: none">
 {ring4(72, [1, 0, 1, 0], 'RA', GROUND)}
 <div style="min-width: 0"><h1 style="{H2}">Ritu Agrawal</h1>
@@ -174,8 +171,7 @@ def must_row(pic, title, sub, action, last=False):
 
 
 def meeting_verified(measure=False):
-    body = f'''{HIDDEN_DEFS}
-{top_bar('Lead', 'LeadProgress.dc.html', 'Ritu Agrawal', False)}
+    body = f'''{top_bar('Lead', 'LeadProgress.dc.html', 'Ritu Agrawal', False)}
 <div style="padding: 8px 20px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; flex: none">
 {ic('shield', 120)}
 <h1 style="{H2}">Verified</h1>
@@ -206,8 +202,7 @@ def won_row(pic, title, sub, last=False):
 
 
 def won_moment(measure=False):
-    body = f'''{HIDDEN_DEFS}
-<div style="padding: 72px 20px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; flex: none">
+    body = f'''<div style="padding: 72px 20px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; flex: none">
 {ic('trophy', 148)}
 <h1 style="{H1}">Booked</h1>
 <p style="margin: 0; font-size: 15px; line-height: 22px; color: {QUIET}">Ritu Agrawal · 4 kW on-grid · ₹2,05,000</p>

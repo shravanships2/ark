@@ -175,3 +175,28 @@ the row "Screens with the pictures, Progress and the rating". `leads/gen/b_scree
   the technical survey (moments, empty lists, the rating, results).
 - Not drawn yet: no search results, no network, something went wrong, Lost, an update is ready, attendance
   check-in; inventory (not specified yet); Jobs (on hold).
+
+## Every icon from the new set (25 Nov 2026, request R34, approved)
+
+Bharat approved the 3D pictures ("now the app looks lively") and asked for every icon and drawing in the
+app to use them. This replaces the look's old rule "icons in one line weight".
+
+- **The set is 51 pictures** in `art3d/` (SVG, and PNG at 288 px in `art3d/png/`). The sheet is
+  `art3d/Art3D.png`. The line drawings in `art/` are replaced and kept only as history.
+- **Every board in `leads/` is redrawn with them**: the tab bar, the quick actions, the More menu, My Day,
+  the timeline, the Windows sidebar. The sidebar's mark is the app icon.
+- **Three things stay plain lines:** arrows (back, next, open), a tick inside a line of text, and the
+  glyph on a filled green button.
+- **The tab bar:** the open tab's picture is in full colour with a green label; the others are the same
+  pictures in gray at 72%.
+- **Sizes:** a picture is drawn about a third larger than the line icon it replaces (a 20 px line icon
+  becomes a 27 px picture), because each picture carries its own shadow.
+- **The mapping** from the old line names to the pictures is `THEME3D` in `leads/gen/lib.py` (34 names).
+  The app itself uses 82 line icons: in Step 1 each gets its picture from the set, and one that has none
+  is drawn first in `leads/gen/b_art3d.py` in the same finish.
+- **Still in the old design on purpose:** the boards of 24 Nov (LeadsQueue, LeadPage, LeadsWindows,
+  LeadsPipeline, LeadPageWindows) keep the 6-part ring, the stage card and the score dots until Step 1,
+  Part A redraws them. LeadsRated and LeadProgress show the locked versions: the 4-part ring, the rating
+  and the Progress card.
+- **Not redrawn:** the Jobs boards on the canvas page "The look and jobs" keep their line icons, because
+  Jobs are on hold.
