@@ -60,7 +60,7 @@ class QuoteDeskScreen extends ConsumerWidget {
     final rights = ref.watch(myRightsProvider).valueOrNull ?? const <String>{};
     final me = ref.watch(meProvider).valueOrNull;
     final staff = ref.watch(leadStaffProvider).valueOrNull;
-    final names = {for (final p in staff?.people ?? const []) p.id: p.name};
+    final names = <String, String>{for (final p in staff?.people ?? const <StaffMember>[]) p.id: p.name};
     final desk = rights.contains('quotes.desk') || rights.contains('leads.all') || rights.contains('view.all');
     final all = ref.watch(quoteRequestsProvider);
     final wide = ArkaFrame.isWide(context);
