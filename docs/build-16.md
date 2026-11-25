@@ -70,7 +70,7 @@ WhatsApp updates number and the price list, built on `check/b16-finish` and merg
 - C1, the board pass of Home, the Leads list and More (the row above).
 
 Checks green on `check/b16-finish` (be20745): 991 database tests, analyzer clean, 411 unit tests, 181
-screenshots, the Android and Windows apps built (ca705a4). Merged into `main` at 1:42 am on 26 Nov (f7d0bc7),
+screenshots, the Android and Windows apps built (ca705a4). Merged into `main` at 1:32 am on 26 Nov (f7d0bc7),
 with checks 18 to 32 in `docs/testing-notes.md`.
 
 ## The merge (part H)
