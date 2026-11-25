@@ -27,7 +27,7 @@ class ArkaCard extends StatelessWidget {
     return Container(
       margin: margin,
       width: double.infinity,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(ArkaRadius.card)),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(ArkaRadius.card), border: Border.all(color: ArkaColors.sep)),
       clipBehavior: Clip.antiAlias,
       child: onTap == null
           ? body

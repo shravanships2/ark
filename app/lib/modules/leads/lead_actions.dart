@@ -7,13 +7,17 @@ import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
 import '../calls/call_tracker.dart';
+import '../calls/phone_calls.dart' show phoneHasCalls;
 import '../people/people_repository.dart' show myRightsProvider;
 import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
 import 'help_ask_page.dart';
+import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
+import 'lead_location_ui.dart' show askLocationAtBooking;
 import 'lead_log_sheet.dart';
+import 'lead_meeting_end.dart';
 import 'lead_next_sheet.dart';
 import 'lead_outcome_sheet.dart';
 import 'lead_rules.dart';
@@ -68,7 +72,20 @@ Future<void> callLead(BuildContext context, LeadPage page, {LeadTask? task, Stri
   final tracker = ProviderScope.containerOf(context, listen: false).read(callTrackerProvider);
   final callTask = task ?? (page.nextTask?.isCall == true ? page.nextTask : null);
   final ok = await tracker.dial(phone: number, leadId: page.lead.id, taskId: callTask?.id);
-  if (!ok && context.mounted) await showNumberToDial(context, phone: number, name: page.lead.name);
+  if (ok || !context.mounted) return;
+  // Build 16 (G1): on the tablet or the PC, her own phone dials when she has one with Arka
+  if (!phoneHasCalls) {
+    try {
+      final rings = await ProviderScope.containerOf(context, listen: false).read(leadsRepositoryProvider).dialOnPhone(page.lead.id, number);
+      if (rings) {
+        if (context.mounted) leadToast(context, 'Your phone is calling ${page.lead.firstName}. Log the call there or here when it ends.');
+        return;
+      }
+    } catch (_) {
+      // show the number, as before
+    }
+  }
+  if (context.mounted) await showNumberToDial(context, phone: number, name: page.lead.name);
 }
 
 /// The outcome sheet for a call. After a call (from the call log) it cannot be swiped away: it closes
@@ -243,11 +260,14 @@ Future<void> openHelpAsk(BuildContext context, LeadPage page) => openPage<bool>(
 /// Book a visit, or move the open one. Before booking only the electricity bill is asked (note 36): a new
 /// booking offers the bill ask on WhatsApp when the bill is not in yet; Aadhaar, PAN and the passbook wait
 /// for the booking, or come when the customer offers them (Details, Documents).
-Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking}) async {
-  final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking));
+Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking, bool byCustomer = true}) async {
+  final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking, byCustomer: byCustomer));
   if (booked != true || booking != null || !context.mounted) return;
   final lead = page.lead;
-  if (lead.billPhotoPath != null) return;
+  if (lead.billPhotoPath != null) {
+    if (lead.lat == null) await askLocationAtBooking(context, lead);
+    return;
+  }
   final settings = ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
   final message = leadMessages['bill_ask']!;
   if (!settings.whatsapp.containsKey(message.key) || lead.mainPhone == null) return;
@@ -268,6 +288,7 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
     ]),
   );
   if (send == true && context.mounted) await sendOnWhatsApp(context, page, [message]);
+  if (lead.lat == null && context.mounted) await askLocationAtBooking(context, lead);
 }
 
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));
@@ -296,17 +317,50 @@ Future<void> openMakeQuote(BuildContext context, LeadPage page, {LeadTask? task,
   if (words != null && context.mounted) leadToast(context, words);
 }
 
+/// Build 16 (F2): End the meeting, then what it says comes next: the close with a reason, the quote made
+/// now, the technical survey, the booking. Opened from the visit card and from the visit bar.
+Future<void> openMeetingEnd(BuildContext context, String leadId, String bookingId) async {
+  final next = await openPage<MeetingNext>(context, MeetingEndPage(leadId: leadId, bookingId: bookingId));
+  if (next == null || !context.mounted) return;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final page = await container.read(leadPageProvider(leadId).future);
+  if (page == null || !context.mounted) return;
+  if (next.close) {
+    await openLost(context, page);
+    return;
+  }
+  leadToast(context, next.words);
+  if (next.quote == 'now') {
+    await openMakeQuote(context, page, task: firstOr(page.tasks, (t) => t.kind == 'quote'));
+    if (!context.mounted) return;
+  }
+  if (next.survey) {
+    await openSiteCheck(context, page);
+    if (!context.mounted) return;
+  }
+  if (next.booked) await openWon(context, page);
+}
+
 /// Record the survey of a visit: the photos in six groups and how it went (survey_record).
 Future<void> openSurvey(BuildContext context, LeadPage page, VisitBooking visit) async {
   final words = await openPage<String>(context, SurveyPage(page: page, visit: visit));
   if (words != null && context.mounted) leadToast(context, words);
 }
 
-/// Nurture until a date (lead_mark_later).
-Future<void> openLater(BuildContext context, LeadPage page) => openSheet<bool>(context, LaterSheet(page: page));
+/// Build 16 (D3): whether the database has the reasons to close a lead (Settings, crm.close_reasons).
+bool _closeWithReasons(BuildContext context) =>
+    ProviderScope.containerOf(context, listen: false).read(crmSettingsProvider).valueOrNull?.hasCloseReasons ?? false;
 
-/// Lost, or Disqualified, with the reason (lead_mark_lost).
-Future<void> openLost(BuildContext context, LeadPage page) => openSheet<bool>(context, LostSheet(page: page));
+/// Nurture until a date: from Build 16 the close sheet on Timing (the reason picks how it closes); before
+/// it, lead_mark_later.
+Future<void> openLater(BuildContext context, LeadPage page) => _closeWithReasons(context)
+    ? showLeadSheet<bool>(context, builder: (_) => CloseLeadSheet(page: page, group: 'timing'))
+    : openSheet<bool>(context, LaterSheet(page: page));
+
+/// Lost, or Disqualified: from Build 16 Close the lead with a reason (lead_close); before it, lead_mark_lost.
+Future<void> openLost(BuildContext context, LeadPage page) => _closeWithReasons(context)
+    ? showLeadSheet<bool>(context, builder: (_) => CloseLeadSheet(page: page))
+    : openSheet<bool>(context, LostSheet(page: page));
 
 /// Won: the booking amount received, the job is made; then the job can be opened.
 Future<void> openWon(BuildContext context, LeadPage page) async {

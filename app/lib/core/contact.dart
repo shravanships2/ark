@@ -41,11 +41,14 @@ Future<bool> openWhatsApp(String phone, {String? text}) async {
   }
 }
 
-/// Maps at a pin, or searching for an address when there is no pin.
-Future<bool> openMaps({double? lat, double? lng, String? query}) async {
+/// Maps with the route to a pin (on the phone from where he is; Build 16, F3), or searching for an
+/// address when there is no pin. [see] shows the pin itself, without a route.
+Future<bool> openMaps({double? lat, double? lng, String? query, bool see = false}) async {
   final Uri uri;
   if (lat != null && lng != null) {
-    uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$lat,$lng'});
+    uri = see
+        ? Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$lat,$lng'})
+        : Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$lat,$lng'});
   } else if (query != null && query.trim().isNotEmpty) {
     uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': query.trim()});
   } else {

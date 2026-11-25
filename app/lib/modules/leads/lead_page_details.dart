@@ -9,6 +9,7 @@ import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
 import 'lead_documents.dart';
 import 'lead_icons.dart';
+import 'lead_location_ui.dart';
 import 'lead_page_parts.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
@@ -198,7 +199,6 @@ class DetailsTab extends ConsumerWidget {
           subtitle: [
             if ((lead.address ?? '').isNotEmpty && (lead.area ?? '').isNotEmpty && !lead.address!.contains(lead.area!)) lead.area!,
             if (km != null) '${km.round()} km from the office',
-            lead.lat != null ? 'pin set' : 'no pin yet',
           ].join(' · '),
           trailing: (lead.address ?? lead.area) == null && lead.lat == null
               ? null
@@ -207,6 +207,8 @@ class DetailsTab extends ConsumerWidget {
                   if (!ok && context.mounted) leadToast(context, 'Maps did not open on this device.');
                 }),
         ),
+        // Build 16 (F3): the Location line, pasted or shared from what the customer sent
+        LocationCell(lead: lead, canWork: v.works && !v.viewOnly, setByName: lead.pinSetBy == null ? null : v.staff.nameOf(lead.pinSetBy)),
         // something near the house that helps find it (lead_update landmark)
         ArkaCell(
           dense: true,

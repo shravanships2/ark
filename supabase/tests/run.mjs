@@ -9,6 +9,16 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+// The tests run on a fixed office-hours clock, Wednesday 18 Nov 2026 at 11:00 am IST, moving on in real time
+// from there, so their results do not depend on the hour they are run (the database's now() reads Date.now
+// through PGlite). Set ARKA_TEST_REAL_CLOCK=1 to use the real clock.
+if (!process.env.ARKA_TEST_REAL_CLOCK) {
+  const realNow = Date.now.bind(Date);
+  const startedAt = realNow();
+  const pinnedAt = Date.UTC(2026, 10, 18, 5, 30);
+  Date.now = () => pinnedAt + (realNow() - startedAt);
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const db = new PGlite();
@@ -2405,8 +2415,9 @@ for (const [label, sql, params] of WRITES.slice(0, 12)) {
 ok('and refuses whoever holds only View everything', voWrote.length === 0, JSON.stringify(voWrote));
 const readPolicies = await all(`select schemaname || '.' || tablename || '.' || policyname as p, qual from pg_policies
   where cmd = 'SELECT' and 'authenticated' = any (roles) and (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))`);
-const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && !/view\.all/.test(r.qual)).map(r => r.p);
-ok(`every read policy lets View everything read (${readPolicies.length - 1}, tables and buckets; notifications stay personal)`,
+// a phone's push token stays personal too (Build 16, G1)
+const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && r.p !== 'public.push_devices.push_devices_own' && !/view\.all/.test(r.qual)).map(r => r.p);
+ok(`every read policy lets View everything read (${readPolicies.length - 2}, tables and buckets; notifications and push tokens stay personal)`,
   readPolicies.length >= 46 && noViewAll.length === 0, JSON.stringify(noViewAll));
 const viewAllFns = await all(`select p.proname, p.provolatile from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%view.all%'`);
@@ -2564,7 +2575,7 @@ ok('location_day: your own day; anyone\'s with Everyone\'s attendance or View ev
   && (await asAll('Mukesh', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7
   && (await asAll('View Only', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7);
 ok('the signed-in phone sends its batch (Saurav, checked in today)', (await asOne('Saurav', `select public.location_sync('[]', $1::jsonb) as n`,
-  [JSON.stringify({ lat: P_OFFICE[0], lng: P_OFFICE[1], at: new Date().toISOString() })])).n === 0);
+  [JSON.stringify({ lat: P_OFFICE[0], lng: P_OFFICE[1], at: new Date(Date.now()).toISOString() })])).n === 0);
 const seenRows = await asAll('Shravan', `select * from public.team_last_seen()`);
 const sauravSeen = seenRows.find(r => r.staff_id === who.Saurav.staff);
 ok('team_last_seen: one line per tracked person, with where, when, checked in and silent', Object.keys(seenRows[0]).join(',') === 'staff_id,name,last_at,place_name,checked_in,silent'
@@ -2999,7 +3010,7 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   const trip = await asOne('Pankaj', `select * from public.trip_plan($1, 'torrent_office', $2::date, $3::uuid[])`, [who.Pankaj.staff, day1, [stT.id]]);
   const trip2 = await asOne('Pankaj', `select * from public.trip_plan($1, 'torrent_office', $2::date, $3::uuid[])`, [who.Pankaj.staff, day1, [stT2.id]]);
   ok('Pankaj plans tomorrow\'s trip; planning again adds to the same trip, with a trip line on each job', trip.status === 'planned' && trip2.id === trip.id
-    && (await all(`select 1 from public.trip_tasks where trip_id = $1`, [trip.id])).length === 2
+    && (await all(`select 1 from public.trip_tasks where trip_id = $1 and task_id = any ($2::uuid[])`, [trip.id, [stT.id, stT2.id]])).length === 2
     && (await asAll('Pankaj', `select trip_id from public.outside_work() where task_id = $1`, [stT.id]))[0]?.trip_id === trip.id
     && (await all(`select 1 from public.timeline where kind = 'trip' and job_id = any ($1::uuid[])`, [[JT.id, JT2.id]])).length === 2);
   await asOne('Pankaj', `select * from public.job_step_done($1)`, [(await stepRow(JT, 'agreement_stamped')).id]);
@@ -3009,7 +3020,7 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
     && (await one(`select count(*)::int as n from public.timeline where job_id = $1 and kind = 'trip' and summary like '%0 of 1 done here'`, [JT2.id])).n === 1
     && (await openTaskOf(JT2, 'agreement_stamped'))?.id === stT2.id && /trip_not_open/.test(await err('Pankaj', `select public.trip_done($1)`, [trip.id])));
   ok('the trips are read by the person and the three roles, not by others', (await asAll('Pankaj', `select 1 from public.trips where id = $1`, [trip.id])).length === 1
-    && (await asAll('Akansha', `select 1 from public.trip_tasks where trip_id = $1`, [trip.id])).length === 2
+    && (await asAll('Akansha', `select 1 from public.trip_tasks where trip_id = $1 and task_id = any ($2::uuid[])`, [trip.id, [stT.id, stT2.id]])).length === 2
     && (await asAll('Aryan', `select 1 from public.trips where id = $1`, [trip.id])).length === 0);
 
   console.log('\nBuild 15: the job\'s team and its installation lead (note 29)');
@@ -3138,6 +3149,528 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
     if (!/not_allowed/.test(e || '')) voDid.push(`${who_} ${label}: ${e || 'went through'}`);
   }
   ok('the Founder and View everything are refused every change: check, issue, give, trip, lead, message, import', voDid.length === 0, JSON.stringify(voDid));
+}
+
+console.log('\nBuild 16: the lead rating, Hot, Warm or Cold (part D1, solution section 2)');
+{
+  const mk = (name, phone, details) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const talk = async (lead, tags = []) => asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, $2::text[], $3)`, [lead, tags, await atDay(2, '11:00')]);
+  const rate = (lead) => one(`select rating, rating_why, last_talk_at, dots from public.leads where id = $1`, [lead]);
+  const backdate = async (lead, days) => {
+    await one(`update public.timeline set at = now() - make_interval(days => $2) where lead_id = $1 and kind = 'call' and result = 'talked'`, [lead, days]);
+    await one(`select private.lead_refresh($1)`, [lead]);
+  };
+
+  const RN = await mk('Rating New', '9811160001', { monthly_bill: 3000, own_house: true });
+  const rn = await rate(RN.id);
+  ok('a lead nobody has talked to has no rating yet (New)', rn.rating === null && rn.last_talk_at === null, JSON.stringify(rn));
+
+  const RH = await mk('Rating Hot', '9811160002', { monthly_bill: 4200, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RH.id, JSON.stringify({ decides_by: await dayIST(10) })]);
+  await talk(RH.id);
+  const rh = await rate(RH.id);
+  ok('own house, a bill over 2,500, a talk today and decides within 15 days: Hot, with its reasons', rh.rating === 'hot'
+    && rh.rating_why.why.includes('Own house') && rh.rating_why.why.includes('Bill ₹4,200 a month')
+    && rh.rating_why.why.some(w => w.startsWith('Decides by ')) && rh.last_talk_at !== null, JSON.stringify(rh));
+  ok('the lead score stays filled for Build 15 phones', rh.dots > 0);
+
+  await asOne('Anjali', `select * from public.lead_add_note($1, 'Says the price is high', array['price'])`, [RH.id]);
+  const rh2 = await rate(RH.id);
+  ok('a risk is shown under the rating and does not change it', rh2.rating === 'hot' && rh2.rating_why.risks.includes('Said the price is too high'), JSON.stringify(rh2.rating_why));
+
+  await backdate(RH.id, 8);
+  ok('a Hot lead nobody spoke to for 7 days turns Warm by itself', (await rate(RH.id)).rating === 'warm');
+
+  const RW = await mk('Rating Warm', '9811160003', { monthly_bill: 3000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RW.id, JSON.stringify({ decides_by: await dayIST(30) })]);
+  await talk(RW.id);
+  ok('a fit with a talk but no buying sign is Warm', (await rate(RW.id)).rating === 'warm');
+  await backdate(RW.id, 25);
+  const rw = await rate(RW.id);
+  ok('21 days with no talk turn it Cold, and the reason says so', rw.rating === 'cold' && rw.rating_why.why.includes('No talk for 21 days'), JSON.stringify(rw));
+
+  const RA = await mk('Rating Ask', '9811160004', {});
+  await talk(RA.id, ['asked_quote_or_visit']);
+  const ra = await rate(RA.id);
+  ok('asked for the visit but the fit is not known: Warm, with what to ask', ra.rating === 'warm'
+    && ['own_house', 'monthly_bill', 'decides_by'].every(k => ra.rating_why.ask.includes(k)), JSON.stringify(ra));
+  await asOne('Anjali', `select * from public.lead_update($1, '{"own_house": false}')`, [RA.id]);
+  ok('a rented house makes it Not a fit', (await rate(RA.id)).rating === 'not_fit');
+
+  const RL = await mk('Rating Later', '9811160005', { monthly_bill: 5000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RL.id, JSON.stringify({ decides_by: await dayIST(90) })]);
+  await talk(RL.id, ['asked_quote_or_visit']);
+  const rl = await rate(RL.id);
+  ok('decides after 60 days: Cold, even with a buying sign', rl.rating === 'cold' && rl.rating_why.why.includes('Decides after 60 days'), JSON.stringify(rl));
+
+  const ll = await asOne('Anjali', `select * from public.lead_list where id = $1`, [RW.id]);
+  ok('the Leads list carries the rating, its reasons and the last talk, after the old columns', ll.rating === 'cold'
+    && Array.isArray(ll.rating_why.why) && ll.last_talk_at !== null && 'dots' in ll && 'missing' in ll, JSON.stringify(Object.keys(ll).slice(-6)));
+
+  const rs = await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: {
+    bill_min: 3000, hot_decides_within_days: 10, hot_talk_within_days: 5, cold_decides_after_days: 45, cold_no_answer_tries: 4, cold_quiet_days: 30 } })]);
+  ok('the rating\'s numbers are in Settings, Sales', rs.v.rating.cold_quiet_days === 30 && rs.v.rating.bill_min === 3000, JSON.stringify(rs.v.rating));
+  ok('an unknown number is refused', /unknown_setting/.test(await err('Shravan', `select public.settings_update('crm', '{"rating": {"bill_min": 2500, "hot_decides_within_days": 15, "hot_talk_within_days": 7, "cold_decides_after_days": 60, "cold_no_answer_tries": 3, "cold_quiet_days": 21, "x": 1}}')`)));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: {
+    bill_min: 2500, hot_decides_within_days: 15, hot_talk_within_days: 7, cold_decides_after_days: 60, cold_no_answer_tries: 3, cold_quiet_days: 21 } })]);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_refresh($1)`, [RW.id])));
+}
+
+console.log('\nBuild 16: a Hot lead nobody touched shows on Needs attention (part D1, solution section 2)');
+{
+  const mk = (name, phone, details) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const talk = async (lead) => asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, array[]::text[], $2)`, [lead, await atDay(2, '11:00')]);
+  const quiet = async (lead, days) => {
+    await one(`update public.timeline set at = now() - make_interval(days => $2)
+                where lead_id = $1 and kind in ('call', 'whatsapp', 'visit', 'survey', 'meeting')`, [lead, days]);
+    await one(`update public.call_records set started_at = now() - make_interval(days => $2) where lead_id = $1`, [lead, days]);
+    await one(`select private.lead_refresh($1)`, [lead]);
+  };
+  const rows = async (name) => (await asAll(name, `select * from public.needs_attention()`)).filter(r => r.kind === 'hot_quiet');
+
+  const HQ = await mk('Quiet Hot', '9811160011', { monthly_bill: 4500, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [HQ.id, JSON.stringify({ decides_by: await dayIST(10) })]);
+  await talk(HQ.id);
+  ok('a Hot lead spoken to today is not on Needs attention', !(await rows('Shravan')).some(r => r.lead_id === HQ.id));
+
+  await quiet(HQ.id, 4);
+  const hq = await one(`select rating from public.leads where id = $1`, [HQ.id]);
+  const seen = (await rows('Shravan')).find(r => r.lead_id === HQ.id);
+  ok('a Hot lead with no touch for a working day shows, in the name of whoever works it', hq.rating === 'hot' && seen
+    && seen.owner_name === 'Anjali' && seen.late_minutes > 0 && seen.detail.touched_at && /^Hot, no touch since /.test(seen.detail.words), JSON.stringify(seen));
+  ok('the telecaller sees it on her own list too', (await rows('Anjali')).some(r => r.lead_id === HQ.id));
+  ok('an executive who does not work it does not', !(await rows('Aryan')).some(r => r.lead_id === HQ.id));
+
+  const WQ = await mk('Quiet Warm', '9811160012', { monthly_bill: 3000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [WQ.id, JSON.stringify({ decides_by: await dayIST(30) })]);
+  await talk(WQ.id);
+  await quiet(WQ.id, 4);
+  ok('a Warm lead with no touch is not on it', !(await rows('Shravan')).some(r => r.lead_id === WQ.id));
+
+  const base = { bill_min: 2500, hot_decides_within_days: 15, hot_talk_within_days: 7, cold_decides_after_days: 60, cold_no_answer_tries: 3, cold_quiet_days: 21 };
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: { ...base, hot_quiet_minutes: 5 * 540 } })]);
+  ok('the limit is in Settings, Sales: five working days and the lead waits', !(await rows('Shravan')).some(r => r.lead_id === HQ.id));
+  ok('a limit under half an hour is refused', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ rating: { ...base, hot_quiet_minutes: 10 } })])));
+  const back = await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: base })]);
+  ok('a phone that does not send the limit keeps working, and one working day is the default', !('hot_quiet_minutes' in back.v.rating)
+    && (await rows('Shravan')).some(r => r.lead_id === HQ.id));
+  ok('the last contact is closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_last_contact($1)`, [HQ.id])));
+}
+
+console.log('\nBuild 16: the first call form (part D2, solution section 12)');
+{
+  const mk = (name, phone, details = {}) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'meta_form', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const fc = (lead, answers, end = null) => asOne('Anjali', `select public.lead_first_call($1, $2::jsonb, $3::jsonb) as r`, [lead, JSON.stringify(answers), end && JSON.stringify(end)]).then(x => x.r);
+  const lead = (id) => one(`select * from public.leads where id = $1`, [id]);
+  const lines = (id) => all(`select kind, summary from public.timeline where lead_id = $1 order by id`, [id]);
+  const later = async (h) => (await one(`select (now() + make_interval(hours => $1))::text as t`, [h])).t;
+
+  const F1 = await mk('First Call One', '9811160021', { monthly_bill: 4000 });
+  const before = (await lines(F1.id)).length;
+  const s1 = await fc(F1.id, { monthly_bill: 4200, size_wanted_kw: 4, system_type: 'on_grid', phase: 'single' });
+  const l1 = await lead(F1.id);
+  ok('saved as she types: the answers are on the lead, nothing is logged, and it says what is still a must', s1.saved
+    && Number(l1.monthly_bill) === 4200 && Number(l1.size_wanted_kw) === 4 && l1.system_type === 'on_grid'
+    && (await lines(F1.id)).length === before && ['own_house', 'pay_way', 'decides_by'].every(k => s1.missing.includes(k)), JSON.stringify(s1));
+  ok('an answer Arka does not know is refused, and so is a value off its list', /unknown_answer/.test(await err('Anjali', `select public.lead_first_call($1, '{"colour": "blue"}')`, [F1.id]))
+    && /invalid_value/.test(await err('Anjali', `select public.lead_first_call($1, '{"system_type": "grid"}')`, [F1.id])));
+
+  const s2 = await fc(F1.id, { pay_way: 'bank_loan', registry: 'own_name', bill_same_name: true, applicant_over_age: false });
+  const l2 = await lead(F1.id);
+  ok('a bank loan with the registry and the bill in one name, under 55: Loan looks fine, and the pre-check counts as done',
+    s2.precheck.verdict === 'fine' && l2.loan_precheck_done === true, JSON.stringify(s2.precheck));
+  const s3 = await fc(F1.id, { registry: 'family_name', bill_same_name: false, applicant_over_age: true });
+  ok('a family member\'s registry, the bill in another name, 55 or more: possible, with a note for each', s3.precheck.verdict === 'note'
+    && s3.precheck.notes.length === 3 && s3.precheck.notes[0] === '55 or more: a co-applicant may be needed', JSON.stringify(s3.precheck));
+  const s4 = await fc(F1.id, { registry: 'none', itr: null });
+  ok('no registry: the result waits for the ITR answer', s4.precheck === null);
+  const s5 = await fc(F1.id, { itr: false });
+  ok('no registry and no ITR: the loan will not work, and Arka says what to offer', s5.precheck.verdict === 'no'
+    && /offer own funds/.test(s5.precheck.notes[0]), JSON.stringify(s5.precheck));
+  await fc(F1.id, { registry: 'own_name', bill_same_name: true, applicant_over_age: false, itr: null });
+
+  const s6 = await fc(F1.id, { decides_when: 'this_month', decider: 'With family' });
+  const l6 = await lead(F1.id);
+  const monthEnd = (await one(`select (date_trunc('month', private.local_day(now())) + interval '1 month - 1 day')::date::text as d`)).d;
+  ok('This month sets the decision day to the month\'s last day', l6.decides_when === 'this_month' && String(l6.decides_by).slice(0, 10) === monthEnd || l6.decides_by?.toISOString?.().slice(0, 10) === monthEnd, JSON.stringify([l6.decides_by, monthEnd]));
+  const first = await openTask(F1, 'first_call');
+  ok('the call cannot end while a must is open', /answers_required/.test(await err('Anjali', `select public.lead_first_call($1, '{}', $2::jsonb)`, [F1.id, JSON.stringify({ next: { type: 'call', at: await later(48), reason: 'She asked for Friday' } })])));
+  const e1 = await fc(F1.id, { own_house: true }, { note: 'Wants it before summer', task: first.id, next: { type: 'call', at: await later(48), reason: 'She asked for Friday' } });
+  const l7 = await lead(F1.id);
+  const ls = await lines(F1.id);
+  ok('with the musts in, the call ends: the first call time, the answers on Activity, the Connected call logged', e1.saved && l7.first_call_at
+    && ls.some(x => x.kind === 'details' && x.summary.startsWith('First call: bill ₹4,200 a month, 4 kW on-grid, single phase, own house, bank loan (loan looks fine), decides this month'))
+    && e1.line.kind === 'call' && /Connected/.test(e1.line.summary)
+    && (await one(`select status from public.tasks where id = $1`, [first.id])).status === 'done', JSON.stringify([ls.slice(-2), e1.line?.summary]));
+  ok('the rating follows at once: own house, a bill over 2,500, a talk today, decides this month', ['hot', 'warm'].includes(l7.rating) && l7.last_talk_at !== null, l7.rating);
+  ok('the Leads list carries the answers after the rating', await asOne('Anjali', `select size_wanted_kw, precheck, decides_when, first_call_at from public.lead_list where id = $1`, [F1.id])
+    .then(r => Number(r.size_wanted_kw) === 4 && r.precheck.verdict === 'fine' && r.decides_when === 'this_month' && r.first_call_at !== null));
+
+  const F2 = await mk('First Call Rented', '9811160022');
+  const e2 = await fc(F2.id, { own_house: false }, { next: { close: 'disqualified', reason: 'Rented house' } });
+  ok('a house that is not their own needs no other answer; the lead is Not a fit', e2.saved && (await lead(F2.id)).rating === 'not_fit');
+  const F3 = await mk('First Call Not Now', '9811160023');
+  const e3 = await fc(F3.id, {}, { next: { close: 'nurture', reason: 'Not now', until: await dayIST(30) } });
+  ok('an ending that closes the lead (Not now) needs no musts', e3.saved && (await lead(F3.id)).status === 'later');
+  ok('someone who does not work the lead cannot use it', /not_allowed/.test(await err('Aryan', `select public.lead_first_call($1, '{"monthly_bill": 3000}')`, [F3.id])));
+
+  await asOne('Shravan', `select public.settings_update('crm', '{"loan_precheck": {"max_age": 60}}') as v`);
+  const F4 = await mk('First Call Age', '9811160024');
+  const s8 = await fc(F4.id, { pay_way: 'bank_loan', registry: 'own_name', bill_same_name: true, applicant_over_age: true });
+  ok('the age limit is in Settings, Sales, and the note says it', s8.precheck.notes[0] === '60 or more: a co-applicant may be needed', JSON.stringify(s8.precheck));
+  await asOne('Shravan', `select public.settings_update('crm', '{"loan_precheck": {"max_age": 55}}') as v`);
+  ok('Details takes the new answers too (lead_update)', await asOne('Anjali', `select * from public.lead_update($1, '{"structure": "zam", "size_wanted_kw": 5}')`, [F4.id])
+    .then(r => r.structure === 'zam' && Number(r.size_wanted_kw) === 5));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.loan_precheck('own_name', true, false, null)`))
+    && /permission denied/.test(await err('Aryan', `select private.first_call_words($1)`, [F4.id])));
+}
+
+console.log('\nBuild 16: closing a lead with a reason (part D3, solution section 13)');
+{
+  const mk = (name, phone) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', '{}')`, [name, phone]);
+  const close = (lead, reason, facts = {}, note = null) => asOne('Anjali', `select * from public.lead_close($1, $2, $3::jsonb, $4)`, [lead, reason, JSON.stringify(facts), note]);
+  const reasons = (await one(`select value->'close_reasons' as r from public.settings where key = 'crm'`)).r;
+  ok('the reasons are in Settings, Sales, in groups, each with how it closes and what it asks', Object.keys(reasons).length === 20
+    && reasons.bought_elsewhere.closes === 'lost' && reasons.bought_elsewhere.asks.includes('why_bought')
+    && reasons.postponed.closes === 'nurture' && reasons.rented_house.closes === 'disqualified' && reasons.other.closes === 'pick');
+
+  const C1 = await mk('Close Bought', '9811160031');
+  const c1 = await close(C1.id, 'bought_elsewhere', { installer: 'Sunrise Solar', price: 182000, why_bought: 'price' }, 'Went with a cheaper panel');
+  ok('Bought from another installer: Lost, with the installer, the price and why, counted by its key', c1.status === 'lost'
+    && c1.close_reason === 'Bought from another installer' && c1.close_reason_key === 'bought_elsewhere'
+    && c1.competitor === 'Sunrise Solar' && Number(c1.competitor_price) === 182000 && c1.close_facts.why_bought === 'price', JSON.stringify(c1));
+  const C2 = await mk('Close Later', '9811160032');
+  ok('a Nurture reason needs the call-back day', /date_required/.test(await err('Anjali', `select public.lead_close($1, 'postponed', '{}')`, [C2.id])));
+  const c2 = await close(C2.id, 'postponed', { until: await dayIST(40) });
+  ok('The plan is postponed: Nurture until that day', c2.status === 'later' && String(c2.revive_on).length > 0 && c2.close_reason_key === 'postponed');
+  const C3 = await mk('Close Rented', '9811160033');
+  const c3 = await close(C3.id, 'rented_house');
+  ok('Rented house: Disqualified', c3.status === 'not_a_fit' && c3.close_reason_key === 'rented_house');
+  const C4 = await mk('Close Other', '9811160034');
+  ok('Other must be typed and says how it closes', /reason_required|invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'other', '{"closes": "lost"}')`, [C4.id]))
+    && /invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'other', '{"words": "Moving to Delhi"}')`, [C4.id])));
+  const c4 = await close(C4.id, 'other', { words: 'Moving to Delhi', closes: 'lost' });
+  ok('Other: the typed words, closed as the person picked', c4.status === 'lost' && c4.close_reason === 'Moving to Delhi' && c4.close_reason_key === 'other');
+  const C5 = await mk('Close Wrong', '9811160035');
+  ok('a fact the reason does not ask is refused, and so is an unknown reason', /invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'not_interested', '{"bank": "SBI"}')`, [C5.id]))
+    && /unknown_reason/.test(await err('Anjali', `select public.lead_close($1, 'moon', '{}')`, [C5.id])));
+  await asOne('Aryan', `select 1 as x`);
+  ok('someone who does not work the lead cannot close it', /not_allowed/.test(await err('Aryan', `select public.lead_close($1, 'not_interested')`, [C5.id])));
+  const old = await asOne('Anjali', `select * from public.lead_mark_lost($1, 'Was only asking')`, [C5.id]);
+  ok('an old phone\'s typed reason that matches a label is counted under it', old.status === 'lost' && old.close_reason_key === 'only_asking');
+  const C6 = await mk('Close Typed', '9811160036');
+  const typed = await asOne('Anjali', `select * from public.lead_mark_lost($1, 'Too busy this year')`, [C6.id]);
+  ok('one that matches none keeps its words and no key', typed.close_reason === 'Too busy this year' && typed.close_reason_key === null);
+  ok('the installers named before come back as picks', (await asOne('Anjali', `select public.close_installers() as n`)).n.includes('Sunrise Solar'));
+
+  const retired = { ...reasons, outside_area: { ...reasons.outside_area, retired: true } };
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ close_reasons: retired })]);
+  const C7 = await mk('Close Retired', '9811160037');
+  ok('a retired reason is no longer offered', /unknown_reason/.test(await err('Anjali', `select public.lead_close($1, 'outside_area')`, [C7.id])));
+  ok('a reason with a wrong group or closing is refused in Settings', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`,
+    [JSON.stringify({ close_reasons: { ...reasons, x_y: { group: 'moon', label: 'X', closes: 'lost', asks: [], order: 1 } } })])));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ close_reasons: reasons })]);
+  ok('the Leads list carries the key and the facts at the end', await asOne('Anjali', `select close_reason_key, close_facts from public.lead_list where id = $1`, [C1.id])
+    .then(r => r.close_reason_key === 'bought_elsewhere' && r.close_facts.installer === 'Sunrise Solar'));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_close($1, now(), $2, 'x')`, [who.Aryan.staff, C7.id])));
+}
+
+console.log('\nBuild 16: Progress in place of the stage line (part E1, solution section 3)');
+{
+  const mk = (name, phone) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', '{"monthly_bill": 3000, "own_house": true}')`, [name, phone]);
+  const prog = (lead, who_ = 'Anjali') => asOne(who_, `select public.lead_progress($1) as p`, [lead]).then(r => r.p);
+  ok('the stage words: Visit booked and Visit done', (await all(`select label from public.stage_names where pipeline = 'lead' and key in ('survey_booked', 'survey_done') order by position`))
+    .map(r => r.label).join(',') === 'Visit booked,Visit done');
+  const P1 = await mk('Progress One', '9811160041');
+  const p1 = await prog(P1.id);
+  ok('a new lead: not reached, no visit, no quote, open', p1.contact.state === 'not_reached' && p1.visit.state === 'not_booked'
+    && p1.survey === null && p1.quote.state === 'not_asked' && p1.booking.state === 'open', JSON.stringify(p1));
+  await asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, '{}', $2)`, [P1.id, await atDay(2, '11:00')]);
+  const p2 = await prog(P1.id);
+  ok('after a Connected call: Connected, with when and who', p2.contact.state === 'connected' && p2.contact.by === 'Anjali' && p2.contact.at);
+  await one(`insert into public.quotes (lead_id, version, quote_no, status, price, discount, sent_at, valid_until, made_by, made_at)
+             values ($1, 1, 'Q-9001', 'sent', 205000, 5000, now(), private.local_day(now()) + 15, $2, now())`, [P1.id, who.Aryan.staff]);
+  const p3 = await prog(P1.id);
+  const l3 = await asOne('Anjali', `select visit_state, quote_before_visit from public.lead_list where id = $1`, [P1.id]);
+  ok('a quote sent before any visit: the quote line says so, the visit keeps its own answer', p3.quote.state === 'sent' && p3.quote.no === 'Q-9001'
+    && Number(p3.quote.amount) === 200000 && p3.quote.before_visit === true && p3.visit.state === 'not_booked'
+    && l3.visit_state === 'not_booked' && l3.quote_before_visit === true, JSON.stringify([p3.quote, l3]));
+  await asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [P1.id, await workIST(2), who.Aryan.staff]);
+  const p4 = await prog(P1.id);
+  ok('a visit booked: Booked, with the time and the executive', p4.visit.state === 'booked' && p4.visit.at && p4.visit.by === 'Aryan', JSON.stringify(p4.visit));
+  await one(`update public.survey_bookings set status = 'met' where lead_id = $1`, [P1.id]);
+  const p5 = await prog(P1.id);
+  ok('the visit met: Done; the quote still says it went first', p5.visit.state === 'done' && p5.quote.before_visit === true);
+  const PH = await mk('Progress Hidden', '9811160042');
+  ok('someone who may not open the lead gets nothing', /not_allowed/.test(await err('Aryan', `select public.lead_progress($1)`, [PH.id])));
+  ok('the list reads the visit through a public function that answers only for leads the person may open',
+    (await asAll('Aryan', `select * from public.lead_visit_facts($1)`, [PH.id])).length === 0
+    && (await asAll('Anjali', `select * from public.lead_visit_facts($1)`, [PH.id])).length === 1);
+}
+
+console.log('\nBuild 16: the site visit step by step (part F1, solution sections 4 and 5)');
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const v = (id) => one(`select * from public.survey_bookings where id = $1`, [id]);
+  const V1 = await mk('Visit Steps One', '9811160051', '{"lat": 27.2006, "lng": 78.0068}');
+  const b1 = await book(V1.id);
+  const c1 = await asOne('Aryan', `select * from public.visit_confirm($1, 'no_answer')`, [b1.id]);
+  ok('no answer before leaving: a try is counted and the visit stays', c1.confirm_tries === 1 && c1.status === b1.status, JSON.stringify([c1.confirm_tries, c1.status, b1.status]));
+  const c2 = await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b1.id]);
+  ok('confirmed on the call', c2.status === 'confirmed' && c2.confirm_result === 'confirmed');
+  const l1 = await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b1.id]);
+  ok('Start the trip: the time and the place', l1.left_at && l1.left_lat === 27.21);
+  const V2 = await mk('Visit Steps Two', '9811160052');
+  const b2 = await book(V2.id);
+  ok('one trip at a time', /trip_open/.test(await err('Aryan', `select public.visit_leave($1)`, [b2.id])));
+  ok('the meeting needs I have reached first', /not_reached/.test(await err('Aryan', `select public.visit_start_without_code($1, 'code_off', 'x.jpg')`, [b1.id])));
+  const r1 = await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b1.id]);
+  ok('I have reached: checked against the site\'s pin, the code off until the WhatsApp number', r1.reached_at && r1.reached_distance_m < 60 && r1.code_state === 'off', JSON.stringify([r1.reached_distance_m, r1.code_state]));
+  ok('the code answers code_off while its switch is off', /code_off/.test(await err('Aryan', `select public.visit_code_check($1, '1234')`, [b1.id])));
+  ok('without the code the meeting needs the photo', /proof_required/.test(await err('Aryan', `select public.visit_start_without_code($1, 'code_off', '')`, [b1.id])));
+  const m1 = await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [b1.id, `${V1.id}/visit/door.jpg`]);
+  ok('the meeting starts with the photo, Not verified', m1.meeting_started_at && m1.verified === false && m1.proof_path.endsWith('door.jpg'));
+  const e1 = await asOne('Aryan', `select * from public.visit_end($1, 'met')`, [b1.id]);
+  ok('the end: the visit is met, its line says the minutes and Not verified, Progress says Done', e1.status === 'met' && e1.meeting_ended_at
+    && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'survey' order by id desc limit 1`, [V1.id])).summary.includes('not verified')
+    && (await asOne('Anjali', `select visit_state from public.lead_list where id = $1`, [V1.id])).visit_state === 'done');
+  const r2 = await asOne('Aryan', `select * from public.visit_reach($1, 27.25, 78.05)`, [b2.id]);
+  ok('a site with no pin takes the place of I have reached as its pin', r2.reached_distance_m === null
+    && (await one(`select lat from public.leads where id = $1`, [V2.id])).lat === 27.25);
+  await asOne('Aryan', `select * from public.visit_wait($1)`, [b2.id]);
+  ok('Customer not here: Leave only after the wait', /wait_not_over/.test(await err('Aryan', `select public.visit_end($1, 'not_there')`, [b2.id])));
+  await one(`update public.survey_bookings set wait_started_at = now() - interval '16 minutes' where id = $1`, [b2.id]);
+  const e2 = await asOne('Aryan', `select * from public.visit_end($1, 'not_there')`, [b2.id]);
+  ok('after the wait: the customer was not there, and a call to book it again today', e2.status === 'couldnt_meet' && e2.missed_reason === 'not_there'
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and status = 'open' and title like 'Book the visit again%'`, [V2.id])).n === 1);
+  const V3 = await mk('Visit Steps Three', '9811160053');
+  const b3 = await book(V3.id);
+  const o3 = await asOne('Aryan', `select * from public.visit_confirm($1, 'other_time', $2::date, 'evening', null, 'Wants the evening')`, [b3.id, await workIST(3)]);
+  ok('another time: moved, counted as moved by the customer', o3.moves_by_customer === 1 && o3.slot === 'evening');
+  const h3 = await asOne('Anjali', `select * from public.visit_hand_over($1, $2, 'Aryan is on leave')`, [b3.id, who.Gaurav.staff]);
+  ok('cannot go: given to another executive with the reason, counted as moved by us', h3.executive_id === who.Gaurav.staff && h3.handed_from === who.Aryan.staff && h3.moves_by_us === 1);
+  ok('the visit\'s steps are for its executive or whoever gives leads out', /not_allowed/.test(await err('Aryan', `select public.visit_late($1, 15)`, [b3.id])));
+  const lt = await asOne('Gaurav', `select * from public.visit_late($1, 20)`, [b3.id]);
+  ok('running late: the minutes are kept', lt.late_minutes === 20);
+  const nr = await asOne('Gaurav', `select * from public.visit_confirm($1, 'not_reachable')`, [b3.id]);
+  ok('not reachable before leaving: back to be booked again, with a call today', nr.status === 'couldnt_meet' && nr.missed_reason === 'not_reachable');
+  ok('a visit that is over takes no more steps', /visit_not_open/.test(await err('Gaurav', `select public.visit_leave($1)`, [b3.id])));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visit_for($1, $2)`, [who.Aryan.staff, b3.id])));
+}
+
+// ================================================================ Build 16, F1 rest: the visit across the day (docs/build-16.md)
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const callTask = (b) => one(`select status, outcome from public.tasks where ref_id = $1 and kind = 'call_before_visit' order by created_at desc limit 1`, [b]);
+  const W1 = await mk('Visit Day One', '9811160061', '{"lat": 27.2006, "lng": 78.0068}');
+  const w1 = await book(W1.id);
+  ok('a booked visit has its call before leaving', (await callTask(w1.id))?.status === 'open');
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [w1.id]);
+  const ct = await callTask(w1.id);
+  ok('confirmed on the call: the call before leaving closes itself', ct.status === 'done' && ct.outcome === 'Confirmed on the call', JSON.stringify(ct));
+  const m1 = await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'evening', '17:00', $3, null, 'customer')`, [w1.id, await workIST(3), who.Aryan.staff]);
+  ok('a move asked by the customer is counted as his', m1.moves_by_customer === 1 && m1.moves_by_us === 0 && m1.slot === 'evening');
+  const m2 = await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'morning', '11:00', $3, 'Aryan has a meeting', 'us')`, [w1.id, await workIST(4), who.Aryan.staff]);
+  ok('a move asked by us is counted apart', m2.moves_by_customer === 1 && m2.moves_by_us === 1);
+  ok('who asked must be the customer or us', /invalid_value/.test(await err('Anjali', `select public.visit_move($1, $2::date, 'morning', null, $3, null, 'nobody')`, [w1.id, await workIST(4), who.Aryan.staff])));
+  await one(`insert into public.timeline (lead_id, at, kind, summary, result) values ($1, now(), 'call', 'Talked', 'talked')`, [W1.id]);
+  await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'evening', '17:30', $3, null, 'customer')`, [w1.id, await workIST(5), who.Aryan.staff]);
+  const r1 = await one(`select rating_why from public.leads where id = $1`, [W1.id]);
+  ok('two moves by the customer show as a risk on the lead', (r1.rating_why?.risks ?? []).includes('Moved the visit 2 times'), JSON.stringify(r1.rating_why));
+  const W2 = await mk('Visit Day Two', '9811160062', '{"lat": 27.2006, "lng": 78.0068}');
+  const w2 = await book(W2.id);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [w2.id]);
+  ok('the trip starting closes the call before leaving too', (await callTask(w2.id)).status === 'done');
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [w2.id]);
+  await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [w2.id, `${W2.id}/visit/door.jpg`]);
+  await one(`update public.survey_bookings set meeting_started_at = now() - interval '3 hours' where id = $1`, [w2.id]);
+  const n = (await one(`select private.visits_close_open() as n`)).n;
+  const c2 = await one(`select * from public.survey_bookings where id = $1`, [w2.id]);
+  ok('8:30 pm: a meeting left open closes as No result given', n >= 1 && c2.status === 'met' && c2.left_open === true && c2.meeting_ended_at, JSON.stringify([n, c2.status, c2.left_open]));
+  const na = await asAll('Aryan', `select kind, lead_id, detail from public.needs_attention() where kind = 'visit_no_result'`);
+  ok('and shows in Needs attention until its result is given', na.some((r) => r.lead_id === W2.id && /left open, no result given/.test(r.detail.words)), JSON.stringify(na));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visits_close_open()`)));
+}
+
+// ================================================================ Build 16, F2 and Step 2 C: the end of the meeting, the quote desk
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const meet = async (lead) => {
+    const b = await book(lead.id);
+    await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b.id]);
+    await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [b.id, `${lead.id}/visit/door.jpg`]);
+    return b;
+  };
+  const line = (lead) => asOne('Aryan', `select * from public.requirement_save($1, null, $2::jsonb, 'visit')`, [lead.id, JSON.stringify({ system_type: 'on_grid', system_kw: 3 })]);
+  const photos = (lead) => ({ house_front: [`${lead.id}/survey/front.jpg`], roof_corners: [`${lead.id}/survey/r1.jpg`, `${lead.id}/survey/r2.jpg`], meter_bill: [`${lead.id}/survey/meter.jpg`] });
+  const end = (b, data) => as('Aryan', () => one(`select public.meeting_end($1, $2::jsonb) as r`, [b.id, JSON.stringify(data)]));
+
+  const M1 = await mk('Meeting End One', '9811160071', '{"lat": 27.2006, "lng": 78.0068}');
+  const b1 = await meet(M1);
+  ok('End the meeting needs the requirement', /requirement_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ photos: photos(M1), quote: 'me' })])));
+  await line(M1);
+  ok('and the photos: the house front, the roof from two corners, the meter', /photos_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ photos: { house_front: [`${M1.id}/survey/front.jpg`] }, quote: 'me' })])));
+  ok('the one way out, Other, needs its words', /photos_required/.test(await err('Aryan', `select public.meeting_end($1, $2::jsonb)`, [b1.id, JSON.stringify({ no_photos: { reason: 'other' }, quote: 'me' })])));
+  const e1 = (await end(b1, { photos: photos(M1), ready: 'ready', quote: 'office', quote_note: 'Wants a 3 kW quote with the subsidy', budget: 180000 })).r;
+  const rq = await one(`select * from public.quote_requests where id = $1`, [e1.request]);
+  const t1 = await one(`select owner_id, due_at, ref_table from public.tasks where id = $1`, [rq.task_id]);
+  ok('the office makes it: a quote request on the quote desk, the CEO\'s by default, with his task', rq.state === 'asked' && rq.maker_id === who.Shravan.staff
+    && t1.owner_id === who.Shravan.staff && t1.ref_table === 'quote_requests' && Number(rq.budget) === 180000, JSON.stringify([rq.state, rq.maker_id, t1]));
+  const due = await one(`select private.local_day($1)::text as d, to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [rq.due_at]);
+  ok('asked before 4 pm: due by 7 pm the same day', due.t === '19:00', JSON.stringify(due));
+  const sv = await one(`select * from public.surveys where booking_id = $1`, [b1.id]);
+  ok('the meeting is recorded: the photos, how ready, the visit done', sv && sv.ready === 'ready' && sv.keen === 'hot' && sv.photos.roof_corners.length === 2
+    && (await one(`select status from public.survey_bookings where id = $1`, [b1.id])).status === 'done');
+  const ro = await err('Anjali', `select public.quote_request_add($1)`, [M1.id]);
+  ok('one open request a lead', /request_open/.test(ro), ro);
+  ok('only the desk gives a request to someone', /not_allowed/.test(await err('Aryan', `select public.quote_request_assign($1, $2)`, [rq.id, who.Gaurav.staff])));
+  ok('and only to someone who makes quotes', /not_a_maker/.test(await err('Shravan', `select public.quote_request_assign($1, $2)`, [rq.id, who.Saurav.staff])));
+  const ga = await asOne('Shravan', `select * from public.quote_request_assign($1, $2, null, 'Use the Waaree kit')`, [rq.id, who.Gaurav.staff]);
+  ok('given to Gaurav: his task now', ga.maker_id === who.Gaurav.staff && ga.assigned_by === who.Shravan.staff
+    && (await one(`select owner_id from public.tasks where id = $1`, [rq.task_id])).owner_id === who.Gaurav.staff);
+  ok('Being made, by its maker', (await asOne('Gaurav', `select * from public.quote_request_start($1)`, [rq.id])).state === 'making');
+  const q1 = await asOne('Gaurav', `select * from public.quote_add($1, $2::jsonb)`, [M1.id, JSON.stringify({ price: 180000, system_kw: 3, kit: 'Waaree 540 x 6', status: 'not_sent' })]);
+  const rq2 = await one(`select * from public.quote_requests where id = $1`, [rq.id]);
+  const send = await one(`select * from public.tasks where ref_id = $1 and owner_id = $2 and status = 'open'`, [rq.id, who.Aryan.staff]);
+  ok('made, not sent: Ready, the maker\'s task done, Aryan gets Send the quote', rq2.state === 'ready' && rq2.quote_id === q1.id
+    && (await one(`select status from public.tasks where id = $1`, [rq.task_id])).status === 'done' && send && send.title.startsWith('Send the quote'));
+  await asOne('Aryan', `select * from public.quote_mark_sent($1, null, 'whatsapp')`, [q1.id]);
+  const st = [(await one(`select state from public.quote_requests where id = $1`, [rq.id])).state, (await one(`select status from public.tasks where id = $1`, [send.id])).status];
+  ok('sent by Aryan: the request is Sent and his task closes', st[0] === 'sent' && st[1] !== 'open', JSON.stringify(st));
+
+  const M2 = await mk('Meeting End Two', '9811160072', '{"lat": 27.2006, "lng": 78.0068}');
+  const b2 = await meet(M2);
+  await line(M2);
+  const e2 = (await end(b2, { no_photos: { reason: 'price_first' }, ready: 'needs_time', decides_on: await workIST(10), quote: 'me' })).r;
+  const sv2 = await one(`select * from public.surveys where booking_id = $1`, [b2.id]);
+  ok('photos not allowed, with the reason: the meeting ends, the quote task is his', sv2.no_photos_reason === 'price_first' && e2.task
+    && (await one(`select owner_id from public.tasks where id = $1`, [e2.task])).owner_id === who.Aryan.staff);
+  ok('needs time: the day he named, a follow-up then', (await one(`select decides_by::text as d from public.leads where id = $1`, [M2.id])).d === await workIST(10)
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and kind = 'follow_up' and status = 'open'`, [M2.id])).n >= 1);
+  const q2 = await asOne('Aryan', `select * from public.quote_add($1, $2::jsonb)`, [M2.id, JSON.stringify({ price: 175000, system_kw: 3, kit: 'Waaree 540 x 6' })]);
+  ok('a quote from a visit without photos is an estimate, roof not seen', q2.is_estimate === true);
+
+  const M3 = await mk('Meeting End Three', '9811160073', '{"lat": 27.2006, "lng": 78.0068}');
+  const b3 = await meet(M3);
+  const e3 = (await end(b3, { close: true, notes: 'Not interested' })).r;
+  ok('not interested: no musts, the meeting is recorded and a next step stays until the close', e3.survey
+    && (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and status = 'open'`, [M3.id])).n >= 1);
+
+  const M4 = await mk('Meeting End Four', '9811160074', '{"lat": 27.2006, "lng": 78.0068}');
+  const b4 = await meet(M4);
+  await one(`update public.survey_bookings set meeting_started_at = now() - interval '3 hours' where id = $1`, [b4.id]);
+  await one(`select private.visits_close_open()`);
+  await line(M4);
+  const e4 = (await end(b4, { photos: photos(M4), ready: 'ready', quote: 'office' })).r;
+  ok('a meeting closed at 8:30 pm takes its result later', e4.survey && e4.request);
+  await one(`update public.quote_requests set due_at = now() - interval '5 minutes' where id = $1`, [e4.request]);
+  const late = await asAll('Shravan', `select kind, lead_id from public.needs_attention() where kind in ('quote_request_late', 'quote_late')`);
+  ok('a late quote request shows in Needs attention, once', late.filter((x) => x.lead_id === M4.id).map((x) => x.kind).join() === 'quote_request_late', JSON.stringify(late));
+  const cx = await asOne('Aryan', `select * from public.quote_request_cancel($1, 'The customer bought elsewhere')`, [e4.request]);
+  ok('called off by its asker, with the reason; its task goes too', cx.state === 'cancelled'
+    && (await one(`select status from public.tasks where id = $1`, [cx.task_id])).status === 'cancelled');
+  const night = await one(`select private.quote_request_due(private.local_at(private.local_day(now()), '17:30')) as d`);
+  ok('asked after 4 pm: due by noon the next working day', (await one(`select to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [night.d])).t === '12:00');
+  ok('the CEO holds the quote desk', (await one(`select private.can($1, 'quotes.desk') as c`, [who.Shravan.staff])).c === true);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_desk_owner()`)));
+}
+
+// ================================================================ Build 16, F3: the site's location
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const P1 = await mk('Location One', '9811160081');
+  const s1 = await asOne('Anjali', `select * from public.lead_set_location($1, 27.1767, 78.0081, 'pasted', 'https://maps.google.com/?q=27.1767,78.0081')`, [P1.id]);
+  ok('a pasted location: the pin, where it came from, who set it', s1.lat === 27.1767 && s1.pin_source === 'pasted' && s1.pin_set_by === who.Anjali.staff && s1.pin_confirmed_at === null
+    && (await one(`select summary from public.timeline where lead_id = $1 order by id desc limit 1`, [P1.id])).summary.startsWith('Location set by Anjali'));
+  ok('a place outside India is refused', /outside_india/.test(await err('Anjali', `select public.lead_set_location($1, 51.5, -0.12)`, [P1.id])));
+  ok('only who works the lead sets it', /not_allowed/.test(await err('Gaurav', `select public.lead_set_location($1, 27.18, 78.01)`, [P1.id])));
+  const b1 = await book(P1.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b1.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b1.id]);
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.1768, 78.0082)`, [b1.id]);
+  ok('reached within 200 m: the pasted pin is confirmed at the site', (await one(`select pin_confirmed_at from public.leads where id = $1`, [P1.id])).pin_confirmed_at);
+  ok('a confirmed pin is not replaced without a clear yes', /pin_confirmed/.test(await err('Anjali', `select public.lead_set_location($1, 27.19, 78.03)`, [P1.id])));
+  const s2 = await asOne('Anjali', `select * from public.lead_set_location($1, 27.19, 78.03, 'shared', null, true)`, [P1.id]);
+  ok('with the yes it is replaced, and is a guide again', s2.lat === 27.19 && s2.pin_source === 'shared' && s2.pin_confirmed_at === null);
+  await one(`update public.survey_bookings set status = 'cancelled' where id = $1`, [b1.id]);   // one trip at a time
+  const P2 = await mk('Location Two', '9811160082');
+  await asOne('Anjali', `select * from public.lead_set_location($1, 27.25, 78.10)`, [P2.id]);
+  const b2 = await book(P2.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b2.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b2.id]);
+  const r2 = await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [b2.id]);
+  ok('reached far from a pasted pin: the distance shows, the pin stays a guide', r2.reached_distance_m > 1000
+    && (await one(`select pin_confirmed_at from public.leads where id = $1`, [P2.id])).pin_confirmed_at === null);
+  const mv = await asOne('Aryan', `select * from public.visit_move_pin($1)`, [b2.id]);
+  const l2 = await one(`select lat, pin_source, pin_confirmed_at from public.leads where id = $1`, [P2.id]);
+  ok('one tap moves the pin to the site; a move over 1 km is kept for the CEO', mv.pin_moved_m > 1000 && l2.lat === 27.2008 && l2.pin_source === 'site' && l2.pin_confirmed_at);
+  await one(`update public.survey_bookings set status = 'cancelled' where id = $1`, [b2.id]);
+  const P3 = await mk('Location Three', '9811160083');
+  const b3 = await book(P3.id);
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [b3.id]);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [b3.id]);
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.30, 78.20)`, [b3.id]);
+  ok('no pin yet: I have reached sets it, set at the site', (await one(`select pin_source from public.leads where id = $1`, [P3.id])).pin_source === 'site');
+  ok('the far-away warning is 60 km in Settings', (await one(`select (value->'location'->>'far_km')::int as k from public.settings where key = 'crm'`)).k === 60);
+  const crm = (await one(`select value from public.settings where key = 'crm'`)).value;
+  const wa = { intro: 'a', bill_ask: 'b', documents_list: 'c', visit_confirm: 'd', quote_follow_up: 'e', nurture: 'f', referral_ask: 'g', location_ask: 'Please send the location' };
+  const se = await err('Shravan', `select public.settings_update('crm', $1::jsonb)`, [JSON.stringify({ whatsapp: wa })]);
+  ok('Settings take the saved message that asks for the location', !se, String(se));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as r`, [JSON.stringify({ whatsapp: crm.whatsapp ?? wa })]).catch(() => null);
+}
+
+// ================================================================ Build 16, G1: push notifications
+{
+  const tok = 'fcm-token-anjali-' + 'x'.repeat(40);
+  await as('Anjali', () => one(`select public.push_register($1, 'android')`, [tok]));
+  ok('a phone registers its token', (await asAll('Anjali', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('another person does not see it', !(await asAll('Aryan', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('a token must look like one', /invalid_value/.test(await err('Anjali', `select public.push_register('short')`)));
+  const hook = (await one(`select token from private.hooks where name = 'push'`)).token;
+  const L = await asOne('Shravan', `select * from public.lead_create('Push Lead One', '9811160091', 'Agra', 'website', '{}'::jsonb)`);
+  const due = (await one(`select public.push_due($1) as r`, [hook])).r.push;
+  const mine = due.filter((p) => p.to_staff === who.Anjali.staff && p.kind === 'new_lead');
+  ok('a new lead waits to be pushed to Anjali\'s phone, with her token', mine.length >= 1 && mine[0].tokens.includes(tok), JSON.stringify(due.map((p) => p.kind)));
+  const done = (await one(`select public.push_done($1, $2::uuid[], $3::text[]) as r`, [hook, mine.map((p) => p.id), []])).r;
+  ok('once sent it is not sent again', done.sent >= 1 && !(await one(`select public.push_due($1) as r`, [hook])).r.push.some((p) => p.id === mine[0].id));
+  ok('the job\'s calls need the hook token', /not_allowed/.test(await fails(`select public.push_due('wrong')`)));
+  const dial = await as('Anjali', () => one(`select public.dial_on_phone($1, '9811160091') as d`, [L.id]));
+  ok('Call on the tablet: a dial notice for her own phone', dial.d === true
+    && (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and kind = 'dial'`, [who.Anjali.staff])).n === 1);
+  ok('without a phone registered the tablet shows the number', (await as('Aryan', () => one(`select public.dial_on_phone($1, '9811160091') as d`, [L.id])).catch(() => ({ d: null }))).d !== true);
+  await one(`insert into public.tasks (kind, title, due_at, owner_id, lead_id, status) values ('call_before_visit', 'Call before you leave: Push Lead One', now() - interval '1 minute', $1, $2, 'open')`, [who.Anjali.staff, L.id]);
+  const n = (await one(`select private.push_time_to_leave() as n`)).n;
+  ok('time to leave: the call before leaving that fell due gives one notice', n === 1 && (await one(`select private.push_time_to_leave() as n`)).n === 0);
+  await one(`select public.push_done($1, '{}'::uuid[], $2::text[])`, [hook, [tok]]);
+  ok('a token Firebase says is gone is removed', !(await asAll('Anjali', `select token from public.push_devices`)).some((r) => r.token === tok));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.push_kick()`)));
+}
+
+// ================================================================ Build 16, Step 2 D: the technical survey
+{
+  const L = await asOne('Shravan', `select * from public.lead_create('Tech Survey One', '9811160101', 'Agra', 'website', '{"lat": 27.2006, "lng": 78.0068}'::jsonb)`);
+  await asOne('Shravan', `select * from public.lead_assign($1, $2)`, [L.id, who.Aryan.staff]).catch(() => null);
+  const at = new Date(Date.now() + 26 * 3600e3).toISOString();
+  const c = await asOne('Shravan', `select * from public.site_check_ask($1, $2::timestamptz, array['roof_strength'], 'Check the roof')`, [L.id, at]);
+  ok('a new survey reaches the technician with a push', (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and kind = 'site_check' and ref_id = $2`, [c.installer_id, c.id])).n === 1);
+  const tech = Object.keys(who).find((k) => who[k].staff === c.installer_id);
+  ok('only its technician moves it on', /not_allowed/.test(await err('Aryan', `select public.site_check_leave($1)`, [c.id])));
+  const lv = await asOne(tech, `select * from public.site_check_leave($1, 27.21, 78.02)`, [c.id]);
+  ok('on the way: the time and the place', lv.left_at && lv.left_lat === 27.21);
+  const rc = await asOne(tech, `select * from public.site_check_reach($1, 27.2008, 78.0069)`, [c.id]);
+  ok('reached: checked against the site\'s pin', rc.reached_at && rc.reached_distance_m < 60);
+  const sv = await asOne(tech, `select * from public.site_check_survey($1, $2::jsonb)`, [c.id, JSON.stringify({ roof_type: 'rcc', roof_length_ft: 30, shade: 'Water tank, north-east', earthing: 'Front lawn', photos: { roof_corners: [`${L.id}/survey/r1.jpg`] } })]);
+  ok('the guided form keeps what he found', sv.form.roof_type === 'rcc' && sv.form.roof_length_ft === 30 && sv.form.photos.roof_corners.length === 1);
+  ok('a key the form does not know is refused', /unknown_answer/.test(await err(tech, `select public.site_check_survey($1, '{"colour": "blue"}')`, [c.id])));
+  const sv2 = await asOne(tech, `select * from public.site_check_survey($1, '{"structure_needed": "Elevated 8 ft"}')`, [c.id]);
+  ok('a second save adds to the first', sv2.form.roof_type === 'rcc' && sv2.form.structure_needed === 'Elevated 8 ft');
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.site_check_for($1, $2)`, [who.Aryan.staff, c.id])));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

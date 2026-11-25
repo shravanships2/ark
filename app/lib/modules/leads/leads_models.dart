@@ -154,6 +154,11 @@ class LeadRow {
     this.updatedAt,
     this.lat,
     this.lng,
+    this.pinSource,
+    this.pinText,
+    this.pinSetBy,
+    this.pinSetAt,
+    this.pinConfirmedAt,
     this.worry,
     this.createdBy,
     this.nextTaskId,
@@ -183,6 +188,25 @@ class LeadRow {
     this.nextOwnerName,
     this.landmark,
     this.bestTime,
+    this.hasRating = false,
+    this.rating,
+    this.ratingWhy = const [],
+    this.ratingRisks = const [],
+    this.ratingAsk = const [],
+    this.lastTalkAt,
+    this.hasFirstCall = false,
+    this.firstCallAt,
+    this.sizeWantedKw,
+    this.systemType,
+    this.structure,
+    this.registry,
+    this.billSameName,
+    this.applicantOverAge,
+    this.itr,
+    this.precheck,
+    this.decidesWhen,
+    this.visitState,
+    this.quoteBeforeVisit = false,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -250,6 +274,11 @@ class LeadRow {
       updatedAt: readMoment(m['updated_at']),
       lat: readNum(m['lat']),
       lng: readNum(m['lng']),
+      pinSource: readText(m['pin_source']),
+      pinText: readText(m['pin_text']),
+      pinSetBy: readText(m['pin_set_by']),
+      pinSetAt: readMoment(m['pin_set_at']),
+      pinConfirmedAt: readMoment(m['pin_confirmed_at']),
       worry: readText(m['worry']),
       createdBy: readText(m['created_by']),
       nextTaskId: readText(m['next_task_id']),
@@ -279,6 +308,28 @@ class LeadRow {
       nextOwnerName: readText(m['next_owner_name']),
       landmark: readText(m['landmark']),
       bestTime: readText(m['best_time']),
+      // Build 16 (D1): the rating; a database without it (before the Build 16 migration) leaves hasRating false
+      hasRating: m.containsKey('rating'),
+      rating: readText(m['rating']),
+      ratingWhy: readTexts(readMap(m['rating_why'])['why']),
+      ratingRisks: readTexts(readMap(m['rating_why'])['risks']),
+      ratingAsk: readTexts(readMap(m['rating_why'])['ask']),
+      lastTalkAt: readMoment(m['last_talk_at']),
+      // Build 16 (D2): the first call form's answers; a database without them leaves hasFirstCall false
+      hasFirstCall: m.containsKey('first_call_at'),
+      firstCallAt: readMoment(m['first_call_at']),
+      sizeWantedKw: readNum(m['size_wanted_kw']),
+      systemType: readText(m['system_type']),
+      structure: readText(m['structure']),
+      registry: readText(m['registry']),
+      billSameName: m['bill_same_name'] is bool ? m['bill_same_name'] as bool : null,
+      applicantOverAge: m['applicant_over_age'] is bool ? m['applicant_over_age'] as bool : null,
+      itr: m['itr'] is bool ? m['itr'] as bool : null,
+      precheck: m['precheck'] is Map ? LoanPrecheck.fromMap(Map<String, dynamic>.from(m['precheck'] as Map)) : null,
+      decidesWhen: readText(m['decides_when']),
+      // Build 16 (E1): the visit's own answer, and a quote that went before it
+      visitState: readText(m['visit_state']),
+      quoteBeforeVisit: m['quote_before_visit'] == true,
     );
   }
 
@@ -354,6 +405,14 @@ class LeadRow {
   final double? lat;
   final double? lng;
 
+  /// Build 16 (F3): where the pin came from (pasted, shared, typed, site), the text as pasted, who set it
+  /// and when, and when it was confirmed at the site.
+  final String? pinSource;
+  final String? pinText;
+  final String? pinSetBy;
+  final DateTime? pinSetAt;
+  final DateTime? pinConfirmedAt;
+
   /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
   final String? worry;
   final String? createdBy;
@@ -404,6 +463,56 @@ class LeadRow {
   /// be called ("After 6 pm").
   final String? landmark;
   final String? bestTime;
+
+  /// Build 16 (D1, solution section 2): the lead rating, Hot, Warm or Cold (`hot`, `warm`, `cold`, `not_fit`), null
+  /// for a lead nobody has talked to yet. [hasRating] is false on a database from before Build 16: the screens
+  /// then show the lead score as before.
+  final bool hasRating;
+  final String? rating;
+
+  /// The reasons in words, the risks (shown, never counted) and the keys still to ask while the fit is not known.
+  final List<String> ratingWhy;
+  final List<String> ratingRisks;
+  final List<String> ratingAsk;
+
+  /// The last real conversation: a Connected call, a meeting, a WhatsApp reply.
+  final DateTime? lastTalkAt;
+
+  /// Build 16 (D2, solution section 12): the first call form. [hasFirstCall] is false on a database from
+  /// before Build 16; [firstCallAt] is null until the form ended a call.
+  final bool hasFirstCall;
+  final DateTime? firstCallAt;
+  final double? sizeWantedKw;
+
+  /// `on_grid`, `hybrid`, `off_grid`.
+  final String? systemType;
+
+  /// Only when mentioned: `hot_dip`, `zam`, `pre_galvanised`.
+  final String? structure;
+
+  /// The loan pre-check: `own_name`, `family_name`, `none`; the bill in the registry's name; at or over the
+  /// age limit; files ITR (asked only with no registry); and Arka's result.
+  final String? registry;
+  final bool? billSameName;
+  final bool? applicantOverAge;
+  final bool? itr;
+  final LoanPrecheck? precheck;
+
+  /// What she tapped: `this_month`, `one_to_three_months`, `later`.
+  final String? decidesWhen;
+
+  /// Build 16 (E1, solution section 3): `not_booked`, `booked`, `done`, `not_there`; null before Build 16.
+  final String? visitState;
+
+  /// The latest quote out went before the visit was done.
+  final bool quoteBeforeVisit;
+
+  /// Whether the database sends Progress's facts (Build 16): the Progress card and the ring then.
+  bool get hasProgress => visitState != null;
+
+  /// Whether the first call form belongs to this lead's next Connected call: Build 16, an open lead, never
+  /// done before.
+  bool get wantsFirstCall => hasFirstCall && firstCallAt == null && isOpen;
 
   bool get isOpen => status == 'open';
   bool get isClosed => status == 'lost' || status == 'not_a_fit' || status == 'won';
@@ -649,6 +758,23 @@ class VisitBooking {
     this.bookedBy,
     this.outcomeNote,
     this.leadName,
+    this.confirmResult,
+    this.confirmTries = 0,
+    this.leftAt,
+    this.reachedAt,
+    this.reachedDistanceM,
+    this.codeState,
+    this.meetingStartedAt,
+    this.meetingEndedAt,
+    this.verified,
+    this.waitStartedAt,
+    this.movesByCustomer = 0,
+    this.movesByUs = 0,
+    this.missedReason,
+    this.lateMinutes,
+    this.leftOpen = false,
+    this.leadLat,
+    this.leadLng,
   });
 
   factory VisitBooking.fromMap(Map<String, dynamic> m) {
@@ -668,6 +794,24 @@ class VisitBooking {
       bookedBy: readText(m['booked_by']),
       outcomeNote: readText(m['outcome_note']),
       leadName: readText(lead['name']),
+      // Build 16 (F1): the visit's steps
+      confirmResult: readText(m['confirm_result']),
+      confirmTries: readInt(m['confirm_tries']) ?? 0,
+      leftAt: readMoment(m['left_at']),
+      reachedAt: readMoment(m['reached_at']),
+      reachedDistanceM: readInt(m['reached_distance_m']),
+      codeState: readText(m['code_state']),
+      meetingStartedAt: readMoment(m['meeting_started_at']),
+      meetingEndedAt: readMoment(m['meeting_ended_at']),
+      verified: m['verified'] is bool ? m['verified'] as bool : null,
+      waitStartedAt: readMoment(m['wait_started_at']),
+      movesByCustomer: readInt(m['moves_by_customer']) ?? 0,
+      movesByUs: readInt(m['moves_by_us']) ?? 0,
+      missedReason: readText(m['missed_reason']),
+      lateMinutes: readInt(m['late_minutes']),
+      leftOpen: m['left_open'] == true,
+      leadLat: readNum(lead['lat']),
+      leadLng: readNum(lead['lng']),
     );
   }
 
@@ -685,6 +829,44 @@ class VisitBooking {
   final String? bookedBy;
   final String? outcomeNote;
   final String? leadName;
+
+  /// Build 16 (F1, solution section 4): the call before leaving (`confirmed`, `other_time`, `no_answer`,
+  /// `go_anyway`, `not_reachable`) and its unanswered tries; Start the trip; I have reached (and how far from
+  /// the pin); the code (`off`, `sent`, `ok`, `skipped`); the meeting clock and Verified; the wait; the moves
+  /// by the customer and by us; why it was missed; Running late.
+  final String? confirmResult;
+  final int confirmTries;
+  final DateTime? leftAt;
+  final DateTime? reachedAt;
+  final int? reachedDistanceM;
+  final String? codeState;
+  final DateTime? meetingStartedAt;
+  final DateTime? meetingEndedAt;
+  final bool? verified;
+  final DateTime? waitStartedAt;
+  final int movesByCustomer;
+  final int movesByUs;
+  final String? missedReason;
+  final int? lateMinutes;
+
+  /// Build 16 (F1): the meeting was never ended, so Arka closed it at 8:30 pm with no result given.
+  final bool leftOpen;
+
+  /// The site's pin, when the lead was read with the booking (the visit row's Leave by).
+  final double? leadLat;
+  final double? leadLng;
+
+  /// Where the visit stands among its steps: `confirm`, `leave`, `on_the_way`, `reached`, `waiting`,
+  /// `meeting`, `over`.
+  String get step {
+    if (!isOpen) return 'over';
+    if (meetingStartedAt != null) return 'meeting';
+    if (waitStartedAt != null) return 'waiting';
+    if (reachedAt != null) return 'reached';
+    if (leftAt != null) return 'on_the_way';
+    if (confirmResult == 'confirmed' || confirmResult == 'go_anyway' || status == 'confirmed') return 'leave';
+    return 'confirm';
+  }
 
   /// Still to happen: it can be moved, confirmed or called off.
   bool get isOpen => status == 'pencilled' || status == 'confirmed';
@@ -1317,10 +1499,15 @@ class CrmSettings {
     this.whatsapp = const {},
     this.quoteValidDays = 15,
     this.minTalkSeconds = 20,
+    this.loanMaxAge = 55,
+    this.closeReasons = defaultCloseReasons,
+    this.hasCloseReasons = false,
+    this.visitWaitMinutes = 15,
     this.companyName = 'ST Green Energy',
     this.cashPlan = const [35, 50, 15],
     this.officeLat,
     this.officeLng,
+    this.farKm = 60,
   });
 
   /// Settings rows by key (`crm`, `company`, `operations`, `attendance`), as the settings table holds them.
@@ -1343,6 +1530,11 @@ class CrmSettings {
       whatsapp: templates,
       quoteValidDays: readInt(crm['quote_valid_days']) ?? 15,
       minTalkSeconds: readInt(calls['min_talk_seconds']) ?? 20,
+      loanMaxAge: readInt(readMap(crm['loan_precheck'])['max_age']) ?? 55,
+      farKm: readInt(readMap(crm['location'])['far_km']) ?? 60,
+      closeReasons: crm['close_reasons'] is Map ? CloseReason.listFrom(readMap(crm['close_reasons'])) : defaultCloseReasons,
+      hasCloseReasons: crm['close_reasons'] is Map,
+      visitWaitMinutes: readInt(readMap(crm['visit'])['wait_minutes']) ?? 15,
       companyName: (company == null || company.trim().isEmpty) ? 'ST Green Energy' : company.trim(),
       cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
       officeLat: readNum(office['lat']),
@@ -1381,6 +1573,17 @@ class CrmSettings {
   /// A connected call shorter than this is a try (Settings, crm.calls.min_talk_seconds).
   final int minTalkSeconds;
 
+  /// Build 16 (D2): the loan pre-check's age limit (Settings, Sales, crm.loan_precheck.max_age).
+  final int loanMaxAge;
+
+  /// Build 16 (D3): the reasons to close a lead (Settings, Sales, crm.close_reasons), in their order, retired
+  /// ones included; [hasCloseReasons] is false on a database from before Build 16 (the old Lost sheet then).
+  final List<CloseReason> closeReasons;
+  final bool hasCloseReasons;
+
+  /// Build 16 (F1): how long the executive waits when nobody is home (crm.visit.wait_minutes).
+  final int visitWaitMinutes;
+
   /// The company's name in messages (Settings, company).
   final String companyName;
 
@@ -1390,6 +1593,9 @@ class CrmSettings {
   /// The office pin (Settings, attendance.office), for how far a customer is.
   final double? officeLat;
   final double? officeLng;
+
+  /// Build 16 (F3): a location further than this from the office is warned about before it is saved.
+  final int farKm;
 
   /// The follow-up time as hours and minutes ("11:00" is 11 and 0).
   ({int hour, int minute}) get followUp => _clock(followUpTime);
@@ -1541,4 +1747,171 @@ class LeadPage {
 
   /// The quote the customer is deciding on: the newest sent (or booked) one.
   QuoteRow? get latestQuote => firstOr(quotes, (q) => q.status == 'sent' || q.status == 'booked');
+}
+
+/// Build 16 (D2): Arka's loan pre-check result: `fine` (Loan looks fine), `note` (Loan possible, with a
+/// note), `no` (Loan will not work), with the notes in words.
+class LoanPrecheck {
+  const LoanPrecheck({required this.verdict, this.notes = const []});
+
+  factory LoanPrecheck.fromMap(Map<String, dynamic> m) => LoanPrecheck(verdict: readText(m['verdict']) ?? 'note', notes: readTexts(m['notes']));
+
+  final String verdict;
+  final List<String> notes;
+}
+
+/// What lead_first_call answers: the pre-check now, the musts still open, and the call's line once it ended.
+class FirstCallSaved {
+  const FirstCallSaved({this.precheck, this.missing = const [], this.ended = false});
+
+  factory FirstCallSaved.fromMap(Map<String, dynamic> m) => FirstCallSaved(
+        precheck: m['precheck'] is Map ? LoanPrecheck.fromMap(Map<String, dynamic>.from(m['precheck'] as Map)) : null,
+        missing: readTexts(m['missing']),
+        ended: m['line'] is Map,
+      );
+
+  final LoanPrecheck? precheck;
+  final List<String> missing;
+  final bool ended;
+}
+
+/// Build 16 (D3, solution section 13): one reason to close a lead, as Settings keeps it: its group, words,
+/// how it closes (`lost`, `nurture`, `disqualified`, or `pick` for Other), the facts it asks, its order and
+/// whether it is retired (kept on old leads, no longer offered).
+class CloseReason {
+  const CloseReason(this.key, this.group, this.label, this.closes, {this.asks = const [], this.order = 0, this.retired = false});
+
+  factory CloseReason.fromMap(String key, Map<String, dynamic> m) => CloseReason(
+        key,
+        readText(m['group']) ?? 'other',
+        readText(m['label']) ?? key,
+        readText(m['closes']) ?? 'lost',
+        asks: readTexts(m['asks']),
+        order: readInt(m['order']) ?? 0,
+        retired: m['retired'] == true,
+      );
+
+  /// The map Settings keeps, as a list in its order.
+  static List<CloseReason> listFrom(Map<String, dynamic> m) => [
+        for (final e in m.entries)
+          if (e.value is Map) CloseReason.fromMap(e.key, Map<String, dynamic>.from(e.value as Map)),
+      ]..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.key.compareTo(b.key));
+
+  final String key;
+  final String group;
+  final String label;
+  final String closes;
+  final List<String> asks;
+  final int order;
+  final bool retired;
+}
+
+/// The reasons the Build 16 migration starts with (20261125130000_build16_close_reasons.sql), for a sheet
+/// drawn before the settings load.
+const List<CloseReason> defaultCloseReasons = [
+  CloseReason('price_over_budget', 'price', 'The price is above their budget', 'lost', asks: ['budget'], order: 10),
+  CloseReason('lower_price_elsewhere', 'price', 'Got a lower price from another installer', 'lost', asks: ['installer', 'price'], order: 20),
+  CloseReason('bought_elsewhere', 'competitor', 'Bought from another installer', 'lost', asks: ['installer', 'price', 'why_bought'], order: 30),
+  CloseReason('postponed', 'timing', 'The plan is postponed', 'nurture', asks: ['until'], order: 40),
+  CloseReason('construction_first', 'timing', 'House construction or repair comes first', 'nurture', asks: ['until'], order: 50),
+  CloseReason('not_interested', 'interest', 'Not interested any more', 'lost', order: 60),
+  CloseReason('only_asking', 'interest', 'Was only asking', 'lost', order: 70),
+  CloseReason('loan_not_approved', 'finance', 'The bank did not approve the loan', 'lost', asks: ['bank'], order: 80),
+  CloseReason('loan_papers_missing', 'finance', 'Papers missing for a loan', 'lost', asks: ['paper'], order: 90),
+  CloseReason('money_not_now', 'finance', 'Cannot arrange the money now', 'nurture', asks: ['until'], order: 100),
+  CloseReason('rented_house', 'eligibility', 'Rented house, or no right to the roof', 'disqualified', order: 110),
+  CloseReason('connection_problem', 'eligibility', 'A connection problem that cannot be fixed', 'disqualified', asks: ['which'], order: 120),
+  CloseReason('bill_too_low', 'eligibility', 'The bill is too low to gain from solar', 'disqualified', order: 130),
+  CloseReason('roof_not_feasible', 'site', 'The roof is not feasible', 'disqualified', order: 140),
+  CloseReason('outside_area', 'site', 'Outside our service area', 'disqualified', order: 150),
+  CloseReason('not_reachable', 'contact', 'Not reachable after every try', 'lost', order: 160),
+  CloseReason('wrong_number', 'contact', 'Wrong number, a duplicate or a fake enquiry', 'disqualified', order: 170),
+  CloseReason('we_were_late', 'our_side', 'We were late, or we missed the visit', 'lost', order: 180),
+  CloseReason('not_offered', 'our_side', 'We do not offer what they want', 'lost', asks: ['what'], order: 190),
+  CloseReason('other', 'other', 'Other', 'pick', asks: ['words'], order: 200),
+];
+
+/// Build 16 (Step 2 C, solution section 7): a quote request on the quote desk. [state]: asked, making
+/// (Being made), ready (made, the asker sends it), sent, cancelled.
+class QuoteRequest {
+  const QuoteRequest({
+    required this.id,
+    required this.leadId,
+    required this.askedBy,
+    required this.askedAt,
+    required this.dueAt,
+    required this.state,
+    this.bookingId,
+    this.makerId,
+    this.assignedBy,
+    this.urgent = false,
+    this.budget,
+    this.sendBy = 'asker',
+    this.note,
+    this.quoteId,
+    this.taskId,
+    this.doneAt,
+    this.cancelReason,
+    this.leadName,
+    this.leadArea,
+    this.sizeKw,
+    this.systemType,
+    this.payWay,
+  });
+
+  factory QuoteRequest.fromMap(Map<String, dynamic> m) {
+    final lead = readMap(m['leads']);
+    return QuoteRequest(
+      id: m['id'] as String,
+      leadId: m['lead_id'] as String,
+      askedBy: m['asked_by'] as String,
+      askedAt: readMoment(m['asked_at']) ?? DateTime.now().toUtc(),
+      dueAt: readMoment(m['due_at']) ?? DateTime.now().toUtc(),
+      state: readText(m['state']) ?? 'asked',
+      bookingId: readText(m['booking_id']),
+      makerId: readText(m['maker_id']),
+      assignedBy: readText(m['assigned_by']),
+      urgent: m['urgent'] == true,
+      budget: readNum(m['budget']),
+      sendBy: readText(m['send_by']) ?? 'asker',
+      note: readText(m['note']),
+      quoteId: readText(m['quote_id']),
+      taskId: readText(m['task_id']),
+      doneAt: readMoment(m['done_at']),
+      cancelReason: readText(m['cancel_reason']),
+      leadName: readText(lead['name']),
+      leadArea: readText(lead['area']),
+      sizeKw: readNum(lead['size_wanted_kw']),
+      systemType: readText(lead['system_type']),
+      payWay: readText(lead['pay_way']),
+    );
+  }
+
+  final String id;
+  final String leadId;
+  final String askedBy;
+  final DateTime askedAt;
+  final DateTime dueAt;
+  final String state;
+  final String? bookingId;
+  final String? makerId;
+  final String? assignedBy;
+  final bool urgent;
+  final double? budget;
+  final String sendBy;
+  final String? note;
+  final String? quoteId;
+  final String? taskId;
+  final DateTime? doneAt;
+  final String? cancelReason;
+  final String? leadName;
+  final String? leadArea;
+  final double? sizeKw;
+  final String? systemType;
+  final String? payWay;
+
+  /// Still with its maker: asked or being made.
+  bool get isOpen => state == 'asked' || state == 'making';
+
+  bool isLate(DateTime now) => isOpen && dueAt.isBefore(now);
 }

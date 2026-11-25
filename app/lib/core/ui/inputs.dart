@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// The decoration of a text field that sits inside an Arka box (.inp, .fld, .ta, .sf, .search): no line of
@@ -58,7 +59,7 @@ class ArkaInput extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.input)),
       child: Row(children: [
-        if (icon != null) ...[Icon(icon, size: 18, color: ArkaColors.ink3), const SizedBox(width: 10)],
+        if (icon != null) ...[ArkaGlyph(icon!, size: 18, color: ArkaColors.ink3, pictureSize: 24), const SizedBox(width: 10)],
         Expanded(
           child: TextField(
             controller: controller,

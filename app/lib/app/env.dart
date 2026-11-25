@@ -1,5 +1,14 @@
 /// Build-time settings, passed by the GitHub build with --dart-define (never typed into the code).
 class Env {
+  // Build 16 (G1): the phone's Firebase settings, from google-services.json at build time; empty leaves
+  // push off.
+  static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+
+  static bool get firebaseReady => firebaseAppId.isNotEmpty && firebaseApiKey.isNotEmpty && firebaseSenderId.isNotEmpty && firebaseProjectId.isNotEmpty;
+
   static const _rawUrl = String.fromEnvironment('SUPABASE_URL');
 
   /// The project's address only (`https://<ref>.supabase.co`), so a pasted trailing slash or a path such

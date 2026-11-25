@@ -13,6 +13,10 @@ import '../calls/call_tracker.dart';
 import '../calls/calls_models.dart';
 import '../calls/calls_repository.dart';
 import '../calls/calls_widgets.dart';
+import '../leads/leads_models.dart' show VisitBooking;
+import '../leads/leads_repository.dart' show LeadsRepository, crmSettingsProvider, leadsRepositoryProvider;
+import '../leads/visit_moves.dart';
+import '../location/location_models.dart' show metersBetween;
 import '../people/people_photo.dart';
 import 'my_day_models.dart';
 import 'my_day_offline.dart';
@@ -20,6 +24,7 @@ import 'my_day_repository.dart';
 import 'my_day_rows.dart';
 import 'my_day_sections.dart';
 import 'my_day_time.dart';
+import 'my_day_visit_row.dart';
 import 'task_done_sheet.dart';
 
 /// My Day (the MyDay and MyDayExec boards): everything the signed-in person has to do, in time order, for
@@ -79,6 +84,36 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
   }
 
   void _open(String route) => context.push(route);
+
+  /// The visit row whose step is being saved (Build 16, F1).
+  String? _stepping;
+
+  /// The next step of a visit from its row: the trip, I have reached and the meeting's start here; the call
+  /// before leaving and the meeting's end on the lead page, where they take their answers.
+  Future<void> _visitStep(VisitBooking b, String? route) async {
+    if (b.step == 'confirm' || b.step == 'meeting') {
+      if (route != null) _open(route);
+      return;
+    }
+    if (_stepping != null) return;
+    final moves = VisitMoves(ref.read(leadsRepositoryProvider));
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _stepping = b.id);
+    try {
+      switch (b.step) {
+        case 'leave':
+          await moves.leave(b, lat: b.leadLat, lng: b.leadLng);
+        case 'on_the_way':
+          await moves.reach(b);
+        case 'reached' || 'waiting':
+          await moves.startMeeting(b);
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e is StateError ? e.message : LeadsRepository.explain(e))));
+    } finally {
+      if (mounted) setState(() => _stepping = null);
+    }
+  }
 
   Future<void> _call(DayTask t, String phone) async {
     final tracker = ref.read(callTrackerProvider);
@@ -254,6 +289,22 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
     final route = routeFor(t);
     final VoidCallback? onTap = route == null ? null : () => _open(route);
     final job = t.jobId == null ? null : d.jobs[t.jobId];
+    // Build 16 (F1, solution section 11 B): one visit, one row, through its steps
+    final visit = t.kind == 'visit' && t.refId != null ? d.visits[t.refId] : null;
+    if (visit != null && t.canOpen && g.section != DaySection.help && g.section != DaySection.trying) {
+      final crm = ref.watch(crmSettingsProvider).valueOrNull;
+      return VisitDayRow(
+        task: t,
+        visit: visit,
+        now: now,
+        leave: visitLeaveBy(visit, officeLat: crm?.officeLat, officeLng: crm?.officeLng, meters: metersBetween),
+        km: visitRoadKm(visit, officeLat: crm?.officeLat, officeLng: crm?.officeLng, meters: metersBetween),
+        onTap: onTap,
+        busy: _stepping == visit.id,
+        onStep: act.readOnly || visitRowButton(visit) == null ? null : () => _visitStep(visit, route),
+        padding: padding,
+      );
+    }
     if (!t.canOpen) {
       return DayOneLineRow(task: t, now: now, ownerName: d.names[t.ownerId], jobNo: t.jobNo ?? job?.jobNo, padding: padding);
     }

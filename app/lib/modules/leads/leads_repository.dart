@@ -278,6 +278,133 @@ class LeadsRepository {
     return VisitBooking.fromMap(row);
   }
 
+  /// Moves a visit and says who asked for it (visit_move): `customer` or `us`, counted apart on the visit.
+  Future<VisitBooking> visitMove(String booking, DateTime day, String slot, {String? time, String? executive, String? reason, String by = 'customer'}) async {
+    final row = await _call(
+      'visit_move',
+      {
+        'p_booking': booking,
+        'p_day': OfficeTime.dayKey(day),
+        'p_slot': slot,
+        'p_time': time,
+        'p_executive': executive,
+        'p_reason': reason,
+        'p_by': by,
+      },
+      keepNull: {'p_time', 'p_executive'},
+    );
+    return VisitBooking.fromMap(row);
+  }
+
+  /// The person's visit on the way or in its meeting, with the lead's name and pin: the visit bar's.
+  Future<VisitBooking?> myOpenVisit(String me) async {
+    final rows = await _db
+        .from('survey_bookings')
+        .select('*, leads(name, area, lat, lng)')
+        .eq('executive_id', me)
+        .not('left_at', 'is', null)
+        .isFilter('meeting_ended_at', null)
+        .inFilter('status', ['pencilled', 'confirmed'])
+        .order('left_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? null : VisitBooking.fromMap(rows.first);
+  }
+
+  /// The visits behind a day's visit rows, with the lead's name, area and pin (My Day, one row per visit).
+  Future<List<VisitBooking>> visitsByIds(Iterable<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _db.from('survey_bookings').select('*, leads(name, area, lat, lng)').inFilter('id', ids.toSet().toList());
+    return [for (final r in rows) VisitBooking.fromMap(r)];
+  }
+
+  /// End the meeting (meeting_end): the musts, how ready, what comes next. Returns {survey, quote, request, task}.
+  Future<Map<String, dynamic>> meetingEnd(String booking, Map<String, dynamic> data) async {
+    final answer = await _db.rpc('meeting_end', params: {'p_booking': booking, 'p_data': data});
+    return answer is Map ? Map<String, dynamic>.from(answer) : const {};
+  }
+
+  /// The quote desk (Build 16): open requests and those done today, the lead's name and size with each.
+  Future<List<QuoteRequest>> quoteRequests() async {
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 1)).toIso8601String();
+    final rows = await _db
+        .from('quote_requests')
+        .select('*, leads(name, area, size_wanted_kw, system_type, pay_way)')
+        .or('state.in.(asked,making,ready),updated_at.gte.$since')
+        .order('due_at', ascending: true);
+    return [for (final r in rows) QuoteRequest.fromMap(r)];
+  }
+
+  Future<void> quoteRequestAdd(String lead, {String? note, num? budget, bool urgent = false, String sendBy = 'asker'}) => _call('quote_request_add', {
+        'p_lead': lead,
+        'p_data': {if (note != null && note.trim().isNotEmpty) 'note': note.trim(), if (budget != null) 'budget': budget, 'urgent': urgent, 'send_by': sendBy},
+      });
+
+  Future<void> quoteRequestAssign(String request, String to, {DateTime? due, String? note}) =>
+      _call('quote_request_assign', {'p_request': request, 'p_to': to, 'p_due': due?.toUtc().toIso8601String(), 'p_note': note});
+
+  Future<void> quoteRequestStart(String request) => _call('quote_request_start', {'p_request': request});
+
+  Future<void> quoteRequestCancel(String request, String reason) => _call('quote_request_cancel', {'p_request': request, 'p_reason': reason});
+
+  /// Build 16 (F3): the site's location from what the customer sent (lead_set_location).
+  Future<void> leadSetLocation(String lead, double lat, double lng, {String source = 'pasted', String? text, bool replace = false}) =>
+      _call('lead_set_location', {'p_lead': lead, 'p_lat': lat, 'p_lng': lng, 'p_source': source, 'p_text': text, 'p_replace': replace});
+
+  /// Build 16 (G1): Call on the tablet makes her own phone dial (dial_on_phone); false without a phone.
+  Future<bool> dialOnPhone(String lead, String phone) async {
+    final res = await _db.rpc('dial_on_phone', params: {'p_lead': lead, 'p_phone': phone.replaceAll(RegExp(r'[^0-9+]'), '')});
+    return res == true;
+  }
+
+  /// The wrong pin moved to where the executive reached (visit_move_pin).
+  Future<void> visitMovePin(String booking) => _call('visit_move_pin', {'p_booking': booking});
+
+  /// A short map link opened on the server (maps-link): the pin behind it, or null.
+  Future<({double lat, double lng})?> pinOfShortLink(String url) async {
+    final res = await _db.functions.invoke('maps-link', body: {'url': url});
+    final data = res.data;
+    if (data is! Map || data['lat'] is! num || data['lng'] is! num) return null;
+    return (lat: (data['lat'] as num).toDouble(), lng: (data['lng'] as num).toDouble());
+  }
+
+  /// Build 16 (Step 2 D): the technical surveys of one day, with the lead's name and area (the Visits page).
+  Future<List<Map<String, dynamic>>> surveysOn(DateTime day) async {
+    final from = OfficeTime.moment(day).toUtc();
+    final rows = await _db
+        .from('site_checks')
+        .select('*, leads(name, area)')
+        .gte('check_at', from.toIso8601String())
+        .lt('check_at', from.add(const Duration(days: 1)).toIso8601String())
+        .neq('status', 'cancelled')
+        .order('check_at');
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
+  }
+
+  /// The visits of the last 7 days the CEO checks: Not verified, without photos, or the pin moved over 1 km.
+  Future<List<({VisitBooking visit, String why})>> visitsToCheck() async {
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 7)).toIso8601String();
+    final rows = await _db
+        .from('survey_bookings')
+        .select('*, leads(name, area, lat, lng), surveys(no_photos_reason)')
+        .gte('meeting_started_at', since)
+        .order('meeting_started_at', ascending: false)
+        .limit(200);
+    final out = <({VisitBooking visit, String why})>[];
+    for (final r in rows) {
+      final b = VisitBooking.fromMap(r);
+      final surveys = r['surveys'];
+      final noPhotos = surveys is List && surveys.any((x) => x is Map && x['no_photos_reason'] != null);
+      final moved = readInt(r['pin_moved_m']);
+      final why = [
+        if (b.verified == false) 'Not verified',
+        if (noPhotos) 'No photos, the customer did not allow',
+        if (moved != null && moved > 1000) 'Pin moved ${(moved / 1000).toStringAsFixed(1)} km at the visit',
+      ];
+      if (why.isNotEmpty) out.add((visit: b, why: why.join(' · ')));
+    }
+    return out;
+  }
+
   Future<void> confirmVisit(String booking) => _call('survey_confirm', {'p_booking': booking});
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});
@@ -345,6 +472,47 @@ class LeadsRepository {
       'p_call': call,
     });
     return TimelineLine.fromMap(row);
+  }
+
+  /// Build 16 (D2): the first call form. With no [end] it saves the answers as she types; with [end] (kind,
+  /// note, tags, said, next, task, call, as [log] takes them) it ends the Connected call. The answers keys
+  /// are lead_list's (`monthly_bill`, `size_wanted_kw`, `system_type`, `phase`, `structure`, `own_house`,
+  /// `pay_way`, `registry`, `bill_same_name`, `applicant_over_age`, `itr`, `decides_when`, `decider`).
+  Future<FirstCallSaved> firstCall(String lead, Map<String, dynamic> answers, {Map<String, dynamic>? end}) async {
+    final res = await _db.rpc('lead_first_call', params: {'p_lead': lead, 'p_answers': answers, if (end != null) 'p_end': end});
+    return FirstCallSaved.fromMap(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  /// Build 16 (F1): the visit's steps (visit_confirm, visit_leave, visit_reach, visit_start_without_code,
+  /// visit_wait, visit_end, visit_late, visit_hand_over). The place is read only at Start the trip and I have
+  /// reached.
+  Future<void> visitConfirm(String visit, String result, {DateTime? day, String? slot, String? time, String? reason}) => _call('visit_confirm', {
+        'p_booking': visit,
+        'p_result': result,
+        'p_day': day == null ? null : OfficeTime.dayKey(day),
+        'p_slot': slot,
+        'p_time': time,
+        'p_reason': reason,
+      });
+  Future<void> visitLeave(String visit, {double? lat, double? lng}) => _call('visit_leave', {'p_booking': visit, 'p_lat': lat, 'p_lng': lng});
+  Future<void> visitReach(String visit, {double? lat, double? lng}) => _call('visit_reach', {'p_booking': visit, 'p_lat': lat, 'p_lng': lng});
+  Future<void> visitStartWithoutCode(String visit, String reason, String photo) =>
+      _call('visit_start_without_code', {'p_booking': visit, 'p_reason': reason, 'p_photo': photo});
+  Future<void> visitWait(String visit) => _call('visit_wait', {'p_booking': visit});
+  Future<void> visitEnd(String visit, String result, {String? note}) => _call('visit_end', {'p_booking': visit, 'p_result': result, 'p_note': note});
+  Future<void> visitLate(String visit, int minutes) => _call('visit_late', {'p_booking': visit, 'p_minutes': minutes});
+  Future<void> visitHandOver(String visit, String to, String reason) => _call('visit_hand_over', {'p_booking': visit, 'p_to': to, 'p_reason': reason});
+
+  /// Build 16 (D3): closes the lead with a reason from Settings; the reason decides Lost, Nurture or
+  /// Disqualified. [facts] are only those the reason asks (`budget`, `installer`, `price`, `why_bought`,
+  /// `until`, `bank`, `paper`, `which`, `what`, `words`, and `closes` for Other).
+  Future<void> close(String lead, String reason, {Map<String, dynamic> facts = const {}, String? note}) =>
+      _call('lead_close', {'p_lead': lead, 'p_reason': reason, 'p_facts': facts, 'p_note': note});
+
+  /// The installers named before, most named first (close_installers).
+  Future<List<String>> installers() async {
+    final res = await _db.rpc('close_installers');
+    return res is List ? [for (final x in res) if (x != null) x.toString()] : const [];
   }
 
   /// What the follow-up plan proposes after this outcome (or now, without a result). [said] is the quick
@@ -424,6 +592,28 @@ class LeadsRepository {
   }
 
   static const _words = {
+    // Build 16 (F1): the visit's steps
+    'trip_open': 'You are on the way to another visit. Finish that one first.',
+    'not_reached': 'Tap I have reached first.',
+    'code_off': 'The customer\'s code is not switched on yet. Start the meeting with a photo at the site.',
+    'meeting_not_started': 'Start the meeting first.',
+    'meeting_started': 'The meeting has started already.',
+    'wait_not_over': 'Wait the full time before you leave. Call and send a WhatsApp meanwhile.',
+    // Build 16 (F2 and the quote desk)
+    'requirement_required': 'Save the requirement first: the size, the kit and the payment way.',
+    'photos_required': 'Take the photos (the house front, the roof from two corners, the meter), or say why the customer did not allow them.',
+    'request_open': 'This lead already has an open quote request.',
+    'request_not_open': 'This quote request is already made, sent or called off.',
+    'not_a_maker': 'That person does not make quotes. Give it to someone who does.',
+    'no_quote_desk': 'Nobody holds the quote desk. Give the Quote desk right to someone in People.',
+    // Build 16 (F3)
+    'outside_india': 'That place is outside India. Check what the customer sent.',
+    'pin_confirmed': 'The pin was confirmed at the site. Say yes to replace it.',
+    // Build 16 (D3): closing with a reason
+    'unknown_reason': 'That reason is no longer in the list. Pick another one.',
+    // Build 16 (D2): the first call form
+    'unknown_answer': 'The form sent an answer Arka does not know. Update Arka and try again.',
+    'answers_required': 'Some answers are still a must: the bill, own house, how they pay and when they decide.',
     // Build 15 (docs/build-15.md, 4.5), first: a longer code must match before a shorter one in it
     'quote_not_found': 'That quote is no longer on this lead. Refresh and try again.',
     'not_a_lead_document': 'That document is not on this lead any more: it has joined the job, or it was taken off.',
@@ -526,6 +716,9 @@ final leadStaffProvider = FutureProvider<StaffDirectory>((ref) async {
   await ref.watch(meProvider.future);
   return ref.watch(leadsRepositoryProvider).staff();
 });
+
+/// Build 16 (D3): the installers named before, the close sheet's picks (read when the sheet opens).
+final closeInstallersProvider = FutureProvider.autoDispose<List<String>>((ref) => ref.watch(leadsRepositoryProvider).installers());
 
 final crmSettingsProvider = FutureProvider<CrmSettings>((ref) async {
   watchLive(ref, {'settings'});

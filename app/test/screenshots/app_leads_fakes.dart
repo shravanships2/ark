@@ -17,10 +17,16 @@ import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_queue_models.dart';
 import 'package:arka/modules/leads/leads_queue_repository.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
+import 'package:arka/modules/leads/quote_desk_screen.dart';
+import 'package:arka/modules/leads/visit_bar.dart';
+import 'package:arka/modules/leads/visits_board_screen.dart';
+import 'package:arka/modules/my_day/my_day_models.dart' show DayTask;
+import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fakes.dart' show demoTasks;
 import 'leads_page_fakes.dart';
 import 'shots.dart';
 
@@ -44,6 +50,7 @@ Future<void> shootApp(
   tester.view.devicePixelRatio = ratio;
   tester.view.padding = FakeViewPadding(top: insets.top * ratio, bottom: insets.bottom * ratio);
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
@@ -62,6 +69,8 @@ Future<void> shootApp(
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
   }
+  await precachePictures(tester);
+  await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
@@ -112,6 +121,14 @@ Map<String, dynamic> poojaRow() => {
       'visit_at': _iso(ist(11, 4, 11, 0)),
       'created_at': _iso(ist(11, 2, 10, 0)),
       'missing': <String>['decides_by'],
+      // Build 16 (D1): Warm, the visit 9 days ago; when she decides is still to ask
+      'rating': 'warm',
+      'rating_why': {
+        'why': ['Own house', 'Bill ₹3,800 a month', 'A visit is booked or done'],
+        'risks': <String>[],
+        'ask': ['decides_by'],
+      },
+      'last_talk_at': _iso(ist(11, 4, 12, 20)),
       'check_id': 'sc-pooja',
       'check_at': _iso(ist(11, 5, 10, 0)),
       'check_owner_name': 'Saurav',
@@ -249,6 +266,12 @@ Map<String, dynamic> kavitaRow() => {
       'status': 'open',
       'dots': 1,
       'dots_why': {'adds': <String>[], 'takes': <String>[], 'grey': false},
+      // Build 16 (D1): nobody has talked to her yet, so no rating
+      'rating': null,
+      'rating_why': <String, dynamic>{},
+      'last_talk_at': null,
+      'visit_state': 'not_booked',
+      'quote_before_visit': false,
       'form_answers': <String, dynamic>{},
       'created_at': _iso(ist(11, 13, 10, 40)),
       'updated_at': _iso(ist(11, 13, 10, 40)),
@@ -267,6 +290,58 @@ Map<String, dynamic> kavitaRow() => {
       'missing': <String>['monthly_bill', 'discom', 'pay_way', 'decider'],
       'next_owner_name': 'Anjali',
     };
+
+/// Build 16 (D2): Kavita's first Connected call, with what Anjali has tapped so far on the first call form:
+/// a ₹4,200 bill, 4 kW on-grid, single phase, own house, a bank loan with the pre-check done, this month.
+Map<String, dynamic> kavitaFirstCallRow() => {
+      ...kavitaRow(),
+      'monthly_bill': 4200,
+      'size_wanted_kw': 4,
+      'system_type': 'on_grid',
+      'phase': 'single',
+      'pay_way': 'bank_loan',
+      'registry': 'family_name',
+      'bill_same_name': true,
+      'applicant_over_age': false,
+      'precheck': {
+        'verdict': 'note',
+        'notes': ['Registry in a family member\'s name: that person joins as co-applicant'],
+      },
+      'decides_when': 'this_month',
+      'first_call_at': null,
+    };
+
+LeadPage kavitaFirstCallPage() {
+  final p = kavitaPage();
+  return LeadPage(
+    lead: LeadRow.fromMap(kavitaFirstCallRow()),
+    tasks: p.tasks,
+    visits: p.visits,
+    checks: p.checks,
+    lines: p.lines,
+    quotes: p.quotes,
+    timeline: p.timeline,
+    help: p.help,
+    helperIds: p.helperIds,
+    jobs: p.jobs,
+    surveys: p.surveys,
+    documents: p.documents,
+  );
+}
+
+/// The call Anjali just made to Kavita: 4 min, from Arka, waiting for its outcome.
+final CallRecord kavitaCall = CallRecord(
+  id: 'c-kavita',
+  phone: '9837010033',
+  direction: 'outgoing',
+  startedAt: ist(11, 13, 11, 12),
+  seconds: 240,
+  status: 'to_log',
+  staffId: 'anjali',
+  leadId: 'kavita',
+  taskId: 't-first',
+  source: 'arka',
+);
 
 final LeadTask kavitaFirstCall = LeadTask(
   id: 't-first',
@@ -481,11 +556,11 @@ final List<JobAttentionItem> attentionJobs15 = [
 // ------------------------------------------------------------------ the overrides
 
 /// The lead page's providers with [page] (and its status card and files), beside demoOverrides.
-List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = const []}) => [
+List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = const [], CallRecord? call}) => [
       leadPageProvider(page.lead.id).overrideWith((ref) async => page),
       leadStaffProvider.overrideWith((ref) async => rituStaff),
       crmSettingsProvider.overrideWith((ref) async => rituSettings),
-      callRecordProvider.overrideWith((ref, id) async => id == rituCall.id ? rituCall : null),
+      callRecordProvider.overrideWith((ref, id) async => id == (call ?? rituCall).id ? (call ?? rituCall) : null),
       leadProposalProvider.overrideWith((ref, key) async => rituProposal),
       leadJobStatusProvider.overrideWith((ref, id) async => id == page.lead.id ? status : const <LeadJobStatus>[]),
       leadFileLinksProvider.overrideWith((ref, paths) async => const <String, String>{}),
@@ -495,3 +570,153 @@ List<Override> appLeadOverrides(LeadPage page, {List<LeadJobStatus> status = con
 List<Override> jobAttentionOverrides({List<JobAttentionItem> jobs = const []}) => [
       jobAttentionProvider.overrideWith((ref) async => jobs),
     ];
+
+// ------------------------------------------------------------------ Build 16 (F1): Ritu's visit today, step by step
+
+/// Ritu's page on a visit day: Aryan's visit at 12 noon, at [step] (confirm with one no answer, on the way,
+/// reached 35 m from the pin, or a meeting running past 2 hours).
+LeadPage rituVisitPage(String step) {
+  final p = rituPage15();
+  final visit = VisitBooking(
+    id: 'v-today',
+    leadId: p.lead.id,
+    day: DateTime(2026, 11, 2),
+    slot: 'morning',
+    visitAt: ist(11, 2, 12, 0),
+    status: step == 'confirm' ? 'pencilled' : 'confirmed',
+    overCap: false,
+    exactTime: '12:00',
+    executiveId: 'aryan',
+    confirmResult: step == 'confirm' ? 'no_answer' : 'confirmed',
+    confirmTries: step == 'confirm' ? 1 : 0,
+    leftAt: step == 'confirm' ? null : ist(11, 2, 11, 20),
+    reachedAt: step == 'reached' || step == 'meeting' ? ist(11, 2, 11, 44) : null,
+    reachedDistanceM: step == 'reached' || step == 'meeting' ? 35 : null,
+    codeState: step == 'reached' || step == 'meeting' ? 'off' : null,
+    // Build 16 (F1, the rest): a meeting that started 2 h 16 min before the screenshot's clock
+    meetingStartedAt: step == 'meeting' ? ist(11, 2, 9, 30) : null,
+    verified: step == 'meeting' ? false : null,
+    leadName: p.lead.name,
+  );
+  return LeadPage(
+    lead: p.lead,
+    tasks: p.tasks,
+    visits: [visit, ...p.visits],
+    checks: p.checks,
+    lines: p.lines,
+    quotes: p.quotes,
+    timeline: p.timeline,
+    help: p.help,
+    helperIds: p.helperIds,
+    jobs: p.jobs,
+    surveys: p.surveys,
+    documents: p.documents,
+  );
+}
+
+/// The visit bar's visit (Build 16, F1): Ritu's visit at [step], as the bar reads it.
+List<Override> visitBarOverrides(String step) => [
+      myOpenVisitProvider.overrideWith((ref) async => rituVisitPage(step).visits.first),
+    ];
+
+/// Aryan's day with one row per visit (Build 16, F1, solution section 11 B): Rakesh at 10:30, confirmed, with
+/// Leave by from the office pin to his (the call before leaving rides on the row), and Meena at 1 pm still to
+/// call first.
+MyDayData dayWithVisits() {
+  DayTask visitTask(String id, String booking, DateTime due, String name, String area) => DayTask(
+        id: id,
+        kind: 'visit',
+        filterGroup: 'visits',
+        title: 'Visit: $name, $area',
+        dueAt: due,
+        leadId: 'lead-$booking',
+        leadName: name,
+        leadArea: area,
+        refTable: 'survey_bookings',
+        refId: booking,
+      );
+  VisitBooking booking(String id, DateTime at, String name, String area, {required bool confirmed, double? lat, double? lng}) => VisitBooking(
+        id: id,
+        leadId: 'lead-$id',
+        day: DateTime(2026, 10, 30),
+        slot: 'morning',
+        visitAt: at,
+        status: confirmed ? 'confirmed' : 'pencilled',
+        overCap: false,
+        executiveId: 'aryan',
+        area: area,
+        leadName: name,
+        confirmResult: confirmed ? 'confirmed' : null,
+        leadLat: lat,
+        leadLng: lng,
+      );
+  final rakeshAt = DateTime.utc(2026, 10, 30, 5, 0);
+  final meenaAt = DateTime.utc(2026, 10, 30, 7, 30);
+  return MyDayData(
+    tasks: [
+      visitTask('v1', 'b1', rakeshAt, 'Rakesh Sharma', 'Kamla Nagar'),
+      visitTask('v2', 'b2', meenaAt, 'Meena Saxena', 'Dayal Bagh'),
+      for (final t in demoTasks)
+        if (const ['t3', 't4', 't8', 't9'].contains(t.id)) t,
+    ],
+    visits: {
+      'b1': booking('b1', rakeshAt, 'Rakesh Sharma', 'Kamla Nagar', confirmed: true, lat: 27.2190, lng: 78.0180),
+      'b2': booking('b2', meenaAt, 'Meena Saxena', 'Dayal Bagh', confirmed: false),
+    },
+    names: const {'aryan': 'Aryan', 'anjali': 'Anjali', 'shravan': 'Shravan'},
+  );
+}
+
+/// The quote desk (Build 16, Step 2 C): Shravan's desk with three open requests (one late, one being made by
+/// Gaurav), one ready for Aryan to send, and one sent today.
+List<QuoteRequest> deskRequests() {
+  QuoteRequest req(String id, String name, String state, DateTime due, {String maker = 'shravan', String asker = 'aryan', double? kw, double? budget, String? note, bool urgent = false}) =>
+      QuoteRequest.fromMap({
+        'id': id,
+        'lead_id': 'lead-$id',
+        'asked_by': asker,
+        'asked_at': due.subtract(const Duration(hours: 5)).toIso8601String(),
+        'due_at': due.toIso8601String(),
+        'state': state,
+        'maker_id': maker,
+        'urgent': urgent,
+        'budget': budget,
+        'note': note,
+        'leads': {'name': name, 'area': 'Agra', 'size_wanted_kw': kw, 'system_type': 'on_grid'},
+      });
+  return [
+    req('q1', 'Sanjay Mittal', 'asked', ist(11, 2, 11, 0), kw: 5, budget: 300000, note: 'Wants a hybrid option too', urgent: true),
+    req('q2', 'Ritu Agrawal', 'asked', ist(11, 2, 19, 0), kw: 4, budget: 240000),
+    req('q3', 'Neha Rastogi', 'making', ist(11, 3, 12, 0), maker: 'gaurav', kw: 3, asker: 'gaurav'),
+    req('q4', 'Anita Verma', 'ready', ist(11, 2, 12, 0), maker: 'gaurav', kw: 3),
+    req('q5', 'Ravi Goel', 'sent', ist(11, 2, 10, 0), kw: 6),
+  ];
+}
+
+List<Override> deskOverrides() => [
+      quoteRequestsProvider.overrideWith((ref) async => deskRequests()),
+      leadStaffProvider.overrideWith((ref) async => rituStaff),
+    ];
+
+/// The Visits page (Build 16, Step 2 D): Ritu's visit on the way with Aryan, Sanjay's tentative with Gaurav,
+/// one still to give an executive, a technical survey with Saurav, and one meeting to check.
+List<Override> visitsBoardOverrides() {
+  final ritu = rituVisitPage('on_the_way').visits.first;
+  VisitBooking other(String id, String name, String? exec, DateTime at, String status) =>
+      VisitBooking(id: id, leadId: 'lead-$id', day: DateTime(2026, 11, 2), slot: 'afternoon', visitAt: at, status: status, overCap: false, executiveId: exec, area: 'Kamla Nagar', leadName: name);
+  final VisitsDay day = (
+    visits: [
+      ritu,
+      other('s1', 'Sanjay Mittal', 'gaurav', ist(11, 2, 15, 0), 'pencilled'),
+      other('s2', 'Neha Rastogi', null, ist(11, 2, 17, 0), 'pencilled'),
+    ],
+    surveys: <Map<String, dynamic>>[
+      {'id': 'c1', 'lead_id': 'lead-c1', 'installer_id': 'saurav', 'check_at': ist(11, 2, 16, 0).toIso8601String(), 'status': 'asked', 'left_at': ist(11, 2, 15, 30).toIso8601String(), 'leads': {'name': 'Anita Verma', 'area': 'Sikandra'}},
+    ],
+    toCheck: [(visit: other('s3', 'Ravi Goel', 'aryan', ist(10, 31, 11, 0), 'done'), why: 'Not verified · No photos, the customer did not allow')],
+  );
+  return [
+    visitsDayProvider.overrideWith((ref, key) async => day),
+    leadStaffProvider.overrideWith((ref) async => rituStaff),
+  ];
+}

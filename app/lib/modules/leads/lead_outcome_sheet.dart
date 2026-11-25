@@ -7,6 +7,7 @@ import '../attendance/attendance_repository.dart';
 import '../calls/call_tracker.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
+import 'lead_first_call.dart';
 import 'lead_icons.dart';
 import 'lead_next_sheet.dart';
 import 'lead_rules.dart';
@@ -104,6 +105,9 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   bool _visitBooked = false;
   bool _wonDone = false;
 
+  // Build 16 (D2): the first call form, at a lead's first Connected call
+  FirstCallAnswers? _first;
+
   LeadRow get _lead => widget.page.lead;
 
   /// The task this call answers: the one it was dialled for, else the earliest open call task of mine.
@@ -120,6 +124,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
   @override
   void initState() {
     super.initState();
+    if (_lead.wantsFirstCall) _first = FirstCallAnswers(_lead);
     final c = widget.call;
     final s = c.seconds;
     if (c.verified && c.answered == true && s != null) {
@@ -132,6 +137,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
 
   @override
   void dispose() {
+    _first?.dispose();
     _note.dispose();
     _lostTyped.dispose();
     for (final c in _typed.values) {
@@ -264,6 +270,10 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         problem = nextProblem(choice, now: now, proposal: _result == 'call_back' ? null : proposal);
       }
     }
+    final first = _result == 'talked' ? _first : null;
+    if (problem == null && first != null && first.missing.isNotEmpty && !(choice?.closes ?? false)) {
+      problem = 'Still a must: ${[for (final k in first.missing) LeadWords.of(LeadWords.firstCallMusts, k)].join(', ')}.';
+    }
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -289,21 +299,34 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       }
       final next = _needsNext && choice != null ? nextPayload(choice, proposal) : null;
       final note = _note.text.trim();
-      final answers = _result == 'talked' ? _answerValues() : const <String, dynamic>{};
-      await repo.log(
-        _lead.id,
-        kind: widget.call.kind,
-        result: _result,
-        note: note.isEmpty ? null : note,
-        tags: _result == 'talked' ? _tags.toList() : const [],
-        details: {
-          if (_result == 'talked' && _said != null) 'said': _said,
-          if (answers.isNotEmpty) 'answers': answers,
-        },
-        next: next,
-        task: _taskId,
-        call: widget.call.callId,
-      );
+      final answers = _result == 'talked' && first == null ? _answerValues() : const <String, dynamic>{};
+      if (first != null) {
+        // the first call ends through its form: the answers, then the Connected call with its ending
+        await repo.firstCall(_lead.id, {...first.values}, end: {
+          'kind': widget.call.kind,
+          if (note.isNotEmpty) 'note': note,
+          'tags': _tags.toList(),
+          if (_said != null) 'said': _said,
+          if (next != null) 'next': next,
+          if (_taskId != null) 'task': _taskId,
+          if (widget.call.callId != null) 'call': widget.call.callId,
+        });
+      } else {
+        await repo.log(
+          _lead.id,
+          kind: widget.call.kind,
+          result: _result,
+          note: note.isEmpty ? null : note,
+          tags: _result == 'talked' ? _tags.toList() : const [],
+          details: {
+            if (_result == 'talked' && _said != null) 'said': _said,
+            if (answers.isNotEmpty) 'answers': answers,
+          },
+          next: next,
+          task: _taskId,
+          call: widget.call.callId,
+        );
+      }
       container.invalidate(leadPageProvider(_lead.id));
       container.invalidate(leadListProvider);
       final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
@@ -329,7 +352,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final loading = _result != null && _needsNext && _result != 'call_back' && picked == null && proposal == null && _choice == null;
     final choice = _effective(proposal);
     final talked = _result == 'talked';
-    final missing = talked ? missingAnswers(lead) : const <String>[];
+    final first = talked ? _first : null;
+    final missing = talked && first == null ? askOnceAnswers(lead) : const <String>[];
     // nothing to send someone who is not interested
     final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
@@ -354,6 +378,14 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       ArkaChips(children: [
         for (final r in LeadWords.pickableResults) pickChip(LeadWords.callResults[r]!, on: _result == r, onTap: () => _setResult(r)),
       ]),
+      if (first != null)
+        FirstCallForm(
+          lead: lead,
+          answers: first,
+          save: (changed) => ref.read(leadsRepositoryProvider).firstCall(lead.id, changed),
+          maxAge: settings.loanMaxAge,
+          wide: ArkaFrame.isWide(context),
+        ),
       if (talked) ...[
         // one quick pick first: what the customer said decides the next follow-up (note 24)
         ArkaLabel('What ${lead.firstName} said'),
@@ -383,9 +415,9 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         if (talked) const ArkaCaption("Picks are quicker than typing; the words are optional and become the call's note."),
       ],
       if (missing.isNotEmpty) ...[
-        const ArkaLabel('Still to ask'),
+        const ArkaLabel('Still to ask, for the rating'),
         ArkaForm(children: [for (final k in missing) _answerField(k, now)]),
-        const ArkaCaption('Answered here, they fill the details. Anything left is asked on the next call.'),
+        const ArkaCaption('One tap each. With these the rating fills by itself; anything left is asked on the next call.'),
       ],
       if (_result != null && _needsNext) ...[
         const ArkaLabel('Next follow-up'),
@@ -560,13 +592,12 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         return ArkaField(label: label, child: chips(LeadWords.roofs));
       case 'decides_by':
         final today = OfficeTime.todayOf(now);
-        final saturday = DateTime(today.year, today.month, today.day + ((DateTime.saturday - today.weekday) % 7));
         final picked = _answers[key];
         return ArkaField(
           label: label,
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final d in [(w: 'This week', day: saturday), (w: 'In 2 weeks', day: DateTime(today.year, today.month, today.day + 14))])
-              pickChip(d.w, on: picked == OfficeTime.dayKey(d.day), onTap: () => setState(() => _answers[key] = OfficeTime.dayKey(d.day))),
+            for (final d in decidesChoices(today).entries)
+              pickChip(d.key, on: picked == OfficeTime.dayKey(d.value), onTap: () => setState(() => _answers[key] = OfficeTime.dayKey(d.value))),
             pickChip(picked is String && picked.length == 10 ? OfficeTime.date(DateTime.parse(picked), now: now) : 'Pick a date', on: false, onTap: () async {
               final d = await pickDate(context, now: now);
               if (d != null && mounted) setState(() => _answers[key] = OfficeTime.dayKey(d));

@@ -41,10 +41,13 @@ class NeedsAttentionScreen extends ConsumerStatefulWidget {
 /// action red, calls not logged gray.
 (IconData, ArkaTileColor) attentionTile(String kind) => switch (kind) {
       'first_call_late' => (ArkaIcons.addPerson, ArkaTileColor.red),
+      'hot_quiet' => (ArkaIcons.hot, ArkaTileColor.orange),
       'attempt_overdue' => (ArkaIcons.call, ArkaTileColor.orange),
       'outcome_missing' => (ArkaIcons.call, ArkaTileColor.yellow),
       'survey_unassigned' => (ArkaIcons.calendarCheck, ArkaTileColor.blue),
+      'visit_no_result' => (ArkaIcons.home, ArkaTileColor.blue),
       'quote_late' => (ArkaIcons.quotes, ArkaTileColor.indigo),
+      'quote_request_late' => (ArkaIcons.quotes, ArkaTileColor.red),
       'check_late' => (ArkaIcons.build, ArkaTileColor.orange),
       'no_next_action' => (ArkaIcons.warning, ArkaTileColor.red),
       'unlogged_calls' => (ArkaIcons.call, ArkaTileColor.gray),
@@ -210,11 +213,11 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
 
   String _emptyWords(AttentionSide side) => side == AttentionSide.jobs
       ? 'Every step is in time, no wait is past its days and no issue is open.'
-      : 'Every first call, follow-up, call outcome, quote and technical check is in time.';
+      : 'Every first call, follow-up, call outcome, quote and technical check is in time, and every Hot lead was touched.';
 
   String _limitsWords(AttentionSide side) => side == AttentionSide.jobs
       ? 'A step past its due day, a wait past its expected days, an issue still open, each in its owner\'s name. Each row opens its job.'
-      : 'The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome, a quote and a technical check. Each row opens its lead.';
+      : 'The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome, a quote, a technical check and a Hot lead nobody touched. Each row opens its lead.';
 
   void _go(_Row r) {
     final path = r.path;

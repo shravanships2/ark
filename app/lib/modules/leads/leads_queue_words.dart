@@ -9,8 +9,8 @@ import 'leads_queue_models.dart';
 const queueStageWords = {
   'new': 'New',
   'contacted': 'Contacted',
-  'survey_booked': 'Survey booked',
-  'survey_done': 'Survey done',
+  'survey_booked': 'Visit booked',
+  'survey_done': 'Visit done',
   'quote_sent': 'Quote sent',
   'won': 'Won',
 };
@@ -183,7 +183,8 @@ String? _tries(QueueLead l) {
 /// "Survey at 12:30 pm · call first", "Follow-up 1 of 4 after the quote". With [owner] the line
 /// starts with whose lead it is ("with Aryan · ...").
 String actionLine(QueueLead l, {String? owner}) {
-  final words = _actionWords(l);
+  // Build 16 (E1): a quote that went before the visit names the visit still to do
+  final words = _join([_actionWords(l), if (l.visitNotDone) 'quote sent, visit not done']);
   return owner == null ? words : _join(['with $owner', words]);
 }
 
@@ -207,13 +208,14 @@ String _actionWords(QueueLead l) {
       final by = RegExp(r'^Help (?:request from|asked by) (.+)$').firstMatch(t);
       if (by != null) from = 'Help asked by ${by.group(1)}';
       return reason == null ? from : '$from: $reason';
+    // Build 16 (E1): the executive's visit is a site visit; Survey means only the technical survey
     case 'assign_visit':
-      return _join(['Assign the survey', reason]);
+      return _join(['Assign the visit', reason]);
     case 'visit':
-      return _join([l.visitStatus == 'pencilled' ? 'Survey, tentative' : 'Survey', l.area ?? reason]);
+      return _join([l.visitStatus == 'pencilled' ? 'Site visit, tentative' : 'Site visit', l.area ?? reason]);
     case 'call_before_visit':
       final at = l.visitAt;
-      return _join([at == null ? 'Survey' : 'Survey at ${officeClock(at)}', 'call first']);
+      return _join([at == null ? 'Site visit' : 'Visit at ${officeClock(at)}', 'call first']);
   }
   var base = title ?? queueKindWords[kind] ?? 'Next action';
   final step = l.nextCadenceStep;
@@ -402,10 +404,13 @@ String matchLine(PhoneMatch m) {
 
 const attentionTitles = {
   'first_call_late': 'First calls late',
+  'hot_quiet': 'Hot leads not touched',
   'attempt_overdue': 'Follow-ups overdue',
   'outcome_missing': 'Calls waiting for an outcome',
   'survey_unassigned': 'Surveys without an executive',
+  'visit_no_result': 'Meetings left open, no result',
   'quote_late': 'Quotes late',
+  'quote_request_late': 'Quote requests late',
   'check_late': 'Technical checks late',
   'no_next_action': 'No next action',
   'unlogged_calls': 'Calls not logged today',
@@ -418,6 +423,21 @@ String attentionLine(AttentionItem i, DateTime now) {
   if (i.kind == 'unlogged_calls') {
     final n = i.count;
     return n == null ? 'Calls today with no outcome' : (n == 1 ? '1 call today with no outcome' : '$n calls today with no outcome');
+  }
+  if (i.kind == 'visit_no_result') {
+    final due = i.dueAt;
+    return _join([
+      if (i.ownerName != null) 'with ${i.ownerName}',
+      if (due != null) 'closed by Arka ${sameOfficeDay(due, now) ? 'at ${compactClock(due)}' : dayWord(due, now)}',
+      'give its result',
+    ]);
+  }
+  if (i.kind == 'hot_quiet') {
+    final t = i.touchedAt;
+    return _join([
+      if (i.ownerName != null) 'with ${i.ownerName}',
+      t == null ? 'never touched' : 'no touch since ${sameOfficeDay(t, now) ? compactClock(t) : dayWord(t, now)}',
+    ]);
   }
   final due = i.dueAt;
   return _join([

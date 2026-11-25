@@ -20,7 +20,8 @@ enum NoticeLevel {
 }
 
 /// The database notification kinds that ring.
-const Set<String> ringingKinds = {'new_lead', 'missed_call'};
+// Build 16 (G1): time to leave for a visit, a quote request on the desk, and Call on the tablet (dial)
+const Set<String> ringingKinds = {'new_lead', 'missed_call', 'time_to_leave', 'quote_request', 'dial'};
 
 /// The phone's own kinds: a visit in 30 minutes, a call waiting for its outcome, the caller card.
 const String visitSoonKind = 'visit_soon';

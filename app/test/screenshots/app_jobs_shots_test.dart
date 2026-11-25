@@ -45,6 +45,7 @@ Future<void> _after(
   tester.view.physicalSize = logical * ratio;
   tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
@@ -63,6 +64,8 @@ Future<void> _after(
   await act(tester);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
+  await precachePictures(tester);
+  await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
@@ -149,7 +152,8 @@ void main() {
       tester,
       'b15_lead_pick_phone',
       const AppShell(location: '/jobs/shalini', child: JobScreen(id: 'shalini')),
-      height: 2600,
+      // taller since Jobs take the 3D pictures (R39): the Team section must be built to be found
+      height: 3400,
       overrides: [...demoOverrides(me: demoShravan, rights: _ceoRights), ...b15Overrides()],
       act: (tester) async {
         // the phone's Team section, below the stages, says Pick, or Change when the rule already names a lead

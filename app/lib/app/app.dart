@@ -9,6 +9,7 @@ import '../core/theme/theme.dart';
 import '../modules/attendance/attendance_models.dart';
 import '../modules/attendance/attendance_repository.dart';
 import '../modules/calls/arka_notifications.dart';
+import '../modules/calls/push_service.dart';
 import '../modules/calls/call_tracker.dart';
 import '../modules/calls/notify_policy.dart';
 import '../modules/calls/phone_calls.dart';
@@ -53,6 +54,9 @@ class _ArkaAppState extends ConsumerState<ArkaApp> with WidgetsBindingObserver {
       ref.listenManual<AsyncValue<AttendanceDay?>>(todayProvider, (_, __) => _updateTrail(), fireImmediately: true);
     }
     if (!_onPhone) return;
+    // Build 16 (G1): push through Firebase, when the build carries its settings
+    _push = PushService(onRoute: _go);
+    unawaited(_push!.start());
     final notices = ArkaNotifications.instance;
     _taps = notices.taps.listen(_go);
     ref.read(callTrackerProvider);
@@ -64,8 +68,11 @@ class _ArkaAppState extends ConsumerState<ArkaApp> with WidgetsBindingObserver {
     });
   }
 
+  PushService? _push;
+
   @override
   void dispose() {
+    _push?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _taps?.cancel();
     _resyncs?.cancel();

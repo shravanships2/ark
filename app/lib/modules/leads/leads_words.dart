@@ -8,8 +8,8 @@ class LeadWords {
   static const stages = {
     'new': 'New',
     'contacted': 'Contacted',
-    'survey_booked': 'Survey booked',
-    'survey_done': 'Survey done',
+    'survey_booked': 'Visit booked',
+    'survey_done': 'Visit done',
     'quote_sent': 'Quote sent',
     'won': 'Won',
   };
@@ -293,6 +293,31 @@ class LeadWords {
 
   /// What the customer said after a connected call (note 24; lead_next_proposal's p_said and lead_log's
   /// p_details.said), in the order the outcome sheet offers them.
+  // Build 16 (D2): the first call form (solution section 12); the system types are the requirement's (above)
+  static const structures = {'hot_dip': 'Hot-dip galvanised', 'zam': 'ZAM coated', 'pre_galvanised': 'Pre-galvanised'};
+  static const registries = {'own_name': 'Applicant\'s name', 'family_name': 'Family member', 'none': 'No registry'};
+  static const decidesWhen = {'this_month': 'This month', 'one_to_three_months': '1 to 3 months', 'later': 'Later'};
+  static const precheckVerdicts = {'fine': 'Loan looks fine', 'note': 'Loan possible, with a note', 'no': 'Loan will not work'};
+  static const firstCallPayWays = {'own_funds': 'Own funds', 'bank_loan': 'Bank loan', 'not_decided': 'Not decided'};
+  static const firstCallMusts = {'monthly_bill': 'the bill', 'own_house': 'own house', 'pay_way': 'how they pay', 'decides_by': 'when they decide'};
+
+  // Build 16 (D3): closing a lead with a reason (solution section 13)
+  static const closeGroups = {
+    'price': 'Price',
+    'competitor': 'Competitor',
+    'timing': 'Timing',
+    'interest': 'Interest',
+    'finance': 'Finance',
+    'eligibility': 'Eligibility',
+    'site': 'Site',
+    'contact': 'Contact',
+    'our_side': 'Our side',
+    'other': 'Other',
+  };
+  static const closesAs = {'lost': 'Lost', 'nurture': 'Nurture', 'disqualified': 'Disqualified'};
+  static const whyBought = {'price': 'Price', 'brand': 'Brand', 'known_person': 'A known person', 'faster': 'Faster'};
+  static const papersMissing = {'registry': 'Registry', 'itr': 'ITR', 'both': 'Both'};
+
   static const saidPicks = ['wants_visit', 'thinking', 'call_later', 'not_interested'];
 
   static const said = {
@@ -461,4 +486,51 @@ class LeadWords {
     final t = key.replaceAll('_', ' ');
     return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
   }
+}
+
+/// Build 16 (F2 and the quote desk): the words of End the meeting and of quote requests.
+class MeetingWords {
+  /// The photos a meeting must have (solution, section 15), by survey group, with how many.
+  static const photoMusts = {'house_front': 1, 'roof_corners': 2, 'meter_bill': 1};
+
+  static const photoMustNames = {
+    'house_front': 'House front',
+    'roof_corners': 'The roof, from two corners',
+    'meter_bill': 'The meter with the main board',
+  };
+
+  /// The one way out: why the customer did not allow photos.
+  static const noPhotos = {
+    'price_first': 'Wants the price first',
+    'roof_locked': 'The roof is locked or cannot be reached',
+    'another_day': 'Asked us to come another day',
+    'other': 'Other',
+  };
+
+  static const ready = {'ready': 'Ready to book', 'needs_time': 'Needs time', 'not_now': 'Not now'};
+
+  /// When a customer who needs time decides.
+  static const decides = {'week': 'This week', 'fortnight': 'In 15 days', 'pick': 'Pick a day'};
+
+  /// Who makes the quote after the meeting.
+  static const quoteBy = {
+    'me': 'I make it, by 7 pm today',
+    'office': 'The office makes it',
+    'now': 'Make it now',
+  };
+
+  static const quoteByLines = {
+    'me': 'A quote task for you',
+    'office': 'A quote request to the quote desk',
+    'now': 'The quote right here, the price typed by hand until the price list',
+  };
+
+  /// A quote request's state.
+  static const states = {
+    'asked': 'Asked',
+    'making': 'Being made',
+    'ready': 'Ready to send',
+    'sent': 'Sent',
+    'cancelled': 'Called off',
+  };
 }

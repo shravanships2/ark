@@ -8,6 +8,7 @@ import '../../core/data/live.dart';
 import '../../core/data/offline.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
+import '../leads/leads_models.dart' show VisitBooking;
 import '../people/people_repository.dart';
 import 'my_day_models.dart';
 import 'my_day_time.dart';
@@ -20,6 +21,7 @@ class MyDayData {
     this.trying = const {},
     this.jobs = const {},
     this.names = const {},
+    this.visits = const {},
     this.savedAt,
   });
 
@@ -30,8 +32,13 @@ class MyDayData {
       final h = HelpAsk.fromMap(r);
       if (h.leadId != null) trying[h.leadId!] = h;
     }
+    final all = [for (final r in raw.rows) DayTask.fromMap(r)];
+    // Build 16 (F1, solution section 11 B): one visit, one row. The call before leaving rides on the visit's
+    // row (it moves through its steps), so its own row goes when the visit is on the same day.
+    final visitRows = {for (final t in all) if (t.kind == 'visit' && t.isOpen && t.refId != null) t.refId!};
     return MyDayData(
-      tasks: [for (final r in raw.rows) DayTask.fromMap(r)],
+      tasks: [for (final t in all) if (!(t.kind == 'call_before_visit' && t.refId != null && visitRows.contains(t.refId))) t],
+      visits: {for (final r in raw.visits) '${r['id']}': VisitBooking.fromMap(r)},
       help: {for (final r in raw.help) '${r['id']}': HelpAsk.fromMap(r)},
       trying: trying,
       jobs: {for (final r in raw.jobs) '${r['id']}': JobFacts.fromMap(r)},
@@ -52,6 +59,9 @@ class MyDayData {
   /// Every staff member's name, by id.
   final Map<String, String> names;
 
+  /// Build 16 (F1): the visits behind the day's visit rows, by booking id, with the lead's name and pin.
+  final Map<String, VisitBooking> visits;
+
   /// When this phone saved the copy shown, when there was no network (note 47); null for a fresh read.
   final DateTime? savedAt;
 
@@ -62,13 +72,14 @@ class MyDayData {
 /// the day's jobs (job_list) and the names. This is what the phone keeps as its copy, so the copy reads back
 /// through the same parsing as a fresh day.
 class MyDayRaw {
-  const MyDayRaw({required this.rows, this.help = const [], this.trying = const [], this.jobs = const [], this.names = const {}});
+  const MyDayRaw({required this.rows, this.help = const [], this.trying = const [], this.jobs = const [], this.names = const {}, this.visits = const []});
 
   factory MyDayRaw.fromJson(Map<String, dynamic> m) => MyDayRaw(
         rows: _maps(m['rows']),
         help: _maps(m['help']),
         trying: _maps(m['trying']),
         jobs: _maps(m['jobs']),
+        visits: _maps(m['visits']),
         names: {
           if (m['names'] is Map)
             for (final e in (m['names'] as Map).entries) '${e.key}': '${e.value}',
@@ -80,8 +91,9 @@ class MyDayRaw {
   final List<Map<String, dynamic>> trying;
   final List<Map<String, dynamic>> jobs;
   final Map<String, String> names;
+  final List<Map<String, dynamic>> visits;
 
-  Map<String, dynamic> toJson() => {'rows': rows, 'help': help, 'trying': trying, 'jobs': jobs, 'names': names};
+  Map<String, dynamic> toJson() => {'rows': rows, 'help': help, 'trying': trying, 'jobs': jobs, 'names': names, 'visits': visits};
 }
 
 List<Map<String, dynamic>> _maps(Object? v) => v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const [];
@@ -125,11 +137,16 @@ class MyDayRepository {
     final helpIds = {for (final t in tasks) if (t.kind == 'help_request' && t.refId != null) t.refId!};
     final pausedLeads = {for (final t in tasks) if (t.paused && t.leadId != null) t.leadId!};
     final jobIds = {for (final t in tasks) if (t.jobId != null) t.jobId!};
+    final visitIds = {
+      for (final t in tasks)
+        if ((t.kind == 'visit' || t.kind == 'call_before_visit') && t.refTable == 'survey_bookings' && t.refId != null) t.refId!,
+    };
     final parts = await Future.wait<Object>([
       staffNames(),
       _helpRows(helpIds),
       _openHelpRows(pausedLeads),
       _jobRows(jobIds),
+      _visitRows(visitIds),
     ]);
     return MyDayRaw(
       rows: rows,
@@ -137,7 +154,15 @@ class MyDayRepository {
       help: parts[1] as List<Map<String, dynamic>>,
       trying: parts[2] as List<Map<String, dynamic>>,
       jobs: parts[3] as List<Map<String, dynamic>>,
+      visits: parts[4] as List<Map<String, dynamic>>,
     );
+  }
+
+  /// The visits behind the day's visit rows, with the lead's name, area and pin (Build 16, F1).
+  Future<List<Map<String, dynamic>>> _visitRows(Set<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _db.from('survey_bookings').select('*, leads(name, area, lat, lng)').inFilter('id', ids.toList());
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
   }
 
   Future<Map<String, String>> staffNames() async {
@@ -214,6 +239,13 @@ class MyDayRepository {
 
   /// The installer's result (site_check_record): feasible, feasible_with_changes (what has to change),
   /// not_feasible (the reason in the note), or couldnt_check (the reason and a new time; it stays open).
+  /// Build 16 (Step 2 D): the technical survey's steps and its guided form.
+  Future<void> siteCheckLeave(String check, {double? lat, double? lng}) => _db.rpc('site_check_leave', params: {'p_check': check, 'p_lat': lat, 'p_lng': lng});
+
+  Future<void> siteCheckReach(String check, {double? lat, double? lng}) => _db.rpc('site_check_reach', params: {'p_check': check, 'p_lat': lat, 'p_lng': lng});
+
+  Future<void> siteCheckSurvey(String check, Map<String, dynamic> form) => _db.rpc('site_check_survey', params: {'p_check': check, 'p_form': form});
+
   Future<void> recordCheck(
     String checkId, {
     required String result,

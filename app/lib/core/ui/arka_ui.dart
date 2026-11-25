@@ -13,6 +13,7 @@ export 'groups.dart';
 export 'icons.dart';
 export 'inputs.dart';
 export 'notes.dart';
+export 'picture.dart';
 export 'sheets.dart';
 export 'sidebar.dart';
 export 'status.dart';

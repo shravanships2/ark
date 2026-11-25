@@ -362,6 +362,9 @@ class ActivityTab extends StatelessWidget {
               wide: wide,
             ),
           ActivityLine(:final line, :final merged) => ActivityRow(words: lineWords(line, v, merged: merged), tile: LeadTile.line(line), at: line.at, wide: wide),
+          ActivityVisit(:final lines) => lines.length == 1
+              ? ActivityRow(words: lineWords(lines.first, v), tile: LeadTile.line(lines.first), at: lines.first.at, wide: wide)
+              : VisitFoldRow(lines: lines, v: v, wide: wide),
         };
         rows.add(first ? row : _separated(row));
         first = false;
@@ -419,6 +422,45 @@ class ActivityTab extends StatelessWidget {
         row,
         const Positioned(top: 0, left: 58, right: 0, height: 1, child: ColoredBox(color: ArkaColors.sep2)),
       ]);
+}
+
+/// Build 16: a visit as one line, its steps folded inside; a tap shows them.
+class VisitFoldRow extends StatefulWidget {
+  const VisitFoldRow({super.key, required this.lines, required this.v, this.wide = false});
+
+  final List<TimelineLine> lines;
+  final LeadView v;
+  final bool wide;
+
+  @override
+  State<VisitFoldRow> createState() => _VisitFoldRowState();
+}
+
+class _VisitFoldRowState extends State<VisitFoldRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = widget.lines;
+    final steps = lines.length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      InkWell(
+        onTap: () => setState(() => _open = !_open),
+        child: ActivityRow(
+          words: LineWords(title: visitFoldTitle(lines), sub: '$steps steps · ${_open ? 'tap to fold' : 'tap to see them'}', who: ''),
+          tile: LeadTile.line(lines.first),
+          at: lines.first.at,
+          wide: widget.wide,
+        ),
+      ),
+      if (_open)
+        for (final l in lines.reversed)
+          Padding(
+            padding: const EdgeInsets.only(left: 40),
+            child: ActivityRow(words: lineWords(l, widget.v), tile: LeadTile.line(l), at: l.at, wide: widget.wide),
+          ),
+    ]);
+  }
 }
 
 class _ShowMore extends StatelessWidget {

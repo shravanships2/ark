@@ -114,7 +114,8 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final leads = ref.watch(queueLeadsProvider);
     final staff = ref.watch(queueStaffProvider).valueOrNull ?? const <QueueStaff>[];
     final viewer = QueueViewer(rights: rights, meId: me?.id);
-    final queues = queuesFor(rights);
+    // Hot shows once the leads carry the rating (a database from Build 16 on)
+    final queues = queuesFor(rights, rated: leads.valueOrNull?.any((l) => l.hasRating) ?? false);
     final queue = queues.contains(_queue) ? _queue : LeadQueue.dueNow;
     final state = _Loaded(
       now: now,
@@ -240,6 +241,8 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
         return ('Nothing due now', 'Next: ${n.name}, ${dayWord(n.nextAt!, s.now)} ${officeClock(n.nextAt!)}');
       case LeadQueue.fresh:
         return ('No new leads', 'A lead from the website, IVR, Meta or added by hand shows here first.');
+      case LeadQueue.hot:
+        return ('No Hot leads', 'A lead turns Hot when the house and the bill fit, you spoke this week and they show they want to buy.');
       case LeadQueue.followUps:
         return ('No follow-ups', 'Calls and WhatsApp after the first contact show here.');
       case LeadQueue.visits:
@@ -308,7 +311,9 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final date = DateFormat('EEEE, d MMMM').format(officeWall(s.now));
     final isList = _view == LeadsView.list;
     final title = s.rights.queueView ? 'Leads' : 'My leads';
-    final sub = isList ? '$open open · $date, ${officeClock(s.now)} · late first, then by time' : '$open open, by stage · $date, ${officeClock(s.now)}';
+    final rated = all.any((l) => l.hasRating);
+    final order = rated ? 'late first, Hot first each day' : 'late first, then by time';
+    final sub = isList ? '$open open · $date, ${officeClock(s.now)} · $order' : '$open open, by stage · $date, ${officeClock(s.now)}';
     final attention = ref.watch(needsAttentionProvider).valueOrNull;
     final due = queueLeads(all, LeadQueue.dueNow, now: s.now, viewer: s.viewer);
     final late = due.where((l) => l.isLateAt(s.now)).length;

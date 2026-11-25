@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/ui/arka_ui.dart';
 import '../my_day/my_day_time.dart';
 import 'update_check.dart';
+import 'update_prompt.dart';
 import 'update_service.dart';
 
 /// The words of one-tap updates (note 48): the strip at the top of the app, the sheet that installs, and the
@@ -267,12 +268,34 @@ class UpdatesScreen extends ConsumerWidget {
           if (s.checkedAt != null) ('Looked', OfficeTime.clock(s.checkedAt!)),
         ];
         final parts = UpdateBody.parts(s, controller: c, page: true);
+        // Build 16 (G2): what is new in the latest build, from its release notes
+        final news = whatsNewIn(r?.notes, max: 10);
+        final newsCard = news.isEmpty
+            ? null
+            : ArkaCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ArkaEyebrow('What is new in Build ${r?.build ?? ''}'),
+                  const SizedBox(height: 8),
+                  for (final l in news)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Padding(padding: EdgeInsets.only(top: 6), child: ArkaDot(color: ArkaColors.tint)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(l, style: ArkaType.body)),
+                      ]),
+                    ),
+                ]),
+              );
         if (ArkaFrame.isWide(context)) {
           return ArkaWinPage(children: [
             const ArkaTop(title: 'Updates', sub: 'One tap puts the newest test build on this PC'),
             ArkaWinColumns(flex: const [3, 2], children: [
-              ArkaWinCard(children: [
-                ArkaRows(children: [for (final (k, v) in rows) ArkaRow(title: k, trailing: Text(v, style: ArkaType.winBody), minHeight: 44)]),
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ArkaWinCard(children: [
+                  ArkaRows(children: [for (final (k, v) in rows) ArkaRow(title: k, trailing: Text(v, style: ArkaType.winBody), minHeight: 44)]),
+                ]),
+                if (newsCard != null) ...[const SizedBox(height: 16), newsCard],
               ]),
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts),
             ]),
@@ -285,6 +308,7 @@ class UpdatesScreen extends ConsumerWidget {
             ArkaGroup(children: [for (final (k, v) in rows) ArkaCell(title: k, value: v, dense: true)]),
             const ArkaGap(),
             ...parts,
+            if (newsCard != null) ...[const ArkaGap(), newsCard],
             const ArkaCaption('Arka looks for a new build each time it opens. The builds come from the repository\'s "Latest test build".'),
           ],
         );

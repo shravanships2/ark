@@ -59,6 +59,11 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `lead_documents.dart` | Documents before booking (note 36) on Details: the ones the customer offered (`lead_document_add`, `lead_document_remove`) |
 | `lead_status_card.dart` | The won lead's status card (`lead_job_status`) with the owner's call button and Pass a message (`job_message`) |
 | `needs_attention_screen.dart` | Needs attention in two sides (note 43): Leads (`needs_attention`) and Jobs (`job_attention`) |
+| `lead_close_sheet.dart` | Build 16 (D3): Close the lead with a reason: the group, its reason, only the facts it asks, the line saying how it closes; `lead_close`, with the installers named before as picks (`close_installers`) |
+| `lead_first_call.dart` | Build 16 (D2): the first call form inside the call sheet at a lead's first Connected call: the need, the home, the money with the loan pre-check, the decision; saved as she types (`lead_first_call`), two columns on a wide screen |
+| `lead_progress.dart` | Build 16 (E1): Progress in place of the stage line (Contact, Site visit, the technical survey when asked, Quote, Booking, each with its own state), read from the lead page's facts as `lead_progress` does; the ring of 4 parts around the initials (`LeadRing`, `ringOf`) |
+| `lead_visit_steps.dart` | Build 16 (F1): on the day of the visit, the lead page's first card takes the executive through the steps (confirm, Start the trip, I have reached, the meeting with a photo while the code is off, the end) and the exceptions (no answer, go anyway, another time, not reachable, running late, cannot go, the customer not here with the wait) |
+| `lead_rating.dart` | Build 16 (D1): the rating's words and pictures (flame, sun, snow), `LeadScoreMark` where the lead score used to be (the dots on a database from before Build 16), and the "Why Hot" card with the reasons, the last talk, the risks and what is still to ask |
 
 ## What each screen reads and calls
 
@@ -111,9 +116,37 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - Actions show only to those whose rights allow them (`LeadRights`); the database checks again and its
   error codes become plain words in `LeadsRepository.explain`.
 - Glossary: Nurture (not Later), Disqualified (not Not a fit), Connected (not Talked), Tentative (not
-  Pencilled in), Lead score (not dots), Next action (not Next step), Booking amount (not Token), one Log
+  Pencilled in), Hot, Warm, Cold (the rating; Lead score only on a database from before Build 16), Next
+  action (not Next step), Booking amount (not Token), one Log
   button. Lines the database wrote are shown through `LeadWords.glossary`.
 - Android only things (the dialler, the call log) go through `CallTracker`, which is inert on Windows.
+- Progress (Build 16, E1; solution section 3): once lead_list sends `visit_state`, the stage card shows
+  Progress, one line per fact; a quote sent before the visit says "before the visit" and the visit keeps
+  its own answer. The header and the queue rows draw the ring of 4 parts (Contact, Site visit, Quote,
+  Booking). A row whose quote went first says "quote sent, visit not done". The executive's visit is a
+  site visit in every word (Visit booked, Visit done, Assign the visit); Survey means the technical survey.
+- Closing a lead (Build 16, D3; solution section 13): Lost and Nurture open Close the lead (Nurture on
+  Timing) when the database has the reasons (`settings.crm.close_reasons`); before Build 16 the old sheets.
+  The reason decides Lost, Nurture until a day, or Disqualified; it asks only its facts; Other is typed and
+  picks how it closes. When the loan pre-check said the loan will not work, Papers missing for a loan comes
+  filled. The call sheet's own closes still send the reason in words; the database counts it when it
+  matches a label.
+- The first call form (Build 16, D2; solution section 12): at the first Connected call of an open lead
+  (`lead_list.first_call_at` empty) the call sheet shows the form above "What she said". What the lead came
+  with is filled in; each tap is saved at once (`lead_first_call` with no ending); the bill suggests the
+  size (about 1 kW for every ₹1,000 a month); three phase only from 5 kW; Bank loan opens the pre-check and
+  Arka's result in words. Save checks the musts (the bill, own house, how they pay, when they decide; not
+  for an ending that closes the lead) and ends the call through `lead_first_call` with its ending. After that
+  call the form does not come back; later calls ask only what is missing.
+- The rating (Build 16, D1; solution section 2): the database works it out (`leads.rating`, `rating_why`,
+  `last_talk_at`); nobody types it. Every Leads screen shows its word with its picture beside the name: the
+  queue rows, the Windows table, the Pipeline cards, the lead page header, Ask to help and the technical
+  check. A lead nobody has talked to shows nothing ("No talk yet" on its page); Not a fit is a quiet tag.
+  The lead page has "Why Hot" (or Warm, Cold) under the stage card. Leads gets a Hot queue after New (first
+  for an executive). Inside one day of a queue Hot comes first, Warm second, Cold last (`compareQueue`), a new
+  lead waiting for its first call with the Hot ones; late still comes first, and visits, the rest of today
+  and Nurture keep to the clock. Needs attention has Hot leads not touched (`hot_quiet`). The numbers are in
+  Settings, Sales, Lead rating. The follow-up days after a quote by rating come with Step 2 (quotes).
 
 ## Not built yet, and why
 
@@ -127,3 +160,56 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - Log, WhatsApp chat: it records who wrote and what we sent; a bill photo the customer sent is added on
   Details.
 - Closing a help request (`help_close`) is on the helper's My Day.
+
+## Build 16, F1 the rest: the visit across the day
+
+- `visit_moves.dart`: the moves that need the phone (Start the trip, I have reached, the meeting's start with a
+  photo), shared by the lead page's visit card, the visit bar and the visit row in My Day; `leaveBy` (the
+  road at 25 km an hour from the office pin, 10 minutes in hand) and `spanWords`.
+- `visit_bar.dart`: `myOpenVisitProvider` (the person's visit from Start the trip to the end of the meeting)
+  and `VisitBar`, above the phone tab bar in `app/shell.dart`. After 2 hours it asks "Still in the meeting?".
+- Moving a visit asks who asked for it (`visit_move`, `by` customer or us); Another time on the visit opens
+  it with The customer picked.
+- My Day shows one row per visit (`my_day/my_day_visit_row.dart`): the call before leaving folds into the
+  visit's row, which moves through its steps with one button.
+- Needs attention: `visit_no_result`, a meeting Arka closed at 8:30 pm, until its result is given.
+
+## Build 16, F2 and Step 2 C: End the meeting, the quote desk
+
+- `lead_meeting_end.dart`: `MeetingEndPage` (End the meeting: the requirement and the photos as musts, with
+  "The customer did not allow photos" and its reason; how ready; the quote three ways, a technical survey,
+  booked, not interested), opened by `openMeetingEnd` from the visit card, the visit bar, and the card that
+  asks for the result of a meeting Arka closed at 8:30 pm (`MeetingLeftOpenCard`). It calls `meeting_end`;
+  the opener then runs what comes next (the close, Make the quote, the technical check, Won).
+- Ask once: after a Connected call that is not the first, the sheet asks only own house, the bill and when
+  they decide (`askOnceAnswers`), while missing.
+- Activity folds a visit's steps into one line (`ActivityVisit`, `VisitFoldRow`).
+- `quote_desk_screen.dart`: the quote desk (phone, from More) and the Windows Quotes page (`/quotes`): open
+  requests by due time, ready to send, done in the last day; Open the lead, Being made, Give to, Call off.
+
+## Build 16, F3: the site's location
+
+- `lead_location.dart`: reads what the customer sent (coordinates, long Google and Apple links, plus codes,
+  a short link for the server function `maps-link`, a live location refused), `routeTo`.
+- `lead_location_ui.dart`: the Location line in Details (Paste location, Ask on WhatsApp, Open in Maps,
+  Change), the check before saving (far-away warning from `crm.location.far_km`, refused outside India),
+  the ask at booking, and Share to Arka (`share_in.dart`, Android; the manifest's SEND filter is added by
+  `tool/platforms.sh`), filed on the lead opened last.
+- Open in Maps opens the route (`openMaps` in `core/contact.dart`); Start the trip opens it in the same tap;
+  the visit bar has the route button; a pin found wrong at the visit moves here in one tap.
+
+## Build 16, G1 and G2: push and the update popup
+
+- `calls/push_service.dart`: Firebase on the phone (settings from the build's dart-defines), its token to
+  `push_register`, taps open the push's route, a dial push dials. The server function `push` sends.
+- Call on the tablet or the PC: `dial_on_phone` makes her own phone dial when she has one with Arka.
+- `updates/update_prompt.dart`: the popup on opening while a newer build is out (3 a day, 2 hours apart).
+
+## Build 16, Step 2 D: the technical survey and the Visits page
+
+- The technician's screen (`my_day/site_check_screen.dart`) gains the survey's visit (Start the trip with the
+  route, I have reached against the pin) and the guided form (`my_day/tech_survey.dart`, `site_check_survey`),
+  before the result as before.
+- `visits_board_screen.dart`: the Windows Visits page (`/visits`): the day's visits to give an executive, each
+  executive's visits with where they stand, the technical surveys, and for the CEO the visits of the last 7
+  days to check (Not verified, no photos, the pin moved over 1 km).

@@ -34,6 +34,10 @@ dependencies:
   ota_update: ^7.0.2            # Android: download a new build and open the installer (one-tap updates; needs Android 6.0, minSdk 23)
   http: any                     # Windows updates: download the new build (the version supabase uses)
   archive: any                  # Windows updates: unzip the new build (the version image uses)
+  # Build 16
+  receive_sharing_intent: ^1.8.1   # Android: Arka in the Share list, for a location shared from Maps or WhatsApp
+  firebase_core: ^3.13.0           # Android: push through Firebase (G1); started only on the phone
+  firebase_messaging: ^15.2.5      # Android: the phone's push token and the taps on a push
 
 dev_dependencies:
   flutter_test:
@@ -42,6 +46,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/art3d/   # the 3D pictures, 144 px PNG copies of design/new-look/art3d (approved 25 Nov 2026)
+    - assets/brand/   # the WhatsApp icon Bharat gave on 25 Nov, as it is
   fonts:
     - family: Inter
       fonts:

@@ -15,13 +15,13 @@ class LeadsQueueRepository {
 
   final SupabaseClient _db;
 
-  /// The lead_list columns the queues show.
+  /// The lead_list columns the queues show (the rating from Build 16).
   static const leadColumns = 'id, name, phones, area, address, source, pay_way, loan_bank, stage, stage_label, status, dots, '
       'temperature, monthly_bill, suggested_kw, owner_id, owner_name, telecaller_id, telecaller_name, help_open, next_step, '
       'next_step_at, next_step_owner, next_task_id, next_action, next_kind, next_reason, next_is_late, next_cadence, '
       'next_cadence_step, next_cadence_of, next_tries, enquiries, last_source, last_activity_at, visit_id, visit_at, '
       'visit_status, quote_no, quote_valid_until, access, revive_on, close_reason, won_at, created_at, updated_at, '
-      'next_owner_name, check_id, check_at, check_owner_name, check_late';
+      'next_owner_name, check_id, check_at, check_owner_name, check_late, rating, visit_state, quote_before_visit, last_talk_at';
 
   static List<Map<String, dynamic>> _rows(Object? res) => res is List
       ? [

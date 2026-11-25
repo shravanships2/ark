@@ -9,11 +9,15 @@ import '../core/ui/arka_ui.dart';
 import '../modules/calls/call_tracker.dart';
 import '../modules/calls/phone_calls.dart';
 import '../modules/home/home_attention.dart';
+import '../modules/leads/lead_location_ui.dart' show onSharedText;
+import '../modules/leads/share_in.dart';
+import '../modules/leads/visit_bar.dart';
 import '../modules/location/location_screens.dart';
 import '../modules/location/location_trail.dart';
 import '../modules/my_day/my_day_repository.dart';
 import '../modules/people/people_repository.dart';
 import '../modules/updates/update_service.dart';
+import '../modules/updates/update_prompt.dart';
 import '../modules/updates/update_widgets.dart';
 import 'access.dart';
 import 'env.dart';
@@ -155,10 +159,54 @@ class _AppShellState extends ConsumerState<AppShell> {
       trail.onlyWhileOpen.addListener(_onTrail);
       _onTrail();
     }
+    // Build 16 (G2): the update popup, when a newer build is found and he is on a list
+    if (updatesOnThisDevice && Env.isConfigured) {
+      _updates = ref.read(updateControllerProvider);
+      _updates!.state.addListener(_promptSoon);
+    }
+    // Build 16 (F3): Share to Arka, a location shared from Maps or WhatsApp lands on the lead opened last
+    if (phoneHasCalls && Env.isConfigured) _shares = listenForShares((text) {
+      if (mounted) onSharedText(context, ref, text);
+    });
+  }
+
+  StreamSubscription<void>? _shares;
+  UpdateController? _updates;
+  bool _prompting = false;
+
+  /// The tab pages, where the update popup may show (never over a visit, a form or a sheet).
+  static const _lists = {'/home', '/leads', '/my-day', '/jobs', '/more', '/quotes'};
+
+  bool get _onList => _lists.contains(widget.location) && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  void _promptSoon() => WidgetsBinding.instance.addPostFrameCallback((_) => _maybePrompt());
+
+  Future<void> _maybePrompt() async {
+    final updates = _updates;
+    if (updates == null || _prompting || !mounted) return;
+    if (updates.state.value.step != UpdateStep.ready || !_onList) return;
+    if (ref.read(myOpenVisitProvider).valueOrNull != null) return;
+    final now = DateTime.now();
+    _prompting = true;
+    try {
+      if (!await PromptCounts.allowed(now) || !mounted || !_onList) return;
+      await PromptCounts.shown(now);
+      if (mounted) await showUpdatePrompt(context, updates);
+    } finally {
+      _prompting = false;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) _promptSoon();
   }
 
   @override
   void dispose() {
+    _updates?.state.removeListener(_promptSoon);
+    _shares?.cancel();
     _openCall?.cancel();
     _trailAsk?.cancel();
     _tracker?.pending.removeListener(_onPending);
@@ -294,7 +342,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               role: person == null || person.roles.isEmpty ? null : person.roles.first,
               onMe: () => context.go('/more'),
             ),
-            Expanded(child: WithUpdateBanner(controller: updates, child: widget.child)),
+            Expanded(child: WithUpdateBanner(controller: updates, child: JobsPreview(location: widget.location, child: widget.child))),
           ]),
         ),
       );
@@ -305,11 +353,68 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Scaffold(
         backgroundColor: ArkaColors.bg,
         extendBody: true,
-        body: WithUpdateBanner(controller: updates, child: widget.child),
-        bottomNavigationBar: ArkaTabBar(
-          tabs: tabs,
-          index: AppShell.tabFor(widget.location, tabs),
-          onTap: (i) => context.go(tabs[i].path),
+        body: WithUpdateBanner(controller: updates, child: JobsPreview(location: widget.location, child: widget.child)),
+        // Build 16 (F1): the visit bar rides above the tab bar while a visit is on the way or in its meeting
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const VisitBar(),
+          ArkaTabBar(
+            tabs: tabs,
+            index: AppShell.tabFor(widget.location, tabs),
+            onTap: (i) => context.go(tabs[i].path),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Jobs are on hold since 24 Nov: they show sample data, with a label saying so above every Jobs page (25 Nov,
+/// request R38). Since R39 they take the new look and the 3D icons, their functions unchanged.
+class JobsPreview extends StatelessWidget {
+  const JobsPreview({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  static bool isJobs(String location) => location == '/jobs' || location.startsWith('/jobs/');
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isJobs(location)) return child;
+    // Since 25 Nov, 9:32 pm (R39) Jobs take the new look and the 3D icons; their functions stay as they are
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const JobsPreviewLabel(),
+      Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+    ]);
+  }
+}
+
+/// The label over the Jobs pages. On the phone it takes the status bar's room, as the update strip does.
+class JobsPreviewLabel extends StatelessWidget {
+  const JobsPreviewLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = ArkaType.note.copyWith(color: ArkaColors.goldInk);
+    return Material(
+      color: ArkaColors.goldSoft,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(children: [
+            const Icon(ArkaIcons.info, size: 18, color: ArkaColors.goldInk),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'Preview. ', style: style.copyWith(fontWeight: FontWeight.w600)),
+                  const TextSpan(text: 'Jobs show sample data and are not fully built yet.'),
+                ]),
+                style: style,
+              ),
+            ),
+          ]),
         ),
       ),
     );

@@ -1103,7 +1103,7 @@ telecaller_name, can_open, last_activity_at, job_no`.
 | `calls_sync(p_calls jsonb)` | jsonb | any staff member, for their own phone | Saves call log entries (Things to know 20). `p_calls`: up to 500 of `{"device_id", "phone", "direction", "started_at", "seconds", "sim", "from_arka", "lead_id", "task_id"}`. Returns `{"calls": [{"device_id", "call_id", "lead_id", "lead_name", "status", "seconds", "direction", "started_at"}]}`; `status` `ignored` (and no `call_id`) for a number the person does not see. The same `device_id` again returns the saved call |
 | `my_lead_phones()` | list: `phone`, `lead_id`, `job_id`, `name`, `line` | any staff member | The numbers the phone may match: the open and Nurture leads the person works or watches (with second contacts) and the customers of active jobs they see. `line` is the caller card: "Quote sent · with Aryan · decides by Fri" |
 | `my_calls_to_log()` | list: `call_id`, `lead_id`, `lead_name`, `phone`, `direction`, `started_at`, `seconds`, `calls` | yourself | Your conversations waiting for an outcome, newest first (`seconds` is the conversation's talk time, `calls` how many calls), after your older ones are settled |
-| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's) |
+| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) `visit_no_result` (a meeting Arka closed at 8:30 pm, until its result is given; `detail.booking_id`) and `quote_request_late` (a quote request past its due time, for its maker; `detail.request_id`, `detail.state`; its task leaves `quote_late`) |
 
 `needs_attention` returns rows of: `kind, lead_id, lead_name, task_id, call_id, owner_id, owner_name
 ("Office queue" for none), due_at, late_minutes, detail` (`{"words": "..."}` in plain words for the kinds
@@ -1380,6 +1380,257 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 `retention` (called by the database's nightly job with its own token) and `drive` (the Google Drive test:
 `status` for anyone, `test` for `settings.edit`). The steps to connect Drive are docs/ACCOUNTS.md, section 7.
 
+## Build 16 (Nov 2026): what is new
+
+Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql`,
+`20261125110000_build16_hot_attention.sql`, `20261125120000_build16_first_call.sql`,
+`20261125130000_build16_close_reasons.sql`, `20261125140000_build16_progress.sql` and
+`20261125150000_build16_visit_steps.sql`.
+
+### The lead rating (part D1, solution section 2)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.rating` | text | `hot`, `warm`, `cold`, `not_fit`, or null for a lead nobody has talked to yet (New) |
+| `leads.rating_why` | jsonb not null | `{why: [...], risks: [...], ask: [...]}`: the reasons in words; the risks, shown under the rating and never counted; while the fit is not confirmed, the keys still to ask (`own_house`, `monthly_bill`, `decides_by`) |
+| `leads.last_talk_at` | timestamptz | The last real conversation: a Connected call, a meeting (a visit or survey line with `met`), a line tagged `replied_whatsapp` |
+
+- Worked out in `private.lead_refresh` after every action that refreshes the lead and every night
+  (`arka-lead-dots`, 4:15 am IST). The order: Not a fit (rented house, roof not feasible, Not a fit,
+  Disqualified); New (no talk, no rating); Cold (decides after `cold_decides_after_days`, tagged `only_asking`,
+  `cold_no_answer_tries` unanswered tries in a row, or `cold_quiet_days` with no talk); Hot (own house, a bill
+  of `bill_min` or more, a talk within `hot_talk_within_days`, and a buying sign: decides within
+  `hot_decides_within_days`, tagged `asked_quote_or_visit`, a visit booked or done, or `temperature` hot);
+  Warm (the rest). Risks: tags `price`, `comparing`, `decider_absent`, and a bank loan with no pre-check.
+- `settings.crm.rating`: `bill_min` 2500, `hot_decides_within_days` 15, `hot_talk_within_days` 7,
+  `cold_decides_after_days` 60, `cold_no_answer_tries` 3, `cold_quiet_days` 21 (`settings_update('crm', ...)`).
+- `lead_list` ends with `rating`, `rating_why`, `last_talk_at`, after every Build 15 column.
+- `dots`, `dots_why` and `dots_word` stay filled for Build 15 phones.
+- Needs attention: `needs_attention` gains the kind `hot_quiet`, an open Hot lead nobody reached out to for
+  `settings.crm.rating.hot_quiet_minutes` office minutes (optional key, default 540, one working day; 30 to
+  14400), in the name of whoever works it (the owner, else the telecaller). Its `due_at` is when the limit
+  passed; `detail` is `{"words", "touched_at"}`. Older phones show it under a plain heading.
+- `private.lead_last_contact(p_lead)`: the last time someone reached out to the customer: a call record (any
+  result) or a call, WhatsApp, visit, survey or meeting line by staff. Not `lead_last_touch`, which the erasure
+  reads ("anything a person did").
+- The app orders each queue by the rating inside one day (Hot, Warm, Cold) and has a Hot queue. The follow-up
+  days after a quote by rating (section 2) wait for Step 2, with the quotes.
+
+### The first call form (part D2, solution section 12)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.size_wanted_kw` | numeric | The size the customer asks for (over 0, up to 500) |
+| `leads.system_type` | text | `on_grid`, `hybrid`, `off_grid` |
+| `leads.structure` | text | Only when they mention it: `hot_dip` (hot-dip galvanised), `zam` (zinc, aluminium and magnesium coated), `pre_galvanised` |
+| `leads.registry` | text | The property papers: `own_name` (the applicant's), `family_name` (a family member's), `none` |
+| `leads.bill_same_name` | boolean | The electricity bill in the registry's name |
+| `leads.applicant_over_age` | boolean | The applicant is at or over `settings.crm.loan_precheck.max_age` (55) |
+| `leads.itr` | boolean | Files income tax returns (asked only with no registry) |
+| `leads.precheck` | jsonb | For a bank loan, once the taps are in: `{verdict: fine | note | no, notes: [...]}` (Loan looks fine; Loan possible, with a note; Loan will not work); null otherwise |
+| `leads.decides_when` | text | What she tapped: `this_month`, `one_to_three_months`, `later` |
+| `leads.first_call_at` | timestamptz | When the first call ended with the form |
+
+- The trigger `leads_answers_fill` (before insert or update of the pre-check's fields, `pay_way` or
+  `decides_when`) works out `precheck` with `private.loan_precheck(registry, bill_same_name,
+  applicant_over_age, itr)`; with a result, `loan_precheck_done` turns on (the rating's risk goes). A new
+  `decides_when` sets `decides_by` (this month: its last day; 1 to 3 months: in 45 days; later: in 120 days)
+  unless a day comes in the same change.
+- `private.lead_apply` (so `lead_update` and `lead_create` too) takes the new fields, with
+  `invalid_value` for a value off its list.
+- `lead_first_call(p_lead uuid, p_answers jsonb, p_end jsonb = null)` returns jsonb `{saved, precheck,
+  missing, line}`. Who works the lead (full access, an open lead). `p_answers`: `monthly_bill`,
+  `size_wanted_kw`, `system_type`, `phase`, `structure`, `own_house`, `pay_way`, `registry`,
+  `bill_same_name`, `applicant_over_age`, `itr`, `decides_when`, `decider`; any other key is
+  `unknown_answer`. With no `p_end` it saves as she types and logs nothing. With `p_end` (`kind`: `call` or
+  `whatsapp_call`; `note`, `tags`, `said`, `next`, `task`, `call`, as `lead_log` takes them) the call ends: the musts (the bill, own house,
+  how they pay, when they decide; a house that is not their own is enough) or `answers_required` with the
+  keys in `details`, unless `next.close` closes the lead; then `first_call_at`, a `details` line "First
+  call: bill ₹4,200 a month, 4 kW on-grid, ..." and the Connected call through `lead_log`.
+- `settings.crm.loan_precheck`: `max_age` 55 (18 to 100).
+- `lead_list` ends with `size_wanted_kw`, `system_type`, `structure`, `registry`, `bill_same_name`,
+  `applicant_over_age`, `itr`, `precheck`, `decides_when`, `first_call_at`, after the rating.
+
+### Closing a lead with a reason (part D3, solution section 13)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.close_reason_key` | text | The key of the reason in `settings.crm.close_reasons`, so closes can be counted; null when a typed reason matches none |
+| `leads.close_facts` | jsonb not null | What the reason asked: `budget`, `installer`, `price`, `why_bought` (`price`, `brand`, `known_person`, `faster`), `until`, `bank`, `paper` (`registry`, `itr`, `both`), `which`, `what`, `words` |
+
+- `settings.crm.close_reasons`: a map by key of `{group, label, closes, asks, order, retired}`. Groups:
+  `price`, `competitor`, `timing`, `interest`, `finance`, `eligibility`, `site`, `contact`, `our_side`,
+  `other`. `closes`: `lost`, `nurture`, `disqualified`, or `pick` (Other: the person picks). Twenty
+  reasons to start, from `price_over_budget` to `other`. A retired reason stays on old leads.
+- The settings check knows three more kinds of value: `bool`, `enum` (one of `values`) and `strings`
+  (some of `values`).
+- `lead_close(p_lead uuid, p_reason text, p_facts jsonb = '{}', p_note text = null)` returns the lead. Who
+  works the lead. `p_reason` a key that is not retired, else `unknown_reason`; `p_facts` only what the
+  reason asks (`invalid_value` with the key otherwise); a Nurture reason needs `until`, a day after today
+  (`date_required`); Other needs `words` (`reason_required`) and `closes` (`invalid_value`). It closes
+  through `lead_mark_lost` (Lost, or Disqualified) or `lead_mark_later` (Nurture) with the reason's words,
+  then keeps the key and the facts; `installer` and `price` fill `competitor` and `competitor_price`.
+- `lead_mark_lost` and `lead_mark_later` stay for old phones: the trigger `leads_close_key_fill` counts a
+  typed reason under the reason whose label it matches (case does not matter).
+- `close_installers()` returns text[]: the installers named before, most named first, at most 30; for
+  whoever works leads.
+- `lead_list` ends with `close_reason_key`, `close_facts`, after the first call answers.
+
+### Progress in place of the stage line (part E1, solution section 3)
+
+- The stage words change: `survey_booked` is Visit booked, `survey_done` is Visit done (`stage_names`).
+  The stage stays as "the furthest point reached".
+- `lead_progress(p_lead uuid)` returns jsonb `{contact, visit, survey, quote, booking}`, one line per fact,
+  for whoever may open the lead (`not_allowed` otherwise): contact `not_reached {tries}` or `connected {at,
+  by}`; visit `not_booked`, `booked {at, status, by}`, `done {at, by}`, `not_there {at, by}`; survey (the
+  technical survey, null unless asked) `asked` or `done {at, by, result}`; quote `not_asked`, `to_make {by,
+  due}`, `sent {no, amount, valid_until, at, before_visit}`; booking `open {decides_by}` or `won {at}`.
+- `lead_visit_facts(p_lead uuid)` returns `(visit_state, quote_before_visit)` for a lead the person may
+  open (no row otherwise); `lead_list` ends with `visit_state` (`not_booked`, `booked`, `done`,
+  `not_there`) and `quote_before_visit`, through it.
+
+### The site visit step by step (part F1, solution sections 4 and 5)
+
+New on `survey_bookings`: `confirm_result` (`confirmed`, `other_time`, `no_answer`, `go_anyway`,
+`not_reachable`), `confirm_tries`, `left_at`, `left_lat`, `left_lng`, `reached_distance_m`, `code_state`
+(`off`, `sent`, `ok`, `skipped`), `code_skip_reason` (`no_whatsapp`, `phone_away`, `not_arrived`, `refused`,
+`no_network`, `code_off`), `proof_path`, `meeting_started_at`, `meeting_ended_at`, `verified`,
+`wait_started_at`, `moves_by_customer`, `moves_by_us`, `missed_reason` (`not_reachable`, `not_there`),
+`late_minutes`, `handed_from`.
+
+Each step is for the visit's executive, or whoever gives leads out or sees every lead, on an open visit of
+an open or Nurture lead (`visit_not_open`, `lead_closed` otherwise); each returns the booking:
+
+| Function | What |
+| --- | --- |
+| `visit_confirm(p_booking, p_result, p_day = null, p_slot = null, p_time = null, p_reason = null)` | The call before leaving: `confirmed`; `no_answer` (a try counted); `go_anyway`; `not_reachable` (Couldn't meet, a call today to book it again); `other_time` (moved to the day and slot, counted as moved by the customer) |
+| `visit_leave(p_booking, p_lat = null, p_lng = null)` | Start the trip; one trip at a time for the executive (`trip_open`) |
+| `visit_reach(p_booking, p_lat = null, p_lng = null)` | I have reached: the distance to the site's pin, or this place becomes the pin; `code_state` `sent` when `crm.visit_code.on`, else `off` |
+| `visit_code_check(p_booking, p_code)` | `code_off` while the switch is off: the code waits for the WhatsApp updates number and its server function |
+| `visit_start_without_code(p_booking, p_reason, p_photo)` | The meeting without the code: after I have reached (`not_reached`), with a reason and the photo's path (`proof_required`); Not verified |
+| `visit_wait(p_booking)` | Customer not here: the wait clock (`meeting_started` once the meeting runs) |
+| `visit_end(p_booking, p_result, p_note = null)` | `met` (the meeting started first, `meeting_not_started`); `not_there` (after `crm.visit.wait_minutes`, `wait_not_over` before; Couldn't meet with a call today to book it again) |
+| `visit_late(p_booking, p_minutes)` | Running late, 5 to 240 minutes |
+| `visit_hand_over(p_booking, p_to, p_reason)` | Cannot go: to another executive, counted as moved by us |
+
+- `settings.crm.visit_code`: `on` false, `surveys` false. `settings.crm.visit`: `wait_minutes` 15,
+  `reach_radius_m` 200.
+- Lines on the timeline (`survey`): on the way, reached (with the metres), the meeting started not
+  verified, the meeting ended with its minutes (result `met`, so the rating counts it as a talk).
+
+### The visit across the day (part F1, the rest; solution sections 4 and 11)
+
+Migration `20261125160000_build16_visit_day.sql`.
+
+- `survey_bookings.left_open` (boolean, default false): the meeting was never ended, so Arka closed it at
+  8:30 pm (pg_cron `arka-visits-close`, `private.visits_close_open()`) as met with `outcome_note` "No result
+  given". Needs attention lists it as `visit_no_result` for the executive until a `surveys` row exists for the
+  booking.
+- The call before leaving (`tasks.kind` `call_before_visit`) closes itself as done when the visit is confirmed
+  on the call, when he goes anyway after no answer, or when the trip starts (trigger
+  `survey_bookings_tasks_follow`).
+- The rating's risks gain "Moved the visit 2 times" when the customer moved the lead's visits twice.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `visit_move(p_booking uuid, p_day date, p_slot text, p_time time = null, p_executive uuid = null, p_reason text = null, p_by text = 'customer')` | survey_bookings | as `survey_move` | Moves the visit and says who asked: `customer` (counted in `moves_by_customer`, `confirm_result` `other_time`) or `us` (`moves_by_us`); `invalid_value` otherwise |
+
+### The end of the meeting and the quote desk (parts F2 and Step 2 C; solution sections 6, 7 and 15)
+
+Migration `20261125170000_build16_meeting_and_quote_desk.sql`.
+
+- Right `quotes.desk` ("Quote desk", area leads), given to the CEO's role (`owner`). The quote desk is the first
+  active person holding it (the CEO first), else the CEO (`private.quote_desk_owner()`).
+- `surveys` gains `no_photos_reason` (`price_first`, `roof_locked`, `another_day`, `other`), `no_photos_words`
+  and `ready` (`ready`, `needs_time`, `not_now`). A quote made after the latest survey had no photos is an
+  estimate (`quotes.is_estimate`, trigger `quotes_estimate_fill`): "Estimate, roof not seen".
+
+**quote_requests** (row security: its asker or maker, `quotes.desk`, `leads.all`, `view.all`, or who can see the
+lead; live)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | |
+| lead_id, booking_id | uuid | the meeting it came from, when it did |
+| asked_by, asked_at | uuid, timestamptz | |
+| maker_id | uuid | the quote desk at first, then whoever it was given to |
+| assigned_by, assigned_at | uuid, timestamptz | who gave it on, and when |
+| due_at | timestamptz | asked before 4 pm on a working day: 7 pm that day; else noon the next working day; urgent: within 2 office hours |
+| state | text | `asked`, `making` (Being made), `ready` (made, the asker sends it), `sent`, `cancelled` |
+| urgent | boolean | |
+| budget | numeric | the customer's budget |
+| send_by | text | `asker` (default) or `maker`: who sends the finished quote |
+| note | text | |
+| quote_id, task_id | uuid | the quote made; the maker's task (`tasks.kind` `quote`, `ref_table` `quote_requests`) |
+| done_at, cancel_reason, updated_at | | |
+
+A quote made for the lead while a request is open (trigger `quotes_requests_follow`) makes it `sent` when it
+went out, else `ready`: with `send_by` asker the maker's task is done and the asker gets "Send the quote"
+(closed when the quote is marked sent, and the request turns `sent`).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `meeting_end(p_booking uuid, p_data jsonb)` | jsonb `{survey, quote, request, task}` | the visit's executive (`leads.assign`, `leads.all`) | Ends the meeting and records it (`survey_record`): `photos` by group (musts: `house_front` 1, `roof_corners` 2, `meter_bill` 1) or `no_photos` `{reason, words}` (`photos_required`); the requirement saved (`requirement_required`); both skipped with `close` true; `ready` and `decides_on` (a follow-up that day; Not now: in 30 days); `quote` `now` or `me` (his quote task), `office` (a quote request with `quote_note`, `budget`, `urgent`, `send_by`); `notes`; `result` (default `feasible`). Also gives the result of a meeting Arka closed at 8:30 pm |
+| `quote_request_add(p_lead uuid, p_data jsonb = '{}', p_booking uuid = null)` | quote_requests | works the lead | A quote request to the quote desk, with the maker's task; one open a lead (`request_open`); `no_quote_desk` when nobody holds it |
+| `quote_request_assign(p_request uuid, p_to uuid, p_due timestamptz = null, p_note text = null)` | quote_requests | `quotes.desk` or `leads.all` | Gives it to someone who makes quotes (`not_a_maker` otherwise), with a new due time if given; the task moves |
+| `quote_request_start(p_request uuid)` | quote_requests | its maker, `quotes.desk`, `leads.all` | Being made |
+| `quote_request_cancel(p_request uuid, p_reason text)` | quote_requests | its asker, `quotes.desk`, `leads.all` | Called off with the reason (`reason_required`); its task is cancelled |
+
+### The site's location (part F3, solution section 16)
+
+Migration `20261125180000_build16_location.sql`; server function `maps-link`.
+
+- `leads` gains `pin_source` (`pasted`, `shared`, `typed`, `site`), `pin_text` (as pasted, up to 500), `pin_set_by`,
+  `pin_set_at`, `pin_confirmed_at`; `lead_list` carries them, appended. `leads.lat`, `leads.lng` stay the pin.
+- `survey_bookings.pin_moved_m`: how far the executive moved the pin at that visit (over 1 km: the CEO's list).
+- `visit_reach` now confirms a pasted pin reached within `crm.visit.reach_radius_m`, and a pin set there is
+  `site` and confirmed.
+- Settings: `crm.location.far_km` (5 to 500, default 60): the warning in the app for a location far from the
+  office; `crm.whatsapp.location_ask` (optional): the saved message that asks for the location.
+- `maps-link` (POST `{url}` with the login): opens a short map link (maps.app.goo.gl, goo.gl, g.co) and answers
+  `{url, lat, lng}` (lat null when the long link has no pin); errors `not_logged_in`, `bad_request`,
+  `not_a_map_link`, `link_failed`.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `lead_set_location(p_lead uuid, p_lat float8, p_lng float8, p_source text = 'pasted', p_text text = null, p_replace boolean = false)` | leads | works the lead | Sets the pin from what the customer sent (`pasted`, `shared`, `typed`); `outside_india` refused; a pin confirmed at the site needs `p_replace` (`pin_confirmed`); the timeline keeps the old pin |
+| `visit_move_pin(p_booking uuid)` | survey_bookings | the visit's executive, `leads.all` | Moves the lead's pin to where he reached (`not_reached` before I have reached), confirmed at the site; the move in `pin_moved_m` |
+
+### Push notifications (part G1, note 33)
+
+Migration `20261125190000_build16_push.sql`; server function `push`.
+
+- **push_devices** (token, staff_id, platform `android` or `windows`, updated_at): a phone's Firebase token;
+  each person reads only their own (push tokens stay personal, like notifications).
+- `notifications.pushed_at`: when the server function sent it. What rings (`private.push_kinds()`, and the
+  phone's own policy): `new_lead`, `missed_call`, `time_to_leave` (the call before leaving that just fell due,
+  made by the job each minute), `quote_request` (its maker, on a new request or when it is given on), `dial`.
+- The job `arka-push` (each minute, pg_cron) makes the time to leave notices and calls the function through
+  pg_net only when something waits; the function reads `push_due(p_token)`, sends with the Firebase service
+  account (the function's secret `FIREBASE_SERVICE_ACCOUNT_JSON`), and reports `push_done(p_token, p_ids,
+  p_gone)`; `push_hook(p_url)` keeps its address. These three are for the service role only.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `push_register(p_token text, p_platform text = 'android')` | void | anyone signed in | The phone's token, for its person |
+| `push_unregister(p_token text)` | void | its person | Forgets the token |
+| `dial_on_phone(p_lead uuid, p_phone text)` | boolean | works the lead | Call on the tablet: a `dial` notice for the person's own phone, which dials; false without an Android phone registered |
+
+### The technical survey (Step 2 D, solution section 8)
+
+Migration `20261125200000_build16_tech_survey.sql`.
+
+- `site_checks` gains `left_at`, `left_lat`, `left_lng`, `reached_distance_m` and `form` (jsonb, the guided form).
+- A new survey notifies its technician (`notifications.kind` `site_check`, which rings and is pushed).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `site_check_leave(p_check uuid, p_lat float8 = null, p_lng float8 = null)` | site_checks | its technician, `leads.all` | On the way, with the place |
+| `site_check_reach(p_check uuid, p_lat float8 = null, p_lng float8 = null)` | site_checks | as above | Reached, checked against the site's pin (`reached_distance_m`); with no pin, this place becomes it |
+| `site_check_survey(p_check uuid, p_form jsonb)` | site_checks | as above | Merges the guided form: `roof_type`, `roof_length_ft`, `roof_width_ft`, `direction`, `building_height_ft`, `parapet_height_ft`, `shade`, `roof_objects`, `structure_needed`, `inverter_spot`, `board_spot`, `cable_route`, `cable_length_m`, `earthing`, `phase`, `sanctioned_kw`, `meter_distance_m`, `stairs`, `lifting_path`, `fits_kw`, `notes`, `photos` (by group); `unknown_answer` for any other key |
+
+The result is recorded as before with `site_check_record`.
+
 ## Error codes
 
 | Code | Means |
@@ -1497,3 +1748,20 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 | `radius_invalid` | the office radius is outside 50 to 1000 m |
 | `unknown_setting` | a setting or a key that Arka does not know; `details` is the key |
 | `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |
+| `unknown_answer` | the first call form got an answer Arka does not know; `details` names it (Build 16) |
+| `answers_required` | the first call cannot end while a must is open; `details` lists them (Build 16) |
+| `unknown_reason` | no such closing reason, or it is retired (Build 16) |
+| `trip_open` | the executive is on the way to another visit (Build 16) |
+| `not_reached` | tap I have reached first (Build 16) |
+| `code_off` | the customer's code is off until the WhatsApp updates number (Build 16) |
+| `meeting_started` | the meeting has started already (Build 16) |
+| `meeting_not_started` | start the meeting first (Build 16) |
+| `requirement_required` | the meeting ends once the requirement is saved (Build 16) |
+| `photos_required` | the house front, the roof from two corners and the meter, or the reason the customer did not allow photos (Build 16) |
+| `request_open` | the lead already has an open quote request (Build 16) |
+| `request_not_open` | the quote request is already made, sent or called off (Build 16) |
+| `not_a_maker` | the person does not make quotes (Build 16) |
+| `no_quote_desk` | nobody holds the quote desk (Build 16) |
+| `outside_india` | the location is outside India (Build 16) |
+| `pin_confirmed` | the pin was confirmed at the site; replace it only with a clear yes (Build 16) |
+| `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |

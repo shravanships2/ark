@@ -99,6 +99,32 @@ open(path, 'w').write(text)
 PY
 fi
 
+# Build 16 (F3): receive_sharing_intent compiles its Java for 1.8 and its Kotlin for 17; Gradle refuses the
+# difference unless told to let it pass (the plugin runs the same either way).
+touch android/gradle.properties
+grep -q 'kotlin.jvm.target.validation.mode' android/gradle.properties || echo 'kotlin.jvm.target.validation.mode=IGNORE' >> android/gradle.properties
+
+# Build 16 (F3): Arka in Android's Share list, for a location shared from Maps or WhatsApp
+# (receive_sharing_intent reads it in MainActivity).
+if ! grep -q 'android.intent.action.SEND"' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+i = text.find('android:name=".MainActivity"')
+j = text.find('</activity>', i)
+block = '''    <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        '''
+if i >= 0 and j > i:
+    text = text[:j] + block + text[j:]
+open(path, 'w').write(text)
+PY
+fi
+
 # One-tap updates (ota_update) need Android 6.0 or later (API 23); the office phones are far newer.
 for g in android/app/build.gradle.kts android/app/build.gradle; do
   [ -f "$g" ] || continue
@@ -152,4 +178,9 @@ fi
 
 runner=windows/runner/main.cpp
 [ -f "$runner" ] && sed -i 's/L"arka"/L"Arka"/' "$runner"
+
+# Build 16 (B3): the app icon, the ST Green roof (design/new-look/art3d, R32), made by tool/app_icons.py into
+# platform/: Android's launcher and adaptive icons and the notification mark, and the Windows .ico.
+[ -d platform/android/res ] && cp -r platform/android/res/. android/app/src/main/res/
+[ -f platform/windows/runner/resources/app_icon.ico ] && cp platform/windows/runner/resources/app_icon.ico windows/runner/resources/app_icon.ico
 echo "platform folders ready"

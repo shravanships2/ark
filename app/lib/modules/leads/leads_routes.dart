@@ -4,6 +4,8 @@ import 'lead_add_screen.dart';
 import 'lead_screen.dart';
 import 'leads_screen.dart';
 import 'needs_attention_screen.dart';
+import 'quote_desk_screen.dart';
+import 'visits_board_screen.dart';
 
 /// The Leads routes, placed inside the app's ShellRoute (tab bar on phones, sidebar on wide windows):
 /// `/leads` the queues, `/leads/new` add a lead, `/leads/attention` Needs attention (`?side=jobs` for its
@@ -12,6 +14,10 @@ import 'needs_attention_screen.dart';
 /// nest under `/leads`, so a lead opened from anywhere (other modules link to `/leads/{id}`) goes back to
 /// the list.
 final List<RouteBase> leadsRoutes = [
+  // Build 16 (Step 2 C): the quote desk, on Windows the Quotes page
+  GoRoute(path: '/quotes', builder: (context, state) => const QuoteDeskScreen()),
+  // Build 16 (Step 2 D): the Windows Visits page, the survey board of a day
+  GoRoute(path: '/visits', builder: (context, state) => const VisitsBoardScreen()),
   GoRoute(
     path: '/leads',
     builder: (context, state) => const LeadsScreen(),

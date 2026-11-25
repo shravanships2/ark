@@ -12,14 +12,18 @@ import '../calls/call_tracker.dart';
 import '../people/people_repository.dart';
 import 'lead_actions.dart';
 import 'lead_icons.dart';
+import 'lead_location_ui.dart' show lastLeadOpenProvider;
 import 'lead_outcome_sheet.dart';
 import 'lead_page_activity.dart';
 import 'lead_page_details.dart';
 import 'lead_page_parts.dart';
 import 'lead_page_tabs.dart';
+import 'lead_progress.dart';
+import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
 import 'lead_status_card.dart';
+import 'lead_visit_steps.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 
@@ -182,6 +186,11 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
   Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
     final async = ref.watch(leadPageProvider(widget.leadId));
+    // Build 16 (F3): Share to Arka files a location on the lead opened last
+    ref.listen<AsyncValue<LeadPage?>>(leadPageProvider(widget.leadId), (_, next) {
+      final p = next.valueOrNull;
+      if (p != null) ref.read(lastLeadOpenProvider.notifier).state = p.lead;
+    });
     final staff = ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []);
     final rights = LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{});
     final meId = ref.watch(meProvider).valueOrNull?.id;
@@ -249,8 +258,18 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       if (siteOnly) const ArkaNote(icon: ArkaIcons.info, text: 'You see this lead for a technical check: the address and your check.'),
       // a won lead: the status card says it all (the job, who has it, the won day)
       if (lead.status == 'won') ...[const ArkaGap(12), LeadStatusCard(v)],
+      // Build 16 (F1): on the day of the visit, its steps come first
+      if (!siteOnly && lead.status != 'won' && visitToday(v) != null) ...[
+        const ArkaGap(12),
+        VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
+      ],
+      if (!siteOnly && lead.status != 'won' && visitToday(v) == null && meetingLeftOpen(v) != null) ...[
+        const ArkaGap(12),
+        MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
+      ],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
+      if (!siteOnly && lead.status != 'won') RatingCard(v),
       const SizedBox(height: 16),
     ];
     final bottom = MediaQuery.paddingOf(context).bottom + 24;
@@ -317,7 +336,10 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works)),
     ];
     final top = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
+      if (lead.hasProgress)
+        LeadRing(name: lead.name, size: 64, parts: ringOf(lastTalkAt: lead.lastTalkAt, stage: lead.stage, visitState: lead.visitState, quoteNo: lead.quoteNo, status: lead.status))
+      else
+        ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -328,7 +350,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
             Text('·', style: ArkaType.winSub),
             PayWayMark(lead),
             Text('·', style: ArkaType.winSub),
-            ArkaDots(lead.dotsGrey ? 0 : lead.dots),
+            LeadScoreMark(hasRating: lead.hasRating, rating: lead.rating, dots: lead.dotsGrey ? 0 : lead.dots, emptyWords: 'No talk yet'),
             Text('·', style: ArkaType.winSub),
             Text(ownerWords(v), style: ArkaType.winSub),
             if (!lead.isOpen) ArkaTag(leadStatusTag(v).text, status: leadStatusTag(v).status, small: true),
@@ -356,8 +378,11 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           text: 'You see every lead as it stands; whoever works it makes the changes.',
           margin: EdgeInsets.zero,
         ),
+      if (lead.status != 'won' && visitToday(v) != null) VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
+      if (lead.status != 'won' && visitToday(v) == null && meetingLeftOpen(v) != null) MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
       if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
+      if (lead.status != 'won' && lead.hasRating && ratingWord(lead.rating) != null && lead.rating != 'not_fit') RatingCard(v, wide: true),
       if (lead.isOpen || lead.isNurture) WinChecklistCard(v),
       WinConnectionCard(v),
     ];

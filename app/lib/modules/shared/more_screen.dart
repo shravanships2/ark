@@ -65,6 +65,9 @@ class MoreScreen extends ConsumerWidget {
       _Setting(ArkaIcons.person, ArkaTileColor.green, 'Customers', 'Everyone who booked: their jobs, money and service', () => open('/customers', '/customers')),
       _Setting(ArkaIcons.directions, ArkaTileColor.orange, 'Outside work', 'Tasks at the DISCOM offices, the banks and the portals', () => open('/outside', '/outside')),
       if (seesAttendance) _Setting(ArkaIcons.attendance, ArkaTileColor.teal, 'Attendance', attendanceLine, () => open('/attendance', '/attendance'), badge: forMe),
+      // Build 16 (Step 2 C): the quote desk, for whoever makes quotes or holds the desk
+      if (rights.contains('quotes.desk') || rights.contains('quotes.make') || seesAll)
+        _Setting(ArkaIcons.quotes, ArkaTileColor.indigo, 'Quote desk', 'Quote requests from the field, with their due times', () => open('/quotes', '/quotes')),
     ];
 
     final settings = <_Setting>[

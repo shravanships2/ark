@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'icons.dart';
+import 'picture.dart';
 import 'type.dart';
 
 /// The colours of an icon tile (.it.gn .bl .or .rd .yl .gr .tl .pu .pk .ind, and .soft): one colour
@@ -53,6 +54,9 @@ class ArkaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = large ? 38.0 : 32.0;
     final fg = foreground ?? color.foreground;
+    // since 25 Nov (R34) an icon that has a 3D picture is drawn as the picture alone, with no coloured square
+    final picture = child == null && !ArkaLineIcons.of(context) ? arkaPictureFor(icon) : null;
+    if (picture != null) return SizedBox(width: size, height: size, child: Center(child: ArkaPicture(picture, size: size)));
     return Container(
       width: size,
       height: size,
@@ -93,7 +97,7 @@ class ArkaGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: margin,
-      decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.card)),
+      decoration: BoxDecoration(color: ArkaColors.card, borderRadius: BorderRadius.circular(ArkaRadius.card), border: Border.all(color: ArkaColors.sep)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < children.length; i++)

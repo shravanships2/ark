@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../core/ui/arka_ui.dart';
+import 'lead_progress.dart';
+import 'lead_rating.dart';
 import 'leads_queue_models.dart';
 import 'leads_queue_words.dart';
 
@@ -76,6 +78,10 @@ class QueueTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Build 16 (E1): the lead's ring of 4 parts once the database sends Progress
+    if (lead.visitState != null) {
+      return LeadRing(name: lead.name, size: 44, parts: ringOf(lastTalkAt: lead.lastTalkAt, stage: lead.stage, visitState: lead.visitState, quoteNo: lead.quoteNo, status: lead.status));
+    }
     final (icon, color) = queueTileOf(lead, now);
     return ArkaTile(icon: icon, color: color);
   }
@@ -152,12 +158,22 @@ class QueueRow extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  // Build 16: the rating beside the name, as the new boards draw it; nothing for a lead nobody has
+                  // talked to yet
+                  Row(children: [
+                    Flexible(child: Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
+                      const SizedBox(width: 8),
+                      LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                    ],
+                  ]),
                   Padding(padding: const EdgeInsets.only(top: 2), child: Text(actionLine(lead, owner: owner), style: ArkaType.sub)),
                   // as the board's flex line: the dots and the words side by side, or on their own lines
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [ArkaDots(lead.score), second]),
+                    child: lead.hasRating
+                        ? second
+                        : Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [ArkaDots(lead.score), second]),
                   ),
                 ]),
               ),
@@ -316,7 +332,7 @@ class QueueTable extends StatelessWidget {
     return ArkaTable(
       columns: [
         if (picking) const ArkaTableColumn('', width: 50),
-        const ArkaTableColumn('Lead and score', flex: 1.8),
+        ArkaTableColumn(leads.any((l) => l.hasRating) ? 'Lead and rating' : 'Lead and score', flex: 1.8),
         const ArkaTableColumn('Payment', width: 140),
         const ArkaTableColumn('Stage', width: 124),
         const ArkaTableColumn('Next action', flex: 2.1),
@@ -347,8 +363,8 @@ class QueueTable extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text(l.name, style: ArkaType.tableName),
-                    if (l.temperature == 'hot') const ArkaTag('Hot', status: ArkaStatus.gold, small: true),
-                    ArkaDots(l.score),
+                    if (!l.hasRating && l.temperature == 'hot') const ArkaTag('Hot', status: ArkaStatus.gold, small: true),
+                    if (LeadScoreMark.shows(hasRating: l.hasRating, rating: l.rating)) LeadScoreMark(hasRating: l.hasRating, rating: l.rating, dots: l.score, size: 16),
                   ]),
                   Text(tableLine(l, now), style: ArkaType.tableTiny),
                 ]),
@@ -406,6 +422,7 @@ class QueuePipeline extends StatelessWidget {
                 for (final l in here)
                   ArkaBoardCard(
                     title: l.name,
+                    mark: l.hasRating && LeadScoreMark.shows(hasRating: true, rating: l.rating) ? LeadScoreMark(hasRating: true, rating: l.rating, dots: l.score, size: 16) : null,
                     line: [l.area, payWords(l.payWay)].whereType<String>().join(' · '),
                     tag: Builder(builder: (context) {
                       final s = statusWordsOf(l, now);

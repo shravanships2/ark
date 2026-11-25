@@ -75,6 +75,7 @@ Future<void> shoot(
   tester.view.physicalSize = logical * ratio;
   tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
@@ -91,5 +92,41 @@ Future<void> shoot(
   // pump a few frames rather than pumpAndSettle: some screens keep a timer running
   await tester.pump();
   await tester.pump(settle);
+  // the 3D pictures are images: decode them for real before the picture is taken, then draw again
+  await precachePictures(tester);
+  await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
+
+
+/// Decodes every image on the screen (the 3D pictures are PNG assets), so a screenshot shows them. Rows that
+/// arrive while the pictures decode bring new images, so it looks again, up to three times.
+Future<void> precachePictures(WidgetTester tester) async {
+  for (var round = 0; round < 3; round++) {
+    final images = find.byType(Image).evaluate().toList();
+    await tester.runAsync(() async {
+      for (final element in images) {
+        await precacheImage((element.widget as Image).image, element);
+      }
+    });
+    await tester.pump();
+    if (find.byType(Image).evaluate().length == images.length) break;
+  }
+}
+
+/// Puts every 3D picture in the image cache before a screen is built, so each picture is drawn in the first
+/// frame with no decoding left to wait for.
+Future<void> precacheAllPictures(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  final context = tester.element(find.byType(SizedBox));
+  final paths = [
+    for (final f in Directory('assets/art3d').listSync()) if (f.path.endsWith('.png')) 'assets/art3d/${f.uri.pathSegments.last}',
+    'assets/brand/whatsapp.png',
+  ];
+  await tester.runAsync(() async {
+    for (final path in paths) {
+      await precacheImage(AssetImage(path), context);
+    }
+  });
+}
+

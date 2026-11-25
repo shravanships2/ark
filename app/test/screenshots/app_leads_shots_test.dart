@@ -3,10 +3,17 @@ library;
 
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
+import 'package:arka/modules/leads/lead_close_sheet.dart';
+import 'package:arka/modules/leads/lead_location_ui.dart';
+import 'package:arka/modules/leads/lead_meeting_end.dart';
 import 'package:arka/modules/leads/lead_screen.dart';
+import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider, crmSettingsProvider;
 import 'package:arka/modules/leads/needs_attention_screen.dart';
+import 'package:arka/modules/leads/quote_desk_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
+import 'package:arka/modules/leads/visits_board_screen.dart';
+import 'package:arka/modules/my_day/my_day_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +107,131 @@ void main() {
       now: appNow,
       overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaPage())],
     );
+  });
+
+  // ---------------------------------------------------------------- Build 16 (D2): the first call form
+
+  testWidgets('first call, phone (Anjali): Kavita, the form in the call sheet, a bank loan with a note', (tester) async {
+    await shootApp(
+      tester,
+      'b16_first_call_phone',
+      _lead('kavita', call: 'c-kavita'),
+      height: 2600,
+      now: appNow,
+      overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaFirstCallPage(), call: kavitaCall)],
+    );
+  });
+
+  testWidgets('first call, windows (Anjali): the form in two columns', (tester) async {
+    await shootApp(
+      tester,
+      'b16_first_call_windows',
+      _lead('kavita', call: 'c-kavita'),
+      size: windows,
+      height: 1500,
+      now: appNow,
+      overrides: [...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch'}), ...appLeadOverrides(kavitaFirstCallPage(), call: kavitaCall)],
+    );
+  });
+
+  // ---------------------------------------------------------------- Build 16 (D3): close the lead with a reason
+
+  testWidgets('close the lead, phone (Aryan): Price, a lower price elsewhere, the installer picks and their price', (tester) async {
+    await shootApp(
+      tester,
+      'b16_close_phone',
+      Scaffold(body: SafeArea(child: SingleChildScrollView(child: CloseLeadSheet(page: rituPage15())))),
+      height: 1500,
+      now: rituCallNow,
+      overrides: [
+        ...demoOverrides(),
+        ...appLeadOverrides(rituPage15()),
+        closeInstallersProvider.overrideWith((ref) async => const ['Sunrise Solar', 'Agra Solar Hub']),
+      ],
+      act: (tester) async {
+        await _tap(tester, 'Price');
+        await _tap(tester, 'Got a lower price from another installer');
+        await _tap(tester, 'Sunrise Solar');
+      },
+    );
+  });
+
+  testWidgets('close the lead, phone (Aryan): Timing, the plan is postponed, Nurture in a month', (tester) async {
+    await shootApp(
+      tester,
+      'b16_close_nurture_phone',
+      Scaffold(body: SafeArea(child: SingleChildScrollView(child: CloseLeadSheet(page: rituPage15(), group: 'timing')))),
+      height: 1200,
+      now: rituCallNow,
+      overrides: [
+        ...demoOverrides(),
+        ...appLeadOverrides(rituPage15()),
+        closeInstallersProvider.overrideWith((ref) async => const <String>[]),
+      ],
+      act: (tester) async {
+        await _tap(tester, 'The plan is postponed');
+        await _tap(tester, 'In a month');
+      },
+    );
+  });
+
+  // ---------------------------------------------------------------- Build 16 (F1): the visit step by step
+
+  testWidgets('visit day, phone (Aryan): confirm before leaving, one no answer', (tester) async {
+    await shootApp(tester, 'b16_visit_confirm_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('confirm'))]);
+  });
+
+  testWidgets('visit day, phone (Aryan): reached 35 m from the pin, start the meeting with a photo', (tester) async {
+    await shootApp(tester, 'b16_visit_reached_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('reached'))]);
+  });
+
+  testWidgets('visit bar, phone (Aryan): on the way to Ritu, I have reached from any screen', (tester) async {
+    await shootApp(tester, 'b16_visit_bar_on_the_way_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('on_the_way')), ...visitBarOverrides('on_the_way')]);
+  });
+
+  testWidgets('visit bar, phone (Aryan): still in the meeting after 2 hours', (tester) async {
+    await shootApp(tester, 'b16_visit_bar_still_meeting_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('meeting')), ...visitBarOverrides('meeting')]);
+  });
+
+  testWidgets('my day, phone (Aryan): one row per visit, leave by from the pins, the next step on the row', (tester) async {
+    await shootApp(tester, 'b16_my_day_visit_rows_phone', const AppShell(location: '/my-day', child: MyDayScreen()), height: 1300, now: demoNow,
+        overrides: [...demoOverrides(myDay: dayWithVisits()), crmSettingsProvider.overrideWith((ref) async => rituSettings)]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (F2, Step 2 C): End the meeting, the quote desk
+
+  testWidgets('end the meeting, phone (Aryan): the musts, how ready, what comes next', (tester) async {
+    await shootApp(tester, 'b16_meeting_end_phone', const MeetingEndPage(leadId: rituId, bookingId: 'v-today'), height: 1900, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('meeting'))]);
+  });
+
+  testWidgets('quote desk, phone (Shravan): open requests by due time, one late, one being made, ready, sent', (tester) async {
+    await shootApp(tester, 'b16_quote_desk_phone', const AppShell(location: '/quotes', child: QuoteDeskScreen()), height: 1700, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...deskOverrides()]);
+  });
+
+  testWidgets('quotes page, windows (Shravan): the quote desk', (tester) async {
+    await shootApp(tester, 'b16_quote_desk_windows', const AppShell(location: '/quotes', child: QuoteDeskScreen()), size: windows, height: 900, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...deskOverrides()]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (F3): the site's location
+
+  testWidgets('location check, phone (Anjali): a pasted pin 180 km away, the warning before saving', (tester) async {
+    await shootApp(tester, 'b16_location_check_far_phone',
+        Scaffold(backgroundColor: Colors.white, body: SafeArea(child: LocationCheckSheet(lead: rituPage15().lead, lat: 28.6139, lng: 77.2090, text: '28.6139, 77.2090'))),
+        height: 700, now: rituCallNow, overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15())]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (Step 2 D): the Visits page
+
+  testWidgets('visits page, windows (Shravan): the day by executive, the technical surveys, the visits to check', (tester) async {
+    await shootApp(tester, 'b16_visits_board_windows', const AppShell(location: '/visits', child: VisitsBoardScreen()), size: windows, height: 900, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...visitsBoardOverrides()]);
   });
 
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)

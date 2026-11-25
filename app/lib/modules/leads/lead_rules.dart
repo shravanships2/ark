@@ -376,6 +376,33 @@ class ActivityFold extends ActivityItem {
   DateTime get at => lines.first.at;
 }
 
+/// Build 16 (solution section 11 B): one visit, one line. The visit's steps (confirmed, on the way, reached,
+/// the meeting and its end) fold into one line, "Site visit 31 Oct, 42 min, Verified", with the steps inside.
+class ActivityVisit extends ActivityItem {
+  const ActivityVisit(this.lines);
+
+  /// The visit's step lines, newest first.
+  final List<TimelineLine> lines;
+
+  @override
+  DateTime get at => lines.first.at;
+}
+
+/// A step line of a visit: written about the booking (survey_bookings), not the booking itself, which shows
+/// with the hand-off.
+bool isVisitStep(TimelineLine l) =>
+    l.kind == 'survey' && l.refTable == 'survey_bookings' && l.refId != null && !l.summary.startsWith('Visit booked');
+
+/// "Site visit 31 Oct, 42 min, Verified": from the meeting's end line when there is one.
+String visitFoldTitle(List<TimelineLine> lines) {
+  final day = OfficeTime.dayWord(OfficeTime.dayOf(OfficeTime.wall(lines.last.at)), now: lines.first.at);
+  final end = firstOr(lines, (l) => l.summary.startsWith('Meeting ended'));
+  if (end == null) return 'Site visit $day';
+  final m = RegExp(r'Meeting ended, (\d+) min, (verified|not verified)').firstMatch(end.summary);
+  if (m == null) return 'Site visit $day';
+  return 'Site visit $day, ${m[1]} min, ${m[2] == 'verified' ? 'Verified' : 'Not verified'}';
+}
+
 class ActivityDay {
   const ActivityDay(this.day, this.items);
 
@@ -487,6 +514,19 @@ ActivityView buildActivity(List<TimelineLine> timeline, ActivityFilter filter) {
     }
     if (mergedIds.contains(l.id)) continue;
     if (!_filters(l, all).contains(filter)) continue;
+    if ((filter == ActivityFilter.key || filter == ActivityFilter.visits) && isVisitStep(l)) {
+      final key = 'visit:${l.refId}';
+      final fold = folds[key];
+      if (fold == null) {
+        final list = [l];
+        folds[key] = list;
+        shown.add(ActivityVisit(list));
+      } else {
+        fold.add(l);
+      }
+      individual++;
+      continue;
+    }
     final merged = filter == ActivityFilter.key && l.kind == 'assigned' ? _bookingWith(l, all) : null;
     shown.add(ActivityLine(l, merged: merged));
     individual += merged == null ? 1 : 2;
@@ -789,6 +829,22 @@ bool worryAnswered(LeadPage page) {
 }
 
 /// The qualifying answers still missing, in the order a call asks them (lead_log's p_details.answers).
+/// Build 16 (solution section 11 C, Ask once): after a Connected call that is not the first, the sheet asks
+/// only what the rating needs, while it is missing: own house, the monthly bill, when they decide.
+List<String> askOnceAnswers(LeadRow lead) => [
+      if (lead.ownHouse == null) 'own_house',
+      if (lead.monthlyBill == null && lead.monthlyUnits == null) 'monthly_bill',
+      if (lead.decidesBy == null) 'decides_by',
+    ];
+
+/// When they decide, as Ask once offers it: this month (its last day), in 1 to 3 months (45 days), later
+/// (120 days), the same days the first call form sets.
+Map<String, DateTime> decidesChoices(DateTime today) => {
+      'This month': DateTime(today.year, today.month + 1, 0),
+      '1 to 3 months': DateTime(today.year, today.month, today.day + 45),
+      'Later': DateTime(today.year, today.month, today.day + 120),
+    };
+
 List<String> missingAnswers(LeadRow lead) => [
       if (lead.monthlyBill == null && lead.monthlyUnits == null) 'monthly_bill',
       if (lead.ownHouse == null) 'own_house',
