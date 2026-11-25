@@ -245,10 +245,10 @@ class _FirstCallFormState extends State<FirstCallForm> {
   Widget build(BuildContext context) {
     final lead = widget.lead;
     final came = [
-      'From the ${LeadWords.of(LeadWords.sources, lead.source)}',
+      'From: ${LeadWords.of(LeadWords.sources, lead.source)}',
       if (lead.area != null) lead.area!,
       if (lead.monthlyBill != null) 'bill ${rupees(lead.monthlyBill)}',
-    ].join(', ');
+    ].join(' · ');
     final head = Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
