@@ -31,7 +31,7 @@ every thread continues the same plan instead of starting its own.
 
 | | |
 | --- | --- |
-| Test build | Build 16 with its finishing: `main` at f7d0bc7 (26 Nov, 1:32 am IST); the App workflow builds both apps into "Latest test build" and the Database workflow applies `20261126100000_build16_quote_days.sql` to `arka-test`. Before it: Build 16 released 26 Nov at 12:15 am from 483f2a3 |
+| Test build | Released 26 Nov 2026 at 1:51 am IST as "Build 17" in the app (the App workflow's run 17; "Latest test build" on GitHub), from `main` at 9d775de with the finishing merge f7d0bc7. The Database workflow applied `20261126100000_build16_quote_days.sql` to `arka-test`. It is Build 16 in the docs (the build contract `docs/build-16.md`), with its finishing. Before it: the first Build 16 release, 12:15 am, from 483f2a3 |
 | Live use | None yet. Everything runs on the test database `arka-test` |
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
