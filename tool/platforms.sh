@@ -99,6 +99,11 @@ open(path, 'w').write(text)
 PY
 fi
 
+# Build 16 (F3): receive_sharing_intent compiles its Java for 1.8 and its Kotlin for 17; Gradle refuses the
+# difference unless told to let it pass (the plugin runs the same either way).
+touch android/gradle.properties
+grep -q 'kotlin.jvm.target.validation.mode' android/gradle.properties || echo 'kotlin.jvm.target.validation.mode=IGNORE' >> android/gradle.properties
+
 # Build 16 (F3): Arka in Android's Share list, for a location shared from Maps or WhatsApp
 # (receive_sharing_intent reads it in MainActivity).
 if ! grep -q 'android.intent.action.SEND"' "$manifest"; then
