@@ -173,3 +173,16 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - My Day shows one row per visit (`my_day/my_day_visit_row.dart`): the call before leaving folds into the
   visit's row, which moves through its steps with one button.
 - Needs attention: `visit_no_result`, a meeting Arka closed at 8:30 pm, until its result is given.
+
+## Build 16, F2 and Step 2 C: End the meeting, the quote desk
+
+- `lead_meeting_end.dart`: `MeetingEndPage` (End the meeting: the requirement and the photos as musts, with
+  "The customer did not allow photos" and its reason; how ready; the quote three ways, a technical survey,
+  booked, not interested), opened by `openMeetingEnd` from the visit card, the visit bar, and the card that
+  asks for the result of a meeting Arka closed at 8:30 pm (`MeetingLeftOpenCard`). It calls `meeting_end`;
+  the opener then runs what comes next (the close, Make the quote, the technical check, Won).
+- Ask once: after a Connected call that is not the first, the sheet asks only own house, the bill and when
+  they decide (`askOnceAnswers`), while missing.
+- Activity folds a visit's steps into one line (`ActivityVisit`, `VisitFoldRow`).
+- `quote_desk_screen.dart`: the quote desk (phone, from More) and the Windows Quotes page (`/quotes`): open
+  requests by due time, ready to send, done in the last day; Open the lead, Being made, Give to, Call off.

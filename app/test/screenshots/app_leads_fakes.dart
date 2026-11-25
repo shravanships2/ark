@@ -17,6 +17,7 @@ import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_queue_models.dart';
 import 'package:arka/modules/leads/leads_queue_repository.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
+import 'package:arka/modules/leads/quote_desk_screen.dart';
 import 'package:arka/modules/leads/visit_bar.dart';
 import 'package:arka/modules/my_day/my_day_models.dart' show DayTask;
 import 'package:arka/modules/my_day/my_day_repository.dart';
@@ -664,3 +665,34 @@ MyDayData dayWithVisits() {
     names: const {'aryan': 'Aryan', 'anjali': 'Anjali', 'shravan': 'Shravan'},
   );
 }
+
+/// The quote desk (Build 16, Step 2 C): Shravan's desk with three open requests (one late, one being made by
+/// Gaurav), one ready for Aryan to send, and one sent today.
+List<QuoteRequest> deskRequests() {
+  QuoteRequest req(String id, String name, String state, DateTime due, {String maker = 'shravan', String asker = 'aryan', double? kw, double? budget, String? note, bool urgent = false}) =>
+      QuoteRequest.fromMap({
+        'id': id,
+        'lead_id': 'lead-$id',
+        'asked_by': asker,
+        'asked_at': due.subtract(const Duration(hours: 5)).toIso8601String(),
+        'due_at': due.toIso8601String(),
+        'state': state,
+        'maker_id': maker,
+        'urgent': urgent,
+        'budget': budget,
+        'note': note,
+        'leads': {'name': name, 'area': 'Agra', 'size_wanted_kw': kw, 'system_type': 'on_grid'},
+      });
+  return [
+    req('q1', 'Sanjay Mittal', 'asked', ist(11, 2, 11, 0), kw: 5, budget: 300000, note: 'Wants a hybrid option too', urgent: true),
+    req('q2', 'Ritu Agrawal', 'asked', ist(11, 2, 19, 0), kw: 4, budget: 240000),
+    req('q3', 'Neha Rastogi', 'making', ist(11, 3, 12, 0), maker: 'gaurav', kw: 3, asker: 'gaurav'),
+    req('q4', 'Anita Verma', 'ready', ist(11, 2, 12, 0), maker: 'gaurav', kw: 3),
+    req('q5', 'Ravi Goel', 'sent', ist(11, 2, 10, 0), kw: 6),
+  ];
+}
+
+List<Override> deskOverrides() => [
+      quoteRequestsProvider.overrideWith((ref) async => deskRequests()),
+      leadStaffProvider.overrideWith((ref) async => rituStaff),
+    ];

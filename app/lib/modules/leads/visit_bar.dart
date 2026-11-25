@@ -8,6 +8,7 @@ import '../../core/clock.dart';
 import '../../core/data/live.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
+import 'lead_actions.dart' show openMeetingEnd;
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
@@ -47,7 +48,7 @@ final myOpenVisitProvider = FutureProvider.autoDispose<VisitBooking?>((ref) asyn
 class VisitBar extends ConsumerStatefulWidget {
   const VisitBar({super.key, this.onEndMeeting});
 
-  /// End the meeting opens the meeting's last screen on the lead page; given here to replace it in tests.
+  /// End the meeting opens the End the meeting page (openMeetingEnd); given here to replace it in tests.
   final void Function(BuildContext context, VisitBooking visit)? onEndMeeting;
 
   @override
@@ -79,7 +80,7 @@ class _VisitBarState extends ConsumerState<VisitBar> {
       if (end != null) {
         end(context, b);
       } else {
-        context.push('/leads/${b.leadId}');
+        await openMeetingEnd(context, b.leadId, b.id);
       }
       return;
     }

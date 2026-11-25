@@ -410,6 +410,7 @@ const attentionTitles = {
   'survey_unassigned': 'Surveys without an executive',
   'visit_no_result': 'Meetings left open, no result',
   'quote_late': 'Quotes late',
+  'quote_request_late': 'Quote requests late',
   'check_late': 'Technical checks late',
   'no_next_action': 'No next action',
   'unlogged_calls': 'Calls not logged today',

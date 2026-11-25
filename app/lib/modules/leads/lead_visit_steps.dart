@@ -29,6 +29,33 @@ VisitBooking? visitToday(LeadView v) {
   return open.firstOrNull;
 }
 
+/// Build 16 (F1): a meeting Arka closed at 8:30 pm with no result, still to be given (theirs, or anyone's
+/// for whoever gives leads out).
+VisitBooking? meetingLeftOpen(LeadView v) => firstOr(
+      v.page.visits,
+      (b) => b.leftOpen && (b.executiveId == v.meId || v.rights.canAssign) && !v.page.surveys.any((s) => s.bookingId == b.id),
+    );
+
+/// The card that asks for a left-open meeting's result.
+class MeetingLeftOpenCard extends StatelessWidget {
+  const MeetingLeftOpenCard(this.v, this.visit, {super.key});
+
+  final LeadView v;
+  final VisitBooking visit;
+
+  @override
+  Widget build(BuildContext context) => ArkaCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const ArkaEyebrow('Site visit · no result given'),
+          const SizedBox(height: 8),
+          Text('The meeting of ${OfficeTime.dayAndTime(visit.meetingStartedAt ?? visit.visitAt)} was never ended, so Arka closed it at 8:30 pm. Give its result.',
+              style: ArkaType.body.copyWith(fontSize: 15)),
+          const SizedBox(height: 12),
+          ArkaButton('Give the result', onPressed: v.viewOnly ? null : () => openMeetingEnd(context, v.lead.id, visit.id)),
+        ]),
+      );
+}
+
 /// The steps in one line, as the boards draw them.
 const visitStepNames = ['Confirm', 'On the way', 'Reached', 'Meeting'];
 
@@ -180,7 +207,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
           now.toUtc().difference(b.meetingStartedAt!.toUtc()) >= stillInMeetingAfter
               ? 'Still in the meeting? It started at ${since(b.meetingStartedAt!)}, ${spanWords(now.toUtc().difference(b.meetingStartedAt!.toUtc()))} ago. End it with its result.'
               : 'In the meeting since ${since(b.meetingStartedAt!)}, ${spanWords(now.toUtc().difference(b.meetingStartedAt!.toUtc()))} · ${b.verified == true ? 'Verified' : 'Not verified'}.',
-          [main('End the meeting', () => _run(() => _repo.visitEnd(b.id, 'met')))],
+          [main('End the meeting', () => openMeetingEnd(context, _lead.id, b.id))],
         ),
       _ => ('', const <Widget>[]),
     };

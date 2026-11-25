@@ -56,11 +56,6 @@ const Map<String, ({String title, String line, IconData icon})> beingBuiltPages 
     line: 'The survey board: unassigned visits at the top, then each executive\'s slots for the day (morning, afternoon, evening) with the customer, the area and the exact time.',
     icon: ArkaIcons.visits,
   ),
-  '/quotes': (
-    title: 'Quotes',
-    line: 'The quote queue: every open quotation task from the field with the lead, who asked, the lines to quote, the due time and who took it; late ones in red.',
-    icon: ArkaIcons.quotes,
-  ),
   '/money': (
     title: 'Money',
     line: 'Pending from customers, received, cheques not cleared yet and pending from banks as four plain numbers, then the pending list, the cheque table and the bank block.',

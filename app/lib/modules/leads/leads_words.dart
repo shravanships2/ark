@@ -487,3 +487,50 @@ class LeadWords {
     return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
   }
 }
+
+/// Build 16 (F2 and the quote desk): the words of End the meeting and of quote requests.
+class MeetingWords {
+  /// The photos a meeting must have (solution, section 15), by survey group, with how many.
+  static const photoMusts = {'house_front': 1, 'roof_corners': 2, 'meter_bill': 1};
+
+  static const photoMustNames = {
+    'house_front': 'House front',
+    'roof_corners': 'The roof, from two corners',
+    'meter_bill': 'The meter with the main board',
+  };
+
+  /// The one way out: why the customer did not allow photos.
+  static const noPhotos = {
+    'price_first': 'Wants the price first',
+    'roof_locked': 'The roof is locked or cannot be reached',
+    'another_day': 'Asked us to come another day',
+    'other': 'Other',
+  };
+
+  static const ready = {'ready': 'Ready to book', 'needs_time': 'Needs time', 'not_now': 'Not now'};
+
+  /// When a customer who needs time decides.
+  static const decides = {'week': 'This week', 'fortnight': 'In 15 days', 'pick': 'Pick a day'};
+
+  /// Who makes the quote after the meeting.
+  static const quoteBy = {
+    'me': 'I make it, by 7 pm today',
+    'office': 'The office makes it',
+    'now': 'Make it now',
+  };
+
+  static const quoteByLines = {
+    'me': 'A quote task for you',
+    'office': 'A quote request to the quote desk',
+    'now': 'The quote right here, the price typed by hand until the price list',
+  };
+
+  /// A quote request's state.
+  static const states = {
+    'asked': 'Asked',
+    'making': 'Being made',
+    'ready': 'Ready to send',
+    'sent': 'Sent',
+    'cancelled': 'Called off',
+  };
+}

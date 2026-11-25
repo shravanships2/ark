@@ -83,6 +83,8 @@ const List<(String, String, String)> attentionKinds = [
   // Build 16 (F1): a meeting left open, closed at 8:30 pm with no result given
   ('visit_no_result', 'meeting left open', 'meetings left open'),
   ('quote_late', 'quote late', 'quotes late'),
+  // Build 16 (Step 2 C): a quote request on the desk past its due time
+  ('quote_request_late', 'quote request late', 'quote requests late'),
   // Build 15 (note 26): a technical check past its limit, in the installer's name
   ('check_late', 'technical check late', 'technical checks late'),
   ('no_next_action', 'lead without a next action', 'leads without a next action'),

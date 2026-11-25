@@ -353,7 +353,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final choice = _effective(proposal);
     final talked = _result == 'talked';
     final first = talked ? _first : null;
-    final missing = talked && first == null ? missingAnswers(lead) : const <String>[];
+    final missing = talked && first == null ? askOnceAnswers(lead) : const <String>[];
     // nothing to send someone who is not interested
     final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
@@ -415,9 +415,9 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         if (talked) const ArkaCaption("Picks are quicker than typing; the words are optional and become the call's note."),
       ],
       if (missing.isNotEmpty) ...[
-        const ArkaLabel('Still to ask'),
+        const ArkaLabel('Still to ask, for the rating'),
         ArkaForm(children: [for (final k in missing) _answerField(k, now)]),
-        const ArkaCaption('Answered here, they fill the details. Anything left is asked on the next call.'),
+        const ArkaCaption('One tap each. With these the rating fills by itself; anything left is asked on the next call.'),
       ],
       if (_result != null && _needsNext) ...[
         const ArkaLabel('Next follow-up'),
@@ -592,13 +592,12 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         return ArkaField(label: label, child: chips(LeadWords.roofs));
       case 'decides_by':
         final today = OfficeTime.todayOf(now);
-        final saturday = DateTime(today.year, today.month, today.day + ((DateTime.saturday - today.weekday) % 7));
         final picked = _answers[key];
         return ArkaField(
           label: label,
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final d in [(w: 'This week', day: saturday), (w: 'In 2 weeks', day: DateTime(today.year, today.month, today.day + 14))])
-              pickChip(d.w, on: picked == OfficeTime.dayKey(d.day), onTap: () => setState(() => _answers[key] = OfficeTime.dayKey(d.day))),
+            for (final d in decidesChoices(today).entries)
+              pickChip(d.key, on: picked == OfficeTime.dayKey(d.value), onTap: () => setState(() => _answers[key] = OfficeTime.dayKey(d.value))),
             pickChip(picked is String && picked.length == 10 ? OfficeTime.date(DateTime.parse(picked), now: now) : 'Pick a date', on: false, onTap: () async {
               final d = await pickDate(context, now: now);
               if (d != null && mounted) setState(() => _answers[key] = OfficeTime.dayKey(d));

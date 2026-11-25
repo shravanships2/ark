@@ -1,4 +1,6 @@
 import 'package:arka/modules/leads/lead_visit_steps.dart';
+import 'package:arka/modules/leads/lead_meeting_end.dart' show decidesDay, photosHave, photosWanted;
+import 'package:arka/modules/leads/lead_rules.dart';
 import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/visit_bar.dart';
 import 'package:arka/modules/leads/visit_moves.dart';
@@ -82,5 +84,31 @@ void main() {
     expect(visitRowButton(b), 'Start the trip');
     expect(visitRowLine(b), 'Kamla Nagar · confirmed');
     expect(visitRowLine(b, leave: DateTime.utc(2026, 11, 2, 6, 5), km: 5.24), 'Kamla Nagar · 5.2 km · leave by 11:35 am');
+  });
+
+  // Build 16, F2: End the meeting, the folded visit
+  test('end the meeting: the photo musts count up to 4, the day a customer decides on', () {
+    expect(photosWanted, 4);
+    expect(photosHave({'house_front': ['a', 'b'], 'roof_corners': ['c']}), 2);
+    expect(photosHave({'house_front': ['a'], 'roof_corners': ['c', 'd', 'e'], 'meter_bill': ['f']}), 4);
+    final wed = DateTime(2026, 11, 25);
+    expect(decidesDay('week', wed, null), DateTime(2026, 11, 28));
+    expect(decidesDay('fortnight', wed, null), DateTime(2026, 12, 10));
+    expect(decidesDay(null, wed, null), isNull);
+  });
+
+  test('activity: a visit\'s steps fold into one line, "Site visit ..., 42 min, Not verified"', () {
+    TimelineLine line(int id, String at, String summary) =>
+        TimelineLine.fromMap({'id': id, 'at': at, 'kind': 'survey', 'summary': summary, 'ref_table': 'survey_bookings', 'ref_id': 'v1'});
+    final lines = [
+      line(1, '2026-11-02T05:20:00Z', 'Visit confirmed on the call: Ritu'),
+      line(2, '2026-11-02T05:50:00Z', 'On the way to the visit'),
+      line(3, '2026-11-02T07:15:00Z', 'Meeting ended, 42 min, not verified'),
+    ];
+    final view = buildActivity(lines, ActivityFilter.key);
+    final items = view.days.first.items;
+    expect(items.length, 1);
+    expect(items.first, isA<ActivityVisit>());
+    expect(visitFoldTitle((items.first as ActivityVisit).lines), endsWith('42 min, Not verified'));
   });
 }

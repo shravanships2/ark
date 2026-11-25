@@ -4,9 +4,11 @@ library;
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
 import 'package:arka/modules/leads/lead_close_sheet.dart';
+import 'package:arka/modules/leads/lead_meeting_end.dart';
 import 'package:arka/modules/leads/lead_screen.dart';
 import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider, crmSettingsProvider;
 import 'package:arka/modules/leads/needs_attention_screen.dart';
+import 'package:arka/modules/leads/quote_desk_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
 import 'package:arka/modules/my_day/my_day_screen.dart';
@@ -196,6 +198,23 @@ void main() {
   testWidgets('my day, phone (Aryan): one row per visit, leave by from the pins, the next step on the row', (tester) async {
     await shootApp(tester, 'b16_my_day_visit_rows_phone', const AppShell(location: '/my-day', child: MyDayScreen()), height: 1300, now: demoNow,
         overrides: [...demoOverrides(myDay: dayWithVisits()), crmSettingsProvider.overrideWith((ref) async => rituSettings)]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (F2, Step 2 C): End the meeting, the quote desk
+
+  testWidgets('end the meeting, phone (Aryan): the musts, how ready, what comes next', (tester) async {
+    await shootApp(tester, 'b16_meeting_end_phone', const MeetingEndPage(leadId: rituId, bookingId: 'v-today'), height: 1900, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('meeting'))]);
+  });
+
+  testWidgets('quote desk, phone (Shravan): open requests by due time, one late, one being made, ready, sent', (tester) async {
+    await shootApp(tester, 'b16_quote_desk_phone', const AppShell(location: '/quotes', child: QuoteDeskScreen()), height: 1700, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...deskOverrides()]);
+  });
+
+  testWidgets('quotes page, windows (Shravan): the quote desk', (tester) async {
+    await shootApp(tester, 'b16_quote_desk_windows', const AppShell(location: '/quotes', child: QuoteDeskScreen()), size: windows, height: 900, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...deskOverrides()]);
   });
 
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)

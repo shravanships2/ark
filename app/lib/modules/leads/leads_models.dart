@@ -1807,3 +1807,88 @@ const List<CloseReason> defaultCloseReasons = [
   CloseReason('not_offered', 'our_side', 'We do not offer what they want', 'lost', asks: ['what'], order: 190),
   CloseReason('other', 'other', 'Other', 'pick', asks: ['words'], order: 200),
 ];
+
+/// Build 16 (Step 2 C, solution section 7): a quote request on the quote desk. [state]: asked, making
+/// (Being made), ready (made, the asker sends it), sent, cancelled.
+class QuoteRequest {
+  const QuoteRequest({
+    required this.id,
+    required this.leadId,
+    required this.askedBy,
+    required this.askedAt,
+    required this.dueAt,
+    required this.state,
+    this.bookingId,
+    this.makerId,
+    this.assignedBy,
+    this.urgent = false,
+    this.budget,
+    this.sendBy = 'asker',
+    this.note,
+    this.quoteId,
+    this.taskId,
+    this.doneAt,
+    this.cancelReason,
+    this.leadName,
+    this.leadArea,
+    this.sizeKw,
+    this.systemType,
+    this.payWay,
+  });
+
+  factory QuoteRequest.fromMap(Map<String, dynamic> m) {
+    final lead = readMap(m['leads']);
+    return QuoteRequest(
+      id: m['id'] as String,
+      leadId: m['lead_id'] as String,
+      askedBy: m['asked_by'] as String,
+      askedAt: readMoment(m['asked_at']) ?? DateTime.now().toUtc(),
+      dueAt: readMoment(m['due_at']) ?? DateTime.now().toUtc(),
+      state: readText(m['state']) ?? 'asked',
+      bookingId: readText(m['booking_id']),
+      makerId: readText(m['maker_id']),
+      assignedBy: readText(m['assigned_by']),
+      urgent: m['urgent'] == true,
+      budget: readNum(m['budget']),
+      sendBy: readText(m['send_by']) ?? 'asker',
+      note: readText(m['note']),
+      quoteId: readText(m['quote_id']),
+      taskId: readText(m['task_id']),
+      doneAt: readMoment(m['done_at']),
+      cancelReason: readText(m['cancel_reason']),
+      leadName: readText(lead['name']),
+      leadArea: readText(lead['area']),
+      sizeKw: readNum(lead['size_wanted_kw']),
+      systemType: readText(lead['system_type']),
+      payWay: readText(lead['pay_way']),
+    );
+  }
+
+  final String id;
+  final String leadId;
+  final String askedBy;
+  final DateTime askedAt;
+  final DateTime dueAt;
+  final String state;
+  final String? bookingId;
+  final String? makerId;
+  final String? assignedBy;
+  final bool urgent;
+  final double? budget;
+  final String sendBy;
+  final String? note;
+  final String? quoteId;
+  final String? taskId;
+  final DateTime? doneAt;
+  final String? cancelReason;
+  final String? leadName;
+  final String? leadArea;
+  final double? sizeKw;
+  final String? systemType;
+  final String? payWay;
+
+  /// Still with its maker: asked or being made.
+  bool get isOpen => state == 'asked' || state == 'making';
+
+  bool isLate(DateTime now) => isOpen && dueAt.isBefore(now);
+}

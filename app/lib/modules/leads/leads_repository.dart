@@ -317,6 +317,35 @@ class LeadsRepository {
     return [for (final r in rows) VisitBooking.fromMap(r)];
   }
 
+  /// End the meeting (meeting_end): the musts, how ready, what comes next. Returns {survey, quote, request, task}.
+  Future<Map<String, dynamic>> meetingEnd(String booking, Map<String, dynamic> data) async {
+    final answer = await _db.rpc('meeting_end', params: {'p_booking': booking, 'p_data': data});
+    return answer is Map ? Map<String, dynamic>.from(answer) : const {};
+  }
+
+  /// The quote desk (Build 16): open requests and those done today, the lead's name and size with each.
+  Future<List<QuoteRequest>> quoteRequests() async {
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 1)).toIso8601String();
+    final rows = await _db
+        .from('quote_requests')
+        .select('*, leads(name, area, size_wanted_kw, system_type, pay_way)')
+        .or('state.in.(asked,making,ready),updated_at.gte.$since')
+        .order('due_at', ascending: true);
+    return [for (final r in rows) QuoteRequest.fromMap(r)];
+  }
+
+  Future<void> quoteRequestAdd(String lead, {String? note, num? budget, bool urgent = false, String sendBy = 'asker'}) => _call('quote_request_add', {
+        'p_lead': lead,
+        'p_data': {if (note != null && note.trim().isNotEmpty) 'note': note.trim(), if (budget != null) 'budget': budget, 'urgent': urgent, 'send_by': sendBy},
+      });
+
+  Future<void> quoteRequestAssign(String request, String to, {DateTime? due, String? note}) =>
+      _call('quote_request_assign', {'p_request': request, 'p_to': to, 'p_due': due?.toUtc().toIso8601String(), 'p_note': note});
+
+  Future<void> quoteRequestStart(String request) => _call('quote_request_start', {'p_request': request});
+
+  Future<void> quoteRequestCancel(String request, String reason) => _call('quote_request_cancel', {'p_request': request, 'p_reason': reason});
+
   Future<void> confirmVisit(String booking) => _call('survey_confirm', {'p_booking': booking});
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});
@@ -511,6 +540,13 @@ class LeadsRepository {
     'meeting_not_started': 'Start the meeting first.',
     'meeting_started': 'The meeting has started already.',
     'wait_not_over': 'Wait the full time before you leave. Call and send a WhatsApp meanwhile.',
+    // Build 16 (F2 and the quote desk)
+    'requirement_required': 'Save the requirement first: the size, the kit and the payment way.',
+    'photos_required': 'Take the photos (the house front, the roof from two corners, the meter), or say why the customer did not allow them.',
+    'request_open': 'This lead already has an open quote request.',
+    'request_not_open': 'This quote request is already made, sent or called off.',
+    'not_a_maker': 'That person does not make quotes. Give it to someone who does.',
+    'no_quote_desk': 'Nobody holds the quote desk. Give the Quote desk right to someone in People.',
     // Build 16 (D3): closing with a reason
     'unknown_reason': 'That reason is no longer in the list. Pick another one.',
     // Build 16 (D2): the first call form

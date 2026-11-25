@@ -752,6 +752,8 @@ const attentionKinds = [
   'survey_unassigned',
   // Build 16 (F1): a meeting Arka closed at 8:30 pm, until its result is given
   'visit_no_result',
+  // Build 16 (Step 2 C): a quote request past its due time, with its maker
+  'quote_request_late',
   'quote_late',
   'check_late',
   'no_next_action',

@@ -15,6 +15,7 @@ import 'help_ask_page.dart';
 import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
 import 'lead_log_sheet.dart';
+import 'lead_meeting_end.dart';
 import 'lead_next_sheet.dart';
 import 'lead_outcome_sheet.dart';
 import 'lead_rules.dart';
@@ -295,6 +296,30 @@ Future<void> openQuoteTask(BuildContext context, LeadPage page) => openSheet<boo
 Future<void> openMakeQuote(BuildContext context, LeadPage page, {LeadTask? task, QuoteRow? revise}) async {
   final words = await openPage<String>(context, MakeQuotePage(page: page, task: task, revise: revise));
   if (words != null && context.mounted) leadToast(context, words);
+}
+
+/// Build 16 (F2): End the meeting, then what it says comes next: the close with a reason, the quote made
+/// now, the technical survey, the booking. Opened from the visit card and from the visit bar.
+Future<void> openMeetingEnd(BuildContext context, String leadId, String bookingId) async {
+  final next = await openPage<MeetingNext>(context, MeetingEndPage(leadId: leadId, bookingId: bookingId));
+  if (next == null || !context.mounted) return;
+  final container = ProviderScope.containerOf(context, listen: false);
+  final page = await container.read(leadPageProvider(leadId).future);
+  if (page == null || !context.mounted) return;
+  if (next.close) {
+    await openLost(context, page);
+    return;
+  }
+  leadToast(context, next.words);
+  if (next.quote == 'now') {
+    await openMakeQuote(context, page, task: firstOr(page.tasks, (t) => t.kind == 'quote'));
+    if (!context.mounted) return;
+  }
+  if (next.survey) {
+    await openSiteCheck(context, page);
+    if (!context.mounted) return;
+  }
+  if (next.booked) await openWon(context, page);
 }
 
 /// Record the survey of a visit: the photos in six groups and how it went (survey_record).

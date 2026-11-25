@@ -257,6 +257,10 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         const ArkaGap(12),
         VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
       ],
+      if (!siteOnly && lead.status != 'won' && visitToday(v) == null && meetingLeftOpen(v) != null) ...[
+        const ArkaGap(12),
+        MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
+      ],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
       if (!siteOnly && lead.status != 'won') RatingCard(v),
@@ -369,6 +373,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
           margin: EdgeInsets.zero,
         ),
       if (lead.status != 'won' && visitToday(v) != null) VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
+      if (lead.status != 'won' && visitToday(v) == null && meetingLeftOpen(v) != null) MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
       if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
       if (lead.status != 'won' && lead.hasRating && ratingWord(lead.rating) != null && lead.rating != 'not_fit') RatingCard(v, wide: true),
