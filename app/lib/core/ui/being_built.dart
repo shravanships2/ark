@@ -51,11 +51,6 @@ class BeingBuiltScreen extends StatelessWidget {
 /// The pages the sidebar links to before their modules exist, by route, with the line the product
 /// draft gives each one.
 const Map<String, ({String title, String line, IconData icon})> beingBuiltPages = {
-  '/visits': (
-    title: 'Visits',
-    line: 'The survey board: unassigned visits at the top, then each executive\'s slots for the day (morning, afternoon, evening) with the customer, the area and the exact time.',
-    icon: ArkaIcons.visits,
-  ),
   '/money': (
     title: 'Money',
     line: 'Pending from customers, received, cheques not cleared yet and pending from banks as four plain numbers, then the pending list, the cheque table and the bank block.',

@@ -231,6 +231,9 @@ class SiteCheck {
     this.resultPhotos = const [],
     this.reachedAt,
     this.doneAt,
+    this.leftAt,
+    this.reachedDistanceM,
+    this.form = const {},
   });
 
   factory SiteCheck.fromMap(Map<String, dynamic> m) => SiteCheck(
@@ -251,7 +254,15 @@ class SiteCheck {
         resultPhotos: textList(m['result_photos']),
         reachedAt: timeOrNull(m['reached_at']),
         doneAt: timeOrNull(m['done_at']),
+        leftAt: timeOrNull(m['left_at']),
+        reachedDistanceM: m['reached_distance_m'] is num ? (m['reached_distance_m'] as num).toInt() : null,
+        form: m['form'] is Map ? Map<String, dynamic>.from(m['form'] as Map) : const {},
       );
+
+  /// Build 16 (Step 2 D): on the way, how far from the pin at Reached, and the guided form.
+  final DateTime? leftAt;
+  final int? reachedDistanceM;
+  final Map<String, dynamic> form;
 
   final String id;
   final String leadId;

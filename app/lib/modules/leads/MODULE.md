@@ -204,3 +204,12 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   `push_register`, taps open the push's route, a dial push dials. The server function `push` sends.
 - Call on the tablet or the PC: `dial_on_phone` makes her own phone dial when she has one with Arka.
 - `updates/update_prompt.dart`: the popup on opening while a newer build is out (3 a day, 2 hours apart).
+
+## Build 16, Step 2 D: the technical survey and the Visits page
+
+- The technician's screen (`my_day/site_check_screen.dart`) gains the survey's visit (Start the trip with the
+  route, I have reached against the pin) and the guided form (`my_day/tech_survey.dart`, `site_check_survey`),
+  before the result as before.
+- `visits_board_screen.dart`: the Windows Visits page (`/visits`): the day's visits to give an executive, each
+  executive's visits with where they stand, the technical surveys, and for the CEO the visits of the last 7
+  days to check (Not verified, no photos, the pin moved over 1 km).

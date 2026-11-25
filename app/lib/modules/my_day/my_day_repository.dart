@@ -239,6 +239,13 @@ class MyDayRepository {
 
   /// The installer's result (site_check_record): feasible, feasible_with_changes (what has to change),
   /// not_feasible (the reason in the note), or couldnt_check (the reason and a new time; it stays open).
+  /// Build 16 (Step 2 D): the technical survey's steps and its guided form.
+  Future<void> siteCheckLeave(String check, {double? lat, double? lng}) => _db.rpc('site_check_leave', params: {'p_check': check, 'p_lat': lat, 'p_lng': lng});
+
+  Future<void> siteCheckReach(String check, {double? lat, double? lng}) => _db.rpc('site_check_reach', params: {'p_check': check, 'p_lat': lat, 'p_lng': lng});
+
+  Future<void> siteCheckSurvey(String check, Map<String, dynamic> form) => _db.rpc('site_check_survey', params: {'p_check': check, 'p_form': form});
+
   Future<void> recordCheck(
     String checkId, {
     required String result,

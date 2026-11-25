@@ -19,6 +19,7 @@ import 'package:arka/modules/leads/leads_queue_repository.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
 import 'package:arka/modules/leads/quote_desk_screen.dart';
 import 'package:arka/modules/leads/visit_bar.dart';
+import 'package:arka/modules/leads/visits_board_screen.dart';
 import 'package:arka/modules/my_day/my_day_models.dart' show DayTask;
 import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:flutter/material.dart';
@@ -696,3 +697,26 @@ List<Override> deskOverrides() => [
       quoteRequestsProvider.overrideWith((ref) async => deskRequests()),
       leadStaffProvider.overrideWith((ref) async => rituStaff),
     ];
+
+/// The Visits page (Build 16, Step 2 D): Ritu's visit on the way with Aryan, Sanjay's tentative with Gaurav,
+/// one still to give an executive, a technical survey with Saurav, and one meeting to check.
+List<Override> visitsBoardOverrides() {
+  final ritu = rituVisitPage('on_the_way').visits.first;
+  VisitBooking other(String id, String name, String? exec, DateTime at, String status) =>
+      VisitBooking(id: id, leadId: 'lead-$id', day: DateTime(2026, 11, 2), slot: 'afternoon', visitAt: at, status: status, overCap: false, executiveId: exec, area: 'Kamla Nagar', leadName: name);
+  final VisitsDay day = (
+    visits: [
+      ritu,
+      other('s1', 'Sanjay Mittal', 'gaurav', ist(11, 2, 15, 0), 'pencilled'),
+      other('s2', 'Neha Rastogi', null, ist(11, 2, 17, 0), 'pencilled'),
+    ],
+    surveys: <Map<String, dynamic>>[
+      {'id': 'c1', 'lead_id': 'lead-c1', 'installer_id': 'saurav', 'check_at': ist(11, 2, 16, 0).toIso8601String(), 'status': 'asked', 'left_at': ist(11, 2, 15, 30).toIso8601String(), 'leads': {'name': 'Anita Verma', 'area': 'Sikandra'}},
+    ],
+    toCheck: [(visit: other('s3', 'Ravi Goel', 'aryan', ist(10, 31, 11, 0), 'done'), why: 'Not verified · No photos, the customer did not allow')],
+  );
+  return [
+    visitsDayProvider.overrideWith((ref, key) async => day),
+    leadStaffProvider.overrideWith((ref) async => rituStaff),
+  ];
+}

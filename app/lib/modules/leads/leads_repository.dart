@@ -367,6 +367,44 @@ class LeadsRepository {
     return (lat: (data['lat'] as num).toDouble(), lng: (data['lng'] as num).toDouble());
   }
 
+  /// Build 16 (Step 2 D): the technical surveys of one day, with the lead's name and area (the Visits page).
+  Future<List<Map<String, dynamic>>> surveysOn(DateTime day) async {
+    final from = OfficeTime.moment(day).toUtc();
+    final rows = await _db
+        .from('site_checks')
+        .select('*, leads(name, area)')
+        .gte('check_at', from.toIso8601String())
+        .lt('check_at', from.add(const Duration(days: 1)).toIso8601String())
+        .neq('status', 'cancelled')
+        .order('check_at');
+    return [for (final r in rows) Map<String, dynamic>.from(r)];
+  }
+
+  /// The visits of the last 7 days the CEO checks: Not verified, without photos, or the pin moved over 1 km.
+  Future<List<({VisitBooking visit, String why})>> visitsToCheck() async {
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 7)).toIso8601String();
+    final rows = await _db
+        .from('survey_bookings')
+        .select('*, leads(name, area, lat, lng), surveys(no_photos_reason)')
+        .gte('meeting_started_at', since)
+        .order('meeting_started_at', ascending: false)
+        .limit(200);
+    final out = <({VisitBooking visit, String why})>[];
+    for (final r in rows) {
+      final b = VisitBooking.fromMap(r);
+      final surveys = r['surveys'];
+      final noPhotos = surveys is List && surveys.any((x) => x is Map && x['no_photos_reason'] != null);
+      final moved = readInt(r['pin_moved_m']);
+      final why = [
+        if (b.verified == false) 'Not verified',
+        if (noPhotos) 'No photos, the customer did not allow',
+        if (moved != null && moved > 1000) 'Pin moved ${(moved / 1000).toStringAsFixed(1)} km at the visit',
+      ];
+      if (why.isNotEmpty) out.add((visit: b, why: why.join(' · ')));
+    }
+    return out;
+  }
+
   Future<void> confirmVisit(String booking) => _call('survey_confirm', {'p_booking': booking});
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});

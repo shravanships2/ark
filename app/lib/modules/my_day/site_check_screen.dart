@@ -12,6 +12,7 @@ import '../people/people_repository.dart';
 import 'my_day_models.dart';
 import 'my_day_repository.dart';
 import 'my_day_time.dart';
+import 'tech_survey.dart';
 import 'my_day_widgets.dart';
 
 /// A technical site check, for the installation team: who and where (the phone to copy), what the
@@ -362,6 +363,12 @@ class _CheckBodyState extends ConsumerState<_CheckBody> {
           ]),
         ),
         if (!c.isOpen && c.result != null) _Result(check: c),
+        // Build 16 (Step 2 D): the survey's visit and its guided form, for its technician
+        if (c.isOpen && canRecord) ...[
+          const SizedBox(height: 12),
+          TechSurveySteps(check: c, lat: lead?.lat, lng: lead?.lng, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
+          TechSurveyForm(check: c, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
+        ],
         if (c.isOpen && !canRecord)
           Note(icon: Icons.info_outline, text: 'Only $installer, or someone who sees all leads, records the result.'),
         if (c.isOpen && canRecord) ..._form(asker),

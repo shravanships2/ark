@@ -12,6 +12,7 @@ import 'package:arka/modules/leads/needs_attention_screen.dart';
 import 'package:arka/modules/leads/quote_desk_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
+import 'package:arka/modules/leads/visits_board_screen.dart';
 import 'package:arka/modules/my_day/my_day_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,6 +225,13 @@ void main() {
     await shootApp(tester, 'b16_location_check_far_phone',
         Scaffold(backgroundColor: Colors.white, body: SafeArea(child: LocationCheckSheet(lead: rituPage15().lead, lat: 28.6139, lng: 77.2090, text: '28.6139, 77.2090'))),
         height: 700, now: rituCallNow, overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15())]);
+  });
+
+  // ---------------------------------------------------------------- Build 16 (Step 2 D): the Visits page
+
+  testWidgets('visits page, windows (Shravan): the day by executive, the technical surveys, the visits to check', (tester) async {
+    await shootApp(tester, 'b16_visits_board_windows', const AppShell(location: '/visits', child: VisitsBoardScreen()), size: windows, height: 900, now: rituCallNow,
+        overrides: [...demoOverrides(me: demoShravan, rights: {...demoOwnerRights, 'quotes.desk'}), ...visitsBoardOverrides()]);
   });
 
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)
