@@ -213,3 +213,22 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - `visits_board_screen.dart`: the Windows Visits page (`/visits`): the day's visits to give an executive, each
   executive's visits with where they stand, the technical surveys, and for the CEO the visits of the last 7
   days to check (Not verified, no photos, the pin moved over 1 km).
+
+## Build 16, finishing (request R41, 26 Nov)
+
+- The follow-ups after a quote go by the rating in the database (`private.quote_days`); nothing in the app
+  works them out. Settings, Sales, After the quote shows the three lists.
+- `quote_task_sheet.dart`: The office is a quote request (`quoteRequestAdd`) with a note, the budget, Urgent
+  and who sends; me or a named person stays a quote task.
+- `lead_meeting_end.dart`: Urgent and who sends for the office; `ConnectionGroup` (from
+  `lead_page_details.dart`) shows the bill photo and the connection facts with their Edit.
+- `lead_visit_steps.dart`: Leave by on the confirm and leave steps; the clock picture while waiting at the door.
+- `lead_rules.dart`: `missedVisit` (the outcome sheet's Book the visit again), `roofNotSeen` (the quote's
+  "Estimate, roof not seen").
+- `lead_location_ui.dart`: `LeadLocationLine` (the first call form's Home block), `pickLeadForLocation` and
+  `leadsForLocation` (Share to Arka with no lead opened); Add a lead pastes a location and saves it once the
+  lead is made.
+- `won_moment.dart`: `WonMade` (what the Won page returns) and `WonMomentPage`, its board.
+- `leads_screen.dart` and `leads_queue_widgets.dart`: the LeadsQueue board on the phone (count line, views in
+  one row, `UpNextCard`, two-line `QueueRow`) and the LeadsWindows board on Windows (`WhoseMoveStrip`, the
+  columns Lead, Rating, Stage, Whose move, Due, Wants, Last contact).

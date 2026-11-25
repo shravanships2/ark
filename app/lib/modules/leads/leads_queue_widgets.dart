@@ -140,8 +140,8 @@ String wantsWords(QueueLead l) {
   ]);
 }
 
-/// The last real conversation: "Today 11:40 am", "Yesterday", "Mon", "12 Nov".
-String lastContactWords(DateTime at, DateTime now) {
+/// The last real conversation, for the table's column: "Today 11:40 am", "Yesterday", "Mon", "12 Nov".
+String lastContactCell(DateTime at, DateTime now) {
   final d = officeDaysBetween(at, now);
   if (d == 0) return 'Today ${officeClock(at)}';
   if (d == 1) return 'Yesterday';
@@ -563,7 +563,7 @@ class QueueTable extends StatelessWidget {
                 return Text(dueCellWords(l, now), style: ArkaType.table.copyWith(color: dueToneColor(tone), fontWeight: strong ? FontWeight.w600 : FontWeight.w400));
               })),
               tap(l, ArkaTableText(wantsWords(l))),
-              tap(l, Text(l.lastTalkAt == null ? 'No contact yet' : lastContactWords(l.lastTalkAt!, now), style: ArkaType.tableTiny)),
+              tap(l, Text(l.lastTalkAt == null ? 'No contact yet' : lastContactCell(l.lastTalkAt!, now), style: ArkaType.tableTiny)),
             ],
           ),
       ],
