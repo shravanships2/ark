@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock.dart';
 import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
@@ -168,7 +169,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
     final reqDone = page.lines.any((l) => l.active);
     final photosDone = _photosDone;
     final canEnd = _close || (reqDone && photosDone);
-    final minutes = visit.meetingStartedAt == null ? null : (visit.meetingEndedAt ?? DateTime.now().toUtc()).difference(visit.meetingStartedAt!.toUtc()).inMinutes;
+    final now = ref.watch(clockProvider)();
+    final minutes = visit.meetingStartedAt == null ? null : (visit.meetingEndedAt ?? now).toUtc().difference(visit.meetingStartedAt!.toUtc()).inMinutes;
     final have = photosHave(_photos);
 
     Widget must(bool done, String words) => Row(mainAxisSize: MainAxisSize.min, children: [
