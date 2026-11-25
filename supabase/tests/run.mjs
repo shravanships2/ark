@@ -3652,5 +3652,26 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.push_kick()`)));
 }
 
+// ================================================================ Build 16, Step 2 D: the technical survey
+{
+  const L = await asOne('Shravan', `select * from public.lead_create('Tech Survey One', '9811160101', 'Agra', 'website', '{"lat": 27.2006, "lng": 78.0068}'::jsonb)`);
+  await asOne('Shravan', `select * from public.lead_assign($1, $2)`, [L.id, who.Aryan.staff]).catch(() => null);
+  const at = new Date(Date.now() + 26 * 3600e3).toISOString();
+  const c = await asOne('Shravan', `select * from public.site_check_ask($1, $2::timestamptz, array['roof_strength'], 'Check the roof')`, [L.id, at]);
+  ok('a new survey reaches the technician with a push', (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and kind = 'site_check' and ref_id = $2`, [c.installer_id, c.id])).n === 1);
+  const tech = Object.keys(who).find((k) => who[k].staff === c.installer_id);
+  ok('only its technician moves it on', /not_allowed/.test(await err('Aryan', `select public.site_check_leave($1)`, [c.id])));
+  const lv = await asOne(tech, `select * from public.site_check_leave($1, 27.21, 78.02)`, [c.id]);
+  ok('on the way: the time and the place', lv.left_at && lv.left_lat === 27.21);
+  const rc = await asOne(tech, `select * from public.site_check_reach($1, 27.2008, 78.0069)`, [c.id]);
+  ok('reached: checked against the site\'s pin', rc.reached_at && rc.reached_distance_m < 60);
+  const sv = await asOne(tech, `select * from public.site_check_survey($1, $2::jsonb)`, [c.id, JSON.stringify({ roof_type: 'rcc', roof_length_ft: 30, shade: 'Water tank, north-east', earthing: 'Front lawn', photos: { roof_corners: [`${L.id}/survey/r1.jpg`] } })]);
+  ok('the guided form keeps what he found', sv.form.roof_type === 'rcc' && sv.form.roof_length_ft === 30 && sv.form.photos.roof_corners.length === 1);
+  ok('a key the form does not know is refused', /unknown_answer/.test(await err(tech, `select public.site_check_survey($1, '{"colour": "blue"}')`, [c.id])));
+  const sv2 = await asOne(tech, `select * from public.site_check_survey($1, '{"structure_needed": "Elevated 8 ft"}')`, [c.id]);
+  ok('a second save adds to the first', sv2.form.roof_type === 'rcc' && sv2.form.structure_needed === 'Elevated 8 ft');
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.site_check_for($1, $2)`, [who.Aryan.staff, c.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

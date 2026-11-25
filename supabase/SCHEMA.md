@@ -1616,6 +1616,21 @@ Migration `20261125190000_build16_push.sql`; server function `push`.
 | `push_unregister(p_token text)` | void | its person | Forgets the token |
 | `dial_on_phone(p_lead uuid, p_phone text)` | boolean | works the lead | Call on the tablet: a `dial` notice for the person's own phone, which dials; false without an Android phone registered |
 
+### The technical survey (Step 2 D, solution section 8)
+
+Migration `20261125200000_build16_tech_survey.sql`.
+
+- `site_checks` gains `left_at`, `left_lat`, `left_lng`, `reached_distance_m` and `form` (jsonb, the guided form).
+- A new survey notifies its technician (`notifications.kind` `site_check`, which rings and is pushed).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `site_check_leave(p_check uuid, p_lat float8 = null, p_lng float8 = null)` | site_checks | its technician, `leads.all` | On the way, with the place |
+| `site_check_reach(p_check uuid, p_lat float8 = null, p_lng float8 = null)` | site_checks | as above | Reached, checked against the site's pin (`reached_distance_m`); with no pin, this place becomes it |
+| `site_check_survey(p_check uuid, p_form jsonb)` | site_checks | as above | Merges the guided form: `roof_type`, `roof_length_ft`, `roof_width_ft`, `direction`, `building_height_ft`, `parapet_height_ft`, `shade`, `roof_objects`, `structure_needed`, `inverter_spot`, `board_spot`, `cable_route`, `cable_length_m`, `earthing`, `phase`, `sanctioned_kw`, `meter_distance_m`, `stairs`, `lifting_path`, `fits_kw`, `notes`, `photos` (by group); `unknown_answer` for any other key |
+
+The result is recorded as before with `site_check_record`.
+
 ## Error codes
 
 | Code | Means |
