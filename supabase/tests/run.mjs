@@ -3314,5 +3314,55 @@ console.log('\nBuild 16: the first call form (part D2, solution section 12)');
     && /permission denied/.test(await err('Aryan', `select private.first_call_words($1)`, [F4.id])));
 }
 
+console.log('\nBuild 16: closing a lead with a reason (part D3, solution section 13)');
+{
+  const mk = (name, phone) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', '{}')`, [name, phone]);
+  const close = (lead, reason, facts = {}, note = null) => asOne('Anjali', `select * from public.lead_close($1, $2, $3::jsonb, $4)`, [lead, reason, JSON.stringify(facts), note]);
+  const reasons = (await one(`select value->'close_reasons' as r from public.settings where key = 'crm'`)).r;
+  ok('the reasons are in Settings, Sales, in groups, each with how it closes and what it asks', Object.keys(reasons).length === 20
+    && reasons.bought_elsewhere.closes === 'lost' && reasons.bought_elsewhere.asks.includes('why_bought')
+    && reasons.postponed.closes === 'nurture' && reasons.rented_house.closes === 'disqualified' && reasons.other.closes === 'pick');
+
+  const C1 = await mk('Close Bought', '9811160031');
+  const c1 = await close(C1.id, 'bought_elsewhere', { installer: 'Sunrise Solar', price: 182000, why_bought: 'price' }, 'Went with a cheaper panel');
+  ok('Bought from another installer: Lost, with the installer, the price and why, counted by its key', c1.status === 'lost'
+    && c1.close_reason === 'Bought from another installer' && c1.close_reason_key === 'bought_elsewhere'
+    && c1.competitor === 'Sunrise Solar' && Number(c1.competitor_price) === 182000 && c1.close_facts.why_bought === 'price', JSON.stringify(c1));
+  const C2 = await mk('Close Later', '9811160032');
+  ok('a Nurture reason needs the call-back day', /date_required/.test(await err('Anjali', `select public.lead_close($1, 'postponed', '{}')`, [C2.id])));
+  const c2 = await close(C2.id, 'postponed', { until: await dayIST(40) });
+  ok('The plan is postponed: Nurture until that day', c2.status === 'later' && String(c2.revive_on).length > 0 && c2.close_reason_key === 'postponed');
+  const C3 = await mk('Close Rented', '9811160033');
+  const c3 = await close(C3.id, 'rented_house');
+  ok('Rented house: Disqualified', c3.status === 'not_a_fit' && c3.close_reason_key === 'rented_house');
+  const C4 = await mk('Close Other', '9811160034');
+  ok('Other must be typed and says how it closes', /reason_required|invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'other', '{"closes": "lost"}')`, [C4.id]))
+    && /invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'other', '{"words": "Moving to Delhi"}')`, [C4.id])));
+  const c4 = await close(C4.id, 'other', { words: 'Moving to Delhi', closes: 'lost' });
+  ok('Other: the typed words, closed as the person picked', c4.status === 'lost' && c4.close_reason === 'Moving to Delhi' && c4.close_reason_key === 'other');
+  const C5 = await mk('Close Wrong', '9811160035');
+  ok('a fact the reason does not ask is refused, and so is an unknown reason', /invalid_value/.test(await err('Anjali', `select public.lead_close($1, 'not_interested', '{"bank": "SBI"}')`, [C5.id]))
+    && /unknown_reason/.test(await err('Anjali', `select public.lead_close($1, 'moon', '{}')`, [C5.id])));
+  await asOne('Aryan', `select 1 as x`);
+  ok('someone who does not work the lead cannot close it', /not_allowed/.test(await err('Aryan', `select public.lead_close($1, 'not_interested')`, [C5.id])));
+  const old = await asOne('Anjali', `select * from public.lead_mark_lost($1, 'Was only asking')`, [C5.id]);
+  ok('an old phone\'s typed reason that matches a label is counted under it', old.status === 'lost' && old.close_reason_key === 'only_asking');
+  const C6 = await mk('Close Typed', '9811160036');
+  const typed = await asOne('Anjali', `select * from public.lead_mark_lost($1, 'Too busy this year')`, [C6.id]);
+  ok('one that matches none keeps its words and no key', typed.close_reason === 'Too busy this year' && typed.close_reason_key === null);
+  ok('the installers named before come back as picks', (await asOne('Anjali', `select public.close_installers() as n`)).n.includes('Sunrise Solar'));
+
+  const retired = { ...reasons, outside_area: { ...reasons.outside_area, retired: true } };
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ close_reasons: retired })]);
+  const C7 = await mk('Close Retired', '9811160037');
+  ok('a retired reason is no longer offered', /unknown_reason/.test(await err('Anjali', `select public.lead_close($1, 'outside_area')`, [C7.id])));
+  ok('a reason with a wrong group or closing is refused in Settings', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`,
+    [JSON.stringify({ close_reasons: { ...reasons, x_y: { group: 'moon', label: 'X', closes: 'lost', asks: [], order: 1 } } })])));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ close_reasons: reasons })]);
+  ok('the Leads list carries the key and the facts at the end', await asOne('Anjali', `select close_reason_key, close_facts from public.lead_list where id = $1`, [C1.id])
+    .then(r => r.close_reason_key === 'bought_elsewhere' && r.close_facts.installer === 'Sunrise Solar'));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_close($1, now(), $2, 'x')`, [who.Aryan.staff, C7.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

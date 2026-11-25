@@ -9,7 +9,7 @@ app/windows/
 .idea/
 
 # Node (database tests)
-node_modules/
+node_modules
 
 # Supabase CLI working files
 supabase/.temp/

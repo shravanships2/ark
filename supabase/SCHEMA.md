@@ -1383,7 +1383,8 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 ## Build 16 (Nov 2026): what is new
 
 Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_rating.sql`,
-`20261125110000_build16_hot_attention.sql` and `20261125120000_build16_first_call.sql`.
+`20261125110000_build16_hot_attention.sql`, `20261125120000_build16_first_call.sql` and
+`20261125130000_build16_close_reasons.sql`.
 
 ### The lead rating (part D1, solution section 2)
 
@@ -1448,6 +1449,31 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 - `settings.crm.loan_precheck`: `max_age` 55 (18 to 100).
 - `lead_list` ends with `size_wanted_kw`, `system_type`, `structure`, `registry`, `bill_same_name`,
   `applicant_over_age`, `itr`, `precheck`, `decides_when`, `first_call_at`, after the rating.
+
+### Closing a lead with a reason (part D3, solution section 13)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.close_reason_key` | text | The key of the reason in `settings.crm.close_reasons`, so closes can be counted; null when a typed reason matches none |
+| `leads.close_facts` | jsonb not null | What the reason asked: `budget`, `installer`, `price`, `why_bought` (`price`, `brand`, `known_person`, `faster`), `until`, `bank`, `paper` (`registry`, `itr`, `both`), `which`, `what`, `words` |
+
+- `settings.crm.close_reasons`: a map by key of `{group, label, closes, asks, order, retired}`. Groups:
+  `price`, `competitor`, `timing`, `interest`, `finance`, `eligibility`, `site`, `contact`, `our_side`,
+  `other`. `closes`: `lost`, `nurture`, `disqualified`, or `pick` (Other: the person picks). Twenty
+  reasons to start, from `price_over_budget` to `other`. A retired reason stays on old leads.
+- The settings check knows three more kinds of value: `bool`, `enum` (one of `values`) and `strings`
+  (some of `values`).
+- `lead_close(p_lead uuid, p_reason text, p_facts jsonb = '{}', p_note text = null)` returns the lead. Who
+  works the lead. `p_reason` a key that is not retired, else `unknown_reason`; `p_facts` only what the
+  reason asks (`invalid_value` with the key otherwise); a Nurture reason needs `until`, a day after today
+  (`date_required`); Other needs `words` (`reason_required`) and `closes` (`invalid_value`). It closes
+  through `lead_mark_lost` (Lost, or Disqualified) or `lead_mark_later` (Nurture) with the reason's words,
+  then keeps the key and the facts; `installer` and `price` fill `competitor` and `competitor_price`.
+- `lead_mark_lost` and `lead_mark_later` stay for old phones: the trigger `leads_close_key_fill` counts a
+  typed reason under the reason whose label it matches (case does not matter).
+- `close_installers()` returns text[]: the installers named before, most named first, at most 30; for
+  whoever works leads.
+- `lead_list` ends with `close_reason_key`, `close_facts`, after the first call answers.
 
 ## Error codes
 
@@ -1568,3 +1594,4 @@ Step 1, the leads (`docs/build-16.md`). Migrations `20261125100000_build16_ratin
 | `built_in_step` | Arka's own steps stay; change who does them, their days or make them optional |
 | `unknown_answer` | the first call form got an answer Arka does not know; `details` names it (Build 16) |
 | `answers_required` | the first call cannot end while a must is open; `details` lists them (Build 16) |
+| `unknown_reason` | no such closing reason, or it is retired (Build 16) |
