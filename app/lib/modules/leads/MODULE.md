@@ -61,6 +61,7 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 | `needs_attention_screen.dart` | Needs attention in two sides (note 43): Leads (`needs_attention`) and Jobs (`job_attention`) |
 | `lead_close_sheet.dart` | Build 16 (D3): Close the lead with a reason: the group, its reason, only the facts it asks, the line saying how it closes; `lead_close`, with the installers named before as picks (`close_installers`) |
 | `lead_first_call.dart` | Build 16 (D2): the first call form inside the call sheet at a lead's first Connected call: the need, the home, the money with the loan pre-check, the decision; saved as she types (`lead_first_call`), two columns on a wide screen |
+| `lead_progress.dart` | Build 16 (E1): Progress in place of the stage line (Contact, Site visit, the technical survey when asked, Quote, Booking, each with its own state), read from the lead page's facts as `lead_progress` does; the ring of 4 parts around the initials (`LeadRing`, `ringOf`) |
 | `lead_rating.dart` | Build 16 (D1): the rating's words and pictures (flame, sun, snow), `LeadScoreMark` where the lead score used to be (the dots on a database from before Build 16), and the "Why Hot" card with the reasons, the last talk, the risks and what is still to ask |
 
 ## What each screen reads and calls
@@ -118,6 +119,11 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   action (not Next step), Booking amount (not Token), one Log
   button. Lines the database wrote are shown through `LeadWords.glossary`.
 - Android only things (the dialler, the call log) go through `CallTracker`, which is inert on Windows.
+- Progress (Build 16, E1; solution section 3): once lead_list sends `visit_state`, the stage card shows
+  Progress, one line per fact; a quote sent before the visit says "before the visit" and the visit keeps
+  its own answer. The header and the queue rows draw the ring of 4 parts (Contact, Site visit, Quote,
+  Booking). A row whose quote went first says "quote sent, visit not done". The executive's visit is a
+  site visit in every word (Visit booked, Visit done, Assign the visit); Survey means the technical survey.
 - Closing a lead (Build 16, D3; solution section 13): Lost and Nurture open Close the lead (Nurture on
   Timing) when the database has the reasons (`settings.crm.close_reasons`); before Build 16 the old sheets.
   The reason decides Lost, Nurture until a day, or Disqualified; it asks only its facts; Other is typed and

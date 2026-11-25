@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../core/ui/arka_ui.dart';
+import 'lead_progress.dart';
 import 'lead_rating.dart';
 import 'leads_queue_models.dart';
 import 'leads_queue_words.dart';
@@ -77,6 +78,10 @@ class QueueTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Build 16 (E1): the lead's ring of 4 parts once the database sends Progress
+    if (lead.visitState != null) {
+      return LeadRing(name: lead.name, size: 44, parts: ringOf(lastTalkAt: lead.lastTalkAt, stage: lead.stage, visitState: lead.visitState, quoteNo: lead.quoteNo, status: lead.status));
+    }
     final (icon, color) = queueTileOf(lead, now);
     return ArkaTile(icon: icon, color: color);
   }

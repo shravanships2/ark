@@ -67,6 +67,7 @@ QueueLead demoLead(
   bool helpOpen = false,
   String? rating,
   bool rated = true,
+  bool quoteFirst = false,
 }) {
   _n++;
   return QueueLead(
@@ -105,6 +106,11 @@ QueueLead demoLead(
     helpOpen: helpOpen,
     hasRating: rated,
     rating: rating,
+    // Build 16 (E1): the visit's own answer, from the stage unless the quote went first
+    visitState: quoteFirst
+        ? 'not_booked'
+        : switch (stage) { 'survey_booked' => 'booked', 'survey_done' || 'quote_sent' || 'won' => 'done', _ => 'not_booked' },
+    quoteBeforeVisit: quoteFirst,
   );
 }
 
@@ -224,7 +230,7 @@ final List<QueueLead> demoPipelineLeads = [
   demoLead('Komal Sinha', stage: 'new', kind: 'first_call', title: 'First call: Komal Sinha', next: ist(10, 30, 10, 10), score: 1, area: 'Dayal Bagh', source: 'meta_form', created: ist(10, 30, 10, 2)),
   demoLead('Sandeep Yadav', rating: 'cold', stage: 'quote_sent', kind: 'help_request', action: 'other', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try from the office number', next: ist(10, 30, 9, 56), owner: 'aryan', nextOwner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'bank_loan', quoteNo: 'R-112', quoteValidUntil: DateTime(2026, 11, 8), helpOpen: true),
   demoLead('Neha Rastogi', rating: 'warm', kind: 'understand_call', title: 'First call by Aryan, from Anjali\'s task: Neha Rastogi', next: ist(10, 30, 10, 30), owner: 'aryan', score: 3, area: 'Kamla Nagar', source: 'website', payWay: 'not_decided'),
-  demoLead('Ramesh Bhardwaj', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Ramesh Bhardwaj', next: ist(10, 30, 12, 0), owner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'not_decided', quoteNo: 'R-109', quoteValidUntil: DateTime(2026, 11, 1)),
+  demoLead('Ramesh Bhardwaj', rating: 'warm', quoteFirst: true, stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 3 of 4 after the quote: Ramesh Bhardwaj', next: ist(10, 30, 12, 0), owner: 'anjali', score: 3, area: 'Shahganj', kw: 3, source: 'meta_form', payWay: 'not_decided', quoteNo: 'R-109', quoteValidUntil: DateTime(2026, 11, 1)),
   demoLead('Rakesh Sharma', rating: 'hot', stage: 'survey_booked', kind: 'visit', action: 'site_visit', title: 'Visit with Aryan, moved at his request: Rakesh Sharma', next: ist(10, 30, 14, 0), owner: 'aryan', score: 4, area: 'Kamla Nagar', kw: 3, source: 'ivr', payWay: 'bank_loan', visitStatus: 'confirmed', visitAt: ist(10, 30, 14, 0)),
   demoLead('Shree Balaji Traders', rating: 'warm', stage: 'quote_sent', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Shree Balaji Traders', reason: 'wants more instalments', next: ist(10, 30, 15, 0), owner: 'gaurav', score: 3, area: 'Lohamandi', kw: 10, source: 'indiamart', payWay: 'own_funds', quoteNo: 'R-116', quoteValidUntil: DateTime(2026, 11, 14)),
   demoLead('Anita Verma', rating: 'warm', kind: 'call_back', title: 'Call back: Anita Verma', reason: 'she asked for the evening', next: ist(10, 30, 18, 0), score: 2, area: 'Khandari', bill: 2600, source: 'ivr', payWay: 'not_decided'),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
 import 'lead_icons.dart';
+import 'lead_progress.dart';
 import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
@@ -180,7 +181,10 @@ class LeadHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
       child: Row(children: [
-        ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
+        if (lead.hasProgress)
+          LeadRing(name: lead.name, size: 64, parts: ringOf(lastTalkAt: lead.lastTalkAt, stage: lead.stage, visitState: lead.visitState, quoteNo: lead.quoteNo, status: lead.status))
+        else
+          ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -597,8 +601,13 @@ class StageCard extends StatelessWidget {
     final done = items.where((i) => i.done).length;
     final nextItem = firstOr(items, (i) => !i.done);
     final showWin = !wide && (lead.isOpen || lead.isNurture);
+    // Build 16 (E1): Progress, one line per fact, in place of the stage line
+    final progress = lead.hasProgress ? progressLines(v.page, now: v.now, name: (id) => v.name(id, nobody: 'nobody yet')) : null;
     final body = <Widget>[
-      LeadStepper(lead, checkOpen: lead.isOpen && (v.page.openCheck != null || lead.checkId != null)),
+      if (progress != null)
+        ProgressLines(progress, eyebrow: false)
+      else
+        LeadStepper(lead, checkOpen: lead.isOpen && (v.page.openCheck != null || lead.checkId != null)),
       if (showWin) ...[
         const SizedBox(height: 14),
         Material(
@@ -626,15 +635,15 @@ class StageCard extends StatelessWidget {
       ],
     ];
     if (wide) {
-      return ArkaWinCard(title: title, trailing: ArkaTag(tag.text, status: tag.status), children: body);
+      return ArkaWinCard(title: progress == null ? title : 'Progress', trailing: ArkaTag(tag.text, status: tag.status), children: body);
     }
     return ArkaCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text(title, style: ArkaType.titleBold)),
+          Expanded(child: progress == null ? Text(title, style: ArkaType.titleBold) : const ArkaEyebrow('Progress')),
           ArkaTag(tag.text, status: tag.status),
         ]),
-        const SizedBox(height: 14),
+        SizedBox(height: progress == null ? 14 : 4),
         ...body,
       ]),
     );

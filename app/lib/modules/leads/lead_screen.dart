@@ -17,6 +17,7 @@ import 'lead_page_activity.dart';
 import 'lead_page_details.dart';
 import 'lead_page_parts.dart';
 import 'lead_page_tabs.dart';
+import 'lead_progress.dart';
 import 'lead_rating.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
@@ -319,7 +320,10 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works)),
     ];
     final top = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
+      if (lead.hasProgress)
+        LeadRing(name: lead.name, size: 64, parts: ringOf(lastTalkAt: lead.lastTalkAt, stage: lead.stage, visitState: lead.visitState, quoteNo: lead.quoteNo, status: lead.status))
+      else
+        ArkaAvatar(lead.name, size: ArkaAvatarSize.lg, color: ArkaAvatarColor.yellow),
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

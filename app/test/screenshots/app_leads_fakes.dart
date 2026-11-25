@@ -264,6 +264,8 @@ Map<String, dynamic> kavitaRow() => {
       'rating': null,
       'rating_why': <String, dynamic>{},
       'last_talk_at': null,
+      'visit_state': 'not_booked',
+      'quote_before_visit': false,
       'form_answers': <String, dynamic>{},
       'created_at': _iso(ist(11, 13, 10, 40)),
       'updated_at': _iso(ist(11, 13, 10, 40)),

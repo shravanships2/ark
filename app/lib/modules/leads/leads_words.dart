@@ -8,8 +8,8 @@ class LeadWords {
   static const stages = {
     'new': 'New',
     'contacted': 'Contacted',
-    'survey_booked': 'Survey booked',
-    'survey_done': 'Survey done',
+    'survey_booked': 'Visit booked',
+    'survey_done': 'Visit done',
     'quote_sent': 'Quote sent',
     'won': 'Won',
   };

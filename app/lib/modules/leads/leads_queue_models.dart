@@ -93,6 +93,9 @@ class QueueLead {
     this.checkLate = false,
     this.hasRating = false,
     this.rating,
+    this.visitState,
+    this.quoteBeforeVisit = false,
+    this.lastTalkAt,
   });
 
   factory QueueLead.fromMap(Map<String, dynamic> m) => QueueLead(
@@ -110,6 +113,9 @@ class QueueLead {
         score: _score(m['dots']),
         hasRating: m.containsKey('rating'),
         rating: _text(m['rating']),
+        visitState: _text(m['visit_state']),
+        quoteBeforeVisit: m['quote_before_visit'] == true,
+        lastTalkAt: _moment(m['last_talk_at']),
         temperature: _text(m['temperature']),
         monthlyBill: _num(m['monthly_bill']),
         suggestedKw: _num(m['suggested_kw']),
@@ -169,6 +175,14 @@ class QueueLead {
   /// Build 16 (D1): the rating, as on LeadRow; [hasRating] is false on a database from before Build 16.
   final bool hasRating;
   final String? rating;
+
+  /// Build 16 (E1): the visit's own answer and a quote that went first; the last real talk (the ring).
+  final String? visitState;
+  final bool quoteBeforeVisit;
+  final DateTime? lastTalkAt;
+
+  /// "Quote sent, visit not done": the quote went first and the visit is still not done.
+  bool get visitNotDone => quoteBeforeVisit && visitState != null && visitState != 'done';
   final String? temperature;
   final double? monthlyBill;
   final double? suggestedKw;

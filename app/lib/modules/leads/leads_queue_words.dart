@@ -9,8 +9,8 @@ import 'leads_queue_models.dart';
 const queueStageWords = {
   'new': 'New',
   'contacted': 'Contacted',
-  'survey_booked': 'Survey booked',
-  'survey_done': 'Survey done',
+  'survey_booked': 'Visit booked',
+  'survey_done': 'Visit done',
   'quote_sent': 'Quote sent',
   'won': 'Won',
 };
@@ -183,7 +183,8 @@ String? _tries(QueueLead l) {
 /// "Survey at 12:30 pm · call first", "Follow-up 1 of 4 after the quote". With [owner] the line
 /// starts with whose lead it is ("with Aryan · ...").
 String actionLine(QueueLead l, {String? owner}) {
-  final words = _actionWords(l);
+  // Build 16 (E1): a quote that went before the visit names the visit still to do
+  final words = _join([_actionWords(l), if (l.visitNotDone) 'quote sent, visit not done']);
   return owner == null ? words : _join(['with $owner', words]);
 }
 
@@ -207,13 +208,14 @@ String _actionWords(QueueLead l) {
       final by = RegExp(r'^Help (?:request from|asked by) (.+)$').firstMatch(t);
       if (by != null) from = 'Help asked by ${by.group(1)}';
       return reason == null ? from : '$from: $reason';
+    // Build 16 (E1): the executive's visit is a site visit; Survey means only the technical survey
     case 'assign_visit':
-      return _join(['Assign the survey', reason]);
+      return _join(['Assign the visit', reason]);
     case 'visit':
-      return _join([l.visitStatus == 'pencilled' ? 'Survey, tentative' : 'Survey', l.area ?? reason]);
+      return _join([l.visitStatus == 'pencilled' ? 'Site visit, tentative' : 'Site visit', l.area ?? reason]);
     case 'call_before_visit':
       final at = l.visitAt;
-      return _join([at == null ? 'Survey' : 'Survey at ${officeClock(at)}', 'call first']);
+      return _join([at == null ? 'Site visit' : 'Visit at ${officeClock(at)}', 'call first']);
   }
   var base = title ?? queueKindWords[kind] ?? 'Next action';
   final step = l.nextCadenceStep;

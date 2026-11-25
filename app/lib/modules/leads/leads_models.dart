@@ -200,6 +200,8 @@ class LeadRow {
     this.itr,
     this.precheck,
     this.decidesWhen,
+    this.visitState,
+    this.quoteBeforeVisit = false,
   });
 
   factory LeadRow.fromMap(Map<String, dynamic> m) {
@@ -315,6 +317,9 @@ class LeadRow {
       itr: m['itr'] is bool ? m['itr'] as bool : null,
       precheck: m['precheck'] is Map ? LoanPrecheck.fromMap(Map<String, dynamic>.from(m['precheck'] as Map)) : null,
       decidesWhen: readText(m['decides_when']),
+      // Build 16 (E1): the visit's own answer, and a quote that went before it
+      visitState: readText(m['visit_state']),
+      quoteBeforeVisit: m['quote_before_visit'] == true,
     );
   }
 
@@ -477,6 +482,15 @@ class LeadRow {
 
   /// What she tapped: `this_month`, `one_to_three_months`, `later`.
   final String? decidesWhen;
+
+  /// Build 16 (E1, solution section 3): `not_booked`, `booked`, `done`, `not_there`; null before Build 16.
+  final String? visitState;
+
+  /// The latest quote out went before the visit was done.
+  final bool quoteBeforeVisit;
+
+  /// Whether the database sends Progress's facts (Build 16): the Progress card and the ring then.
+  bool get hasProgress => visitState != null;
 
   /// Whether the first call form belongs to this lead's next Connected call: Build 16, an open lead, never
   /// done before.

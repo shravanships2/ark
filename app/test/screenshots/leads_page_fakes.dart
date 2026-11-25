@@ -97,6 +97,9 @@ Map<String, dynamic> rituLeadRow({String access = 'full'}) => {
         'ask': <String>[],
       },
       'last_talk_at': _iso(ist(11, 2, 11, 40)),
+      // Build 16 (E1): the visit done on 31 Oct, the quote after it
+      'visit_state': 'done',
+      'quote_before_visit': false,
       'help_open': false,
       'form_answers': <String, dynamic>{},
       'next_step': 'Call Ritu Agrawal',

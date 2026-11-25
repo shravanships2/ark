@@ -320,7 +320,7 @@ void main() {
       expect(actionLine(lead('Vikas Jain', stage: 'new', kind: 'first_call', title: 'First call: Vikas Jain', tries: 4, next: ist(10, 30, 9, 0))), 'New · first call · 4 tries');
       expect(actionLine(lead('Neha Rastogi', kind: 'call_back', title: 'Call back: Neha Rastogi', next: ist(10, 30, 10, 30))), 'Call back requested');
       expect(actionLine(lead('Anita Verma', kind: 'call_back', reason: 'she asked for the evening', next: ist(10, 30, 18, 0))), 'Call back, she asked for the evening');
-      expect(actionLine(lead('Sanjay Mittal', kind: 'assign_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0))), 'Assign the survey · wants Sat 11:00');
+      expect(actionLine(lead('Sanjay Mittal', kind: 'assign_visit', title: 'Assign the visit: Sanjay Mittal', reason: 'wants Sat 11:00', next: ist(10, 30, 19, 0))), 'Assign the visit · wants Sat 11:00');
       expect(
         actionLine(lead('Sandeep Yadav', kind: 'help_request', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try the office number', next: ist(10, 30, 9, 56))),
         'Help asked by Aryan: try the office number',
@@ -328,7 +328,7 @@ void main() {
       expect(actionLine(lead('Manoj Kushwaha', kind: 'visit', area: 'Kamla Nagar', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30))), 'Survey · Kamla Nagar');
       expect(
         actionLine(lead('Rakesh Sharma', kind: 'call_before_visit', title: 'Call before you leave: Rakesh Sharma', visitAt: ist(10, 30, 12, 30), next: ist(10, 30, 12, 0))),
-        'Survey at 12:30 pm · call first',
+        'Visit at 12:30 pm · call first',
       );
       expect(actionLine(lead('Sunita Gupta', kind: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 30, 10, 45))), 'Make the quote · 3 kW, SBI loan');
       expect(actionLine(lead('Neeraj Goyal', kind: 'follow_up', title: 'Follow-up 1 of 4 after the quote: Neeraj Goyal', next: ist(10, 30, 14, 0))), 'Follow-up 1 of 4 after the quote');
@@ -336,7 +336,7 @@ void main() {
     });
 
     test('a tentative survey says so; the owner goes first on someone else\'s lead', () {
-      expect(actionLine(lead('M', kind: 'visit', visitStatus: 'pencilled', area: 'Sikandra', next: ist(10, 31, 10, 30))), 'Survey, tentative · Sikandra');
+      expect(actionLine(lead('M', kind: 'visit', visitStatus: 'pencilled', area: 'Sikandra', next: ist(10, 31, 10, 30))), 'Site visit, tentative · Sikandra');
       expect(actionLine(lead('R', kind: 'call_back', next: ist(10, 30, 18, 0)), owner: 'Aryan'), 'with Aryan · Call back requested');
       expect(actionLine(lead('X')), 'No next action yet');
     });
