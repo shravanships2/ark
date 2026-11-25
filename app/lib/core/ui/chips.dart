@@ -56,13 +56,25 @@ class ArkaChip extends StatelessWidget {
 
 /// .chips: chips in rows that wrap, 8 px apart, 16 px from the page's edge (0 on Windows).
 class ArkaChips extends StatelessWidget {
-  const ArkaChips({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: 16)});
+  const ArkaChips({super.key, required this.children, this.padding = const EdgeInsets.symmetric(horizontal: 16), this.scroll = false});
 
   final List<Widget> children;
   final EdgeInsets padding;
 
+  /// One row that scrolls sideways (the views of a list), in place of wrapping onto more rows.
+  final bool scroll;
+
   @override
   Widget build(BuildContext context) {
+    if (scroll) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        child: Row(children: [
+          for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(width: 8), c],
+        ]),
+      );
+    }
     return Padding(padding: padding, child: Wrap(spacing: 8, runSpacing: 8, children: children));
   }
 }

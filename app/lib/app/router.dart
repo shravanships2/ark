@@ -84,6 +84,8 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               moreSettingsRoute,
               GoRoute(path: 'password', builder: (context, state) => const SetPasswordScreen(forced: false)),
+              // Build 16 (C1): the profile behind More's first row
+              GoRoute(path: 'profile', builder: (context, state) => const MyProfileScreen()),
             ],
           ),
           // the sidebar's pages that are still being built: a plain page each, so nothing crashes

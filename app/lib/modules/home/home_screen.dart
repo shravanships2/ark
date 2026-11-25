@@ -16,13 +16,18 @@ import '../attendance/attendance_rules.dart';
 import '../calls/call_tracker.dart';
 import '../calls/calls_models.dart';
 import '../calls/calls_repository.dart';
+import '../leads/leads_models.dart' show VisitBooking;
 import '../leads/leads_repository.dart';
+import '../leads/visit_moves.dart';
+import '../location/location_models.dart' show metersBetween;
 import '../location/location_screens.dart';
 import '../location/location_trail.dart';
 import '../my_day/my_day_models.dart';
 import '../my_day/my_day_repository.dart';
+import '../my_day/my_day_rows.dart' show DayTaskRow;
 import '../my_day/my_day_sections.dart';
 import '../my_day/my_day_time.dart';
+import '../my_day/my_day_visit_row.dart' show VisitStepChips, visitLeaveBy, visitRowButton, visitRowLine;
 import '../people/people_actions.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
@@ -89,33 +94,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (ArkaFrame.isWide(context)) {
       return _WindowsHome(now: now, name: first, tracked: tracked, day: day, counts: counts, see: see, onRefresh: _refresh);
     }
+    // the HomeMorning board: the sun with the greeting, the day's counts, the next visit with its steps, today
+    final headline = day == null ? null : homeHeadline(day, now);
+    final kinds = day == null ? const <String, int>{} : {for (final (g, n) in filterCounts(day.tasks, now)) g: n};
+    final byKind = (kinds['calls'] ?? 0) + (kinds['visits'] ?? 0) + (kinds['quotes'] ?? 0) > 0;
     return ArkaPage(
       onRefresh: _refresh,
       children: [
-        ArkaLargeTitle(
-          eyebrow: OfficeTime.longDate(now),
-          title: 'Hello, $first',
-          trailing: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => context.go('/more'),
-            child: Semantics(button: true, label: 'My profile', child: PersonAvatar(staffId: me?.id, name: name, me: true)),
-          ),
-        ),
-        if (tracked) const _CheckInCell(),
-        if (tracked) const _TrailProblem(),
-        if (tracked) const _StreakNote(),
-        if (day != null) _NextUp(day: day, now: now, readOnly: see.readOnly),
-        if (rights.contains('leads.assigned') && me != null) _WonThisMonth(me: me, now: now, day: day),
-        if (counts != null) ...[
-          const ArkaGap(),
+        _Greeting(name: first, now: now),
+        if (counts != null && byKind)
+          _DayStrip(calls: kinds['calls'] ?? 0, visits: kinds['visits'] ?? 0, quotes: kinds['quotes'] ?? 0, late: counts.late, onTap: () => context.go('/my-day'))
+        else if (counts != null)
           ArkaWidgetGrid(children: [
             ArkaWidget(number: '${counts.toDo}', label: 'To do today', onTap: () => context.go('/my-day')),
             ArkaWidget(number: '${counts.late}', label: 'Late', look: counts.late > 0 ? ArkaWidgetLook.red : ArkaWidgetLook.plain, onTap: () => context.go('/my-day')),
             ArkaWidget(number: '${counts.done}', label: 'Done today', onTap: () => context.go('/my-day')),
           ]),
-        ],
+        if (tracked) ...[const ArkaGap(), const _CheckInCell()],
+        if (tracked) const _TrailProblem(),
+        if (tracked) const _StreakNote(),
+        if (day != null && headline != null)
+          (headline.kind == 'visit' && headline.refId != null && day.visits[headline.refId] != null && !see.readOnly
+              ? _NextVisitCard(task: headline, visit: day.visits[headline.refId]!, now: now)
+              : _NextUp(day: day, now: now, readOnly: see.readOnly)),
         const ArkaGap(),
-        _MyDayCell(now: now),
+        if (day != null) _TodayList(day: day, now: now, skip: headline) else _MyDayCell(now: now),
+        if (rights.contains('leads.assigned') && me != null) _WonThisMonth(me: me, now: now, day: day),
         if (see.attention) _NeedsAttention(leads: see.leadsSide, jobs: see.jobsSide),
         if (see.feed) const TodayFeedCard(),
         if (see.manage) const _NeedsYou(),
@@ -360,6 +364,212 @@ class _StreakNote extends ConsumerWidget {
       strong: 'On time $streak ${streak == 1 ? 'day' : 'days in a row'}.',
       text: 'Thank you.',
     );
+  }
+}
+
+/// The thing Home leads with: the next on My Day; the call before a visit gives way to its visit.
+DayTask? homeHeadline(MyDayData day, DateTime now) {
+  final next = nextUp(day.tasks, now, count: 1, skipLate: true);
+  if (next.isEmpty) return null;
+  final t = next.first;
+  if (t.kind == 'call_before_visit' && t.leadId != null) {
+    final visits = [
+      for (final v in day.tasks)
+        if (v.kind == 'visit' && v.isOpen && v.leadId == t.leadId && !v.dueAt.isBefore(now)) v,
+    ]..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    if (visits.isNotEmpty) return visits.first;
+  }
+  return t;
+}
+
+/// "Good morning, Aryan" with the sun, and the day under it (the HomeMorning board).
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name, required this.now});
+
+  final String name;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final hour = OfficeTime.wall(now).hour;
+    final part = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: Row(children: [
+        const ArkaPicture('sun', size: 52),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name.isEmpty ? part : '$part, $name', style: ArkaType.largeTitle.copyWith(fontSize: 28, height: 34 / 28), maxLines: 2),
+            Text(DateFormat('EEEE, d MMMM').format(OfficeTime.wall(now)), style: ArkaType.sub.copyWith(fontSize: 15)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The day's counts in one strip: calls, visits and quotes still to do today, and late when there is any.
+class _DayStrip extends StatelessWidget {
+  const _DayStrip({required this.calls, required this.visits, required this.quotes, required this.late, this.onTap});
+
+  final int calls;
+  final int visits;
+  final int quotes;
+  final int late;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(int n, String words, {bool red = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$n', style: ArkaType.widgetNumber.copyWith(color: red ? ArkaColors.late : null)),
+              Text(words, style: ArkaType.widgetLabel.copyWith(color: red ? ArkaColors.late : null), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        );
+    Widget line() => Container(width: 1, height: 56, color: ArkaColors.sep);
+    return ArkaCard(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: Row(children: [
+        cell(calls, calls == 1 ? 'call' : 'calls'),
+        line(),
+        cell(visits, visits == 1 ? 'visit' : 'visits'),
+        line(),
+        cell(quotes, quotes == 1 ? 'quote to make' : 'quotes to make'),
+        if (late > 0) ...[line(), cell(late, 'late', red: true)],
+      ]),
+    );
+  }
+}
+
+/// The next visit as the board's card: the picture, who and where with Leave by, the four steps and the
+/// next step's button (Call to confirm, Start the trip, I have reached, Start the meeting, End the meeting).
+class _NextVisitCard extends ConsumerStatefulWidget {
+  const _NextVisitCard({required this.task, required this.visit, required this.now});
+
+  final DayTask task;
+  final VisitBooking visit;
+  final DateTime now;
+
+  @override
+  ConsumerState<_NextVisitCard> createState() => _NextVisitCardState();
+}
+
+class _NextVisitCardState extends ConsumerState<_NextVisitCard> {
+  bool _busy = false;
+
+  Future<void> _step() async {
+    final b = widget.visit;
+    final route = routeFor(widget.task);
+    if (b.step == 'confirm') {
+      // the call goes through Arka on the phone, so its outcome sheet follows (CallTracker)
+      final tracker = ref.read(callTrackerProvider);
+      final phone = b.leadId.isEmpty ? null : ref.read(leadPhoneByLeadProvider)[b.leadId];
+      final ok = phone != null && await tracker.dial(phone: phone, leadId: b.leadId, taskId: widget.task.id);
+      if (!ok && route != null && mounted) await context.push(route);
+      return;
+    }
+    if (b.step == 'meeting') {
+      if (route != null) await context.push(route);
+      return;
+    }
+    if (_busy) return;
+    final moves = VisitMoves(ref.read(leadsRepositoryProvider));
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      switch (b.step) {
+        case 'leave':
+          await moves.leave(b, lat: b.leadLat, lng: b.leadLng);
+        case 'on_the_way':
+          await moves.reach(b);
+        case 'reached' || 'waiting':
+          await moves.startMeeting(b);
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e is StateError ? e.message : LeadsRepository.explain(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.visit;
+    final crm = ref.watch(crmSettingsProvider).valueOrNull;
+    final leave = visitLeaveBy(b, officeLat: crm?.officeLat, officeLng: crm?.officeLng, meters: metersBetween);
+    final button = b.step == 'confirm' ? 'Call to confirm' : visitRowButton(b);
+    final name = b.leadName ?? widget.task.leadName ?? widget.task.name;
+    final route = routeFor(widget.task);
+    return Column(children: [
+      const ArkaGap(),
+      ArkaCard(
+        onTap: route == null ? null : () => context.push(route),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const ArkaEyebrow('Next visit'),
+          const SizedBox(height: 10),
+          Row(children: [
+            const ArkaPicture('calendar', size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name == null ? 'Site visit' : 'Site visit, $name', style: ArkaType.cardName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('${OfficeTime.clock(b.visitAt)} · ${visitRowLine(b, leave: leave)}', style: ArkaType.sub),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          VisitStepChips(step: b.step),
+          if (button != null) ...[
+            const SizedBox(height: 14),
+            ArkaButton(_busy ? 'Saving' : button, icon: b.step == 'confirm' ? ArkaIcons.call : null, block: true, onPressed: _busy ? null : _step),
+          ],
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Today: the next few things after the headline, as My Day rows, with See all.
+class _TodayList extends ConsumerWidget {
+  const _TodayList({required this.day, required this.now, this.skip});
+
+  final MyDayData day;
+  final DateTime now;
+  final DayTask? skip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counts = countDay(day.tasks, now);
+    final rows = [
+      for (final t in nextUp(day.tasks, now, count: 8))
+        if (t.id != skip?.id && !(t.kind == 'call_before_visit' && t.leadId != null && t.leadId == skip?.leadId)) t,
+    ].take(4).toList();
+    if (rows.isEmpty) return _MyDayCell(now: now);
+    final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
+    final more = [
+      if (counts.late > 0) counts.late == 1 ? '1 late' : '${counts.late} late',
+      if (calls.isNotEmpty) callsToLogWords(calls.length),
+      if (counts.done > 0) '${counts.done} done',
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ArkaLabel('Today', trailing: Text('${counts.toDo}', style: ArkaType.label), action: 'See all', onAction: () => context.go('/my-day')),
+      ArkaGroup(inset: ArkaInset.none, children: [
+        for (final t in rows)
+          DayTaskRow(
+            task: t,
+            section: sectionOf(t, now) ?? DaySection.later,
+            now: now,
+            job: t.jobId == null ? null : day.jobs[t.jobId],
+            onTap: routeFor(t) == null ? null : () => context.push(routeFor(t)!),
+          ),
+      ]),
+      if (more.isNotEmpty) ArkaCaption(more.join(' · ')),
+    ]);
   }
 }
 

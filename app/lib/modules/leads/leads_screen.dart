@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
+import '../../core/contact.dart' show openWhatsApp;
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
+import '../calls/call_tracker.dart' show callTrackerProvider;
 import 'leads_queue_models.dart';
 import 'leads_queue_repository.dart';
 import 'leads_queue_widgets.dart';
@@ -138,20 +140,19 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
     final counts = queueCounts(all, s.queues, now: s.now, viewer: s.viewer);
     final open = all.where((l) => isWorked(l) && l.isOpen).length;
     final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
-    final title = s.rights.queueView ? 'Leads' : 'My leads';
+    // the LeadsQueue board: Leads, how many are open and due now, the views in one row that scrolls
+    final due = counts[LeadQueue.dueNow] ?? 0;
     return ArkaPage(
       onRefresh: _refresh,
       children: [
         ArkaLargeTitle(
-          eyebrow: s.meName == null || !s.leads.hasValue ? null : '${s.meName} · $open open',
-          title: title,
-          trailing: s.rights.queueView && s.rights.canAdd
-              ? ArkaRoundButton(icon: ArkaIcons.add, label: 'Add a lead', onPressed: () => context.push('/leads/new'))
-              : null,
+          title: 'Leads',
+          sub: !s.leads.hasValue ? null : '$open open, $due due now',
+          trailing: s.rights.canAdd ? ArkaRoundButton(icon: ArkaIcons.add, label: 'Add a lead', onPressed: () => context.push('/leads/new')) : null,
         ),
         ArkaSearchField(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
         const ArkaGap(12),
-        ArkaChips(children: [
+        ArkaChips(scroll: true, children: [
           for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),
         ]),
         if (calls.isNotEmpty) ...[
@@ -195,8 +196,20 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
         ]),
       ];
     }
-    final sections = _query.isEmpty ? queueSections(all, s.queue, now: s.now, viewer: s.viewer) : _searchSections(s, all);
+    var sections = _query.isEmpty ? queueSections(all, s.queue, now: s.now, viewer: s.viewer) : _searchSections(s, all);
     final out = <Widget>[];
+    // Up next: the most urgent lead of Due now on its own card, out of the list under it (the board)
+    if (_query.isEmpty && s.queue == LeadQueue.dueNow && sections.isNotEmpty && sections.first.leads.isNotEmpty) {
+      final top = sections.first.leads.first;
+      out
+        ..add(const ArkaGap(14))
+        ..add(_upNext(s, top));
+      sections = [
+        QueueSection(sections.first.title, sections.first.leads.skip(1).toList(), hint: sections.first.hint, ownerName: sections.first.ownerName),
+        ...sections.skip(1),
+      ];
+      if (sections.first.leads.isEmpty) sections = sections.skip(1).toList();
+    }
     for (final section in sections) {
       out.add(ArkaLabel(section.title, trailing: section.hint == null ? null : LabelHint(section.hint!)));
       if (section.leads.isEmpty) {
@@ -231,6 +244,25 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       QueueSection('Matches', matches, hint: matches.length == 1 ? '1 lead' : '${matches.length} leads'),
       if (closed.isNotEmpty) QueueSection('Closed leads', closed, hint: 'Lost, Disqualified and Won'),
     ];
+  }
+
+  /// The Up next card: Call through Arka on the phone (its outcome sheet follows), else the lead opens.
+  Widget _upNext(_Loaded s, QueueLead l) {
+    final phone = l.phones.isEmpty ? null : l.phones.first;
+    final works = isWorked(l) && !s.rights.viewOnly && !l.isViewOnly;
+    return UpNextCard(
+      lead: l,
+      now: s.now,
+      onOpen: () => _open(l),
+      onCall: !works
+          ? null
+          : () async {
+              final tracker = ref.read(callTrackerProvider);
+              final ok = phone != null && await tracker.dial(phone: phone, leadId: l.id, taskId: l.nextTaskId);
+              if (!ok && mounted) _open(l);
+            },
+      onWhatsApp: !works || phone == null ? null : () => openWhatsApp(phone),
+    );
   }
 
   (String, String) _emptyWords(_Loaded s, List<QueueLead> all) {

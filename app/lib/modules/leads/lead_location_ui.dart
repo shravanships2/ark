@@ -149,16 +149,19 @@ class LeadLocationLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fresh = ref.watch(leadPageProvider(lead.id)).valueOrNull?.lead ?? lead;
-    return ArkaGroup(inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true)]);
+    return ArkaGroup(inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true, stacked: true)]);
   }
 }
 
 class LocationCell extends ConsumerWidget {
-  const LocationCell({super.key, required this.lead, required this.canWork, this.setByName});
+  const LocationCell({super.key, required this.lead, required this.canWork, this.setByName, this.stacked = false});
 
   final LeadRow lead;
   final bool canWork;
   final String? setByName;
+
+  /// The buttons under the words, for a narrow column (the first call form on the tablet).
+  final bool stacked;
 
   Future<void> _paste(BuildContext context, WidgetRef ref) async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -175,35 +178,43 @@ class LocationCell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final has = lead.lat != null && lead.lng != null;
+    // the words, and the buttons beside them, or under them in a narrow column
+    Widget cell({required String title, TextStyle? titleStyle, required String line, required List<Widget> buttons}) => ArkaCell(
+          dense: true,
+          leading: const ArkaTile(icon: ArkaIcons.place),
+          title: title,
+          titleStyle: titleStyle,
+          subtitle: stacked ? null : line,
+          subtitleWidget: !stacked
+              ? null
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(line, style: ArkaType.sub),
+                  if (buttons.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 6, children: buttons)),
+                ]),
+          trailing: stacked || buttons.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: buttons),
+        );
     if (!has) {
-      return ArkaCell(
-        dense: true,
-        leading: const ArkaTile(icon: ArkaIcons.place),
+      return cell(
         title: 'No location yet',
         titleStyle: ArkaType.titleSmall.copyWith(color: ArkaColors.cust),
-        subtitle: 'Paste what the customer sent on WhatsApp: the location link or its plus code',
-        trailing: !canWork
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                ArkaButton('Ask', kind: ArkaButtonKind.plain, onPressed: () => askLocationOnWhatsApp(context, lead)),
-                ArkaButton('Paste location', kind: ArkaButtonKind.tint, small: true, onPressed: () => _paste(context, ref)),
-              ]),
+        line: 'Paste what the customer sent on WhatsApp: the location link or its plus code',
+        buttons: [
+          if (canWork) ArkaButton('Ask', kind: ArkaButtonKind.plain, onPressed: () => askLocationOnWhatsApp(context, lead)),
+          if (canWork) ArkaButton('Paste location', kind: ArkaButtonKind.tint, small: true, onPressed: () => _paste(context, ref)),
+        ],
       );
     }
     final km = pinKmFromOffice(lead.lat, lead.lng, settings);
-    return ArkaCell(
-      dense: true,
-      leading: const ArkaTile(icon: ArkaIcons.place),
+    return cell(
       title: kmWords(km),
-      subtitle: pinFromWords(lead, setByName: setByName),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (canWork)
-          ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _paste(context, ref)),
+      line: pinFromWords(lead, setByName: setByName),
+      buttons: [
+        if (canWork) ArkaButton('Change', kind: ArkaButtonKind.plain, onPressed: () => _paste(context, ref)),
         ArkaButton('Open in Maps', kind: ArkaButtonKind.tint, small: true, onPressed: () async {
           final ok = await openMaps(lat: lead.lat, lng: lead.lng);
           if (!ok && context.mounted) leadToast(context, 'Maps did not open on this device.');
         }),
-      ]),
+      ],
     );
   }
 }

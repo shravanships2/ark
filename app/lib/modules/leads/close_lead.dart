@@ -130,7 +130,7 @@ class _WonPageState extends ConsumerState<WonPage> {
         variant: _segment == 'commercial' ? 'standard' : _variant,
       );
       refreshAfterAction(container, widget.page.lead.id);
-      navigator.pop(WonMade(job: job, price: price!, token: paid ? amount : null));
+      navigator.pop(WonMade(job: job, price: price, token: paid ? amount : null));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {

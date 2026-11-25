@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../app/access.dart' show seesJobsAttention, seesLeadsAttention;
 import '../../app/env.dart';
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
@@ -156,9 +157,90 @@ class MoreScreen extends ConsumerWidget {
       ]);
     }
 
+    // the phone: More as its board draws it (24 Nov): the person in one row (the profile and the password
+    // behind it), then one-line rows in Work, Team and Settings, and Log out on its own
+    final attention = seesLeadsAttention(rights) || seesJobsAttention(rights);
+    final role = person == null || person.roles.isEmpty ? null : person.roles.join(', ');
+    Widget row(IconData icon, ArkaTileColor color, String title, VoidCallback? onTap, {String? value, int? badge}) => ArkaCell(
+          leading: ArkaTile(icon: icon, color: color),
+          title: title,
+          trailing: badge != null && badge > 0 ? ArkaBadge(badge) : (value == null ? null : Text(value, style: ArkaType.value)),
+          chevron: onTap != null,
+          onTap: onTap,
+        );
+    final team = [
+      if (seesPeople) row(ArkaIcons.people, ArkaTileColor.blue, 'People', () => context.push('/more/people')),
+      if (seesAttendance)
+        row(ArkaIcons.attendance, ArkaTileColor.teal, 'Attendance', () => context.push('/attendance'),
+            value: forMe == null || forMe == 0 ? null : (forMe == 1 ? '1 request' : '$forMe requests')),
+    ];
     return ArkaPage(
       children: [
-        const ArkaLargeTitle(title: 'Profile'),
+        const ArkaLargeTitle(title: 'More'),
+        ArkaGroup(children: [
+          ArkaCell(
+            leading: PersonAvatar(staffId: me?.id, name: name, me: true),
+            title: name,
+            titleStyle: ArkaType.titleBold,
+            subtitle: [if (role != null) role, 'profile and password'].join(' · '),
+            chevron: true,
+            onTap: () => context.push('/more/profile'),
+          ),
+        ]),
+        const ArkaLabel('Work'),
+        ArkaGroup(children: [
+          if (attention) row(ArkaIcons.attention, ArkaTileColor.orange, 'Needs attention', () => context.push('/leads/attention')),
+          row(ArkaIcons.person, ArkaTileColor.green, 'Customers', () => context.push('/customers')),
+          row(ArkaIcons.directions, ArkaTileColor.orange, 'Outside work', () => context.push('/outside')),
+          // Build 16: the day's visits by executive, for those who give work or see every lead
+          if (rights.contains('leads.assign') || rights.contains('leads.all') || seesAll) row(ArkaIcons.visits, ArkaTileColor.green, 'Visits', () => context.push('/visits')),
+          if (rights.contains('quotes.desk') || rights.contains('quotes.make') || seesAll) row(ArkaIcons.quotes, ArkaTileColor.indigo, 'Quote desk', () => context.push('/quotes')),
+        ]),
+        if (team.isNotEmpty) ...[const ArkaLabel('Team'), ArkaGroup(children: team)],
+        const ArkaLabel('Settings'),
+        ArkaGroup(children: [
+          if (rights.contains('people.manage') || rights.contains('settings.edit') || seesAll)
+            row(ArkaIcons.settings, ArkaTileColor.gray, 'Roles and Settings', () => context.push('/more/settings')),
+          if (onAndroid) row(ArkaIcons.calls, ArkaTileColor.green, 'Calls on this phone', () => context.push('/calls/setup')),
+          row(ArkaIcons.refresh, ArkaTileColor.green, 'Updates', () => context.push('/updates'), value: Env.build.isEmpty ? null : 'Build ${Env.build}'),
+        ]),
+        const ArkaGap(8),
+        ArkaGroup(children: [
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.logOut, color: ArkaTileColor.gray),
+            title: 'Log out',
+            titleStyle: ArkaType.title.copyWith(color: ArkaColors.late),
+            onTap: () => Supabase.instance.client.auth.signOut(),
+          ),
+        ]),
+        const ArkaGap(20),
+        ArkaCaption(_build(), center: true),
+      ],
+    );
+  }
+}
+
+/// The profile behind More's first row (the Profile board): the person with their photo, name, role and
+/// phone; the month's numbers for those who check in; Change password and where the location goes.
+class MyProfileScreen extends ConsumerWidget {
+  const MyProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final me = ref.watch(meProvider).valueOrNull;
+    final person = ref.watch(myPersonProvider).valueOrNull;
+    final month = ref.watch(monthProvider).valueOrNull;
+    final streak = ref.watch(streakProvider).valueOrNull ?? 0;
+    final name = me?.name ?? '';
+    final tracked = me?.tracked ?? true;
+    final roleLine = person == null
+        ? null
+        : [if (person.roles.isNotEmpty) person.roles.join(', '), if (person.phone != null) person.phone!].join(' · ');
+    return ArkaPage(
+      navBar: ArkaNavBar(back: 'More', title: 'Profile', onBack: () => context.canPop() ? context.pop() : context.go('/more')),
+      children: [
+        const ArkaGap(8),
         ArkaCard(
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
           child: Column(children: [
@@ -168,35 +250,24 @@ class MoreScreen extends ConsumerWidget {
           ]),
         ),
         if (tracked) ...[
-          ArkaLabel(monthName),
+          ArkaLabel(DateFormat('MMMM').format(OfficeTime.wall(now))),
           _MonthNumbers(month: month, streak: streak, wide: false),
         ],
-        const ArkaLabel('Work'),
-        ArkaGroup(children: [
-          for (final s in work)
-            ArkaCell(
-              leading: ArkaTile(icon: s.icon, color: s.color),
-              title: s.title,
-              subtitle: s.subtitle,
-              trailing: s.badge == null || s.badge == 0 ? null : ArkaBadge(s.badge!),
-              chevron: true,
-              onTap: s.onTap,
-            ),
-        ]),
         const ArkaLabel('Settings'),
         ArkaGroup(children: [
-          for (final s in settings)
-            ArkaCell(
-              leading: ArkaTile(icon: s.icon, color: s.color),
-              title: s.title,
-              titleStyle: s.red ? ArkaType.title.copyWith(color: ArkaColors.late) : null,
-              subtitle: s.subtitle,
-              chevron: s.onTap != null && !s.red,
-              onTap: s.onTap,
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.password, color: ArkaTileColor.yellow),
+            title: 'Change password',
+            chevron: true,
+            onTap: () => context.push('/more/password'),
+          ),
+          if (tracked)
+            const ArkaCell(
+              leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.green),
+              title: 'Location',
+              subtitle: 'On during work hours, from check-in to check-out',
             ),
         ]),
-        const ArkaGap(20),
-        ArkaCaption(_build(), center: true),
       ],
     );
   }

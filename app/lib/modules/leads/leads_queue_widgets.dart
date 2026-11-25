@@ -129,9 +129,25 @@ class QueueDue extends StatelessWidget {
   }
 }
 
-/// One lead on a phone queue (.c in a .g.ia group): the next action's tile, the name, the next action with
-/// its reason, the lead score with how they pay (or where they are and where the lead came from), and when
-/// on the right.
+/// The colour of the words on the right of a row, by their tone.
+Color dueToneColor(DueTone tone) => switch (tone) {
+      DueTone.late => ArkaColors.late,
+      DueTone.help || DueTone.customer => ArkaColors.cust,
+      DueTone.paused || DueTone.lost => ArkaColors.ink3,
+      DueTone.won => ArkaColors.ok,
+      DueTone.plain || DueTone.soon => ArkaColors.ink,
+    };
+
+/// The next action split for the row: the action in bold, then its context ("Call back", "she asked for
+/// 10:30").
+(String, String?) actionParts(String line) {
+  final i = line.indexOf(' · ');
+  return i < 0 ? (line, null) : (line.substring(0, i), line.substring(i + 3));
+}
+
+/// One lead on a phone queue, in two lines as the LeadsQueue board draws it: the ring, the name with its
+/// rating and when on the right; then the next action in bold with its context, and how they pay on the
+/// right where it is known.
 class QueueRow extends StatelessWidget {
   const QueueRow({super.key, required this.lead, required this.now, this.owner, this.onTap});
 
@@ -144,7 +160,9 @@ class QueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final second = lead.payWay == 'not_asked' || lead.isClosed ? Text(placeLine(lead, now), style: ArkaType.sub) : QueuePay(lead.payWay);
+    final due = dueWords(lead, now);
+    final (action, context_) = actionParts(actionLine(lead, owner: owner));
+    final pay = lead.payWay == 'not_asked' || lead.isClosed ? null : payWords(lead.payWay);
     return Material(
       color: ArkaColors.card,
       child: InkWell(
@@ -158,31 +176,96 @@ class QueueRow extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  // Build 16: the rating beside the name, as the new boards draw it; nothing for a lead nobody has
-                  // talked to yet
-                  Row(children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Flexible(child: Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    // Build 16: the rating beside the name; nothing for a lead nobody has talked to yet
                     if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
                       const SizedBox(width: 8),
                       LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
                     ],
+                    const Spacer(),
+                    const SizedBox(width: 8),
+                    Text(due.tag ?? due.strong ?? '',
+                        style: ArkaType.sub.copyWith(color: dueToneColor(due.tone), fontWeight: FontWeight.w600, height: 20 / 13), textAlign: TextAlign.right),
                   ]),
-                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(actionLine(lead, owner: owner), style: ArkaType.sub)),
-                  // as the board's flex line: the dots and the words side by side, or on their own lines
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: lead.hasRating
-                        ? second
-                        : Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [ArkaDots(lead.score), second]),
-                  ),
+                  const SizedBox(height: 2),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: action, style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w600)),
+                          if (context_ != null) TextSpan(text: ' · $context_'),
+                        ]),
+                        style: ArkaType.sub,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (pay != null) ...[
+                      const SizedBox(width: 8),
+                      Text(pay, style: ArkaType.sub.copyWith(color: lead.payWay == 'not_decided' ? ArkaColors.cust : ArkaColors.ink3)),
+                    ],
+                  ]),
                 ]),
               ),
-              const SizedBox(width: 14),
-              QueueDue(dueWords(lead, now)),
             ]),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Up next card on top of Due now (the LeadsQueue board, approved 24 Nov): the most urgent lead with
+/// what is due and how late, where it came from, and the screen's one green button, Call, with WhatsApp.
+class UpNextCard extends StatelessWidget {
+  const UpNextCard({super.key, required this.lead, required this.now, this.onOpen, this.onCall, this.onWhatsApp});
+
+  final QueueLead lead;
+  final DateTime now;
+  final VoidCallback? onOpen;
+
+  /// Null hides the button (read only, or no number).
+  final VoidCallback? onCall;
+  final VoidCallback? onWhatsApp;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = dueWords(lead, now);
+    final when = due.tag ?? due.strong;
+    final first = lead.name.trim().split(RegExp(r'\s+')).first;
+    final place = placeLine(lead, now);
+    return ArkaCard(
+      onTap: onOpen,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ArkaEyebrow(when == null ? 'Up next' : 'Up next · $when', color: due.tone == DueTone.late ? ArkaColors.late : ArkaColors.tint),
+        const SizedBox(height: 10),
+        Row(children: [
+          QueueTile(lead: lead, now: now),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(lead.name, style: ArkaType.cardName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
+                  const SizedBox(width: 8),
+                  LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                ],
+              ]),
+              Text(actionLine(lead), style: ArkaType.sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (place.isNotEmpty) Text(place, style: ArkaType.sub.copyWith(color: ArkaColors.ink3), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ]),
+        if (onCall != null || onWhatsApp != null) ...[
+          const SizedBox(height: 14),
+          Row(children: [
+            if (onCall != null) Expanded(child: ArkaButton('Call $first', icon: ArkaIcons.call, onPressed: onCall)),
+            if (onCall != null && onWhatsApp != null) const SizedBox(width: 10),
+            if (onWhatsApp != null) Expanded(child: ArkaButton('WhatsApp', kind: ArkaButtonKind.white, icon: ArkaIcons.whatsapp, onPressed: onWhatsApp)),
+          ]),
+        ],
+      ]),
     );
   }
 }
@@ -203,7 +286,8 @@ class QueueChip extends StatelessWidget {
       button: true,
       selected: on,
       child: Material(
-        color: on ? ArkaColors.tint : ArkaColors.card,
+        // the chosen view is dark ink, as the new boards draw it
+        color: on ? ArkaColors.ink : ArkaColors.card,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
