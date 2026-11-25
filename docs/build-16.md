@@ -19,6 +19,9 @@ build; the Build 15 quote task stays as it is.
 - The Check workflow's screenshots job reports success even when tests fail (its `tee`): read the last line of
   `ci/shots/shots.log` ("167 tests passed") and check its commit (`git log -1 FETCH_HEAD` on `shots/<branch>`).
   `tool/ci_check.sh` now brings the screenshots back every run (a pipe cut by `head` used to stop it first).
+- Five database tests fail in the IST evening on `main` too (Aryan's day, Calls to log, the unlogged calls count,
+  two trip tests): they depend on the time of day. Run the tests in office hours, or pin their clock, before the
+  final merge (the Database workflow runs them on `main`).
 
 ## The parts
 
@@ -28,7 +31,7 @@ build; the Build 15 quote task stays as it is.
 | B | B2 | The new look's tokens and components (`app/lib/core/ui`, `UI.md`): ground `#F4F5F2`, ink `#14201A`, one green `#1F6B3A`, cards white with a hairline and corners 14 to 16 and no shadow, Inter in six sizes, the segmented control, chips, buttons 44 high on the phone | |
 | B | B3 | The app icon: Android adaptive icon (foreground `design/new-look/art3d/app-icon-foreground.svg` on white) and the notification mark, the Windows `.ico`, set by `tool/platforms.sh` | |
 | C | C1 | Home, the Leads list, the lead page, Details, the sheet after a call, Add a lead, My Day and More to their boards (phone and Windows) | |
-| D | D1 | The rating. Database: `leads.rating` (`hot`, `warm`, `cold`, `not_fit`, null for New) and `leads.rating_why` (jsonb: reasons and risks), worked out in `private.lead_refresh` by the rules of section 2 with the numbers in `settings.crm.rating`; nightly refresh; `lead_list` and the lead page read them. App: the word with its picture on every Leads screen, the Hot view, "Why Hot" | |
+| D | D1 | The rating. Database: `leads.rating` (`hot`, `warm`, `cold`, `not_fit`, null for New) and `leads.rating_why` (jsonb: reasons and risks), worked out in `private.lead_refresh` by the rules of section 2 with the numbers in `settings.crm.rating`; nightly refresh; `lead_list` and the lead page read them. App: the word with its picture on every Leads screen, the Hot view, "Why Hot" | Database done 25 Nov on `build16` (migration `20261125100000_build16_rating.sql`, 14 tests, `SCHEMA.md`); the app part next |
 | D | D2 | The first call form (section 12). Database: new lead columns `size_wanted_kw`, `system_type`, `structure`, `registry`, `bill_same_name`, `itr`, `precheck` and `first_call_at`; `lead_first_call(p_lead, p_answers, p_end jsonb)` saves as she types and closes the call with its ending. App: the form on the phone and the tablet layout | |
 | D | D3 | Closing with a reason (section 13). Database: `settings.crm.close_reasons` (groups, reasons, closes as, facts asked); `lead_close(p_lead, p_reason, p_facts, p_note)` files the lead as Lost, Nurture or Disqualified; `lead_mark_lost` and `lead_mark_later` stay for old phones. App: the close sheet | |
 | E | E1 | Progress (section 3). Database: `lead_progress(p_lead)` from what exists (timeline, survey_bookings, site_checks, quotes); `lead_list` gets `visit_state` and `quote_before_visit`; the stage words Visit booked and Visit done. App: the Progress card, the 4-part ring, "visit not done" | |
