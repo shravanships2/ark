@@ -5,10 +5,11 @@ import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart' show ArkaSegmented;
 import 'package:arka/modules/leads/lead_close_sheet.dart';
 import 'package:arka/modules/leads/lead_screen.dart';
-import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider;
+import 'package:arka/modules/leads/leads_repository.dart' show closeInstallersProvider, crmSettingsProvider;
 import 'package:arka/modules/leads/needs_attention_screen.dart';
 import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
+import 'package:arka/modules/my_day/my_day_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -180,6 +181,21 @@ void main() {
   testWidgets('visit day, phone (Aryan): reached 35 m from the pin, start the meeting with a photo', (tester) async {
     await shootApp(tester, 'b16_visit_reached_phone', _lead(rituId), height: 1300, now: rituCallNow,
         overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('reached'))]);
+  });
+
+  testWidgets('visit bar, phone (Aryan): on the way to Ritu, I have reached from any screen', (tester) async {
+    await shootApp(tester, 'b16_visit_bar_on_the_way_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('on_the_way')), ...visitBarOverrides('on_the_way')]);
+  });
+
+  testWidgets('visit bar, phone (Aryan): still in the meeting after 2 hours', (tester) async {
+    await shootApp(tester, 'b16_visit_bar_still_meeting_phone', _lead(rituId), height: 1300, now: rituCallNow,
+        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('meeting')), ...visitBarOverrides('meeting')]);
+  });
+
+  testWidgets('my day, phone (Aryan): one row per visit, leave by from the pins, the next step on the row', (tester) async {
+    await shootApp(tester, 'b16_my_day_visit_rows_phone', const AppShell(location: '/my-day', child: MyDayScreen()), height: 1300, now: demoNow,
+        overrides: [...demoOverrides(myDay: dayWithVisits()), crmSettingsProvider.overrideWith((ref) async => rituSettings)]);
   });
 
   // ---------------------------------------------------------------- quotes: numbers, states, files (30, 31)

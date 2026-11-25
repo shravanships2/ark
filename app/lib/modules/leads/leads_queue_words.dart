@@ -408,6 +408,7 @@ const attentionTitles = {
   'attempt_overdue': 'Follow-ups overdue',
   'outcome_missing': 'Calls waiting for an outcome',
   'survey_unassigned': 'Surveys without an executive',
+  'visit_no_result': 'Meetings left open, no result',
   'quote_late': 'Quotes late',
   'check_late': 'Technical checks late',
   'no_next_action': 'No next action',
@@ -421,6 +422,14 @@ String attentionLine(AttentionItem i, DateTime now) {
   if (i.kind == 'unlogged_calls') {
     final n = i.count;
     return n == null ? 'Calls today with no outcome' : (n == 1 ? '1 call today with no outcome' : '$n calls today with no outcome');
+  }
+  if (i.kind == 'visit_no_result') {
+    final due = i.dueAt;
+    return _join([
+      if (i.ownerName != null) 'with ${i.ownerName}',
+      if (due != null) 'closed by Arka ${sameOfficeDay(due, now) ? 'at ${compactClock(due)}' : dayWord(due, now)}',
+      'give its result',
+    ]);
   }
   if (i.kind == 'hot_quiet') {
     final t = i.touchedAt;

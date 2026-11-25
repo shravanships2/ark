@@ -160,3 +160,16 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - Log, WhatsApp chat: it records who wrote and what we sent; a bill photo the customer sent is added on
   Details.
 - Closing a help request (`help_close`) is on the helper's My Day.
+
+## Build 16, F1 the rest: the visit across the day
+
+- `visit_moves.dart`: the moves that need the phone (Start the trip, I have reached, the meeting's start with a
+  photo), shared by the lead page's visit card, the visit bar and the visit row in My Day; `leaveBy` (the
+  road at 25 km an hour from the office pin, 10 minutes in hand) and `spanWords`.
+- `visit_bar.dart`: `myOpenVisitProvider` (the person's visit from Start the trip to the end of the meeting)
+  and `VisitBar`, above the phone tab bar in `app/shell.dart`. After 2 hours it asks "Still in the meeting?".
+- Moving a visit asks who asked for it (`visit_move`, `by` customer or us); Another time on the visit opens
+  it with The customer picked.
+- My Day shows one row per visit (`my_day/my_day_visit_row.dart`): the call before leaving folds into the
+  visit's row, which moves through its steps with one button.
+- Needs attention: `visit_no_result`, a meeting Arka closed at 8:30 pm, until its result is given.

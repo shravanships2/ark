@@ -278,6 +278,45 @@ class LeadsRepository {
     return VisitBooking.fromMap(row);
   }
 
+  /// Moves a visit and says who asked for it (visit_move): `customer` or `us`, counted apart on the visit.
+  Future<VisitBooking> visitMove(String booking, DateTime day, String slot, {String? time, String? executive, String? reason, String by = 'customer'}) async {
+    final row = await _call(
+      'visit_move',
+      {
+        'p_booking': booking,
+        'p_day': OfficeTime.dayKey(day),
+        'p_slot': slot,
+        'p_time': time,
+        'p_executive': executive,
+        'p_reason': reason,
+        'p_by': by,
+      },
+      keepNull: {'p_time', 'p_executive'},
+    );
+    return VisitBooking.fromMap(row);
+  }
+
+  /// The person's visit on the way or in its meeting, with the lead's name and pin: the visit bar's.
+  Future<VisitBooking?> myOpenVisit(String me) async {
+    final rows = await _db
+        .from('survey_bookings')
+        .select('*, leads(name, area, lat, lng)')
+        .eq('executive_id', me)
+        .not('left_at', 'is', null)
+        .isFilter('meeting_ended_at', null)
+        .inFilter('status', ['pencilled', 'confirmed'])
+        .order('left_at', ascending: false)
+        .limit(1);
+    return rows.isEmpty ? null : VisitBooking.fromMap(rows.first);
+  }
+
+  /// The visits behind a day's visit rows, with the lead's name, area and pin (My Day, one row per visit).
+  Future<List<VisitBooking>> visitsByIds(Iterable<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _db.from('survey_bookings').select('*, leads(name, area, lat, lng)').inFilter('id', ids.toSet().toList());
+    return [for (final r in rows) VisitBooking.fromMap(r)];
+  }
+
   Future<void> confirmVisit(String booking) => _call('survey_confirm', {'p_booking': booking});
 
   Future<void> cancelVisit(String booking, String reason) => _call('survey_cancel', {'p_booking': booking, 'p_reason': reason});

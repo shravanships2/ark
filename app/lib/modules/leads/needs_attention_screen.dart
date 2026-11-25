@@ -45,6 +45,7 @@ class NeedsAttentionScreen extends ConsumerStatefulWidget {
       'attempt_overdue' => (ArkaIcons.call, ArkaTileColor.orange),
       'outcome_missing' => (ArkaIcons.call, ArkaTileColor.yellow),
       'survey_unassigned' => (ArkaIcons.calendarCheck, ArkaTileColor.blue),
+      'visit_no_result' => (ArkaIcons.home, ArkaTileColor.blue),
       'quote_late' => (ArkaIcons.quotes, ArkaTileColor.indigo),
       'check_late' => (ArkaIcons.build, ArkaTileColor.orange),
       'no_next_action' => (ArkaIcons.warning, ArkaTileColor.red),

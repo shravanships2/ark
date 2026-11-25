@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/ui/arka_ui.dart' show ArkaSegment, ArkaSegmented;
 import '../../core/widgets/grouped.dart';
 import '../../core/widgets/marks.dart';
 import '../attendance/attendance_repository.dart';
@@ -19,12 +20,15 @@ import 'leads_words.dart';
 /// executive books and moves only his own. More than the comfortable number in a slot stays Tentative
 /// until the executive accepts it. Calls survey_book, survey_move or survey_cancel. Returns true when done.
 class BookVisitPage extends ConsumerStatefulWidget {
-  const BookVisitPage({super.key, required this.page, this.booking});
+  const BookVisitPage({super.key, required this.page, this.booking, this.byCustomer = true});
 
   final LeadPage page;
 
   /// The open visit to move; null books a new one.
   final VisitBooking? booking;
+
+  /// Build 16 (F1): who asked for the move, picked first: the customer (Another time on the visit) or us.
+  final bool byCustomer;
 
   @override
   ConsumerState<BookVisitPage> createState() => _BookVisitPageState();
@@ -36,6 +40,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
   TimeOfDay? _time;
   String? _exec;
   final _reason = TextEditingController();
+  late String _by = widget.byCustomer ? 'customer' : 'us';
   List<VisitBooking> _dayVisits = const [];
   bool _loadingDay = true;
   bool _busy = false;
@@ -126,7 +131,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
     try {
       final reason = _reason.text.trim();
       final b = _moving
-          ? await repo.moveVisit(widget.booking!.id, _day, _slot, time: _timeText, executive: _exec, reason: reason.isEmpty ? null : reason)
+          ? await repo.visitMove(widget.booking!.id, _day, _slot, time: _timeText, executive: _exec, reason: reason.isEmpty ? null : reason, by: _by)
           : await repo.bookVisit(widget.page.lead.id, _day, _slot, time: _timeText, executive: _exec, confirm: confirm);
       refreshAfterAction(container, widget.page.lead.id);
       navigator.pop(true);
@@ -270,6 +275,13 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
             ]),
             if (!rights.canAssign) const Caption('You book visits for yourself. Anjali and Shravan give visits to someone else.'),
             if (_moving) ...[
+              const SectionLabel('Who asked for it'),
+              ArkaSegmented<String>(
+                items: const [ArkaSegment('customer', 'The customer'), ArkaSegment('us', 'Us')],
+                selected: _by,
+                onSelect: (v) => setState(() => _by = v),
+              ),
+              const Caption('Moves by the customer and by us are counted apart. Two by the customer show as a risk on the lead.'),
               const SectionLabel('Why it moved'),
               FormBox(controller: _reason, hint: "At the customer's request, on the call before the visit", lines: 2),
               if (rights.canAssign || widget.booking!.executiveId == meId)

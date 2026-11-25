@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
-import '../../core/data/photos.dart';
-import '../../core/location.dart';
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
 import 'lead_page_parts.dart';
@@ -13,6 +11,7 @@ import 'lead_sheets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
+import 'visit_moves.dart';
 
 /// Build 16 (F1, docs/leads-visits-quotes.md, section 4): the site visit step by step, as the lead page's
 /// first card on the day of the visit: confirm before leaving, Start the trip, I have reached, the meeting
@@ -91,17 +90,9 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
 
   LeadsRepository get _repo => ref.read(leadsRepositoryProvider);
 
-  Future<(double, double)?> _here() async {
-    final p = await currentPosition();
-    return (p.latitude, p.longitude);
-  }
+  VisitMoves get _moves => VisitMoves(_repo);
 
-  Future<void> _startMeeting() => _run(() async {
-        final jpeg = await pickPhoto(camera: true);
-        if (jpeg == null) throw StateError('A photo at the site starts the meeting while the code is off.');
-        final stored = await uploadPhoto(bucket: 'lead-files', path: '${_lead.id}/visit/${_b.id}-${DateTime.now().millisecondsSinceEpoch}.jpg', jpeg: jpeg);
-        await _repo.visitStartWithoutCode(_b.id, _b.codeState == 'off' || _b.codeState == null ? 'code_off' : 'not_arrived', stored.path);
-      });
+  Future<void> _startMeeting() => _run(() => _moves.startMeeting(_b));
 
   Future<void> _late() async {
     final pick = await pickWords(context, title: 'Running late by', options: const ['10 min', '20 min', '30 min', '45 min', '60 min']);
@@ -144,7 +135,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
               plain('Confirmed, leaving now', () => _run(() => _repo.visitConfirm(b.id, 'confirmed'))),
               plain('No answer', () => _run(() => _repo.visitConfirm(b.id, 'no_answer'))),
               if (b.confirmTries > 0) plain('Go anyway', () => _run(() => _repo.visitConfirm(b.id, 'go_anyway'))),
-              plain('Another time', () => openBookVisit(context, widget.v.page, booking: b)),
+              plain('Another time', () => openBookVisit(context, widget.v.page, booking: b, byCustomer: true)),
               if (b.confirmTries > 0) plain('Not reachable', () => _run(() => _repo.visitConfirm(b.id, 'not_reachable'))),
             ]),
           ],
@@ -152,10 +143,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
       'leave' => (
           b.lateMinutes == null ? 'Confirmed. Start the trip when you leave.' : 'Running ${b.lateMinutes} min late; $first knows.',
           [
-            main('Start the trip', () => _run(() async {
-                  final p = await _here();
-                  await _repo.visitLeave(b.id, lat: p?.$1, lng: p?.$2);
-                }), icon: ArkaIcons.directions),
+            main('Start the trip', () => _run(() => _moves.leave(b)), icon: ArkaIcons.directions),
             const ArkaGap(10),
             Wrap(spacing: 8, runSpacing: 8, children: [plain('Running late', _late), plain('Cannot go', _cannotGo)]),
           ],
@@ -163,10 +151,7 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
       'on_the_way' => (
           'On the way since ${since(b.leftAt!)}.${b.lateMinutes == null ? '' : ' Running ${b.lateMinutes} min late.'}',
           [
-            main('I have reached', () => _run(() async {
-                  final p = await _here();
-                  await _repo.visitReach(b.id, lat: p?.$1, lng: p?.$2);
-                }), icon: ArkaIcons.place),
+            main('I have reached', () => _run(() => _moves.reach(b)), icon: ArkaIcons.place),
             const ArkaGap(10),
             plain('Running late', _late),
           ],
@@ -191,7 +176,9 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
           ],
         ),
       'meeting' => (
-          'In the meeting since ${since(b.meetingStartedAt!)}, ${now.toUtc().difference(b.meetingStartedAt!.toUtc()).inMinutes} min · ${b.verified == true ? 'Verified' : 'Not verified'}.',
+          now.toUtc().difference(b.meetingStartedAt!.toUtc()) >= stillInMeetingAfter
+              ? 'Still in the meeting? It started at ${since(b.meetingStartedAt!)}, ${spanWords(now.toUtc().difference(b.meetingStartedAt!.toUtc()))} ago. End it with its result.'
+              : 'In the meeting since ${since(b.meetingStartedAt!)}, ${spanWords(now.toUtc().difference(b.meetingStartedAt!.toUtc()))} · ${b.verified == true ? 'Verified' : 'Not verified'}.',
           [main('End the meeting', () => _run(() => _repo.visitEnd(b.id, 'met')))],
         ),
       _ => ('', const <Widget>[]),

@@ -244,8 +244,8 @@ Future<void> openHelpAsk(BuildContext context, LeadPage page) => openPage<bool>(
 /// Book a visit, or move the open one. Before booking only the electricity bill is asked (note 36): a new
 /// booking offers the bill ask on WhatsApp when the bill is not in yet; Aadhaar, PAN and the passbook wait
 /// for the booking, or come when the customer offers them (Details, Documents).
-Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking}) async {
-  final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking));
+Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? booking, bool byCustomer = true}) async {
+  final booked = await openPage<bool>(context, BookVisitPage(page: page, booking: booking, byCustomer: byCustomer));
   if (booked != true || booking != null || !context.mounted) return;
   final lead = page.lead;
   if (lead.billPhotoPath != null) return;

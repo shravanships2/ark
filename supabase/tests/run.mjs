@@ -3458,5 +3458,40 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visit_for($1, $2)`, [who.Aryan.staff, b3.id])));
 }
 
+// ================================================================ Build 16, F1 rest: the visit across the day (docs/build-16.md)
+{
+  const mk = (name, phone, details = '{}') => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, details]);
+  const book = async (lead) => asOne('Anjali', `select * from public.survey_book($1, $2::date, 'morning', '11:30', $3)`, [lead, await workIST(2), who.Aryan.staff]);
+  const callTask = (b) => one(`select status, outcome from public.tasks where ref_id = $1 and kind = 'call_before_visit' order by created_at desc limit 1`, [b]);
+  const W1 = await mk('Visit Day One', '9811160061', '{"lat": 27.2006, "lng": 78.0068}');
+  const w1 = await book(W1.id);
+  ok('a booked visit has its call before leaving', (await callTask(w1.id))?.status === 'open');
+  await asOne('Aryan', `select * from public.visit_confirm($1, 'confirmed')`, [w1.id]);
+  const ct = await callTask(w1.id);
+  ok('confirmed on the call: the call before leaving closes itself', ct.status === 'done' && ct.outcome === 'Confirmed on the call', JSON.stringify(ct));
+  const m1 = await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'evening', '17:00', $3, null, 'customer')`, [w1.id, await workIST(3), who.Aryan.staff]);
+  ok('a move asked by the customer is counted as his', m1.moves_by_customer === 1 && m1.moves_by_us === 0 && m1.slot === 'evening');
+  const m2 = await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'morning', '11:00', $3, 'Aryan has a meeting', 'us')`, [w1.id, await workIST(4), who.Aryan.staff]);
+  ok('a move asked by us is counted apart', m2.moves_by_customer === 1 && m2.moves_by_us === 1);
+  ok('who asked must be the customer or us', /invalid_value/.test(await err('Anjali', `select public.visit_move($1, $2::date, 'morning', null, $3, null, 'nobody')`, [w1.id, await workIST(4), who.Aryan.staff])));
+  await one(`insert into public.timeline (lead_id, at, kind, summary, result) values ($1, now(), 'call', 'Talked', 'talked')`, [W1.id]);
+  await asOne('Anjali', `select * from public.visit_move($1, $2::date, 'evening', '17:30', $3, null, 'customer')`, [w1.id, await workIST(5), who.Aryan.staff]);
+  const r1 = await one(`select rating_why from public.leads where id = $1`, [W1.id]);
+  ok('two moves by the customer show as a risk on the lead', (r1.rating_why?.risks ?? []).includes('Moved the visit 2 times'), JSON.stringify(r1.rating_why));
+  const W2 = await mk('Visit Day Two', '9811160062', '{"lat": 27.2006, "lng": 78.0068}');
+  const w2 = await book(W2.id);
+  await asOne('Aryan', `select * from public.visit_leave($1, 27.21, 78.02)`, [w2.id]);
+  ok('the trip starting closes the call before leaving too', (await callTask(w2.id)).status === 'done');
+  await asOne('Aryan', `select * from public.visit_reach($1, 27.2008, 78.0069)`, [w2.id]);
+  await asOne('Aryan', `select * from public.visit_start_without_code($1, 'code_off', $2)`, [w2.id, `${W2.id}/visit/door.jpg`]);
+  await one(`update public.survey_bookings set meeting_started_at = now() - interval '3 hours' where id = $1`, [w2.id]);
+  const n = (await one(`select private.visits_close_open() as n`)).n;
+  const c2 = await one(`select * from public.survey_bookings where id = $1`, [w2.id]);
+  ok('8:30 pm: a meeting left open closes as No result given', n >= 1 && c2.status === 'met' && c2.left_open === true && c2.meeting_ended_at, JSON.stringify([n, c2.status, c2.left_open]));
+  const na = await asAll('Aryan', `select kind, lead_id, detail from public.needs_attention() where kind = 'visit_no_result'`);
+  ok('and shows in Needs attention until its result is given', na.some((r) => r.lead_id === W2.id && /left open, no result given/.test(r.detail.words)), JSON.stringify(na));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.visits_close_open()`)));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

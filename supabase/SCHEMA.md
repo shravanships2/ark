@@ -1103,7 +1103,7 @@ telecaller_name, can_open, last_activity_at, job_no`.
 | `calls_sync(p_calls jsonb)` | jsonb | any staff member, for their own phone | Saves call log entries (Things to know 20). `p_calls`: up to 500 of `{"device_id", "phone", "direction", "started_at", "seconds", "sim", "from_arka", "lead_id", "task_id"}`. Returns `{"calls": [{"device_id", "call_id", "lead_id", "lead_name", "status", "seconds", "direction", "started_at"}]}`; `status` `ignored` (and no `call_id`) for a number the person does not see. The same `device_id` again returns the saved call |
 | `my_lead_phones()` | list: `phone`, `lead_id`, `job_id`, `name`, `line` | any staff member | The numbers the phone may match: the open and Nurture leads the person works or watches (with second contacts) and the customers of active jobs they see. `line` is the caller card: "Quote sent · with Aryan · decides by Fri" |
 | `my_calls_to_log()` | list: `call_id`, `lead_id`, `lead_name`, `phone`, `direction`, `started_at`, `seconds`, `calls` | yourself | Your conversations waiting for an outcome, newest first (`seconds` is the conversation's talk time, `calls` how many calls), after your older ones are settled |
-| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) |
+| `needs_attention(p_staff uuid = null)` | list (below) | `leads.all` (everyone's), `leads.watch` (the sales team's and your own), others (your own); another person's list needs `leads.all`, or `leads.watch` for someone who works leads | What broke its time limit (Settings, `crm.sla`): `first_call_late` (30 office minutes after the lead came in), `attempt_overdue` (a follow-up, call back, WhatsApp or number to find 2 hours past due), `outcome_missing` (a conversation 30 minutes after it ended), `survey_unassigned` (a visit with no executive past `assign_by`), `quote_late`, `no_next_action` (an open lead with no open task), `unlogged_calls` (one row per person, `detail` `{"count": n}` of today's); from Build 16 `hot_quiet` (a Hot lead with no contact for a working day) and `visit_no_result` (a meeting Arka closed at 8:30 pm, until its result is given; `detail.booking_id`) |
 
 `needs_attention` returns rows of: `kind, lead_id, lead_name, task_id, call_id, owner_id, owner_name
 ("Office queue" for none), due_at, late_minutes, detail` (`{"words": "..."}` in plain words for the kinds
@@ -1517,6 +1517,23 @@ an open or Nurture lead (`visit_not_open`, `lead_closed` otherwise); each return
   `reach_radius_m` 200.
 - Lines on the timeline (`survey`): on the way, reached (with the metres), the meeting started not
   verified, the meeting ended with its minutes (result `met`, so the rating counts it as a talk).
+
+### The visit across the day (part F1, the rest; solution sections 4 and 11)
+
+Migration `20261125160000_build16_visit_day.sql`.
+
+- `survey_bookings.left_open` (boolean, default false): the meeting was never ended, so Arka closed it at
+  8:30 pm (pg_cron `arka-visits-close`, `private.visits_close_open()`) as met with `outcome_note` "No result
+  given". Needs attention lists it as `visit_no_result` for the executive until a `surveys` row exists for the
+  booking.
+- The call before leaving (`tasks.kind` `call_before_visit`) closes itself as done when the visit is confirmed
+  on the call, when he goes anyway after no answer, or when the trip starts (trigger
+  `survey_bookings_tasks_follow`).
+- The rating's risks gain "Moved the visit 2 times" when the customer moved the lead's visits twice.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `visit_move(p_booking uuid, p_day date, p_slot text, p_time time = null, p_executive uuid = null, p_reason text = null, p_by text = 'customer')` | survey_bookings | as `survey_move` | Moves the visit and says who asked: `customer` (counted in `moves_by_customer`, `confirm_result` `other_time`) or `us` (`moves_by_us`); `invalid_value` otherwise |
 
 ## Error codes
 

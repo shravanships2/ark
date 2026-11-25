@@ -754,6 +754,9 @@ class VisitBooking {
     this.movesByUs = 0,
     this.missedReason,
     this.lateMinutes,
+    this.leftOpen = false,
+    this.leadLat,
+    this.leadLng,
   });
 
   factory VisitBooking.fromMap(Map<String, dynamic> m) {
@@ -788,6 +791,9 @@ class VisitBooking {
       movesByUs: readInt(m['moves_by_us']) ?? 0,
       missedReason: readText(m['missed_reason']),
       lateMinutes: readInt(m['late_minutes']),
+      leftOpen: m['left_open'] == true,
+      leadLat: readNum(lead['lat']),
+      leadLng: readNum(lead['lng']),
     );
   }
 
@@ -824,6 +830,13 @@ class VisitBooking {
   final int movesByUs;
   final String? missedReason;
   final int? lateMinutes;
+
+  /// Build 16 (F1): the meeting was never ended, so Arka closed it at 8:30 pm with no result given.
+  final bool leftOpen;
+
+  /// The site's pin, when the lead was read with the booking (the visit row's Leave by).
+  final double? leadLat;
+  final double? leadLng;
 
   /// Where the visit stands among its steps: `confirm`, `leave`, `on_the_way`, `reached`, `waiting`,
   /// `meeting`, `over`.

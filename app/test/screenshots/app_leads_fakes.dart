@@ -17,10 +17,14 @@ import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_queue_models.dart';
 import 'package:arka/modules/leads/leads_queue_repository.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
+import 'package:arka/modules/leads/visit_bar.dart';
+import 'package:arka/modules/my_day/my_day_models.dart';
+import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fakes.dart' show demoTasks;
 import 'leads_page_fakes.dart';
 import 'shots.dart';
 
@@ -567,8 +571,8 @@ List<Override> jobAttentionOverrides({List<JobAttentionItem> jobs = const []}) =
 
 // ------------------------------------------------------------------ Build 16 (F1): Ritu's visit today, step by step
 
-/// Ritu's page on a visit day: Aryan's visit at 12 noon, at [step] (confirm with one no answer, or reached
-/// 35 m from the pin).
+/// Ritu's page on a visit day: Aryan's visit at 12 noon, at [step] (confirm with one no answer, on the way,
+/// reached 35 m from the pin, or a meeting running past 2 hours).
 LeadPage rituVisitPage(String step) {
   final p = rituPage15();
   final visit = VisitBooking(
@@ -584,9 +588,13 @@ LeadPage rituVisitPage(String step) {
     confirmResult: step == 'confirm' ? 'no_answer' : 'confirmed',
     confirmTries: step == 'confirm' ? 1 : 0,
     leftAt: step == 'confirm' ? null : ist(11, 2, 11, 20),
-    reachedAt: step == 'reached' ? ist(11, 2, 11, 44) : null,
-    reachedDistanceM: step == 'reached' ? 35 : null,
-    codeState: step == 'reached' ? 'off' : null,
+    reachedAt: step == 'reached' || step == 'meeting' ? ist(11, 2, 11, 44) : null,
+    reachedDistanceM: step == 'reached' || step == 'meeting' ? 35 : null,
+    codeState: step == 'reached' || step == 'meeting' ? 'off' : null,
+    // Build 16 (F1, the rest): a meeting that started 2 h 16 min before the screenshot's clock
+    meetingStartedAt: step == 'meeting' ? ist(11, 2, 9, 30) : null,
+    verified: step == 'meeting' ? false : null,
+    leadName: p.lead.name,
   );
   return LeadPage(
     lead: p.lead,
@@ -601,5 +609,58 @@ LeadPage rituVisitPage(String step) {
     jobs: p.jobs,
     surveys: p.surveys,
     documents: p.documents,
+  );
+}
+
+/// The visit bar's visit (Build 16, F1): Ritu's visit at [step], as the bar reads it.
+List<Override> visitBarOverrides(String step) => [
+      myOpenVisitProvider.overrideWith((ref) async => rituVisitPage(step).visits.first),
+    ];
+
+/// Aryan's day with one row per visit (Build 16, F1, solution section 11 B): Rakesh at 10:30, confirmed, with
+/// Leave by from the office pin to his (the call before leaving rides on the row), and Meena at 1 pm still to
+/// call first.
+MyDayData dayWithVisits() {
+  DayTask visitTask(String id, String booking, DateTime due, String name, String area) => DayTask(
+        id: id,
+        kind: 'visit',
+        filterGroup: 'visits',
+        title: 'Visit: $name, $area',
+        dueAt: due,
+        leadId: 'lead-$booking',
+        leadName: name,
+        leadArea: area,
+        refTable: 'survey_bookings',
+        refId: booking,
+      );
+  VisitBooking booking(String id, DateTime at, String name, String area, {required bool confirmed, double? lat, double? lng}) => VisitBooking(
+        id: id,
+        leadId: 'lead-$id',
+        day: DateTime(2026, 10, 30),
+        slot: 'morning',
+        visitAt: at,
+        status: confirmed ? 'confirmed' : 'pencilled',
+        overCap: false,
+        executiveId: 'aryan',
+        area: area,
+        leadName: name,
+        confirmResult: confirmed ? 'confirmed' : null,
+        leadLat: lat,
+        leadLng: lng,
+      );
+  final rakeshAt = DateTime.utc(2026, 10, 30, 5, 0);
+  final meenaAt = DateTime.utc(2026, 10, 30, 7, 30);
+  return MyDayData(
+    tasks: [
+      visitTask('v1', 'b1', rakeshAt, 'Rakesh Sharma', 'Kamla Nagar'),
+      visitTask('v2', 'b2', meenaAt, 'Meena Saxena', 'Dayal Bagh'),
+      for (final t in demoTasks)
+        if (const ['t3', 't4', 't8', 't9'].contains(t.id)) t,
+    ],
+    visits: {
+      'b1': booking('b1', rakeshAt, 'Rakesh Sharma', 'Kamla Nagar', confirmed: true, lat: 27.2190, lng: 78.0180),
+      'b2': booking('b2', meenaAt, 'Meena Saxena', 'Dayal Bagh', confirmed: false),
+    },
+    names: const {'aryan': 'Aryan', 'anjali': 'Anjali', 'shravan': 'Shravan'},
   );
 }

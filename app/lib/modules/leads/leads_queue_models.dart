@@ -750,6 +750,8 @@ const attentionKinds = [
   'attempt_overdue',
   'outcome_missing',
   'survey_unassigned',
+  // Build 16 (F1): a meeting Arka closed at 8:30 pm, until its result is given
+  'visit_no_result',
   'quote_late',
   'check_late',
   'no_next_action',

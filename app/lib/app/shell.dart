@@ -9,6 +9,7 @@ import '../core/ui/arka_ui.dart';
 import '../modules/calls/call_tracker.dart';
 import '../modules/calls/phone_calls.dart';
 import '../modules/home/home_attention.dart';
+import '../modules/leads/visit_bar.dart';
 import '../modules/location/location_screens.dart';
 import '../modules/location/location_trail.dart';
 import '../modules/my_day/my_day_repository.dart';
@@ -306,11 +307,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         backgroundColor: ArkaColors.bg,
         extendBody: true,
         body: WithUpdateBanner(controller: updates, child: JobsPreview(location: widget.location, child: widget.child)),
-        bottomNavigationBar: ArkaTabBar(
-          tabs: tabs,
-          index: AppShell.tabFor(widget.location, tabs),
-          onTap: (i) => context.go(tabs[i].path),
-        ),
+        // Build 16 (F1): the visit bar rides above the tab bar while a visit is on the way or in its meeting
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const VisitBar(),
+          ArkaTabBar(
+            tabs: tabs,
+            index: AppShell.tabFor(widget.location, tabs),
+            onTap: (i) => context.go(tabs[i].path),
+          ),
+        ]),
       ),
     );
   }
