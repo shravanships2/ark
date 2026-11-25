@@ -18,7 +18,7 @@ const locationAskText =
     'Namaste {name}, this is {staff} from {company}. Please send the location of the house where the solar goes: in WhatsApp tap the pin, then Location, then Send your current location, while you are at home.';
 
 /// How far a pin is from the office, in km; null without both.
-double? kmFromOffice(double? lat, double? lng, CrmSettings s) =>
+double? pinKmFromOffice(double? lat, double? lng, CrmSettings s) =>
     lat == null || lng == null || s.officeLat == null || s.officeLng == null ? null : metersBetween(s.officeLat!, s.officeLng!, lat, lng) / 1000;
 
 /// "6.2 km from the office" (or "Location set" without the office pin).
@@ -111,7 +111,7 @@ class _LocationCheckSheetState extends ConsumerState<LocationCheckSheet> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
-    final km = kmFromOffice(widget.lat, widget.lng, settings);
+    final km = pinKmFromOffice(widget.lat, widget.lng, settings);
     final india = inIndia(widget.lat, widget.lng);
     final far = km != null && km > settings.farKm;
     final confirmed = widget.lead.pinConfirmedAt != null;
@@ -176,7 +176,7 @@ class LocationCell extends ConsumerWidget {
               ]),
       );
     }
-    final km = kmFromOffice(lead.lat, lead.lng, settings);
+    final km = pinKmFromOffice(lead.lat, lead.lng, settings);
     return ArkaCell(
       dense: true,
       leading: const ArkaTile(icon: ArkaIcons.place),
