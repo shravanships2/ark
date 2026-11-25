@@ -49,7 +49,7 @@ class ArkaTabBar extends StatelessWidget {
                   child: OverflowBox(
                     alignment: Alignment.topCenter,
                     minHeight: 0,
-                    maxHeight: 48,
+                    maxHeight: 50, // 2 px to spare: the label never touches the edge (Build 16)
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       ArkaGlyph(
                         tabs[i].icon,
