@@ -37,6 +37,7 @@ Future<void> _after(
   tester.view.physicalSize = logical * 2.0;
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,

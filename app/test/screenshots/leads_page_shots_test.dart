@@ -35,6 +35,7 @@ Future<void> shootLead(
   tester.view.devicePixelRatio = ratio;
   tester.view.padding = FakeViewPadding(top: insets.top * ratio, bottom: insets.bottom * ratio);
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,

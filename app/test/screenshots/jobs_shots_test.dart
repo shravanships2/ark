@@ -28,6 +28,7 @@ Future<void> shootAfter(WidgetTester tester, String name, Widget screen, {requir
   tester.view.physicalSize = logical * 2;
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
+  await precacheAllPictures(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
