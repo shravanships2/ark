@@ -101,6 +101,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      # Build 16 (G2): the release notes carry What is new, from app/WHATS_NEW.md
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: app/WHATS_NEW.md, sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
         with: { path: dist }
       - name: Name the files
@@ -119,6 +122,9 @@ jobs:
           **Android:** download arka-android.apk on the phone, open it and allow the install.
           Until the signing key is set up, uninstall the old Arka first.
           EOF
+          if [ -s app/WHATS_NEW.md ]; then
+            { echo ""; echo "What is new:"; grep -v '^\s*$' app/WHATS_NEW.md | grep -v '^#' | sed 's/^[-*] *//; s/^/- /'; } >> notes.md
+          fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             gh release create "$GITHUB_REF_NAME" dist/arka-android.apk dist/arka-windows.zip \
               --title "Arka ${GITHUB_REF_NAME#v}" --notes-file notes.md

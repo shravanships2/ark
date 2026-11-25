@@ -17,6 +17,7 @@ import '../modules/location/location_trail.dart';
 import '../modules/my_day/my_day_repository.dart';
 import '../modules/people/people_repository.dart';
 import '../modules/updates/update_service.dart';
+import '../modules/updates/update_prompt.dart';
 import '../modules/updates/update_widgets.dart';
 import 'access.dart';
 import 'env.dart';
@@ -158,6 +159,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       trail.onlyWhileOpen.addListener(_onTrail);
       _onTrail();
     }
+    // Build 16 (G2): the update popup, when a newer build is found and he is on a list
+    if (updatesOnThisDevice && Env.isConfigured) {
+      _updates = ref.read(updateControllerProvider);
+      _updates!.state.addListener(_promptSoon);
+    }
     // Build 16 (F3): Share to Arka, a location shared from Maps or WhatsApp lands on the lead opened last
     if (phoneHasCalls && Env.isConfigured) _shares = listenForShares((text) {
       if (mounted) onSharedText(context, ref, text);
@@ -165,9 +171,41 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   StreamSubscription<void>? _shares;
+  UpdateController? _updates;
+  bool _prompting = false;
+
+  /// The tab pages, where the update popup may show (never over a visit, a form or a sheet).
+  static const _lists = {'/home', '/leads', '/my-day', '/jobs', '/more', '/quotes'};
+
+  bool get _onList => _lists.contains(widget.location) && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  void _promptSoon() => WidgetsBinding.instance.addPostFrameCallback((_) => _maybePrompt());
+
+  Future<void> _maybePrompt() async {
+    final updates = _updates;
+    if (updates == null || _prompting || !mounted) return;
+    if (updates.state.value.step != UpdateStep.ready || !_onList) return;
+    if (ref.read(myOpenVisitProvider).valueOrNull != null) return;
+    final now = DateTime.now();
+    _prompting = true;
+    try {
+      if (!await PromptCounts.allowed(now) || !mounted || !_onList) return;
+      await PromptCounts.shown(now);
+      if (mounted) await showUpdatePrompt(context, updates);
+    } finally {
+      _prompting = false;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) _promptSoon();
+  }
 
   @override
   void dispose() {
+    _updates?.state.removeListener(_promptSoon);
     _shares?.cancel();
     _openCall?.cancel();
     _trailAsk?.cancel();
