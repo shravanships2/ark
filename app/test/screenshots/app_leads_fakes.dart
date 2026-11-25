@@ -18,7 +18,7 @@ import 'package:arka/modules/leads/leads_queue_models.dart';
 import 'package:arka/modules/leads/leads_queue_repository.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
 import 'package:arka/modules/leads/visit_bar.dart';
-import 'package:arka/modules/my_day/my_day_models.dart';
+import 'package:arka/modules/my_day/my_day_models.dart' show DayTask;
 import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

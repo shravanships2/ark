@@ -21,6 +21,7 @@ class MyDayData {
     this.trying = const {},
     this.jobs = const {},
     this.names = const {},
+    this.visits = const {},
     this.savedAt,
   });
 
@@ -57,6 +58,9 @@ class MyDayData {
 
   /// Every staff member's name, by id.
   final Map<String, String> names;
+
+  /// Build 16 (F1): the visits behind the day's visit rows, by booking id, with the lead's name and pin.
+  final Map<String, VisitBooking> visits;
 
   /// When this phone saved the copy shown, when there was no network (note 47); null for a fresh read.
   final DateTime? savedAt;
