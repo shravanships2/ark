@@ -307,6 +307,9 @@ const _rColdDays = ['rating', 'cold_decides_after_days'];
 const _rColdTries = ['rating', 'cold_no_answer_tries'];
 const _rColdQuiet = ['rating', 'cold_quiet_days'];
 const _rHotQuiet = ['rating', 'hot_quiet_minutes'];
+const _rHotQuote = ['rating', 'hot_quote_days'];
+const _rColdQuote = ['rating', 'cold_quote_days'];
+const _farKm = ['location', 'far_km'];
 
 /// The sales settings page, in its groups (Settings, Sales settings). The default telecaller and the WhatsApp
 /// messages have sheets of their own.
@@ -371,11 +374,18 @@ final List<SettingGroup> salesGroups = [
       ],
       summary: (s) => '${minutesWords(s.number(_visitBefore))} before, again after ${minutesWords(s.number(_visitRetry))}',
     ),
+    // Build 16, finishing (solution section 2): the days go by the lead's rating
     SettingItem(
       title: 'After the quote',
-      help: 'Proposal: the executive\'s follow-ups after a quote is sent. They end when the quote is no longer valid.',
-      parts: const [SettingPart(_quoteDays, 'On day', SettingPartKind.many, [1, 2, 3, 5, 7, 10, 15, 21, 30])],
-      summary: (s) => 'Day ${listWords(s.numbers(_quoteDays))} after it is sent',
+      help: 'Proposal: the executive\'s follow-ups after a quote is sent, by the lead\'s rating. They end when the quote is no '
+          'longer valid. A Cold lead goes to Nurture once its follow-ups are done; the others get a task to quote again.',
+      parts: const [
+        SettingPart(_rHotQuote, 'Hot: on day', SettingPartKind.many, [1, 2, 3, 4, 5, 7, 10]),
+        SettingPart(_quoteDays, 'Warm: on day', SettingPartKind.many, [1, 2, 3, 5, 7, 10, 15, 21, 30]),
+        SettingPart(_rColdQuote, 'Cold: on day', SettingPartKind.many, [2, 3, 5, 7, 10, 15, 21, 30]),
+      ],
+      summary: (s) => 'Hot day ${listWords(s.numbers(_rHotQuote))}; Warm day ${listWords(s.numbers(_quoteDays))}; '
+          'Cold day ${listWords(s.numbers(_rColdQuote))}, then Nurture',
     ),
     SettingItem(
       title: 'Nurture',
@@ -454,6 +464,16 @@ final List<SettingGroup> salesGroups = [
       ],
       summary: (s) => 'Decides after ${unitWords(s.number(_rColdDays), 'days')}, ${unitWords(s.number(_rColdTries), 'tries')} '
           'with no answer, or ${unitWords(s.number(_rColdQuiet), 'days')} with no talk',
+    ),
+  ]),
+  // Build 16 (solution section 16): the check of a pasted location
+  SettingGroup('Location', [
+    SettingItem(
+      title: 'Far from the office',
+      help: 'A pasted or shared location farther than this from the office gets a warning to check what was sent. It can '
+          'still be saved; a place outside India cannot.',
+      parts: const [SettingPart(_farKm, 'Warn beyond', SettingPartKind.one, [25, 40, 60, 80, 100, 150], unit: 'km')],
+      summary: (s) => 'A warning beyond ${unitWords(s.number(_farKm), 'km')}',
     ),
   ]),
   SettingGroup('Quotes', [

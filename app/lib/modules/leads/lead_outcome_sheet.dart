@@ -354,6 +354,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final talked = _result == 'talked';
     final first = talked ? _first : null;
     final missing = talked && first == null ? askOnceAnswers(lead) : const <String>[];
+    // a visit that was not done: the visit pick says Book the visit again (solution, section 4)
+    final missed = talked ? missedVisit(widget.page.visits) : null;
     // nothing to send someone who is not interested
     final doNow = talked && _said != 'not_interested' ? doNowMessages(widget.page, settings) : const <LeadMessage>[];
 
@@ -393,9 +395,11 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
           for (final k in LeadWords.saidPicks)
             ArkaCell(
               leading: ArkaCheck(state: _said == k ? ArkaCheckState.done : ArkaCheckState.open),
-              title: LeadWords.said[k]!,
+              title: k == 'wants_visit' && missed != null ? 'Book the visit again' : LeadWords.said[k]!,
               titleStyle: ArkaType.titleSmall,
-              subtitle: LeadWords.saidLines[k],
+              subtitle: k == 'wants_visit' && missed != null
+                  ? 'The visit of ${OfficeTime.shortDay(missed.visitAt)} was not done: ${missedVisitWords(missed)}'
+                  : LeadWords.saidLines[k],
               dense: true,
               onTap: () => _setSaid(k),
             ),

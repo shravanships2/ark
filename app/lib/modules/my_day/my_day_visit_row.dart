@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/contact.dart' show openMaps;
 import '../../core/ui/arka_ui.dart';
 import '../leads/lead_visit_steps.dart' show visitStepIndex, visitStepNames;
 import '../leads/leads_models.dart';
@@ -76,6 +77,7 @@ class VisitDayRow extends StatelessWidget {
     final button = visitRowButton(b);
     final over = !b.isOpen;
     final name = b.leadName ?? task.leadName;
+    final pin = !over && b.leadLat != null && b.leadLng != null;
     Widget dash() => Container(width: 10, height: 1, margin: const EdgeInsets.symmetric(horizontal: 6), color: ArkaColors.ink3);
     Widget step(int i, String n) {
       final done = i < idx;
@@ -116,12 +118,19 @@ class VisitDayRow extends StatelessWidget {
                       ],
                     ]),
                   ),
-                if (button != null && onStep != null) ...[
+                if ((button != null && onStep != null) || pin) ...[
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ArkaButton(busy ? 'Saving' : button, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
-                  ),
+                  Row(children: [
+                    if (button != null && onStep != null)
+                      Expanded(
+                        child: ArkaButton(busy ? 'Saving' : button, kind: idx == 0 ? ArkaButtonKind.tint : ArkaButtonKind.filled, onPressed: busy ? null : onStep),
+                      ),
+                    // Open in Maps, the route to the site's pin (solution, section 16)
+                    if (pin) ...[
+                      if (button != null && onStep != null) const SizedBox(width: 8),
+                      ArkaButton('Maps', kind: ArkaButtonKind.gray, icon: ArkaIcons.directions, onPressed: () => openMaps(lat: b.leadLat, lng: b.leadLng)),
+                    ],
+                  ]),
                 ],
               ]),
             ),

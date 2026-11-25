@@ -144,7 +144,7 @@ class QuotesTab extends ConsumerWidget {
       subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           [
-            if (q.isEstimate) 'Estimate, before survey',
+            if (q.isEstimate) roofNotSeen(v.page, q) ? 'Estimate, roof not seen' : 'Estimate, before survey',
             if (q.sentAt != null) 'Sent ${OfficeTime.dayAndTime(q.sentAt!, now: v.now)} ${LeadWords.sentHow[q.sentHow] ?? ''}'.trim() else LeadWords.of(LeadWords.quoteStatuses, q.status),
             if (q.price != null) rupees(q.price! - q.discount),
             if (!q.hasFile && !q.hasLink) 'no file',

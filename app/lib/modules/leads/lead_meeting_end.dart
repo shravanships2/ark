@@ -5,7 +5,11 @@ import 'package:intl/intl.dart';
 import '../../core/clock.dart';
 import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
+import '../attendance/attendance_repository.dart' show meProvider;
+import '../people/people_repository.dart' show myRightsProvider;
 import 'lead_actions.dart';
+import 'lead_page_details.dart' show ConnectionGroup;
+import 'lead_page_parts.dart' show LeadView;
 import 'lead_widgets.dart' show FormWidth;
 import 'leads_models.dart';
 import 'leads_repository.dart';
@@ -58,6 +62,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
   String _quoteBy = 'me';
   final _quoteNote = TextEditingController();
   final _budget = TextEditingController();
+  bool _urgent = false;
+  String _sendBy = 'asker';
   bool _survey = false;
   bool _booked = false;
   bool _close = false;
@@ -134,6 +140,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         if (quote != null) 'quote': quote,
         if (quote == 'office' && _quoteNote.text.trim().isNotEmpty) 'quote_note': _quoteNote.text.trim(),
         if (quote == 'office' && budget != null) 'budget': budget,
+        if (quote == 'office') 'urgent': _urgent,
+        if (quote == 'office') 'send_by': _sendBy,
         if (_close) 'close': true,
         if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
       });
@@ -172,6 +180,14 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
     final now = ref.watch(clockProvider)();
     final minutes = visit.meetingStartedAt == null ? null : (visit.meetingEndedAt ?? now).toUtc().difference(visit.meetingStartedAt!.toUtc()).inMinutes;
     final have = photosHave(_photos);
+    final view = LeadView(
+      page: page,
+      now: now,
+      staff: ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []),
+      rights: LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{}),
+      meId: ref.watch(meProvider).valueOrNull?.id,
+      settings: ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings(),
+    );
 
     Widget must(bool done, String words) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(done ? ArkaIcons.check : ArkaIcons.warning, size: 15, color: done ? ArkaColors.ok : ArkaColors.cust),
@@ -289,6 +305,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
           ),
         const ArkaCaption('The quote from this visit is marked "Estimate, roof not seen".'),
       ],
+      // the bill photo and the connection facts (solution, section 6), with their Edit
+      ConnectionGroup(v: view, title: 'The bill and the connection'),
       ArkaLabel('How ready is $first?'),
       ArkaSegmented<String?>(
         items: [for (final e in MeetingWords.ready.entries) ArkaSegment<String?>(e.key, e.value)],
@@ -312,10 +330,19 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
             if (_quoteBy == 'office')
               Padding(
                 padding: const EdgeInsets.fromLTRB(34, 4, 0, 8),
-                child: Column(children: [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   ArkaTextArea(hint: 'For the office: what the customer wants, anything special', controller: _quoteNote, lines: 2),
                   const SizedBox(height: 8),
                   ArkaTextArea(hint: 'The customer\'s budget, if he said (rupees)', controller: _budget, lines: 1),
+                  const SizedBox(height: 4),
+                  choice('Urgent', _urgent, (v) => setState(() => _urgent = v), line: _urgent ? MeetingWords.requestUrgent : MeetingWords.requestDue),
+                  Text('Who sends the finished quote', style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  ArkaSegmented<String>(
+                    items: [for (final e in MeetingWords.sendBy.entries) ArkaSegment(e.key, e.value)],
+                    selected: _sendBy,
+                    onSelect: (k) => setState(() => _sendBy = k),
+                  ),
                 ]),
               ),
           ],

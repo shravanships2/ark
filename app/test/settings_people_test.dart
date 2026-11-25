@@ -272,6 +272,23 @@ void main() {
       }
     });
 
+    test('Build 16: the follow-ups after a quote go by the rating, and the far-away distance has its line', () {
+      final s = SalesSettings(const {});
+      expect(s.numbers(const ['rating', 'hot_quote_days']), [1, 2, 4, 7]);
+      expect(s.numbers(const ['rating', 'cold_quote_days']), [3, 10]);
+      expect(s.number(const ['location', 'far_km']), 60);
+      final after = salesGroups.expand((g) => g.items).firstWhere((i) => i.title == 'After the quote');
+      expect(after.summary(s), 'Hot day 1, 2, 4 and 7; Warm day 1, 3, 7 and 15; Cold day 3 and 10, then Nurture');
+      final far = salesGroups.expand((g) => g.items).firstWhere((i) => i.title == 'Far from the office');
+      expect(far.summary(s), 'A warning beyond 60 km');
+      // a change to one list sends the whole rating, the other numbers kept
+      final patch = s.patch({const ['rating', 'cold_quote_days']: const [4, 12]});
+      expect(patch.keys, ['rating']);
+      expect(valueAt(patch, const ['rating', 'cold_quote_days']), [4, 12]);
+      expect(valueAt(patch, const ['rating', 'hot_quote_days']), [1, 2, 4, 7]);
+      expect(valueAt(patch, const ['rating', 'bill_min']), 2500);
+    });
+
     test('the words of the numbers', () {
       expect(minutesWords(30), '30 minutes');
       expect(minutesWords(60), '1 hour');

@@ -139,6 +139,21 @@ class _LocationCheckSheetState extends ConsumerState<LocationCheckSheet> {
 /// Build 16 (F3, solution section 16): the Location line under the Address. Empty: "No location yet" with
 /// Paste location and Ask on WhatsApp. Filled: how far from the office and where it came from, with Open in
 /// Maps, Copy and Change.
+/// The Location line in a group that follows the lead as it is saved: in the first call form's Home block
+/// (solution, section 16), where the sheet holds a copy of the lead from when it opened.
+class LeadLocationLine extends ConsumerWidget {
+  const LeadLocationLine({super.key, required this.lead, this.margin});
+
+  final LeadRow lead;
+  final EdgeInsets? margin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fresh = ref.watch(leadPageProvider(lead.id)).valueOrNull?.lead ?? lead;
+    return ArkaGroup(margin: margin, inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true)]);
+  }
+}
+
 class LocationCell extends ConsumerWidget {
   const LocationCell({super.key, required this.lead, required this.canWork, this.setByName});
 
@@ -226,12 +241,94 @@ Future<void> askLocationAtBooking(BuildContext context, LeadRow lead) async {
 /// The last lead whose page was open, for Share to Arka ("Set as Ritu Agrawal's location?").
 final lastLeadOpenProvider = StateProvider<LeadRow?>((ref) => null);
 
-/// What another app shared to Arka (Android's Share list): filed on the lead opened last, after the check.
+/// What another app shared to Arka (Android's Share list): filed on the lead opened last, after the check;
+/// with no lead opened yet, Arka asks which lead (solution, section 16).
 Future<void> onSharedText(BuildContext context, WidgetRef ref, String text) async {
-  final lead = ref.read(lastLeadOpenProvider);
+  var lead = ref.read(lastLeadOpenProvider);
   if (lead == null) {
-    leadToast(context, 'Open the lead first, then share the location to Arka again.');
-    return;
+    var open = const <LeadRow>[];
+    try {
+      open = await ref.read(leadsRepositoryProvider).list('open');
+    } catch (_) {
+      // offline: nothing to pick from
+    }
+    if (!context.mounted) return;
+    if (open.isEmpty) {
+      leadToast(context, 'No open lead to put this location on.');
+      return;
+    }
+    lead = await pickLeadForLocation(context, open);
+    if (lead == null || !context.mounted) return;
   }
   await setLocationFrom(context, ref, lead, text, source: 'shared');
+}
+
+/// The leads to choose from, as the picker shows them: the ones without a pin first, then by name; [query]
+/// matches a part of the name, the phone or the area.
+List<LeadRow> leadsForLocation(List<LeadRow> leads, String query) {
+  final q = query.trim().toLowerCase();
+  final digits = q.replaceAll(RegExp(r'[^0-9]'), '');
+  bool hit(LeadRow l) =>
+      q.isEmpty ||
+      l.name.toLowerCase().contains(q) ||
+      (l.area ?? '').toLowerCase().contains(q) ||
+      (digits.length >= 3 && (l.mainPhone ?? '').replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+  final list = [for (final l in leads) if (hit(l)) l];
+  list.sort((a, b) {
+    final pa = a.lat == null ? 0 : 1, pb = b.lat == null ? 0 : 1;
+    return pa != pb ? pa - pb : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+  return list;
+}
+
+/// "Whose location is this?": a sheet with a search box and the open leads, the ones with no location first.
+Future<LeadRow?> pickLeadForLocation(BuildContext context, List<LeadRow> leads) => showLeadSheet<LeadRow>(
+      context,
+      builder: (sheet) => _LeadPicker(leads: leads),
+    );
+
+class _LeadPicker extends StatefulWidget {
+  const _LeadPicker({required this.leads});
+
+  final List<LeadRow> leads;
+
+  @override
+  State<_LeadPicker> createState() => _LeadPickerState();
+}
+
+class _LeadPickerState extends State<_LeadPicker> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = leadsForLocation(widget.leads, _query.text);
+    return LeadSheetBody(children: [
+      const LeadSheetTitle(title: 'Whose location is this?', line: 'Pick the lead; the location is checked before it is saved.'),
+      const ArkaGap(10),
+      ArkaSearchField(controller: _query, hint: 'Name, phone or area', onChanged: (_) => setState(() {})),
+      const ArkaGap(8),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: shown.isEmpty
+            ? Padding(padding: const EdgeInsets.all(20), child: Text('No lead matches.', style: ArkaType.sub))
+            : ListView(shrinkWrap: true, children: [
+                ArkaGroup(children: [
+                  for (final l in shown.take(40))
+                    ArkaCell(
+                      dense: true,
+                      title: l.name,
+                      subtitle: [if ((l.area ?? '').trim().isNotEmpty) l.area!.trim(), l.lat == null ? 'No location yet' : 'Has a location'].join(' · '),
+                      onTap: () => Navigator.of(context).pop(l),
+                    ),
+                ]),
+              ]),
+      ),
+    ]);
+  }
 }

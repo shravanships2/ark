@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +7,10 @@ import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
 import 'lead_add_widgets.dart';
+import 'lead_location.dart';
+import 'lead_location_ui.dart' show kmWords, pinKmFromOffice;
+import 'leads_models.dart' show CrmSettings;
+import 'leads_repository.dart' show crmSettingsProvider, leadsRepositoryProvider;
 import 'leads_queue_models.dart';
 import 'leads_queue_repository.dart';
 import 'leads_queue_widgets.dart';
@@ -40,6 +45,12 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
   final _numberFocus = FocusNode();
   final _name = TextEditingController();
   final _area = TextEditingController();
+
+  /// Build 16 (solution, section 16): the site's location pasted from what the customer sent, saved on the
+  /// lead once it is made; [_pinNote] says what was wrong with a paste, or warns when it is far.
+  ({double lat, double lng, String text})? _pin;
+  String? _pinNote;
+  bool _reading = false;
   final _referrer = TextEditingController();
   String? _source;
   bool _busy = false;
@@ -145,6 +156,14 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         source: source,
         details: _details(),
       );
+      final pin = _pin;
+      if (pin != null) {
+        try {
+          await ref.read(leadsRepositoryProvider).leadSetLocation(lead.id, pin.lat, pin.lng, source: 'pasted', text: pin.text);
+        } catch (_) {
+          // the lead is made; its Location line asks again
+        }
+      }
       if (!mounted) return;
       if (canOpenNewLead(rights: rights, meId: meId, ownerId: lead.ownerId, telecallerId: lead.telecallerId)) {
         context.go('/leads/${lead.id}');
@@ -163,6 +182,48 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
       });
       if (LeadsQueueRepository.duplicateLeadId(e) != null) ref.invalidate(phoneMatchesProvider(digits));
     }
+  }
+
+  /// Paste location: reads what was copied, finds the pin (a short link through the server), refuses a
+  /// live location and a place outside India, and warns when it is far from the office.
+  Future<void> _pastePin() async {
+    if (_reading) return;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = (data?.text ?? '').trim();
+    if (!mounted) return;
+    if (text.isEmpty) {
+      setState(() => _pinNote = 'Nothing copied yet. In WhatsApp, open the location and copy its link or plus code.');
+      return;
+    }
+    final settings = ref.read(crmSettingsProvider).valueOrNull ?? const CrmSettings();
+    var found = readLocation(text, refLat: settings.officeLat, refLng: settings.officeLng);
+    if (found is FoundShortLink) {
+      setState(() => _reading = true);
+      try {
+        final pin = await ref.read(leadsRepositoryProvider).pinOfShortLink(found.url);
+        found = pin == null ? const FoundNothing() : FoundPin(pin.lat, pin.lng);
+      } catch (_) {
+        if (mounted) setState(() => _pinNote = 'The link did not open. Check the network, or paste the location again later.');
+        return;
+      } finally {
+        if (mounted) setState(() => _reading = false);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      switch (found) {
+        case FoundPin(:final lat, :final lng) when inIndia(lat, lng):
+          final km = pinKmFromOffice(lat, lng, settings);
+          _pin = (lat: lat, lng: lng, text: text);
+          _pinNote = km != null && km > settings.farKm ? 'This is ${km.round()} km from the office. Check what was sent.' : null;
+        case FoundPin():
+          _pinNote = 'This place is outside India. Check what was sent.';
+        case FoundLive():
+          _pinNote = 'This is a live location. Ask for the current location.';
+        case FoundNothing() || FoundShortLink():
+          _pinNote = 'Arka could not find a location in this.';
+      }
+    });
   }
 
   Future<void> _choose(DuplicateChoice c, PhoneMatch m, QueueRights rights, List<QueueStaff> staff) async {
@@ -306,6 +367,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
           const ArkaCaption('A second enquiry joins the same lead with its own source, so a household is never counted twice. A lead in Nurture or Lost reopens from here.'),
         ],
         _form(blocked),
+        if (_pinNote != null && !blocked) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _pinNote!),
         if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!),
       ],
     ];
@@ -373,6 +435,19 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
             ArkaField(
               label: 'Area',
               child: ArkaFieldText(controller: _area, hint: 'Area or colony', textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {})),
+            ),
+            // the site's location, pasted from what the customer sent on WhatsApp (solution, section 16)
+            ArkaField(
+              label: 'Location',
+              value: _pin == null ? null : kmWords(pinKmFromOffice(_pin!.lat, _pin!.lng, ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings())),
+              placeholder: _reading ? 'Reading the link' : 'Paste what the customer sent',
+              trailing: ArkaButton(
+                _pin == null ? 'Paste' : 'Clear',
+                kind: ArkaButtonKind.tint,
+                small: true,
+                onPressed: _reading ? null : (_pin == null ? _pastePin : () => setState(() => _pin = null)),
+              ),
+              onTap: _reading || _pin != null ? null : _pastePin,
             ),
             ArkaField(
               label: 'Came from',

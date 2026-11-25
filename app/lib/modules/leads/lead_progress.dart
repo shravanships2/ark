@@ -120,7 +120,10 @@ List<ProgressLine> progressLines(LeadPage page, {required DateTime now, required
   if (met.isNotEmpty || survey != null) {
     final at = survey?.doneAt ?? met.first.visitAt;
     final by = met.isNotEmpty ? met.first.executiveId : survey?.doneBy;
-    visit = ProgressLine(ProgressMark.done, 'Site visit', 'Done ${day(at)}, ${name(by)}');
+    // the latest meeting without photos says so (solution, section 15)
+    final latest = page.surveys.isEmpty ? null : page.surveys.reduce((a, b) => a.doneAt.isAfter(b.doneAt) ? a : b);
+    visit = ProgressLine(ProgressMark.done, 'Site visit',
+        'Done ${day(at)}, ${name(by)}${latest?.noPhotosReason == null ? '' : ', no photos, customer did not allow'}');
   } else if (open.isNotEmpty) {
     final b = open.first;
     visit = ProgressLine(ProgressMark.booked, 'Site visit', 'Booked ${OfficeTime.dayAndTime(b.visitAt, now: now)}${b.executiveId == null ? ', nobody yet' : ', ${name(b.executiveId)}'}',

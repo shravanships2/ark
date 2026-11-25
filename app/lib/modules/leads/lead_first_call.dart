@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/ui/arka_ui.dart';
+import 'lead_location_ui.dart' show LeadLocationLine;
 import 'lead_sheets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
@@ -82,13 +83,16 @@ String precheckWords(LoanPrecheck p) {
 /// The four blocks. [save] sends one changed answer (the repository in the app); a failed save keeps the
 /// answer on the sheet and says so quietly. [wide] lays the blocks out in two columns (a tablet).
 class FirstCallForm extends StatefulWidget {
-  const FirstCallForm({super.key, required this.lead, required this.answers, required this.save, this.maxAge = 55, this.wide = false});
+  const FirstCallForm({super.key, required this.lead, required this.answers, required this.save, this.maxAge = 55, this.wide = false, this.showLocation = true});
 
   final LeadRow lead;
   final FirstCallAnswers answers;
   final Future<FirstCallSaved> Function(Map<String, Object?> changed) save;
   final int maxAge;
   final bool wide;
+
+  /// The Location line in the Home block (off in tests that render the form without the app's providers).
+  final bool showLocation;
 
   @override
   State<FirstCallForm> createState() => _FirstCallFormState();
@@ -205,6 +209,11 @@ class _FirstCallFormState extends State<FirstCallForm> {
         _chips('own_house', const {true: 'Yes', false: 'No'}),
         if (_a['own_house'] == false)
           const ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: 'Not their own house: the lead is Not a fit. End the call as Disqualified, with the reason.'),
+        // the site's location, pasted from what the customer sent (solution, section 16)
+        if (widget.showLocation && _a['own_house'] != false) ...[
+          _label('Location of the house', hint: 'paste or ask'),
+          LeadLocationLine(lead: widget.lead),
+        ],
       ];
 
   List<Widget> _money() {

@@ -76,6 +76,14 @@ class _TechSurveyStepsState extends ConsumerState<TechSurveySteps> {
         const SizedBox(height: 8),
         Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
         if (button != null) ...[const SizedBox(height: 12), button],
+        // Open in Maps, the route to the site's pin (solution, section 16)
+        if (widget.lat != null && widget.lng != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ArkaButton('Open in Maps', kind: ArkaButtonKind.gray, small: true, icon: ArkaIcons.directions, onPressed: () => openMaps(lat: widget.lat, lng: widget.lng)),
+          ),
+        ],
         if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!, margin: const EdgeInsets.only(top: 10)),
       ]),
     );
