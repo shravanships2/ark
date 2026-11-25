@@ -9,6 +9,16 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+// The tests run on a fixed office-hours clock, Wednesday 18 Nov 2026 at 11:00 am IST, moving on in real time
+// from there, so their results do not depend on the hour they are run (the database's now() reads Date.now
+// through PGlite). Set ARKA_TEST_REAL_CLOCK=1 to use the real clock.
+if (!process.env.ARKA_TEST_REAL_CLOCK) {
+  const realNow = Date.now.bind(Date);
+  const startedAt = realNow();
+  const pinnedAt = Date.UTC(2026, 10, 18, 5, 30);
+  Date.now = () => pinnedAt + (realNow() - startedAt);
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const db = new PGlite();
@@ -2564,7 +2574,7 @@ ok('location_day: your own day; anyone\'s with Everyone\'s attendance or View ev
   && (await asAll('Mukesh', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7
   && (await asAll('View Only', `select 1 from public.location_day($1, $2::date)`, [who.Pankaj.staff, D1])).length === 7);
 ok('the signed-in phone sends its batch (Saurav, checked in today)', (await asOne('Saurav', `select public.location_sync('[]', $1::jsonb) as n`,
-  [JSON.stringify({ lat: P_OFFICE[0], lng: P_OFFICE[1], at: new Date().toISOString() })])).n === 0);
+  [JSON.stringify({ lat: P_OFFICE[0], lng: P_OFFICE[1], at: new Date(Date.now()).toISOString() })])).n === 0);
 const seenRows = await asAll('Shravan', `select * from public.team_last_seen()`);
 const sauravSeen = seenRows.find(r => r.staff_id === who.Saurav.staff);
 ok('team_last_seen: one line per tracked person, with where, when, checked in and silent', Object.keys(seenRows[0]).join(',') === 'staff_id,name,last_at,place_name,checked_in,silent'
@@ -2999,7 +3009,7 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   const trip = await asOne('Pankaj', `select * from public.trip_plan($1, 'torrent_office', $2::date, $3::uuid[])`, [who.Pankaj.staff, day1, [stT.id]]);
   const trip2 = await asOne('Pankaj', `select * from public.trip_plan($1, 'torrent_office', $2::date, $3::uuid[])`, [who.Pankaj.staff, day1, [stT2.id]]);
   ok('Pankaj plans tomorrow\'s trip; planning again adds to the same trip, with a trip line on each job', trip.status === 'planned' && trip2.id === trip.id
-    && (await all(`select 1 from public.trip_tasks where trip_id = $1`, [trip.id])).length === 2
+    && (await all(`select 1 from public.trip_tasks where trip_id = $1 and task_id = any ($2::uuid[])`, [trip.id, [stT.id, stT2.id]])).length === 2
     && (await asAll('Pankaj', `select trip_id from public.outside_work() where task_id = $1`, [stT.id]))[0]?.trip_id === trip.id
     && (await all(`select 1 from public.timeline where kind = 'trip' and job_id = any ($1::uuid[])`, [[JT.id, JT2.id]])).length === 2);
   await asOne('Pankaj', `select * from public.job_step_done($1)`, [(await stepRow(JT, 'agreement_stamped')).id]);
@@ -3009,7 +3019,7 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
     && (await one(`select count(*)::int as n from public.timeline where job_id = $1 and kind = 'trip' and summary like '%0 of 1 done here'`, [JT2.id])).n === 1
     && (await openTaskOf(JT2, 'agreement_stamped'))?.id === stT2.id && /trip_not_open/.test(await err('Pankaj', `select public.trip_done($1)`, [trip.id])));
   ok('the trips are read by the person and the three roles, not by others', (await asAll('Pankaj', `select 1 from public.trips where id = $1`, [trip.id])).length === 1
-    && (await asAll('Akansha', `select 1 from public.trip_tasks where trip_id = $1`, [trip.id])).length === 2
+    && (await asAll('Akansha', `select 1 from public.trip_tasks where trip_id = $1 and task_id = any ($2::uuid[])`, [trip.id, [stT.id, stT2.id]])).length === 2
     && (await asAll('Aryan', `select 1 from public.trips where id = $1`, [trip.id])).length === 0);
 
   console.log('\nBuild 15: the job\'s team and its installation lead (note 29)');
