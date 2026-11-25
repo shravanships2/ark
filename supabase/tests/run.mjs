@@ -3140,5 +3140,70 @@ ok('the new functions are for staff only', newFns.length === 4 && newFns.every(f
   ok('the Founder and View everything are refused every change: check, issue, give, trip, lead, message, import', voDid.length === 0, JSON.stringify(voDid));
 }
 
+console.log('\nBuild 16: the lead rating, Hot, Warm or Cold (part D1, solution section 2)');
+{
+  const mk = (name, phone, details) => asOne('Anjali', `select * from public.lead_create($1, $2, 'Agra', 'website', $3::jsonb)`, [name, phone, JSON.stringify(details)]);
+  const talk = async (lead, tags = []) => asOne('Anjali', `select * from public.lead_log_call($1, 'talked', null, $2::text[], $3)`, [lead, tags, await atDay(2, '11:00')]);
+  const rate = (lead) => one(`select rating, rating_why, last_talk_at, dots from public.leads where id = $1`, [lead]);
+  const backdate = async (lead, days) => {
+    await one(`update public.timeline set at = now() - make_interval(days => $2) where lead_id = $1 and kind = 'call' and result = 'talked'`, [lead, days]);
+    await one(`select private.lead_refresh($1)`, [lead]);
+  };
+
+  const RN = await mk('Rating New', '9811160001', { monthly_bill: 3000, own_house: true });
+  const rn = await rate(RN.id);
+  ok('a lead nobody has talked to has no rating yet (New)', rn.rating === null && rn.last_talk_at === null, JSON.stringify(rn));
+
+  const RH = await mk('Rating Hot', '9811160002', { monthly_bill: 4200, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RH.id, JSON.stringify({ decides_by: await dayIST(10) })]);
+  await talk(RH.id);
+  const rh = await rate(RH.id);
+  ok('own house, a bill over 2,500, a talk today and decides within 15 days: Hot, with its reasons', rh.rating === 'hot'
+    && rh.rating_why.why.includes('Own house') && rh.rating_why.why.includes('Bill ₹4,200 a month')
+    && rh.rating_why.why.some(w => w.startsWith('Decides by ')) && rh.last_talk_at !== null, JSON.stringify(rh));
+  ok('the lead score stays filled for Build 15 phones', rh.dots > 0);
+
+  await asOne('Anjali', `select * from public.lead_add_note($1, 'Says the price is high', array['price'])`, [RH.id]);
+  const rh2 = await rate(RH.id);
+  ok('a risk is shown under the rating and does not change it', rh2.rating === 'hot' && rh2.rating_why.risks.includes('Said the price is too high'), JSON.stringify(rh2.rating_why));
+
+  await backdate(RH.id, 8);
+  ok('a Hot lead nobody spoke to for 7 days turns Warm by itself', (await rate(RH.id)).rating === 'warm');
+
+  const RW = await mk('Rating Warm', '9811160003', { monthly_bill: 3000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RW.id, JSON.stringify({ decides_by: await dayIST(30) })]);
+  await talk(RW.id);
+  ok('a fit with a talk but no buying sign is Warm', (await rate(RW.id)).rating === 'warm');
+  await backdate(RW.id, 25);
+  const rw = await rate(RW.id);
+  ok('21 days with no talk turn it Cold, and the reason says so', rw.rating === 'cold' && rw.rating_why.why.includes('No talk for 21 days'), JSON.stringify(rw));
+
+  const RA = await mk('Rating Ask', '9811160004', {});
+  await talk(RA.id, ['asked_quote_or_visit']);
+  const ra = await rate(RA.id);
+  ok('asked for the visit but the fit is not known: Warm, with what to ask', ra.rating === 'warm'
+    && ['own_house', 'monthly_bill', 'decides_by'].every(k => ra.rating_why.ask.includes(k)), JSON.stringify(ra));
+  await asOne('Anjali', `select * from public.lead_update($1, '{"own_house": false}')`, [RA.id]);
+  ok('a rented house makes it Not a fit', (await rate(RA.id)).rating === 'not_fit');
+
+  const RL = await mk('Rating Later', '9811160005', { monthly_bill: 5000, own_house: true });
+  await asOne('Anjali', `select * from public.lead_update($1, $2::jsonb)`, [RL.id, JSON.stringify({ decides_by: await dayIST(90) })]);
+  await talk(RL.id, ['asked_quote_or_visit']);
+  const rl = await rate(RL.id);
+  ok('decides after 60 days: Cold, even with a buying sign', rl.rating === 'cold' && rl.rating_why.why.includes('Decides after 60 days'), JSON.stringify(rl));
+
+  const ll = await asOne('Anjali', `select * from public.lead_list where id = $1`, [RW.id]);
+  ok('the Leads list carries the rating, its reasons and the last talk, after the old columns', ll.rating === 'cold'
+    && Array.isArray(ll.rating_why.why) && ll.last_talk_at !== null && 'dots' in ll && 'missing' in ll, JSON.stringify(Object.keys(ll).slice(-6)));
+
+  const rs = await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: {
+    bill_min: 3000, hot_decides_within_days: 10, hot_talk_within_days: 5, cold_decides_after_days: 45, cold_no_answer_tries: 4, cold_quiet_days: 30 } })]);
+  ok('the rating\'s numbers are in Settings, Sales', rs.v.rating.cold_quiet_days === 30 && rs.v.rating.bill_min === 3000, JSON.stringify(rs.v.rating));
+  ok('an unknown number is refused', /unknown_setting/.test(await err('Shravan', `select public.settings_update('crm', '{"rating": {"bill_min": 2500, "hot_decides_within_days": 15, "hot_talk_within_days": 7, "cold_decides_after_days": 60, "cold_no_answer_tries": 3, "cold_quiet_days": 21, "x": 1}}')`)));
+  await asOne('Shravan', `select public.settings_update('crm', $1::jsonb) as v`, [JSON.stringify({ rating: {
+    bill_min: 2500, hot_decides_within_days: 15, hot_talk_within_days: 7, cold_decides_after_days: 60, cold_no_answer_tries: 3, cold_quiet_days: 21 } })]);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_refresh($1)`, [RW.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

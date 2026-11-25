@@ -1380,6 +1380,30 @@ timeline kinds: `issue`, `wait`, `given`, `trip`, `message`. New document kinds:
 `retention` (called by the database's nightly job with its own token) and `drive` (the Google Drive test:
 `status` for anyone, `test` for `settings.edit`). The steps to connect Drive are docs/ACCOUNTS.md, section 7.
 
+## Build 16 (Nov 2026): what is new
+
+Step 1, the leads (`docs/build-16.md`). Migration `20261125100000_build16_rating.sql`.
+
+### The lead rating (part D1, solution section 2)
+
+| Column | Type | What |
+| --- | --- | --- |
+| `leads.rating` | text | `hot`, `warm`, `cold`, `not_fit`, or null for a lead nobody has talked to yet (New) |
+| `leads.rating_why` | jsonb not null | `{why: [...], risks: [...], ask: [...]}`: the reasons in words; the risks, shown under the rating and never counted; while the fit is not confirmed, the keys still to ask (`own_house`, `monthly_bill`, `decides_by`) |
+| `leads.last_talk_at` | timestamptz | The last real conversation: a Connected call, a meeting (a visit or survey line with `met`), a line tagged `replied_whatsapp` |
+
+- Worked out in `private.lead_refresh` after every action that refreshes the lead and every night
+  (`arka-lead-dots`, 4:15 am IST). The order: Not a fit (rented house, roof not feasible, Not a fit,
+  Disqualified); New (no talk, no rating); Cold (decides after `cold_decides_after_days`, tagged `only_asking`,
+  `cold_no_answer_tries` unanswered tries in a row, or `cold_quiet_days` with no talk); Hot (own house, a bill
+  of `bill_min` or more, a talk within `hot_talk_within_days`, and a buying sign: decides within
+  `hot_decides_within_days`, tagged `asked_quote_or_visit`, a visit booked or done, or `temperature` hot);
+  Warm (the rest). Risks: tags `price`, `comparing`, `decider_absent`, and a bank loan with no pre-check.
+- `settings.crm.rating`: `bill_min` 2500, `hot_decides_within_days` 15, `hot_talk_within_days` 7,
+  `cold_decides_after_days` 60, `cold_no_answer_tries` 3, `cold_quiet_days` 21 (`settings_update('crm', ...)`).
+- `lead_list` ends with `rating`, `rating_why`, `last_talk_at`, after every Build 15 column.
+- `dots`, `dots_why` and `dots_word` stay filled for Build 15 phones.
+
 ## Error codes
 
 | Code | Means |
