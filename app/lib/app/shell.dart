@@ -294,7 +294,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               role: person == null || person.roles.isEmpty ? null : person.roles.first,
               onMe: () => context.go('/more'),
             ),
-            Expanded(child: WithUpdateBanner(controller: updates, child: widget.child)),
+            Expanded(child: WithUpdateBanner(controller: updates, child: JobsPreview(location: widget.location, child: widget.child))),
           ]),
         ),
       );
@@ -305,11 +305,65 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Scaffold(
         backgroundColor: ArkaColors.bg,
         extendBody: true,
-        body: WithUpdateBanner(controller: updates, child: widget.child),
+        body: WithUpdateBanner(controller: updates, child: JobsPreview(location: widget.location, child: widget.child)),
         bottomNavigationBar: ArkaTabBar(
           tabs: tabs,
           index: AppShell.tabFor(widget.location, tabs),
           onTap: (i) => context.go(tabs[i].path),
+        ),
+      ),
+    );
+  }
+}
+
+/// Jobs are on hold since 24 Nov: their screens stay as Build 15 left them, with their line icons, and show
+/// sample data. Bharat asked for a label saying so (25 Nov, request R38), above every Jobs page.
+class JobsPreview extends StatelessWidget {
+  const JobsPreview({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  static bool isJobs(String location) => location == '/jobs' || location.startsWith('/jobs/');
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isJobs(location)) return child;
+    return ArkaLineIcons(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const JobsPreviewLabel(),
+        Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: child)),
+      ]),
+    );
+  }
+}
+
+/// The label over the Jobs pages. On the phone it takes the status bar's room, as the update strip does.
+class JobsPreviewLabel extends StatelessWidget {
+  const JobsPreviewLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = ArkaType.note.copyWith(color: ArkaColors.goldInk);
+    return Material(
+      color: ArkaColors.goldSoft,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(children: [
+            const Icon(ArkaIcons.info, size: 18, color: ArkaColors.goldInk),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'Preview. ', style: style.copyWith(fontWeight: FontWeight.w600)),
+                  const TextSpan(text: 'Jobs show sample data and are not fully built yet.'),
+                ]),
+                style: style,
+              ),
+            ),
+          ]),
         ),
       ),
     );
