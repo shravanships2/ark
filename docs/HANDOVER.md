@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 25 Nov 2026, 12:41 am IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 25 Nov 2026, 11:48 am IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: the Build 15 release (commit ca69a39). The commits after it change only docs and design
   references.
@@ -36,7 +36,7 @@ every thread continues the same plan instead of starting its own.
 | Last step | 24 Nov, 4:23 pm (request R28): Bharat said yes to all of it. The solution `docs/leads-visits-quotes.md` is approved and locked in full: sections 1 to 10 (the rating, Progress, the visit, the code, the meeting, quotes, the technical survey; R26) and sections 11 to 14 (the visit bar, one row per visit, Ask once, the first call form with the loan pre-check, closing with a reason, the small drawings; R28). The drawings are designed and saved. No app code changed, and none is to be written until he says so |
 | Since then | 24 Nov, 4:33 to 4:41 pm (requests R29 to R31): photos at the site. After two longer versions he chose the simple rule, now section 15 of the solution, locked: at every meeting the requirement and the photos are a must; photos are skipped only when the customer does not allow them, with a reason (note 68) |
 | After the lock | 25 Nov, 12:31 am (request R32): he asked for the artwork in the glossy 3D finish of the ST Green logo and made the logo's roof the official app icon. Designed, no code: the app icon (decided) and a set of 25 small 3D pictures (proposed), in `design/new-look/art3d/` and on the canvas |
-| Waiting for | His yes or changes on the 3D pictures, and his word to start Step 1 |
+| Waiting for | His yes or changes on the 3D pictures and on the five screens that use them (25 Nov, request R33: Home, Leads, the lead page with Progress, the verified meeting, Won), and his word to start Step 1 |
 | Next step | Step 1 (Build 16, Leads). A new thread starts here: read the solution, then draw the boards of Part A from `design/new-look/README.md` ("Approved sketches to draw as boards"), get his yes on them, then code Parts B to H. Then Step 2 (Build 17, quotes and the technical survey). `docs/PLAN.md`, section 3 |
 | GitHub since 14 Nov | No workflow has run, so the signing key, the Build 15 demo data load and the Drive test are not done |
 
@@ -269,7 +269,7 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 69) and the Build 14 and 15 test lists |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 70) and the Build 14 and 15 test lists |
 | `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (all 15 sections approved and locked 24 Nov): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
@@ -291,7 +291,7 @@ People, or the "Make or reset a login" workflow does.
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
   `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings and the
   approved sketches still to draw);
-  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 69 are in the repository
+  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 70 are in the repository
   file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer

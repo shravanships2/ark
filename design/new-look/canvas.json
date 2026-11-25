@@ -2,6 +2,46 @@
   "v": 3,
   "attachments": {},
   "boards": {
+    "AddLead.dc.html": {
+      "h": 720,
+      "page": "leads",
+      "title": "Add a lead on the phone",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "AppIcon.dc.html": {
+      "h": 520,
+      "page": "leads",
+      "title": "The app icon",
+      "w": 1200,
+      "x": 940,
+      "y": 4340
+    },
+    "Art.dc.html": {
+      "h": 560,
+      "page": "leads",
+      "title": "The small drawings and marks (line style, 24 Nov)",
+      "w": 1200,
+      "x": 940,
+      "y": 3660
+    },
+    "Art3D.dc.html": {
+      "h": 1100,
+      "page": "leads",
+      "title": "The 3D pictures, proposed",
+      "w": 1200,
+      "x": 2220,
+      "y": 3660
+    },
+    "CallOutcome.dc.html": {
+      "h": 844,
+      "page": "leads",
+      "title": "After a call, on the phone",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
     "Home.dc.html": {
       "h": 1000,
       "title": "Home, phone: proposed",
@@ -38,6 +78,57 @@
       "x": 0,
       "y": 2760
     },
+    "LeadDetails.dc.html": {
+      "h": 1570,
+      "page": "leads",
+      "title": "Lead details on the phone",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "LeadPage.dc.html": {
+      "h": 1790,
+      "page": "leads",
+      "title": "Lead page on the phone",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "LeadPageWindows.dc.html": {
+      "expand": "fill",
+      "h": 1030,
+      "page": "leads",
+      "title": "Lead page on Windows",
+      "w": 1366,
+      "x": 2892,
+      "y": 2210
+    },
+    "LeadsPipeline.dc.html": {
+      "expand": "fill",
+      "h": 1010,
+      "page": "leads",
+      "title": "Leads pipeline on Windows",
+      "w": 1366,
+      "x": 1446,
+      "y": 2210
+    },
+    "LeadsQueue.dc.html": {
+      "h": 1000,
+      "page": "leads",
+      "title": "Leads on the phone",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "LeadsWindows.dc.html": {
+      "expand": "fill",
+      "h": 1010,
+      "page": "leads",
+      "title": "Leads on Windows",
+      "w": 1366,
+      "x": 0,
+      "y": 2210
+    },
     "Look.dc.html": {
       "h": 780,
       "title": "The look: one set of rules",
@@ -52,111 +143,60 @@
       "x": 470,
       "y": 1200
     },
-    "LeadsQueue.dc.html": {
-      "h": 1000,
-      "title": "Leads on the phone",
-      "w": 390,
-      "x": 0,
-      "y": 0,
-      "page": "leads"
-    },
-    "LeadPage.dc.html": {
-      "h": 1790,
-      "title": "Lead page on the phone",
-      "w": 390,
-      "x": 470,
-      "y": 0,
-      "page": "leads"
-    },
-    "LeadDetails.dc.html": {
-      "h": 1570,
-      "title": "Lead details on the phone",
-      "w": 390,
-      "x": 940,
-      "y": 0,
-      "page": "leads"
-    },
-    "CallOutcome.dc.html": {
-      "h": 844,
-      "title": "After a call, on the phone",
-      "w": 390,
-      "x": 1410,
-      "y": 0,
-      "page": "leads"
-    },
-    "AddLead.dc.html": {
-      "h": 720,
-      "title": "Add a lead on the phone",
-      "w": 390,
-      "x": 1880,
-      "y": 0,
-      "page": "leads"
-    },
-    "LeadsWindows.dc.html": {
-      "h": 1010,
-      "title": "Leads on Windows",
-      "w": 1366,
-      "x": 0,
-      "y": 2210,
-      "page": "leads",
-      "expand": "fill"
-    },
-    "LeadsPipeline.dc.html": {
-      "h": 1010,
-      "title": "Leads pipeline on Windows",
-      "w": 1366,
-      "x": 1446,
-      "y": 2210,
-      "page": "leads",
-      "expand": "fill"
-    },
-    "LeadPageWindows.dc.html": {
-      "h": 1030,
-      "title": "Lead page on Windows",
-      "w": 1366,
-      "x": 2892,
-      "y": 2210,
-      "page": "leads",
-      "expand": "fill"
-    },
-    "MyDay.dc.html": {
-      "h": 1100,
-      "title": "My Day on the phone",
-      "w": 390,
-      "x": 0,
-      "y": 3660,
-      "page": "leads"
-    },
     "More.dc.html": {
       "h": 1030,
+      "page": "leads",
       "title": "More on the phone",
       "w": 390,
       "x": 470,
-      "y": 3660,
-      "page": "leads"
+      "y": 3660
     },
-    "Art.dc.html": {
-      "x": 940,
-      "y": 3660,
-      "w": 1200,
-      "h": 560,
-      "title": "The small drawings and marks (line style, 24 Nov)",
-      "page": "leads"
-    },
-    "Art3D.dc.html": {
-      "x": 2220,
-      "y": 3660,
-      "w": 1200,
+    "MyDay.dc.html": {
       "h": 1100,
-      "title": "The 3D pictures, proposed",
+      "page": "leads",
+      "title": "My Day on the phone",
+      "w": 390,
+      "x": 0,
+      "y": 3660
+    },
+    "HomeMorning.dc.html": {
+      "x": 0,
+      "y": 5280,
+      "w": 390,
+      "h": 844,
+      "title": "Home in the morning, with the pictures",
       "page": "leads"
     },
-    "AppIcon.dc.html": {
+    "LeadsRated.dc.html": {
+      "x": 470,
+      "y": 5280,
+      "w": 390,
+      "h": 844,
+      "title": "Leads with the rating and the new ring",
+      "page": "leads"
+    },
+    "LeadProgress.dc.html": {
       "x": 940,
-      "y": 4340,
-      "w": 1200,
-      "h": 520,
-      "title": "The app icon",
+      "y": 5280,
+      "w": 390,
+      "h": 900,
+      "title": "Lead page with Progress",
+      "page": "leads"
+    },
+    "MeetingVerified.dc.html": {
+      "x": 1410,
+      "y": 5280,
+      "w": 390,
+      "h": 844,
+      "title": "The meeting, verified",
+      "page": "leads"
+    },
+    "WonMoment.dc.html": {
+      "x": 1880,
+      "y": 5280,
+      "w": 390,
+      "h": 844,
+      "title": "Won",
       "page": "leads"
     }
   },
@@ -166,8 +206,8 @@
   },
   "designSystems": [],
   "launch": {
-    "view": "canvas",
-    "page": "leads"
+    "page": "leads",
+    "view": "canvas"
   },
   "notes": {
     "t1": {
@@ -189,33 +229,45 @@
     "t3": {
       "kind": "title1",
       "maxW": 2270,
+      "page": "leads",
       "text": "Leads on the phone, proposed",
+      "w": 240,
       "x": 0,
-      "y": -300,
-      "page": "leads"
+      "y": -300
     },
     "t4": {
       "kind": "title1",
       "maxW": 4258,
+      "page": "leads",
       "text": "Leads on Windows, proposed",
+      "w": 240,
       "x": 0,
-      "y": 1910,
-      "page": "leads"
+      "y": 1910
     },
     "t5": {
       "kind": "title1",
       "maxW": 860,
+      "page": "leads",
       "text": "Outside Leads: My Day and More",
+      "w": 240,
       "x": 0,
-      "y": 3360,
-      "page": "leads"
+      "y": 3360
     },
     "t6": {
       "kind": "title1",
       "maxW": 2480,
+      "page": "leads",
       "text": "Artwork: the drawings, the 3D pictures, the app icon",
+      "w": 240,
       "x": 940,
-      "y": 3360,
+      "y": 3360
+    },
+    "t7": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Screens with the pictures, Progress and the rating",
+      "x": 0,
+      "y": 4980,
       "page": "leads"
     }
   },
@@ -239,7 +291,12 @@
     "More.dc.html",
     "Art.dc.html",
     "Art3D.dc.html",
-    "AppIcon.dc.html"
+    "AppIcon.dc.html",
+    "HomeMorning.dc.html",
+    "LeadsRated.dc.html",
+    "LeadProgress.dc.html",
+    "MeetingVerified.dc.html",
+    "WonMoment.dc.html"
   ],
   "pages": [
     {

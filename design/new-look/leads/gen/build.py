@@ -38,6 +38,11 @@ try:
     BOARDS += A3.BOARDS
 except ImportError:
     pass
+try:
+    import b_screens3d as S3
+    BOARDS += S3.BOARDS
+except ImportError:
+    pass
 
 
 def main():

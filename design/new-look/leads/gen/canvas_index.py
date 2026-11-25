@@ -58,6 +58,8 @@ add('More', 470, 3660)
 add('Art', 940, 3660)
 add('Art3D', 2220, 3660)
 add('AppIcon', 940, 4340)
+for i, n in enumerate(['HomeMorning', 'LeadsRated', 'LeadProgress', 'MeetingVerified', 'WonMoment']):
+    add(n, i * 470, 5280)
 
 out = os.path.join(BASE, 'root', 'project', 'canvas.json')
 json.dump(index, open(out, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)

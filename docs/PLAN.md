@@ -3,7 +3,7 @@
 The whole plan, and every request or order from Bharat with what was done about it. Read
 `docs/HANDOVER.md` first; this file is its companion.
 
-- Last updated: 25 Nov 2026, 12:41 am IST.
+- Last updated: 25 Nov 2026, 11:48 am IST.
 - Master copy: `docs/PLAN.md` in the repository `shravanships2/ark`. The claude.ai project "STG Whole
   workflow" holds the same text as `claude/arka-plan-and-requests.md`.
 
@@ -75,7 +75,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
 | E | The merge, the release, and the Build 17 test list | |
 
-- If Bharat sends Build 15 test results first, they become notes 70 onward in `docs/testing-notes.md`.
+- If Bharat sends Build 15 test results first, they become notes 71 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
 - The number shown in the app is the App workflow's run number (Build 15 was run 15). If the signing-key
   rebuild of Build 15 runs first, it takes number 16 and Step 1 shows as Build 17. The docs call Step 1
@@ -169,6 +169,7 @@ The 101 decisions of 31 Oct to 1 Nov are in the product draft
 
 | # | When (IST) | What Bharat asked | What was done, and where | Status |
 | --- | --- | --- | --- | --- |
+| R33 | 25 Nov, 11:45 am | Are all the icons covered, whatever the app needs so far? Show some screens with these icons used | Answered: the 82 line icons in the app stay; the 25 pictures cover every planned picture place in leads, visits, quotes and the technical survey; not drawn yet are six states (no search results, no network, an error, Lost, an update, check-in), inventory and Jobs. Five phone screens drawn with the pictures in use: Home in the morning, Leads with the rating and the 4-part ring, the lead page with the Progress card, the verified meeting with its two musts, Won. On the canvas (row "Screens with the pictures, Progress and the rating") and in `design/new-look/leads/`. Note 70. No code | Shown; the 3D set and these screens wait for his yes or changes |
 | R32 | 25 Nov, 12:31 am | Work again on the artwork, the icons and the emojis: 3D and glossy like the ST Green logo he attached (sheet 11A), where that looks good. Make that logo's roof the official app icon. Design everything the app needs, on the design page. (Before it, on 24 Nov at 4:47 pm, he asked whether the stage display is updated on the design page. Answered no: it is locked in the docs and is redrawn in Step 1, Part A) | The app icon redrawn as a vector from the logo sheet, with Android and Windows sizes, the notification mark and a sign-in sample. A set of 25 small 3D pictures in the logo's finish with their uses (moments, the Home greeting, the rating, results). On the canvas: "The app icon" and "The 3D pictures, proposed" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#artboard-Art3D). In the repository: `design/new-look/art3d/` (SVG, PNG, the sheets) and the generator `leads/gen/b_art3d.py`. Solution section 14, the design README, note 69. No code | The app icon: decided. The 3D set: proposed, waiting for his yes or changes |
 | R31 | 24 Nov, 4:41 pm | A simple solution: make the requirement and the photos mandatory at the meeting; only when the lead does not allow photos can the executive choose from options; then a requirement for the quote or the quote right there, as before. Note it, do not code, lock it in Step 1 | Section 15 of the solution rewritten as he said and locked: End the meeting stays closed until the requirement and the photos are in; the one way out for photos is "The customer did not allow photos" with a reason; the quote goes on as in section 6. Note 68. The solution is now locked in full, sections 1 to 15. No code | Done and locked; Step 1 waits for his word |
 | R30 | 24 Nov, 4:37 pm | Yes to roof photos, but they are low priority when the customer is not interested: a must only when almost won or won. A task for every forgotten photo would clutter the phone. Another solution for this part only; the rest is good | Section 15 of the solution rewritten: offered in every meeting, skipped with one tap and a reason and no task; one task only when the lead is almost won, riding on a planned visit; a must at Won; it removes itself when the lead cools or closes; the CEO sees almost-won leads without photos. Note 67. No code | Replaced by R31 |

@@ -152,3 +152,26 @@ the line drawings in `art/` stand.
 - **The app icon in the build:** Android takes the foreground and a white background (adaptive icon) and
   the notification mark; Windows takes an `.ico` made from the 256, 48, 32, 24 and 16 px sizes. Set this up
   in Step 1 with the new look.
+
+## Screens with the pictures, Progress and the rating (25 Nov 2026, request R33, proposed)
+
+Bharat asked to see screens with the 3D pictures in use, and whether the set covers the app. Five phone
+screens are drawn in `leads/` (HTML and PNG; `Screens3D.png` shows them side by side) and on the canvas in
+the row "Screens with the pictures, Progress and the rating". `leads/gen/b_screens3d.py` draws them.
+
+| Board | What it shows |
+| --- | --- |
+| HomeMorning | Home: the sun with the greeting, the day's counts, the next visit as one card with its steps |
+| LeadsRated | Leads: the 4-part ring and the rating (flame, sun, snow ball with the word) on every row |
+| LeadProgress | The lead page with the Progress card, the 4-part ring, the rating and "Why Hot" (the first real board of the locked Progress, solution section 3) |
+| MeetingVerified | The meeting after the code: Verified, the clock, and the two musts of section 15 (requirement, photos) |
+| WonMoment | Won: the trophy, the booking amount and the job |
+
+**What the 3D set covers, and what it does not**
+
+- The app uses 82 different line icons today (tab bar, buttons, rows, menus). They stay as they are; the
+  3D set does not replace them.
+- Covered by the 25 pictures: every place where a picture is planned in the leads, the visit, quotes and
+  the technical survey (moments, empty lists, the rating, results).
+- Not drawn yet: no search results, no network, something went wrong, Lost, an update is ready, attendance
+  check-in; inventory (not specified yet); Jobs (on hold).
