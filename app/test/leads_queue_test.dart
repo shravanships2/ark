@@ -325,7 +325,7 @@ void main() {
         actionLine(lead('Sandeep Yadav', kind: 'help_request', title: 'Help request from Aryan: Sandeep Yadav', reason: 'try the office number', next: ist(10, 30, 9, 56))),
         'Help asked by Aryan: try the office number',
       );
-      expect(actionLine(lead('Manoj Kushwaha', kind: 'visit', area: 'Kamla Nagar', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30))), 'Survey · Kamla Nagar');
+      expect(actionLine(lead('Manoj Kushwaha', kind: 'visit', area: 'Kamla Nagar', title: 'Visit: Manoj Kushwaha, Kamla Nagar', next: ist(10, 31, 10, 30))), 'Site visit · Kamla Nagar');
       expect(
         actionLine(lead('Rakesh Sharma', kind: 'call_before_visit', title: 'Call before you leave: Rakesh Sharma', visitAt: ist(10, 30, 12, 30), next: ist(10, 30, 12, 0))),
         'Visit at 12:30 pm · call first',
