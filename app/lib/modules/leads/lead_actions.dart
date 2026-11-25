@@ -31,6 +31,7 @@ import 'quote_task_sheet.dart';
 import 'requirement_page.dart';
 import 'site_check_page.dart';
 import 'survey_page.dart';
+import 'won_moment.dart';
 
 /// After any action on a lead, the lead page and the lists read again (the live feed does it too, a
 /// moment later, on every other phone and PC).
@@ -99,6 +100,9 @@ Future<void> openOutcome(BuildContext context, LeadPage page, OutcomeCall call, 
   if (saved == null || !context.mounted) return;
   leadToast(context, saved.words);
   if (saved.doNow.isNotEmpty) await sendOnWhatsApp(context, page, saved.doNow);
+  // booked on this call: the Won moment
+  final won = saved.won;
+  if (won != null && context.mounted) await showWonMoment(context, page.lead, won);
 }
 
 /// A call logged by hand (not verified): the outcome sheet without the call log.
@@ -364,17 +368,20 @@ Future<void> openLost(BuildContext context, LeadPage page) => _closeWithReasons(
 
 /// Won: the booking amount received, the job is made; then the job can be opened.
 Future<void> openWon(BuildContext context, LeadPage page) async {
-  final job = await openPage<JobLink>(context, WonPage(page: page));
-  if (job == null || !context.mounted) return;
-  final open = await showLeadSheet<bool>(
-    context,
-    builder: (sheet) => LeadSheetBody(children: [
-      LeadSheetTitle(title: 'Won. The job is made.', line: 'Job ${job.jobNo} is in Booking, with its tasks, the documents checklist and the payment plan.'),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ArkaButton('Open the job', block: true, onPressed: () => Navigator.pop(sheet, true))),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: ArkaButton('Stay on the lead', kind: ArkaButtonKind.white, block: true, onPressed: () => Navigator.pop(sheet, false))),
-    ]),
-  );
-  if (open == true && context.mounted) context.go('/jobs/${job.id}');
+  final made = await openPage<WonMade>(context, WonPage(page: page));
+  if (made == null || !context.mounted) return;
+  await showWonMoment(context, page.lead, made);
+}
+
+/// The Won moment (its board, solution section 14), then the job or the Leads list.
+Future<void> showWonMoment(BuildContext context, LeadRow lead, WonMade made) async {
+  final open = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => WonMomentPage(lead: lead, made: made)));
+  if (!context.mounted) return;
+  if (open == true) {
+    context.go('/jobs/${made.job.id}');
+  } else if (open == false) {
+    context.go('/leads');
+  }
 }
 
 /// The page's More menu: the actions that are not on the page itself.

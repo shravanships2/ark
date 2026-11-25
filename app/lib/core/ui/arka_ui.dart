@@ -12,6 +12,7 @@ export 'frame.dart';
 export 'groups.dart';
 export 'icons.dart';
 export 'inputs.dart';
+export 'moment.dart';
 export 'notes.dart';
 export 'picture.dart';
 export 'sheets.dart';

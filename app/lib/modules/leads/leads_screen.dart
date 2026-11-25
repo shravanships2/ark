@@ -201,7 +201,12 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
       out.add(ArkaLabel(section.title, trailing: section.hint == null ? null : LabelHint(section.hint!)));
       if (section.leads.isEmpty) {
         final (title, line) = _emptyWords(s, all);
-        out.add(ArkaGroup(children: [ArkaCell(leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.soft), title: title, subtitle: line)]));
+        // nothing due: the moment of the empty list (solution, section 14); other empty lists stay a row
+        if (s.queue == LeadQueue.dueNow && _query.isEmpty && sections.length == 1) {
+          out.add(ArkaMoment(picture: 'house', title: title, line: line));
+        } else {
+          out.add(ArkaGroup(children: [ArkaCell(leading: const ArkaTile(icon: ArkaIcons.check, color: ArkaTileColor.soft), title: title, subtitle: line)]));
+        }
         continue;
       }
       out.add(ArkaGroup(
@@ -236,9 +241,10 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
           for (final l in all)
             if (isWorked(l) && !l.isClosed && l.nextAt != null && l.nextAt!.isAfter(s.now)) l,
         ]..sort((a, b) => compareQueue(a, b, s.now));
-        if (next.isEmpty) return ('Nothing due now', 'Every lead has its next action in time.');
+        if (next.isEmpty) return ('All calls done for today', 'Every lead has its next action in time.');
         final n = next.first;
-        return ('Nothing due now', 'Next: ${n.name}, ${dayWord(n.nextAt!, s.now)} ${officeClock(n.nextAt!)}');
+        final day = dayWord(n.nextAt!, s.now);
+        return (day == 'today' ? 'Nothing due now' : 'All calls done for today', 'Next: ${n.name}, $day ${officeClock(n.nextAt!)}');
       case LeadQueue.fresh:
         return ('No new leads', 'A lead from the website, IVR, Meta or added by hand shows here first.');
       case LeadQueue.hot:

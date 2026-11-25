@@ -13,6 +13,7 @@ import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
+import 'won_moment.dart';
 
 /// Booking amount received, make the job (lead_mark_won): the price, how they pay, the booking amount with
 /// how it came and the receipt photo, the bank's part on a loan. The receipt photo is taken (a file on a
@@ -129,7 +130,7 @@ class _WonPageState extends ConsumerState<WonPage> {
         variant: _segment == 'commercial' ? 'standard' : _variant,
       );
       refreshAfterAction(container, widget.page.lead.id);
-      navigator.pop(job);
+      navigator.pop(WonMade(job: job, price: price!, token: paid ? amount : null));
     } catch (e) {
       if (mounted) setState(() => _error = LeadsRepository.explain(e));
     } finally {

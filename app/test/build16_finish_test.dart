@@ -62,7 +62,7 @@ void main() {
     final missed = _visit('v2', '2026-11-20T06:30:00Z', 'couldnt_meet', missed: 'not_there');
     final earlier = _visit('v1', '2026-11-10T06:30:00Z', 'cancelled');
     expect(missedVisit([earlier, missed])?.id, 'v2');
-    expect(missedVisitWords(missed!), 'the customer was not there');
+    expect(missedVisitWords(missed), 'the customer was not there');
     expect(missedVisitWords(_visit('v3', '2026-11-20T06:30:00Z', 'couldnt_meet', missed: 'not_reachable')), 'the customer could not be reached');
     // booked again: nothing to offer
     expect(missedVisit([missed, _visit('v4', '2026-11-25T06:30:00Z', 'confirmed')]), isNull);

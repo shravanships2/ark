@@ -238,7 +238,15 @@ class _VisitStepsCardState extends ConsumerState<VisitStepsCard> {
             ]),
         ]),
         const SizedBox(height: 10),
-        Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
+        // the wait at the door: the clock picture beside the words (solution, section 14)
+        if (step == 'waiting')
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const ArkaPicture('clock', size: 44),
+            const SizedBox(width: 12),
+            Expanded(child: Text(line, style: ArkaType.body.copyWith(fontSize: 15))),
+          ])
+        else
+          Text(line, style: ArkaType.body.copyWith(fontSize: 15)),
         const SizedBox(height: 12),
         ...actions,
         if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!, margin: const EdgeInsets.only(top: 10)),

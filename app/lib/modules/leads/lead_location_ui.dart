@@ -142,15 +142,14 @@ class _LocationCheckSheetState extends ConsumerState<LocationCheckSheet> {
 /// The Location line in a group that follows the lead as it is saved: in the first call form's Home block
 /// (solution, section 16), where the sheet holds a copy of the lead from when it opened.
 class LeadLocationLine extends ConsumerWidget {
-  const LeadLocationLine({super.key, required this.lead, this.margin});
+  const LeadLocationLine({super.key, required this.lead});
 
   final LeadRow lead;
-  final EdgeInsets? margin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fresh = ref.watch(leadPageProvider(lead.id)).valueOrNull?.lead ?? lead;
-    return ArkaGroup(margin: margin, inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true)]);
+    return ArkaGroup(inset: ArkaInset.none, children: [LocationCell(lead: fresh, canWork: true)]);
   }
 }
 

@@ -236,6 +236,8 @@ class _FirstCallFormState extends State<FirstCallForm> {
         if (p != null)
           ArkaNote(
             icon: p.verdict == 'no' ? ArkaIcons.warning : ArkaIcons.check,
+            // the result's mark beside its words (solution, section 14)
+            picture: switch (p.verdict) { 'fine' => 'done', 'no' => 'no', _ => 'note' },
             kind: switch (p.verdict) { 'fine' => ArkaNoteKind.mint, 'no' => ArkaNoteKind.red, _ => ArkaNoteKind.gold },
             text: precheckWords(p),
           ),
