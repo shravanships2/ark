@@ -534,3 +534,36 @@ Request R35. The answers are in `docs/leads-visits-quotes.md`, sections 14, 16 a
 | 72 | Updates | When a new version is pushed on GitHub, give them a popup to update when they open the app, 3 times in a day, and show the update in the Updates tab. Is this there already? If not, note it | Partly there (note 48): Arka looks for a newer build on opening and after 6 hours away, shows a strip at the top, and More has the Updates page with Update now. New: a popup on opening while a newer build is out, at most 3 times a day and not twice within 2 hours, with what is new, Update now and Later; never over a running visit or an open form; the Updates page gains "What is new" (section 17) | Approved 25 Nov (R36); Step 1, Part G |
 | 73 | The WhatsApp icon | Update the WhatsApp icon like the real WhatsApp, because this one looks like text | WhatsApp buttons and WhatsApp lines carry WhatsApp's own icon: the official file from Meta's brand page, unchanged, not redrawn and not given the 3D finish. It is the one icon outside the 3D set. It is not drawn by us, because Meta allows only its own file and no look-alikes (section 14) | Decided 25 Nov (R35); waits for the icon file from Bharat; Step 1, Part B |
 | 74 | Details, the address | The customer's details have the address: add the location too. Customers mostly send the location on WhatsApp, so Anjali can copy and paste it, and the executive opens it from there straight in the maps app on his phone. A solution, no code yet | The lead already has a pin and Directions, but the pin can only be set by standing at the house. New: a Location line under the Address with Paste location (WhatsApp locations, Google Maps links short and long, plus codes, coordinates), Share to Arka on Android, a check before saving (distance from the office, a warning beyond 60 km), Open in Maps with the route, Ask on WhatsApp; a pasted pin is made sure, or moved, at the first meeting (section 16, four defaults) | Approved and locked 25 Nov (R36); Step 1, Part F |
+
+## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
+
+Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
+9000000001 Shravan (CEO), 9000000002 Gaurav and 9000000005 Aryan (sales executives), 9000000004 Anjali
+(telecaller), 9000000006 Akansha, 9000000007 Pankaj, 9000000008 Saurav (technical surveys). Passwords are not
+written here: Shravan sets a new one in More, People, or the "Make or reset a login" workflow does.
+
+| # | As | Check |
+| --- | --- | --- |
+| 1 | Anjali | A new lead: the first call form in the call sheet (bill, size from the bill, system, phase, structure, own house, loan pre-check); the rating shows Hot, Warm or Cold beside the name |
+| 2 | Anjali | Details: Location line. Copy a WhatsApp location link (or a plus code) and tap Paste location: the check card says how far from the office; save. Ask on WhatsApp opens the chat with the message. On the phone, from Google Maps: Share, then Arka, with the lead open |
+| 3 | Anjali | Book a visit with Aryan for today on a lead with no location: Arka asks once to ask for it on WhatsApp |
+| 4 | Aryan (phone) | My Day: the visit is one row with Leave by and the next step. On the lead: Call first, then Confirmed; Start the trip (Maps opens the route); the bar above the tabs follows you to any screen; I have reached; Start the meeting with a photo |
+| 5 | Aryan | Another time on the visit asks who asked for it; two moves by the customer show as a risk in Why Hot |
+| 6 | Aryan | End the meeting: closed until the requirement is saved and the photos are in (house front, two roof corners, the meter), or "The customer did not allow photos" with a reason. Pick how ready, then the quote: I make it, The office makes it, or Make it now (opens Make the quote, price typed) |
+| 7 | Shravan | More, Quote desk (Windows: Quotes): the request from 6 with its due time (7 pm if asked before 4 pm, else noon next working day); Give to Gaurav; as Gaurav, Being made, then make the quote not sent: it shows Ready, and Aryan gets Send the quote |
+| 8 | Aryan | A meeting left open closes at 8:30 pm as No result given and shows in Needs attention; the lead page asks for its result |
+| 9 | Aryan | After a call that is not the first: Still to ask, for the rating (own house, the bill, decides when) |
+| 10 | Aryan | Activity: a visit is one line ("Site visit 25 Nov, 42 min, Not verified"); a tap shows its steps |
+| 11 | Aryan | Close a lead with a reason: the reason files it as Lost, Nurture or Disqualified |
+| 12 | Saurav (phone) | A technical survey asked from a lead: a push; on it, Start the trip, I have reached, the guided form, then the result |
+| 13 | Shravan (Windows) | Visits: the day by executive, the surveys, and To check (Not verified, no photos, pin moved over 1 km) |
+| 14 | Anjali (Windows) | Call on a lead: her phone (signed in with Arka) dials; without a phone the number shows as before |
+| 15 | Any (phone) | With Arka closed: a new lead (Anjali), time to leave (the executive) and a quote request (Shravan) arrive as pushes |
+| 16 | Any | On opening while a newer build is out: the popup with What is new, at most 3 times a day; Later works |
+| 17 | Any | The new look everywhere (lighter ground, one green, hairline cards), Jobs included, with the label that Jobs show sample data |
+
+Not in this build, because they need the WhatsApp updates number and Meta's verification: the customer's
+code at the visit (the meeting starts with a photo and shows Not verified until then), the messages Arka
+would send itself (the reminder the evening before, running late, after no answer), the location arriving
+by itself, and on Jobs the customer updates and the tracking page. The quote's price list waits for Bharat's
+prices (the price is typed by hand until then).
