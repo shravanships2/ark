@@ -520,13 +520,14 @@ class _Builder {
     final rows = <pw.Widget>[
       pw.Container(
         padding: pw.EdgeInsets.symmetric(horizontal: _u(20), vertical: _u(11)),
+        // the pdf package draws a radius only with a border on every side: the line under the head is its own
         decoration: pw.BoxDecoration(
           color: _soft,
           borderRadius: pw.BorderRadius.only(topLeft: pw.Radius.circular(_u(18)), topRight: pw.Radius.circular(_u(18))),
-          border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.75)),
         ),
         child: cols(pw.SizedBox(), cap('The part', color: _ink3, px: 12), cap('What we fit', color: _ink3, px: 12)),
       ),
+      pw.Container(height: 0.75, color: _line),
     ];
     for (var i = 0; i < keys.length; i++) {
       final (line, detail) = partLines(d, keys[i]);

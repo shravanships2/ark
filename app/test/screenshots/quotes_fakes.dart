@@ -14,7 +14,7 @@ import 'package:arka/modules/quotes/quote_send.dart';
 import 'package:arka/modules/settings/settings_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
-import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthClientOptions, SupabaseClient;
 
 import 'leads_page_fakes.dart' show ist, rituLeadRow, rituStaff;
 
@@ -254,7 +254,8 @@ Uint8List blankPage() {
 
 /// The quote maker's calls, answered from Manoj's story: an option saves as it is, the quote of A is the one sent.
 class FakeQuoteRepository extends QuoteRepository {
-  FakeQuoteRepository() : super(SupabaseClient('https://example.invalid', 'screenshots'));
+  // no token refresh: its timer would outlive the test
+  FakeQuoteRepository() : super(SupabaseClient('https://example.invalid', 'screenshots', authOptions: const AuthClientOptions(autoRefreshToken: false)));
 
   @override
   Future<RequirementLine> saveOption(String lead, Map<String, dynamic> data, {String? line, String how = 'office', String? copyOf}) async =>
