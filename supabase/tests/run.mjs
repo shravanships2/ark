@@ -3715,5 +3715,69 @@ console.log('\nBuild 16: the follow-ups after a quote by the rating (solution se
   ok('the new private function is closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_days($1)`, [C.id])));
 }
 
+// ================================================================ Build 17, Q2a: the product list of the quote maker
+console.log('\nBuild 17: the product list (solution sections 19 and 20)');
+{
+  const cat = async (c) => all(`select b.name as brand, p.label, p.specs, p.is_default, p.retired, coalesce(p.warranty_years, b.warranty_years) as years
+                                  from public.products p join public.product_brands b on b.id = p.brand_id where p.category = $1 order by b.position, p.position`, [c]);
+  const defBrand = async (c) => (await one(`select name from public.product_brands where category = $1 and is_default`, [c])).name;
+  const inv = await cat('inverter');
+  ok('the starting list: Quote Maker\'s makes and models, with Deye the default inverter', (await one(`select count(*)::int as n from public.product_brands`)).n === 25
+    && (await one(`select count(*)::int as n from public.products`)).n >= 120 && await defBrand('inverter') === 'Deye' && await defBrand('panel') === 'Waaree'
+    && inv.some((r) => r.brand === 'Deye' && r.label === '3 kW on-grid, single phase' && Number(r.years) === 5)
+    && inv.some((r) => r.brand === 'Deye' && r.specs.type === 'hybrid' && r.specs.kw === 5 && r.specs.phase === 'single'),
+    JSON.stringify([(await one(`select count(*)::int as n from public.product_brands`)).n, (await one(`select count(*)::int as n from public.products`)).n, await defBrand('inverter'), await defBrand('panel'), inv.filter((r) => r.brand === 'Deye').slice(0, 3)]));
+  const boxes = [...new Set((await cat('box')).map((r) => r.brand))].join(',');
+  const cables = [...new Set((await cat('cable')).map((r) => r.brand))].join(',');
+  const earth = (await cat('earthing')).find((r) => r.is_default);
+  const st = await cat('structure');
+  ok('Bharat\'s rules: boxes Havells or Waaree, cables Havells or Polycab, 2 m copper bonded rods, HDG 150 mm by default, Pre-GI off the subsidy list',
+    boxes === 'Havells,Waaree' && cables === 'Havells,Polycab' && earth.specs.rod === 'copper' && earth.specs.length_m === 2
+    && st.find((r) => r.is_default).specs.width_mm === 150 && st.find((r) => r.specs.material === 'zam').specs.width_mm === 160
+    && st.find((r) => r.specs.material === 'pregi').specs.psg_ok === false, JSON.stringify([boxes, cables, earth]));
+  const kits = await all(`select * from public.quote_kits order by position`);
+  const k3 = kits.find((k) => k.system_type === 'on_grid' && Number(k.system_kw) === 3);
+  ok('twelve starting kits, named by Arka: "3 kW on-grid: Waaree 580 W x 6, Deye 3 kW"', kits.length === 12 && k3.name === '3 kW on-grid: Waaree 580 W x 6, Deye 3 kW'
+    && k3.parts.panel.count === 6 && k3.parts.earthing.pits === 3 && kits.filter((k) => k.system_type === 'hybrid').every((k) => k.parts.battery?.product_id), JSON.stringify(k3));
+  ok('everyone reads the list; only the product list right changes it', (await asAll('Aryan', `select id from public.products`)).length >= 120
+    && /not_allowed/.test(await err('Aryan', `select public.product_brand_save(null, '{"category": "panel", "name": "Tata"}')`))
+    && /permission denied/.test(await err('Aryan', `insert into public.product_brands (category, name) values ('panel', 'Tata')`)));
+  const tata = await asOne('Shravan', `select * from public.product_brand_save(null, '{"category": "panel", "name": "Tata", "warranty_years": 12, "power_years": 30}')`);
+  ok('a make is added; the same name again is refused', tata.name === 'Tata' && !tata.is_default
+    && /name_taken/.test(await err('Shravan', `select public.product_brand_save(null, '{"category": "panel", "name": " waaree "}')`)));
+  const t545 = await asOne('Shravan', `select * from public.product_save(null, $1::jsonb)`, [JSON.stringify({ brand_id: tata.id, specs: { watt: 545, cell: 'topcon', dcr: true } })]);
+  ok('a model needs only its specs: Arka writes its label', t545.label === '545 W TOPCon, DCR' && t545.category === 'panel');
+  ok('a model without its watt, or with a field its category does not have, is refused',
+    /invalid_value/.test(await err('Shravan', `select public.product_save(null, $1::jsonb)`, [JSON.stringify({ brand_id: tata.id, specs: { cell: 'topcon' } })]))
+    && /invalid_value/.test(await err('Shravan', `select public.product_save(null, $1::jsonb)`, [JSON.stringify({ brand_id: tata.id, specs: { watt: 550, colour: 'blue' } })])));
+  const pasted = await asOne('Shravan', `select public.products_add($1::jsonb) as r`, [JSON.stringify([
+    { category: 'panel', brand: 'Vikram Solar', specs: { watt: 590, cell: 'topcon', dcr: true }, typed: 'Vikram  590' },
+    { category: 'panel', brand: 'waaree', label: '580 W TOPCon bifacial, DCR', specs: { watt: 580, cell: 'topcon', bifacial: true, dcr: true } }])]);
+  ok('Paste a list: a new make and model added, one already there skipped, the typed words marked added',
+    pasted.r.added === 1 && pasted.r.brands === 1 && pasted.r.skipped === 1
+    && (await one(`select state from public.product_aliases where category = 'panel' and typed = 'vikram 590'`)).state === 'added', JSON.stringify(pasted.r));
+  const poly = await one(`select b.id from public.product_brands b where b.category = 'cable' and b.name = 'Polycab'`);
+  await asOne('Shravan', `select public.product_default('brand', $1)`, [poly.id]);
+  ok('one default make in a category', await defBrand('cable') === 'Polycab'
+    && (await one(`select count(*)::int as n from public.product_brands where category = 'cable' and is_default`)).n === 1);
+  const w580 = await one(`select id from public.products where category = 'panel' and is_default`);
+  await asOne('Shravan', `select public.product_retire('product', $1)`, [w580.id]);
+  const gone = await one(`select retired, is_default from public.products where id = $1`, [w580.id]);
+  await asOne('Shravan', `select public.product_retire('product', $1, false)`, [w580.id]);
+  ok('a model is retired, never deleted, and stops being the default', gone.retired && !gone.is_default
+    && !(await one(`select retired from public.products where id = $1`, [w580.id])).retired);
+  const battery = await one(`select id from public.products where category = 'battery' limit 1`);
+  ok('a kit with a part from another category is refused', /invalid_value/.test(await err('Shravan', `select public.quote_kit_save(null, $1::jsonb)`,
+    [JSON.stringify({ system_type: 'on_grid', system_kw: 4, phase: 'single', parts: { panel: { product_id: battery.id, count: 7 } } })])));
+  const kit = await asOne('Shravan', `select * from public.quote_kit_save(null, $1::jsonb)`, [JSON.stringify({ system_type: 'on_grid', system_kw: 4, phase: 'single',
+    parts: { panel: { product_id: t545.id, count: 8 } } })]);
+  ok('Save as kit: Arka names it from its parts', kit.name === '4 kW on-grid: Tata 545 W x 8', kit.name);
+  const same = await asOne('Shravan', `select * from public.product_alias_set('panel', 'Waree 580', 'same_as', $1)`, [w580.id]);
+  const left = await asOne('Shravan', `select * from public.product_alias_set('panel', 'local 400', 'left')`);
+  ok('typed in quotes: Same as a model, or Leave', same.typed === 'waree 580' && same.product_id === w580.id && left.state === 'left' && left.product_id === null
+    && /invalid_value/.test(await err('Shravan', `select public.product_alias_set('panel', 'x', 'same_as', null)`)));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.product_label('panel', '{"watt": 500}')`)));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

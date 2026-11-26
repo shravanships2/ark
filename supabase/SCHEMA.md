@@ -1637,6 +1637,73 @@ Migration `20261125200000_build16_tech_survey.sql`.
 
 The result is recorded as before with `site_check_record`.
 
+## Build 17 (Nov 2026): what is new
+
+The quote maker (request R54; `docs/build-17.md`; the solution `docs/leads-visits-quotes.md`, sections 18 to 20).
+
+### The product list (piece Q2a, solution sections 19 and 20)
+
+Migration `20261127100000_build17_products.sql`. One list for every phone and PC. Everyone reads it (row security:
+staff and `view.all`; live); nobody writes the tables: the functions below need the right `products.edit` ("Edit
+the product list", area leads, given to the CEO's role). Filled once from Quote Maker v2.11's list with Bharat's rules
+(25 makes, 125 models, 12 kits).
+
+Categories: `panel`, `inverter`, `battery`, `structure`, `cable`, `box` (ACDB and DCDB), `earthing`, `extra`.
+
+**product_brands** (the makes)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | |
+| category | text | one of the categories |
+| name | text | unique in its category, whatever the case |
+| why | text | the line the full PDF prints ("India's largest panel maker") |
+| warranty_years, power_years | numeric | what its models take unless they say otherwise; power years for panels |
+| is_default | boolean | one a category (Deye for inverters) |
+| retired | boolean | not offered, kept on old quotes |
+| position | int | the order set by hand |
+| made_by, made_at, updated_by, updated_at | | |
+
+**products** (the models)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id, brand_id | uuid | |
+| category | text | the make's |
+| label | text | the words in the dropdown, unique in the make ("580 W TOPCon bifacial, DCR"; "3 kW on-grid, single phase") |
+| specs | jsonb | what the category asks (below) |
+| warranty_years, power_years | numeric | null: the make's |
+| is_default, retired, position | | one default model a category |
+| price | numeric | waits for Bharat's prices (stage 3) |
+| made_by, made_at, updated_by, updated_at | | |
+
+The specs by category (`private.product_spec`): panel `watt` (a must), `cell` (`mono_perc`, `topcon`, `hjt`, `poly`,
+`other`), `bifacial`, `dcr`, `almm`, `spec`; inverter `kw`, `type` (`on_grid`, `hybrid`, `off_grid`, `micro`), `phase`
+(`single`, `three`; the three a must), `max_kw`, `volt`, `monitoring`; battery `kwh`, `chem` (`lithium`, `lead_acid`; a
+must), `volt`, `ah`, `model`; structure `material` (`zam`, `hdg`, `pregi`, `alu`, `other`; a must), `size`, `width_mm`,
+`mounting` (`standard`, `elevated`), `psg_ok` (on the PM Surya Ghar list); cable `kind` (`ac`, `dc`; a must), `copper`,
+`sqmm`; box `box` (`acdb`, `dcdb`, `both`; a must), `surge`, `phase`; earthing `rod` (`gi`, `copper`) and `length_m` (both
+a must); extra `unit` (`nos`, `m`, `set`). Every category also takes `spec`, a free line.
+
+**quote_kits**: `id`, `name` (Arka writes "3 kW on-grid: Waaree 580 W x 6, Deye 3 kW" when none is typed),
+`system_type` (`on_grid`, `hybrid`, `off_grid`), `system_kw`, `phase` (null: any), `parts` jsonb (`panel` {product_id,
+count}, `inverter` {product_id}, `battery` {product_id, count}, `structure` {product_id}, `earthing` {product_id,
+pits}, `cable` {makes}, `box` {makes}), `price` (stage 2, later), `retired`, `position`, made and updated.
+
+**product_aliases**: what the office decided about a part typed in quotes: `category`, `typed` (lower case, single
+spaces; unique with the category), `product_id`, `state` (`same_as` a model, `left` out of the list, `added` as a
+model), `made_by`, `made_at`.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `product_brand_save(p_brand uuid, p_data jsonb)` | product_brands | `products.edit` | A make, new (p_brand null; `category` and `name`) or changed (`name`, `why`, `warranty_years`, `power_years`, `position`); `name_taken`, `name_required` |
+| `product_save(p_product uuid, p_data jsonb)` | products | `products.edit` | A model, new (p_product null; `brand_id`) or changed: `label` (Arka writes one from the specs when empty), `specs` (checked by category: `invalid_value`), `warranty_years`, `power_years`, `position`; `name_taken`, `label_required` |
+| `products_add(p_rows jsonb)` | jsonb `{added, brands, skipped}` | `products.edit` | Paste a list and Add to our list: rows `{category, brand, label, specs, warranty_years, power_years, typed}`; a new make is added, a model already there skipped, `typed` marked added |
+| `product_retire(p_kind text, p_id uuid, p_retired boolean = true)` | void | `products.edit` | Retires (or brings back) a `brand`, `product` or `kit`; a retired default stops being the default |
+| `product_default(p_kind text, p_id uuid)` | void | `products.edit` | The default `brand` or `product` of its category, one at a time |
+| `quote_kit_save(p_kit uuid, p_data jsonb)` | quote_kits | `products.edit` | A kit, new or changed: `name`, `system_type`, `system_kw`, `phase`, `parts` (each product of its part's category), `position` |
+| `product_alias_set(p_category text, p_typed text, p_state text, p_product uuid = null)` | product_aliases | `products.edit` | A typed part is `same_as` a model, or `left` |
+
 ## Error codes
 
 | Code | Means |
@@ -1771,3 +1838,6 @@ The result is recorded as before with `site_check_record`.
 | `outside_india` | the location is outside India (Build 16) |
 | `pin_confirmed` | the pin was confirmed at the site; replace it only with a clear yes (Build 16) |
 | `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |
+| `name_taken` | a make or model of that name is in the list already (Build 17) |
+| `name_required` | a make needs its name (Build 17) |
+| `label_required` | a model needs its words (Build 17) |
