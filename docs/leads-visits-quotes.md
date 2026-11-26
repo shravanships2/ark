@@ -13,7 +13,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - Section 18 (the requirement and the quote PDF: Quote Maker inside Arka) is **proposed, not approved**
-  (request R43, 26 Nov, 10:34 am). It waits for his yes. No code.
+  (request R43, 26 Nov, 10:34 am). It waits for his yes. No code. The look of the PDF was drawn first, as he
+  asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -664,6 +665,11 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
 
 **Part 3, the PDF and sending.**
 
+- **The look, drawn 26 Nov (request R44); it waits for his word.** A fresh design in ST Green's brand, five
+  pages for a home on-grid quote: the offer, the system, the savings, price and payment, next steps and terms.
+  On the canvas page "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote) and in
+  `design/new-look/quote/`, with a sample PDF; `design/new-look/README.md` has the table. Whether it takes the
+  place of the two v2.11 designs or sits beside them is his call.
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.

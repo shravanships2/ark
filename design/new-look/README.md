@@ -267,3 +267,62 @@ My Day.
 - The first call form on the tablet is a full page without the sidebar, with what we know on the left.
 - On the phone the registry choices stack in three lines, so their full words fit.
 - Make it now in End the meeting shows greyed, "with the price list, in Step 2".
+
+## The quote PDF (26 Nov 2026, request R44, shown, waiting for his word)
+
+Bharat, 26 Nov, 11:27 am: "first let's design the pdf how it will look design me the quote pdf smartly and good
+looking". This is the look of the quote PDF that Arka makes and sends (solution section 18, Part 3). A design
+only: no app code.
+
+- On the canvas: the page "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote), five A4 boards in
+  reading order with nothing else on the page, so the page exports as one PDF. Added by a change to the live
+  index: page id `quote`, boards at x = 0, 874, 1748, 2622, 3496 and y = 0, a title and one note.
+- Files: `quote/` has each page as a board (`QuotePdf1` to `QuotePdf5`), a PNG at twice the size, and
+  `ST-Green-quote-sample.pdf`: 5 pages, A4, about 450 KB, with Call and WhatsApp as live links.
+- Generator: `quote/gen/`. `qdata.py` is the sample quote and every sum (run it: it checks itself);
+  `qpages.py` draws the pages; `qbuild.py preview` renders them and warns of a page that is too full,
+  `qbuild.py pdf` makes the PDF, `qbuild.py boards` writes the canvas boards. It needs Chrome, Playwright and
+  the Poppins files (`npm install @fontsource/poppins`, folder in `QUOTE_FONTS`). On the canvas the boards load
+  Poppins from Google Fonts, and the logo and the WhatsApp icon from two uploads (`QUOTE_LOGO`, `QUOTE_WA`).
+
+**The look.** ST Green's brand, as on its posts, not the app's look: the logo file `design/stg-logo-600.png`,
+Poppins, deep green #1B5E20, forest #2E7D32, gold #F9B233, cream #FFFBED, with the app's 3D pictures. The
+pages are white, so a customer can print one for a bank file; only page 1 has a green band. A4, drawn for a
+phone first: on each page the headline and the big figures read without zooming, and the detail is there for
+those who zoom or print. Nothing a customer reads is smaller than 12 px.
+
+| Page | Its job | On it |
+| --- | --- | --- |
+| 1 The offer | Answer what, how much and what it saves, on one screen | The customer, the size, three chips (PM Surya Ghar, the DISCOM, the connection); the price sum (You pay ST Green, less Subsidy to your bank, is Your net cost) with one line on when the subsidy comes; three estimates (saves a month, pays for itself, units a year); the kit in four cells; the sales executive with Call and WhatsApp |
+| 2 The system | Say what is fitted | How on-grid works in four pictures, with the line that it has no battery and rests in a power cut; a card each for the panels, the inverter, the structure and the wiring, with the warranty as a pill; the paperwork we do; what is not in the price |
+| 3 The savings | Make the money case, marked "Estimates, not guarantees" | The bill today and with solar as two bars; units month by month, with the customer's own use as a dashed line and the extra over it in a darker gold; the payback on a 25 year bar; how it was worked out |
+| 4 Price and payment | The exact money | The price table down to the net cost, with the last day of the quote; the three payments with their amounts; how the subsidy reaches the customer in three steps, and that it is not taken off what he pays us; Ready to book, with Call and WhatsApp |
+| 5 Next steps and terms | What happens after his yes, and the formal end | Six steps with who does each (You, ST Green, the DISCOM, the government); the four papers to keep ready; why ST Green; the terms; two signature boxes for the bank file |
+
+**What makes it smart.**
+
+- One set of inputs feeds every figure, so the pages cannot disagree: the price sum, the payments, the units,
+  the bill and the payback all come from `qdata.py`.
+- It is the customer's own: the name, the area, the DISCOM, the connection, the bill.
+- The subsidy is shown as it is: paid by the government into the customer's bank account after the net
+  meter, never as a discount from ST Green.
+- The buttons work inside the PDF: Call dials, WhatsApp opens the chat with "I want to talk about quote
+  Q-0118".
+- Each page has one job, so pages can be switched on or off as in Quote Maker.
+- The template holds: a long name steps down in size, a zero discount drops its row, the chart sets its own
+  scale. Tried with a second customer (5.4 kW, a name of 27 letters).
+
+**Sample or real.** Real: the logo, the tagline, the address, the two phone numbers, "100+ families", the
+subsidy amounts (₹78,000 central and ₹30,000 UP at 3 kW and above), the four papers (the app's own WhatsApp
+text), the payment split 35 / 50 / 15, and the makers' warranties (Waaree 12 years product and 30 years power,
+Growatt 5 years; checked on 26 Nov). Sample: the customer (from the demo story), the price, the tariff slabs
+and the month by month sun pattern (stand-ins until Quote Maker's own settings come), the words of the terms
+and of "Not in this price", the wiring list, and the two pills marked "from Settings". The GSTIN is a slot.
+The call number is the booking number until the executive's own comes from Settings. Every page carries a
+SAMPLE mark, which the real PDF does not have.
+
+**Not drawn yet** (after his word on this look): the loan payment block (the token, the bank loan, the
+balance); two options side by side (Q-0118 and Q-0118 B); hybrid and off-grid (the battery and what runs in a
+power cut); commercial; a light version for printing; the customer's own roof photo from the visit on
+page 2. Open for Bharat: is this the main design in place of Quote Maker's two (ST Green Signature and
+ST Green Classic), or a third beside them.

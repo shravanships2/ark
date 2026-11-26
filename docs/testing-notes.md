@@ -543,6 +543,14 @@ Requests R42 and R43. The answer is in `docs/leads-visits-quotes.md`, section 18
 | --- | --- | --- | --- | --- |
 | 75 | The requirement and the quote | A quote means the quote PDF, sent to the customer straight from the app, as the standalone quote app did; it comes into Arka as a module. An easy requirement form for the executive, who then makes the quote himself or sends it to the office. I read the requirement and make the quote, or give the task to anyone, the one who made the quote task included. Making the quote from the requirement fills the quote form. Or a better, easy and flexible solution. No code yet | One quote sheet in three parts that changes hands: the requirement (an easy form for the phone: nothing asked twice, the size suggested, a kit in one tap, Office decides on every product pick, options, two levels of ready), price and terms (Quote Maker's form; the price typed now, from kit prices next, from the price list later), the PDF (both Quote Maker designs, a preview, Send on WhatsApp). The fork after Save: I make it now, I make it later, The office makes it. The Quote desk reads the whole requirement on one page, makes the quote from it or gives it to anyone with a note. Four build pieces, Q1 to Q4; five decisions with defaults (section 18) | Proposed 26 Nov (R43); waits for his yes, then boards, then code. Needs the Quote Maker v2.11 source again |
 
+## 26 Nov 2026, 11:27 am: the look of the quote PDF (drawn, waits for his word)
+
+Request R44. The design is in `design/new-look/quote/` and on the canvas page "Quote PDF".
+
+| # | Where | What Bharat said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 76 | The quote PDF | First design the PDF: how it will look, smart and good looking | Five A4 pages in ST Green's brand, drawn for a phone first and printable for a bank file: the offer (the price sum: you pay, less the subsidy to your bank, is your net cost), the system, the savings (the bill before and after, units by month, payback), price and payment (the three payments, how the subsidy reaches the customer), next steps and terms (who does each step, the papers to keep ready, signatures). Call and WhatsApp work inside the PDF. Every figure comes from one set of sums; the names and figures are samples | Shown 26 Nov; waits for his word |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
