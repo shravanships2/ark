@@ -14,7 +14,9 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   holds the same text as `claude/arka-leads-visits-quotes.md`.
 - Section 18 (the requirement and the quote PDF: Quote Maker inside Arka) is **proposed, not approved**
   (request R43, 26 Nov, 10:34 am). It waits for his yes. No code. The look of the PDF was drawn first, as he
-  asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word.
+  asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word. What ST Green
+  fits (the inverter, the structure, the cables) is in section 18, Part 3, as he set it at 12:40 pm (request
+  R46, note 78).
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -674,6 +676,24 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   panel, the structure, the cable, the inverter, the protection box, earthing). Page 2 two ways: four cards, or
   a table with why each part matters. A short quote of three pages (the offer; every part and why ST Green; the
   steps with what is paid at each), for a customer who wants it brief. The look is named Sunlit.
+- **Third round, 26 Nov (request R46, note 78); it waits for his word.** The short quote is drawn for on-grid
+  and for hybrid (with a battery). "What you get" is off its page 1; its page 3 draws the six steps as the full
+  quote does, with the three payments under them. The full quote has no units graph: three figures stand in
+  its place (the roof makes, the home uses, the bill falls by). Each part says why this make or material is
+  the better one, not what the part does.
+- **What ST Green fits, as Bharat set it on 26 Nov (request R46).** These are rules for the quote, and the
+  defaults of the catalogue in Settings, Quote Maker:
+
+  | Part | Rule |
+  | --- | --- |
+  | Inverter | Deye by default, for on-grid and for hybrid; another make only when the requirement asks for one |
+  | Structure | The customer's choice: ZAM (width 160 mm), HDG (width 150 mm) or Pre-GI (normally less). The quote names the one chosen, with its width and its legs, and says why it is good |
+  | Cables, AC and DC | Havells or Polycab only; pure copper, not copper coated. 4 sq mm on single phase up to 5 kW; 6 sq mm on three phase from 5 kW; 10 sq mm from 10 kW. The quote picks the size from the phase and the kW |
+  | Battery | A hybrid may have one. It is a line of its own in the quote |
+
+  Open: what the two widths are measured on, and the figure for Pre-GI; his own reason for Deye, in a line, for
+  the PDF; the battery makes and sizes offered. A single phase system above 5 kW is given 4 sq mm until he says
+  otherwise.
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.

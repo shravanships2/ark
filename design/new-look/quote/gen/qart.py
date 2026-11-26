@@ -1,4 +1,5 @@
-# Six new pictures for the parts of a solar system, drawn in the finish of the app's 3D set (request R45):
+# New pictures for the parts of a solar system, drawn in the finish of the app's 3D set (request R45; the battery
+# came with R46):
 # the panel, the inverter, the mounting structure, the solar cable, earthing with the lightning rod, and the
 # protection box. They stay here until Bharat approves them; then they move into leads/gen/b_art3d.py and
 # design/new-look/art3d/, like every picture of the set.
@@ -102,7 +103,15 @@ DBBOX = ('Protection box', sh(48, 89, 26, 3.8)
          + '<rect x="28" y="64" width="24" height="5" rx="2.5" fill="#B9C6D4"/><circle cx="66" cy="66.5" r="3.1" fill="url(#a3-goldL)"/>'
          + gl(28, 19.5, 8, 2.2, -6, 0.55))
 
-PARTS = {'panel': PANEL, 'inverter': INVERTER, 'structure': STRUCTURE, 'cable': CABLE, 'earth': EARTH, 'dbbox': DBBOX}
+_lv = ''.join(f'<rect x="28" y="{y}" width="40" height="8.5" rx="3" fill="{c}"/>'
+               for y, c in ((27, '#56655C'), (39.5, 'url(#a3-green)'), (52, 'url(#a3-green)'), (64.5, 'url(#a3-green)')))
+BATTERY = ('Battery', sh(48, 89, 26, 3.8)
+           + '<rect x="29" y="9" width="12" height="9" rx="2.6" fill="#D8402F"/><rect x="55" y="9" width="12" height="9" rx="2.6" fill="url(#a3-steel)"/>'
+           + '<rect x="18" y="15" width="60" height="64" rx="10" fill="url(#a3-ink)"/>'
+           + '<rect x="18.8" y="15.8" width="58.4" height="62.4" rx="9.4" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="1.4"/>' + _lv
+           + '<path d="M72 30l-5 8h4l-2.5 7 7-9.5h-4z" fill="url(#a3-goldL)"/>' + gl(31, 21.5, 9, 2.4, -6, 0.3))
+
+PARTS = {'battery': BATTERY, 'panel': PANEL, 'inverter': INVERTER, 'structure': STRUCTURE, 'cable': CABLE, 'earth': EARTH, 'dbbox': DBBOX}
 
 
 def pic(name, size=72, extra=''):

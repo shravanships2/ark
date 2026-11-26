@@ -1,7 +1,8 @@
 # Builds the quote PDF design three ways from the same pages:
 #   python3 qbuild.py preview   plain pages and pictures of them, for checking (needs Chrome and the Poppins files)
-#   python3 qbuild.py pdf       the two sample PDFs, as a customer would get them: the full one and the short one
+#   python3 qbuild.py pdf       the sample PDFs, as a customer would get them: the full one, and the short one for on-grid and for hybrid
 #   python3 qbuild.py boards    the canvas boards (.dc.html); QUOTE_LOGO and QUOTE_WA give the two upload links
+#   python3 qbuild.py sheet     one picture of the new part pictures on their own
 # QUOTE_OUT says where preview/, shots/ and root/ are written (default: a folder beside this one).
 import os
 import sys
@@ -66,9 +67,10 @@ def preview():
     os.makedirs(shots, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for name, title, fn, w, h, has_foot in P.EVERY:
+        for name, title, fn, w, h, has_foot, sample in P.EVERY:
             if ONLY and name not in ONLY:
                 continue
+            P.D.use(sample)
             path = os.path.join(prev, name + '.html')
             open(path, 'w', encoding='utf-8').write(plain(title, fn()))
             pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=2)
@@ -91,9 +93,12 @@ def pdf():
     extra = '@page{size:210mm 297mm;margin:0}\n*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for file, word, pages in (('ST-Green-quote-sample', 'sample', P.PAGES), ('ST-Green-quote-short-sample', 'short sample', P.SHORT)):
+        for file, word, pages in (('ST-Green-quote-sample', 'sample', P.PAGES), ('ST-Green-quote-short-ongrid-sample', 'short sample', P.SHORT),
+                                  ('ST-Green-quote-short-hybrid-sample', 'short hybrid sample', P.SHORT_H)):
             boxes = []
-            for i, (name, title, fn, w, h, has_foot) in enumerate(pages):
+            for i, (name, title, fn, w, h, has_foot, sample) in enumerate(pages):
+                P.D.use(sample)
+                q = P.D.QUOTE
                 inner = fn().replace('<div id="root" ', '<div ', 1)
                 if i:
                     inner = inner.replace(P.ALL_DEFS, '', 1)
@@ -129,14 +134,38 @@ def boards():
     P.A['logo'], P.A['wa'] = logo, wa
     proj = os.path.join(BASE, 'root', 'project')
     os.makedirs(proj, exist_ok=True)
-    for name, title, fn, w, h, has_foot in P.EVERY:
+    for name, title, fn, w, h, has_foot, sample in P.EVERY:
+        P.D.use(sample)
         inner = fn().replace('<div id="root" ', '<div ', 1)
         open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc_file(title, w, h, inner))
         print(f'{name}.dc.html  {len(inner) / 1024:.1f} KB')
+
+
+def sheet():
+    from playwright.sync_api import sync_playwright
+    names = (('panel', 'Solar panel'), ('structure', 'Mounting structure'), ('cable', 'Cable'), ('inverter', 'Inverter'),
+             ('battery', 'Battery'), ('dbbox', 'Protection box'), ('earth', 'Earthing and lightning rod'))
+    cells = ''.join(f'<div style="width: 300px; text-align: center; padding: 14px 0 18px">{P.pic(n, 200)}'
+                    f'<div style="font-size: 17px; font-weight: 600; margin-top: 4px">{t}</div></div>' for n, t in names)
+    inner = (f'<div id="root" style="width: 1260px; font-family: {P.FONT}; color: {P.INK}; background: #fff">{P.ALL_DEFS}'
+             f'<div style="padding: 34px 30px 8px; font-size: 26px; font-weight: 600">The seven part pictures, in the Sunlit style</div>'
+             f'<div style="display: flex; flex-wrap: wrap; justify-content: center; padding: 0 30px 24px">{cells}</div></div>')
+    os.makedirs(BASE, exist_ok=True)
+    src = os.path.join(BASE, 'New-part-pictures.html')
+    open(src, 'w', encoding='utf-8').write(plain('The new part pictures', inner))
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        pg = b.new_page(viewport={'width': 1260, 'height': 700}, device_scale_factor=1.5)
+        pg.goto('file://' + src)
+        pg.wait_for_timeout(400)
+        pg.locator('#root').screenshot(path=os.path.join(BASE, 'New-part-pictures.png'))
+        b.close()
+    os.remove(src)
+    print('wrote', os.path.join(BASE, 'New-part-pictures.png'))
 
 
 ONLY = set(sys.argv[2:])   # preview only these pages, by name
 
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'preview'
-    {'preview': preview, 'pdf': pdf, 'boards': boards}[what]()
+    {'preview': preview, 'pdf': pdf, 'boards': boards, 'sheet': sheet}[what]()

@@ -299,6 +299,9 @@ those who zoom or print. Nothing a customer reads is smaller than 12 px.
 | 4 Price and payment | The exact money | The price table down to the net cost, with the last day of the quote; the three payments with their amounts; how the subsidy reaches the customer in three steps, and that it is not taken off what he pays us; Ready to book, with Call and WhatsApp |
 | 5 Next steps and terms | What happens after his yes, and the formal end | Six steps with who does each (You, ST Green, the DISCOM, the government); the four papers to keep ready; why ST Green; the terms; two signature boxes for the bank file |
 
+Changed since: the words for the parts on pages 1 and 2, and page 3, which has no units graph now. See the
+third round (request R46) at the end of this file.
+
 **What makes it smart.**
 
 - One set of inputs feeds every figure, so the pages cannot disagree: the price sum, the payments, the units,
@@ -379,3 +382,62 @@ offered beside it. The board `Sunlit` is its card. Its five rules:
 On the canvas: the page "Quote PDF, short" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort) and the page "Quote PDF: options and the
 style" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemore). The page "Quote PDF" keeps the five full pages, now with the new pictures.
 `gen/qbuild.py pdf` makes both PDFs; `gen/qbuild.py preview <names>` renders only the named pages.
+
+## The quote PDF, third round: what ST Green fits, on-grid and hybrid (26 Nov 2026, request R46, shown, waiting for his word)
+
+Bharat, 26 Nov, 12:40 pm, on the second round: keep "You book. We do the rest." in the short quote as it is in
+the full one; take "What you get" off its page 1, and the line under "Every part matters, not only the panels";
+for each part say why this make or material is the better one, not what the part does, short and crisp; make
+the short quote for on-grid and for hybrid; in the full quote change the part words the same way and take out
+the units graph. He also set what ST Green fits. Design only, no app code.
+
+**What ST Green fits** (his rules; in `quote/gen/qdata.py` and in the solution, section 18, Part 3).
+
+| Part | His rule | Said on the PDF as |
+| --- | --- | --- |
+| Inverter | Deye by default, on-grid and hybrid | "Our first choice in inverters", the 5 year warranty, units live on the phone. In a hybrid: one box runs the panels, the battery and the grid |
+| Structure | The customer's choice: ZAM (width 160 mm), HDG (width 150 mm), Pre-GI (normally less) | ZAM: a zinc, aluminium and magnesium coat that seals cut edges and resists rust several times longer than galvanised steel. HDG: dipped whole in molten zinc after cutting and welding, so every edge and joint is coated. Then the width and the legs |
+| Cables, AC and DC | Havells or Polycab only; pure copper, not copper coated; 4 sq mm on single phase up to 5 kW, 6 sq mm on three phase from 5 kW, 10 sq mm from 10 kW | "Pure copper, not copper-coated wire: less loss and less heat. Havells or Polycab only" |
+| Battery | A hybrid may have one | "Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space" |
+
+The other parts keep their make and get a reason in the same way: the panels (India's largest panel maker;
+TOPCon cells give more power in heat and weak light; DCR, so the subsidy applies), the protection (two boxes,
+not one), the earthing (three separate pits, not one shared).
+
+**The pages.**
+
+| Board | What changed |
+| --- | --- |
+| `QuoteShort1`, `QuoteShortHybrid1` | Page 1 of the short quote without "What you get": the band, the price sum, three bigger estimate tiles, the executive. A long amount steps down in size to stay inside its cell |
+| `QuoteShort2`, `QuoteShortHybrid2` | No line under the heading. The columns are "What we fit" and "Why this one". Six parts on-grid, seven with the battery |
+| `QuoteShort3`, `QuoteShortHybrid3` | The six steps as cards with a picture each, as on page 5 of the full quote; under them the three payments; then the four papers, Ready to book and four terms |
+| `QuotePdf1` | The kit strip: Deye, and the structure with its width and legs |
+| `QuotePdf2`, `QuotePdf2Table` | The same reasons as the short quote; the table's middle column is "Why this one" |
+| `QuotePdf3` | No units graph. In its place three figures: your roof makes, your home uses, so your bill falls by |
+| `QuotePdf4` | In the three payments the percent sits beside the amount |
+| `Sunlit` | Seven part pictures: the battery is new (`battery` in `gen/qart.py`, `parts/battery.svg`, on the sheet `New-part-pictures.png`) |
+
+PDFs: `ST-Green-quote-sample.pdf` (5 pages), `ST-Green-quote-short-ongrid-sample.pdf` and
+`ST-Green-quote-short-hybrid-sample.pdf` (3 pages each). `ST-Green-quote-short-sample.pdf` is gone.
+
+**The two samples** (`qdata.use('ongrid')` or `qdata.use('hybrid')` picks the one the pages draw). On-grid:
+Ramesh Chandra Saxena, 3.24 kW, Deye 3 kW, ZAM, quote Q-0118. Hybrid: Manoj Tiwari, 5.4 kW, a Deye 5 kW hybrid
+inverter and a Luminous 5 kWh lithium battery (the item in the app's product list), HDG, quote Q-0124, at a
+sample price of ₹4,50,000. The subsidy in the hybrid is the same ₹1,08,000: it goes by the panels.
+
+**Choices made while drawing, for Bharat to confirm.** The three payments sit under the six steps on page 3 of
+the short quote. The on-grid sample shows ZAM and the hybrid one HDG, so both wordings can be seen. "Legs 6 ft
+and 8 ft" is the app's "Height, front and back legs".
+
+**Checked on the web, 26 Nov:** Deye gives a 5 year standard warranty on its on-grid and hybrid inverters and
+shows the units in a phone app; MNRE has said that a rooftop system with a battery and a hybrid inverter gets
+the subsidy, counted on the panels alone; Waaree is India's largest maker of solar panels.
+
+**Open for Bharat:** what the widths 160 mm and 150 mm are measured on, and the figure for Pre-GI (its words
+are left plain until then); his own reason for Deye, in a line; the battery makes and sizes offered with a
+hybrid.
+
+On the canvas: "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote), "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort),
+"Quote PDF, short: hybrid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid) and "Quote PDF: options and the style"
+(https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemore). `gen/qbuild.py pdf` makes the three PDFs; `gen/qbuild.py sheet` draws
+`New-part-pictures.png`; `python3 gen/qart.py parts` writes the SVG files.

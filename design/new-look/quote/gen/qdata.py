@@ -8,21 +8,82 @@ COMPANY = dict(
     phones=['97626 69501', '97600 18973'], families='100+',
 )
 
-CUSTOMER = dict(name='Ramesh Chandra Saxena', area='Kamla Nagar', city='Agra', discom='Torrent Power',
-                sanctioned_kw=3, phase='single phase', bill=3200)
+# What Bharat set on 26 Nov (request R46):
+#   the structure is the customer's choice of ZAM (width 160 mm), HDG (width 150 mm) or Pre-GI (less);
+#   AC and DC cables are Havells or Polycab only, pure copper: 4 sq mm on single phase up to 5 kW,
+#   6 sq mm on three phase from 5 kW, 10 sq mm from 10 kW; the inverter is Deye unless another is asked for.
+# "why" is one or two short sentences for the list of parts; "lines" are the same reasons cut to fit a card.
+# The words for Pre-GI wait for Bharat: he has not yet said its width or why a customer would pick it.
+STRUCTURES = {
+    'zam': dict(short='ZAM', long='ZAM coated steel', width='160 mm',
+                why='Zinc, aluminium and magnesium coat: seals cut edges and resists rust several times longer than galvanised steel.',
+                lines=['Zinc, aluminium and magnesium coat', 'Seals its own cut edges against rust', 'Outlasts galvanised steel several times']),
+    'hdg': dict(short='HDG', long='Hot-dip galvanised steel', width='150 mm',
+                why='Dipped whole in molten zinc after it is cut and welded, so every edge and joint carries a thick coat.',
+                lines=['Dipped whole in molten zinc', 'Done after cutting and welding', 'So every edge and joint is coated']),
+    'pregi': dict(short='Pre-GI', long='Pre-galvanised steel', width='',
+                  why='Galvanised steel sheet, formed to shape.',
+                  lines=['Galvanised steel sheet', 'Formed to shape']),
+}
+CABLE_BRANDS = 'Havells or Polycab'
+# Why this make. Waaree is India's largest maker of solar panels (checked on the web, 26 Nov 2026).
+PANEL_MAKER_WHY = {'Waaree': "India's largest panel maker"}
+INVERTER_FIRST = 'Our first choice in inverters'
 
-QUOTE = dict(no='Q-0118', date='26 Nov 2026', valid='11 Dec 2026')
 
-EXEC = dict(name='Aryan', role='Sales executive', phone='97626 69501')
+def cable_sqmm(kw, phase):
+    if kw >= 10:
+        return 10
+    if phase == 'three phase' and kw >= 5:
+        return 6
+    return 4
 
-SYSTEM = dict(
-    kind='On-grid', panel_brand='Waaree', panel_watt=540, panel_count=6, panel_cell='TOPCon',
-    panel_build='glass on both sides (bifacial)', panel_dcr=True, panel_product_years=12, panel_power_years=30,
-    inverter_brand='Growatt', inverter_kw=3, inverter_kind='On-grid string inverter', inverter_years=5,
-    structure='ZAM', structure_long='ZAM coated steel', structure_size='6 × 8 ft', structure_mount='standard',
-)
 
-PRICE = dict(system=190000, discount=5000)
+def structure_size():
+    # The size of the structure as the customer reads it: the width Bharat gave for the material, and the two legs
+    # (the app's "Height, front and back legs").
+    st = STRUCTURES[SYSTEM['structure_key']]
+    legs = f'legs {SYSTEM["structure_legs"]}'
+    return f'Width {st["width"]}, {legs}' if st['width'] else legs.capitalize()
+
+
+QUOTE, CUSTOMER, EXEC, SYSTEM, PRICE = {}, {}, {}, {}, {}
+
+SAMPLES = {
+    'ongrid': dict(
+        QUOTE=dict(no='Q-0118', date='26 Nov 2026', valid='11 Dec 2026'),
+        CUSTOMER=dict(name='Ramesh Chandra Saxena', area='Kamla Nagar', city='Agra', discom='Torrent Power', sanctioned_kw=3,
+                      phase='single phase', bill=3200),
+        EXEC=dict(name='Aryan', role='Sales executive', phone='97626 69501'),
+        SYSTEM=dict(kind='On-grid', kind_line='on-grid, with a net meter', panel_brand='Waaree', panel_watt=540, panel_count=6,
+                    panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=3,
+                    inverter_kind='On-grid inverter', inverter_years=5, structure_key='zam', structure_legs='6 ft and 8 ft',
+                    structure_mount='standard', battery=None),
+        PRICE=dict(system=190000, discount=5000)),
+    'hybrid': dict(
+        QUOTE=dict(no='Q-0124', date='26 Nov 2026', valid='11 Dec 2026'),
+        CUSTOMER=dict(name='Manoj Tiwari', area='Kamla Nagar', city='Agra', discom='Torrent Power', sanctioned_kw=5,
+                      phase='single phase', bill=5100),
+        EXEC=dict(name='Gaurav', role='Sales executive', phone='97600 18973'),
+        SYSTEM=dict(kind='Hybrid', kind_line='hybrid, with battery and net meter', panel_brand='Waaree', panel_watt=540, panel_count=10,
+                    panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=5,
+                    inverter_kind='Hybrid inverter', inverter_years=5, structure_key='hdg', structure_legs='6 ft and 8 ft',
+                    structure_mount='standard', battery=dict(brand='Luminous', kwh=5, kind='Lithium (LFP)')),
+        PRICE=dict(system=460000, discount=10000)),
+}
+
+
+def use(name):
+    # Makes one of the samples the quote that the pages draw.
+    for key, val in SAMPLES[name].items():
+        d = globals()[key]
+        d.clear()
+        d.update(val)
+    st = STRUCTURES[SYSTEM['structure_key']]
+    SYSTEM.update(structure=st['short'], structure_long=st['long'], structure_width=st['width'])
+
+
+use('ongrid')
 
 # PM Surya Ghar: Rs 30,000 a kW for the first 2 kW, Rs 18,000 for the third, so Rs 78,000 at 3 kW and above.
 # Uttar Pradesh adds Rs 15,000 a kW, up to Rs 30,000.
@@ -45,34 +106,44 @@ DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 UNITS_PER_KW_DAY = 4.2
 
-PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch', 50, 'Then the material comes to your home'),
+PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch', 50, 'Then we send the material'),
             ('After installation', 15, 'When the system is fitted')]
 
 
 def parts():
-    # The six parts of the system, in the order the power travels: what we fit, and why it matters.
-    # "real" says the warranty is the maker's own; the others are filled from Settings.
+    # The parts of the system in the order the power travels. "why" says why this make or this material is the
+    # better one, never what the part does. "real" marks a maker's own warranty; the others come from Settings.
     s, c = SYSTEM, CUSTOMER
-    return [
+    st = STRUCTURES[s['structure_key']]
+    sq = cable_sqmm(s['inverter_kw'], c['phase'])
+    hybrid = s['battery'] is not None
+    rows = [
         dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
-             why='More units from the same roof, and it passes for the subsidy',
+             why=f'{PANEL_MAKER_WHY[s["panel_brand"]]}. {s["panel_cell"]} cells give more power in heat and weak light. DCR, so the subsidy applies.',
              warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True),
-        dict(pic='structure', name='Structure', what=s['structure_long'], detail=f'{s["structure_mount"].capitalize()} height, {s["structure_size"]}',
-             why='A coat of zinc, aluminium and magnesium. It resists rust several times better than plain galvanised steel',
+        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), why=st['why'], warranty=['from Settings'], real=False),
+        dict(pic='cable', name='Cables', what=f'{sq} sq mm pure copper', detail=f'AC and DC, {CABLE_BRANDS}',
+             why=f'Pure copper, not copper-coated wire: less loss and less heat. {CABLE_BRANDS} only.',
              warranty=['from Settings'], real=False),
-        dict(pic='cable', name='Cables', what='Solar DC cable, copper', detail='AC cable in conduit',
-             why='Made for sun, heat and rain. Ordinary house wire cracks on a roof',
-             warranty=['from Settings'], real=False),
-        dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'On-grid, {c["phase"]}',
-             why='The part that works hardest: a proven make, sized to your connection',
+        dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'{s["kind"]}, {c["phase"]}',
+             why=(f'{INVERTER_FIRST}: one box runs the panels, the battery and the grid, and it works with most lithium batteries.' if hybrid
+                  else f'{INVERTER_FIRST}: a {s["inverter_years"]} year warranty, and your units show live on your phone.'),
              warranty=[f'{s["inverter_years"]} yr'], real=True),
-        dict(pic='dbbox', name='Protection', what='ACDB and DCDB boxes', detail='Breakers and surge protection',
-             why='Switches the power off in a fault, on the panel side and on the house side',
+    ]
+    if hybrid:
+        b = s['battery']
+        rows.append(dict(pic='battery', name='Battery', what=f'{b["brand"]} {b["kwh"]} kWh', detail=b['kind'],
+                         why='Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space.',
+                         warranty=['from Settings'], real=False))
+    rows += [
+        dict(pic='dbbox', name='Protection', what='ACDB and DCDB boxes', detail='Breakers and surge guards',
+             why='Two boxes, not one: the panel side and the house side each get their own breaker and surge guard.',
              warranty=['from Settings'], real=False),
         dict(pic='earth', name='Earthing', what='3 earthing pits', detail='And a lightning arrester',
-             why='Takes a fault or a lightning strike safely into the ground',
+             why='Three separate pits, not one shared: the panels, the inverter and the lightning arrester each get their own.',
              warranty=['from Settings'], real=False),
     ]
+    return rows
 
 
 def bill_for(units, load_kw):
@@ -164,4 +235,10 @@ if __name__ == '__main__':
     assert sum(a for _, _, a, _ in r['steps']) == r['pay']
     assert abs(r['year_units'] - r['kw'] * UNITS_PER_KW_DAY * 365) < 0.01
     assert abs(bill_for(r['use'], CUSTOMER['sanctioned_kw']) - CUSTOMER['bill']) < 0.01
+    use('hybrid')
+    h = work_out()
+    assert h['pay'] - h['subsidy'] == h['net'] and sum(a for _, _, a, _ in h['steps']) == h['pay']
+    assert [cable_sqmm(3, 'single phase'), cable_sqmm(5, 'single phase'), cable_sqmm(5, 'three phase'), cable_sqmm(8, 'three phase'),
+            cable_sqmm(10, 'three phase')] == [4, 4, 6, 6, 10]
+    print('hybrid:', h['kw'], 'kW, pay', h['pay'], 'net', h['net'], 'saves', h['save_month'], 'payback', round(h['payback'], 2))
     print('sums agree')
