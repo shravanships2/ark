@@ -607,3 +607,34 @@ PC, with a good number for a customer who has several requirements. The rules ar
 Open, for his word: the flow; the number (STG/Q/26-27/0124, then -B and Rev 2) and leaving out Quote Maker's R
 and C letter; the four doors for products; the PDF live on the PC. Needed: the starting list of products, and
 Quote Maker's last quote number of this year.
+
+## The quote maker, second round: one quote at a visit or not, who makes it and by when (26 Nov 2026, request R53, shown, waiting for his word)
+
+He said the office does not decide the inverter, asked whether the requirement and the quote are different forms
+at a visit and away from one, wanted the quote work kept by the executive with a due time or sent to the office
+(24 hours by default, urgent such as 6 or 2 hours), and switched off-grid off for now. The rules are in
+`docs/leads-visits-quotes.md`, section 20, "At a visit or not". Three new boards stand in a new top row of the page
+"Quote maker: draft" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemaker); the first draft moved down 1,600 px, its places kept.
+
+| Board | What it shows |
+| --- | --- |
+| `QuoteWhen` | One quote screen, at a visit or not: the two halves, the two ways in, who makes the quote and by when, no part left to the office, off-grid being built |
+| `QuoteMeetingEnd`, phone | End the meeting at a visit: the requirement (the quote's top half) and the photos done, then the quote three ways, with "I finish it later" chosen and its due tiles |
+| `QuoteWho`, phone | Finish later away from a visit: I finish it, or the office makes it, chosen, with its due tiles (24 hours, 6 hours, 2 hours, each with the time it gives), a note and who sends |
+
+Changed on the first draft's boards: `QuotePick` has no Office decides and says that Arka picks the inverter
+("Arka's pick"); `QuoteBuild` and `QuoteBuildWindows` show Off-grid greyed with "Being built", the inverter row with
+Auto, and Finish later in place of To the office; `QuoteBuild`'s customer card says how he pays; `QuoteFile` offers no
+off-grid option and says when the draft is due; `QuoteFlow`'s three boxes are "Every part: pick it or type it",
+"Arka works it out" (the inverter first) and "Who makes the quote".
+
+- **Due tiles** (`due_tile` in `leads/gen/b_quotemaker.py`): what the choice is over the time it gives. The sample
+  times are worked out from Thursday 4:31 pm with office hours 10 am to 7 pm: 24 hours is Fri 4:31 pm, 6 office
+  hours Fri 1:31 pm, 2 office hours today 6:31 pm.
+- **The off-grid switch** (`type_seg`, `w_type_toggle`): a disabled third segment in quiet grey with "Being built"
+  in amber. It cannot be picked.
+- **Checked:** the eight boards render with nothing cut and nothing outside its frame; each was looked at. No
+  frame on the page covers another.
+
+Open, for his word: the defaults (his own task today 7 pm, the office 24 hours, urgent 6 or 2 hours, hours that
+skip closed time) and the flow; then the build starts.

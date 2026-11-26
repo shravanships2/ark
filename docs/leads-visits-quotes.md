@@ -26,7 +26,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 - Section 20 (making a quote: the flow on one screen, the customer's quote file with options and revisions,
   the quote number, the product list fed day by day, the phone and the PC) is **a first draft, not approved**
   (request R52, 26 Nov, 4:12 pm, note 83). Its nine screens are in `design/new-look/quotemaker/`. It waits
-  for his word. No code.
+  for his word. No code. Changed by request R53 (26 Nov, 5:02 pm, note 84): one quote screen at a visit or not,
+  who makes the quote with its due time, no part left to the office, and off-grid switched off until it is built.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -193,6 +194,10 @@ The meeting ends with one or more results:
 | Booked | Won: the booking amount and the receipt photo, as today |
 | Not interested, or not a fit | Lost or Disqualified with its reason, as today |
 
+Changed by request R53 (26 Nov): the requirement is the top half of the quote screen, and **I make it** gets the
+due time he picks (today 7 pm by default); the office's due time is 24 hours, or urgent 6 or 2 hours (section 20,
+"At a visit or not").
+
 ## 7. Quotes: the price list, the quote request and the Quote desk (Step 2)
 
 - **Price list** (Settings, the CEO only). Every item has its cost and its margin. Arka works out the
@@ -211,6 +216,9 @@ The meeting ends with one or more results:
   before 4 pm it is due the same day by 7 pm, else by noon the next working day; a late one shows in
   Needs attention. A costing worked out on paper is fine: the maker types the final price and attaches
   the file, as today.
+- **Due times, changed 26 Nov (request R53).** A request is due in 24 hours by default (the same time the next
+  working day); the executive can mark it urgent, 6 or 2 office hours. This replaces "by 7 pm when asked before
+  4 pm, else by noon the next working day" (section 20, "At a visit or not").
 - **Where.** On the phone, a Quote desk list for those who make quotes. On Windows, the Quotes page.
 
 Today a quote task can already go to "me", to a person or to an office queue. The queue has no owner, no
@@ -463,6 +471,9 @@ One case stays outside the rule: a meeting that ends as Lost or Disqualified nee
 It is built in Step 1, with the visit steps and the meeting (Part F). No task is made for missing photos
 and nothing is added to the phone's lists.
 
+Since request R53 (26 Nov) the requirement is the top half of the quote screen (section 20). The rule stays: End
+the meeting opens when that half of at least one option, and the photos, are in.
+
 ## 16. The site's location: pasted from WhatsApp, opened in Maps (approved and locked 25 Nov, 12:26 pm, request R36)
 
 Customers mostly send their location on WhatsApp. Bharat wants Anjali to put it on the lead beside the
@@ -623,8 +634,9 @@ a minute for a usual home.
 - **Changes, only where the customer asked.** On-grid, hybrid or off-grid; the panel brand; the inverter
   brand; the structure height; a battery; extras from a list; a note. For hybrid and off-grid: what must run
   in a power cut (picks with counts), which feeds Quote Maker's off-grid calculator.
-- **Office decides.** Every product pick has it, beside the list and Not in our list. The executive is never
-  stopped by what he does not know.
+- **Office decides** is dropped (request R53, 26 Nov): the office does not decide a part such as the inverter,
+  which Arka picks from the size, the type and the phase. An executive unsure of anything sends the whole quote to
+  the office with a note.
 - **Options.** Add an option copies the line and he changes what differs (3 kW and 5 kW, or two brands).
   Each option is its own quote (Q-0118, Q-0118 B), as today.
 - **Two levels of ready, shown live.** Enough for the office: who, the bill or the size, the type, how he
@@ -639,12 +651,12 @@ task.
 | Pick | Offered when | What follows |
 | --- | --- | --- |
 | I make it now | Enough for the PDF, and the price is known: from the kit prices, or typed | Part 2 opens filled; he checks, sees the PDF and sends |
-| I make it later | Always | His task, due by 7 pm, as today |
-| The office makes it | Enough for the office | A quote request to the Quote desk: the requirement as it stands, with the budget, Urgent, who sends and a note |
+| I make it later | Always | His task, with the due time he picks: today 7 pm by default (request R53) |
+| The office makes it | Enough for the office | A quote request to the Quote desk: the requirement as it stands, with the budget, who sends, a note, and the due time: 24 hours by default, or urgent 6 or 2 hours (request R53) |
 
-Arka marks one pick as suggested: I make it now for a kit from the list; The office for anything with
-Office decides or Not in our list, for hybrid, off-grid and commercial, and above the size set in Settings.
-He can pick another.
+Arka marks one pick as suggested: I make it now for a kit from the list; The office for a part typed as Not in
+our list, for commercial, and above the size set in Settings. He can pick another. (Request R53: hybrid is made
+by the executive like on-grid, and off-grid is switched off until it is built.)
 
 **The Quote desk.** A request is one page: who asked and when, its due time, Urgent, the lead's rating; the
 requirement in plain words, option by option, with what the office must decide marked; the bill, the site
@@ -777,10 +789,10 @@ The design's own generator already works this way: the words and the values sit 
 | --- | --- |
 | A usual home, own funds | The size is suggested, one tap on the kit, I make it now, the PDF, WhatsApp. No typing once the kit prices are in |
 | Two sizes, or two brands | Add an option; two quotes go out, Q-0118 and Q-0118 B |
-| The executive does not know the product | Office decides, then The office makes it |
+| The executive is not sure of a part | The office makes it, with a note |
 | A loan | Known from the first call form; the payment block prints the token, the bank loan and the balance |
 | The load is below the inverter | "Load enhancement needed" by itself, with its line on the quote, by Quote Maker's rule |
-| Hybrid or off-grid | What must run in a power cut feeds the off-grid calculator; Arka suggests The office |
+| Hybrid | The executive makes it like on-grid, with the battery from the list. Off-grid is switched off until it is built (request R53) |
 | Commercial, or a large roof | The connection type, the load, the units and the photos; Arka suggests The office |
 | A far away customer, no visit | Anjali fills the same form on a call and sends it to an executive or to the office |
 | The office changes the kit | A new version of the requirement; the executive sees what changed before he sends |
@@ -811,10 +823,10 @@ page, price and terms, the PDF preview), then code, one piece at a time.
 | # | Decision | Default |
 | --- | --- | --- |
 | 1 | One quote sheet in three parts that changes hands, with the easy form in front of the long one | Yes |
-| 2 | Office decides on every product pick | Yes |
+| 2 | Office decides on every product pick | Dropped on 26 Nov (request R53) |
 | 3 | Kit prices before the full price list of section 7 | Yes |
 | 4 | A price typed by an executive goes out without the CEO's OK and shows under Sent today; a Settings switch makes it wait | Yes, the switch off, as he said on 25 Nov |
-| 5 | Arka suggests The office for hybrid, off-grid, commercial, Not in our list, Office decides, and above 10 kW (Settings) | Yes |
+| 5 | Arka suggests The office for commercial, Not in our list, and above 10 kW (Settings); since request R53 not for hybrid, and off-grid is switched off | Yes |
 
 **Limits, said plainly.**
 
@@ -946,7 +958,8 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
 - **Not in our list:** a part not in the list is typed in the same field, as now, and marked on the quote. Whoever
   holds the right sees Add to our list inside the dropdown itself. The CEO sees what was typed in the week in one
   list, with Add to the list, or Same as, which merges a typed "waree 545" into "Waaree 545 W TOPCon".
-- **Office decides** stays on every part (section 18).
+- **No Office decides** on a part (request R53): an executive unsure of anything sends the quote to the office
+  with a note.
 - **The quote keeps a copy** of each part as it was picked, so a later change to the list never changes a quote
   already made or sent.
 
@@ -959,7 +972,8 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
   One quote can be switched, such as the full one for a bank loan file.
 - Arka draws the PDF itself, on the phone or the PC, the same on both and with no network needed at the site. It
   is checked page by page against the approved boards.
-- On-grid and hybrid first, as drawn; off-grid, commercial and a loan's payment block next.
+- On-grid and hybrid first, as drawn; then commercial and a loan's payment block. Off-grid is switched off in
+  the quote maker until it is built (request R53).
 - The file is named as section 20 sets out ("ST Green Quote 0124-B, Manoj Tiwari, 5 kW hybrid.pdf") and kept with
   the quote: Send again uses it, and a revised quote (Rev 2) makes its own.
 
@@ -1032,7 +1046,7 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 Answered on 26 Nov, 4:12 pm (request R52): he is Shravan Chaudhary, so the licence question is closed; the office
 phones use WhatsApp Business; Boghi is the earthing process, and the rod is GI or copper bonded.
 
-## 20. Making a quote: the flow, the quote file and the quote number (draft 26 Nov, request R52; waits for his yes)
+## 20. Making a quote: the flow, the quote file and the quote number (draft 26 Nov, requests R52 and R53; waits for his yes)
 
 The product owner, 26 Nov, 4:12 pm: is there a smart way to make a quote and to set it up, as flexible as Quote
 Maker and better in its screens and its whole process? First a draft of how it works, with the screens on the
@@ -1083,12 +1097,67 @@ fills a form and then hopes the PDF is right: what is on the screen is what is p
 8. **Send on WhatsApp.** The PDF and the message go to WhatsApp Business; back in Arka one tap says Sent.
 9. **After.** Sent starts the follow-ups. From the quote file: Send again, Revise, Add an option, Booked.
 
-At any step **To the office** hands the sheet to the Quote desk as it stands (section 18): the desk opens the same
-screen on the PC and carries on.
+At any step **Finish later** hands it on, to himself or to the Quote desk, each with a due time ("At a visit or
+not", below). The desk opens the same screen on the PC and carries on.
 
-**The requirement and the quote are one screen.** Steps 2 to 4 are the requirement; step 5 makes it a quote. An
-executive who stops after step 4 has saved a requirement; one who goes on has made the quote. This is the easy
-form of section 18 in its final shape.
+**At a visit or not: one quote screen, and who makes it (request R53, 26 Nov, 5:02 pm).** He asked: at a
+visit or not, the executive makes the quote from the lead page; is the requirement a form apart from the quote,
+and at a visit should he take the requirement or fill the quote straight away? He keeps the quote work for himself
+with a due time, or sends it to the office, due in 24 hours by default, with urgent choices such as 2 or 6 hours.
+The office does not decide the inverter. Off-grid is switched off for now, shown as being built.
+
+**One form: the requirement is the top half of the quote.**
+
+| Half | What it holds | Filled |
+| --- | --- | --- |
+| 1. What he wants (the requirement) | The customer card from the lead (the connection, the bill, how he pays; Edit); size and type, on-grid or hybrid; a kit; the parts as the PDF's table; what the customer asked to change; More details, folded: the roof, the roof design, how the requirement was got, notes | Always first |
+| 2. Price and terms | The price (typed for now), the discount, the subsidy and the net cost (worked out), the payments, the last day, the warranty years | When the quote is made |
+
+Saved after half 1 it is a requirement; filled to the end it is the quote. The requirement form of Build 16
+becomes half 1: its connection facts sit on the customer card, its system and parts in the table, and the rest
+(the roof, the roof design, how it was got, notes) under More details. Every save is kept as a version, as today,
+and the saved requirement of an older lead opens as half 1 of its option A.
+
+**At a visit or not, the same screen from the lead page.**
+
+| | At a visit | Not at a visit: a call, WhatsApp, a walk-in, a customer back after months |
+| --- | --- | --- |
+| Where it opens | The meeting screen's Requirement line, or the lead page's Quote | The lead page's Quote: his quote file, then New quote or Continue |
+| What is a must | Half 1 of at least one option, with the photos, before End the meeting (section 15, unchanged) | Nothing: he fills what he can |
+| The customer wants the price now | He fills half 2 and sends it there; End the meeting then shows Quote sent | He fills both halves and sends it |
+| Not now | End the meeting asks who makes the quote | Finish later asks who finishes it |
+
+A quote made without a visit says "before the visit" in Progress (section 3), so the visit still shows as not
+done. Anjali, on a call, fills half 1 and sends it to the office.
+
+**Who makes the quote, and by when.**
+
+| Choice | What follows | Due |
+| --- | --- | --- |
+| Make it now | Half 2, the PDF, Send on WhatsApp | None |
+| I finish it later | His own task in My Day: "Make the quote: Manoj Tiwari" | His pick: today 7 pm (the default until 5 pm; after that tomorrow 12 pm), tomorrow 12 pm, or a time he picks |
+| The office makes it | A quote request on the Quote desk (Shravan by default) with a note for anything he is unsure of. When it is made it comes back to him to send, or the office sends it: his choice, as built | 24 hours by default; urgent: 6 hours or 2 hours |
+
+- **Hours that skip closed time.** 24 hours is the same time on the next working day, so a request on Saturday
+  evening is due on Monday evening, not on the Sunday nobody is in. Urgent hours count office hours only
+  (Settings: today 10 am to 7 pm): a 2 hour request at 6:30 pm is due at 11:30 am the next working day. Each
+  choice shows the time it gives ("24 hours: Fri 4:31 pm"), so nobody works it out.
+- An urgent request rings the Quote desk with a push and stands first on the desk with its time left. A late
+  quote, his own or the office's, shows in Needs attention, as built. The desk can still give a request to
+  anyone, with the same due time or a new one.
+- The figures (today 7 pm, tomorrow 12 pm, the switch at 5 pm; 24, 6 and 2 hours) sit in Settings, Sales.
+- What changes from Build 16: the desk's due rule (by 7 pm when asked before 4 pm, else by noon the next working
+  day; section 7) becomes 24 hours; the Urgent switch (2 office hours) becomes the choice of 6 or 2 hours; his own
+  task, due by 7 pm, gets his pick of time; End the meeting's quote choice gets the due times.
+
+**No part is left to the office.** The office does not decide the inverter or any other part. The kit and Arka's
+rules fill every part: the inverter from the size, the type and the phase (Deye by default), the panel count and
+the cable size; such rows say Auto. A part not in the list is typed. An executive unsure of anything sends the
+whole quote to the office with a note ("10 kWh battery, or 5?").
+
+**Off-grid is switched off.** The type shows On-grid and Hybrid; Off-grid shows greyed with "Being built" and
+cannot be picked, on the phone and the PC. Off-grid PCUs and solar drives stay out of the dropdowns until it is
+built, and Add an option offers no off-grid. Quote Maker's off-grid calculator and pages wait with it.
 
 **Seven rules that make it quick.**
 
@@ -1096,8 +1165,8 @@ form of section 18 in its final shape.
 | --- | --- | --- |
 | 1 | Nothing is asked twice | The customer's card comes from the lead, with Edit |
 | 2 | A kit first, then only the changes | One tap fills the table |
-| 3 | Every part has three ways | Pick it from the list, type it (Not in our list), or Office decides |
-| 4 | Arka works out what it can, and says so | The panel count, the cable size, the structure width, the subsidy, load enhancement. Such a row says Auto. A person can set it by hand, and one tap gives it back to Arka |
+| 3 | Every part has two ways | Pick it from the list, or type it (Not in our list). Unsure of something? The whole quote goes to the office with a note (request R53) |
+| 4 | Arka works out what it can, and says so | The inverter from the size, the type and the phase (Deye by default), the panel count, the cable size, the structure width, the subsidy, load enhancement. Such a row says Auto. A person can set it by hand, and one tap gives it back to Arka |
 | 5 | Only what fits is offered | Inverters of the right type and phase, the closest size first; DCR panels on a subsidy quote; batteries the inverter can take. Show all is always there |
 | 6 | One search finds a make or a model | "waa 580", "deye 5" |
 | 7 | A warning never blocks | "Non-DCR panels: no subsidy on this quote", "Pre-GI is not on the PM Surya Ghar list", "5 kW on a 3 kW connection: load enhancement added" |
@@ -1110,10 +1179,11 @@ the same for every part.
   make, the best fit first.
 - One tap picks a model and closes the picker. What follows from it is worked out again (the panel count, the
   battery that fits, the cable).
-- At the foot, always: Show all, Not in our list (type it), Office decides. Those with the right also see Add to
-  our list.
+- At the foot, always: Show all, and Not in our list (type it). Those with the right also see Add to our list.
+  There is no Office decides (request R53).
 - What each part asks. Panels: the make, then the watt (its cell and DCR show in the name); the count is worked
-  out. Inverter: the make, then the size. Battery: lithium or lead-acid, the make, the size; how many is worked
+  out. Inverter: picked by Arka from the size, the type and the phase (Deye by default), changed only when the
+  customer asks for another make. Battery: lithium or lead-acid, the make, the size; how many is worked
   out. Structure: the material, standard or raised, the legs. Cables: the make for AC and for DC; the size is
   worked out. ACDB and DCDB: the make. Earthing: the rod (GI or copper bonded), its length and the number of pits,
   done by the Boghi process.
@@ -1207,7 +1277,7 @@ it is checked on the office phones at the start of the build; either way the PDF
 | A usual home | The size, a kit, the price, Preview, Send |
 | He wants another make | A tap on the row, then the make and the model |
 | The make is not in the list | It is typed and goes out; the office sees it under Typed in quotes |
-| He does not know which battery | Office decides on that row, then To the office |
+| He is not sure which battery | He sends the quote to the office with a note |
 | On-grid and hybrid, to compare | Add an option, Hybrid with a battery; two quotes, 0124 and 0124-B |
 | A change after sending | Revise; Rev 2 goes out, and its message says what changed |
 | The customer brings his own structure or wiring | Leave out on that row; the PDF says "By the customer" |
@@ -1230,6 +1300,17 @@ sent and revised (option A) and 5 kW hybrid being made (option B), in the makes 
 | PC: making the quote | The options as tabs, the builder with the panels' dropdown open on a typed search, the PDF live beside it |
 | PC: Settings, Quote Maker, Products | The categories, the makes with their models, Paste a list, Add a make, Typed in quotes, Last changes |
 
+Second round (request R53, note 84): three new boards stand at the top of the page, and the first draft is changed
+to match (Office decides gone from the picker and the PC dropdown; Off-grid greyed with "Being built"; the quote
+screen's second button is Finish later; the inverter row says Auto; the flow board's boxes; no off-grid option to
+add).
+
+| Board | What it shows |
+| --- | --- |
+| One quote screen, at a visit or not | The two halves of one quote, the two ways in (at a visit, not at a visit), who makes the quote with its due times, no part left to the office, off-grid being built |
+| At a visit: End the meeting | The requirement and the photos done, then the quote: make it now, I finish it later (today 7 pm, tomorrow 12 pm, pick a time), or the office makes it |
+| Not at a visit: Finish later | I finish it, or the office makes it: due in 24 hours (Fri 4:31 pm), or urgent 6 hours (Fri 1:31 pm) or 2 hours (today 6:31 pm), a note, and who sends it when it is ready |
+
 **What is not in this draft.** Prices by product (his note: later, day by day; the price is typed for now, and
 the list is shaped to take a price on each row). Sending by itself through the WhatsApp API (stage 2, section 19).
 Jobs.
@@ -1245,6 +1326,12 @@ Jobs.
 | 5 | The running number starts again each April | Yes |
 | 6 | Products are fed through the four doors, and need no price | Yes |
 | 7 | On the PC the PDF is live beside the builder | Yes |
+| 8 | One quote screen at a visit or not: the requirement is its top half, a must before End the meeting (request R53) | Yes |
+| 9 | His own quote task due today 7 pm by default (tomorrow 12 pm after 5 pm), or a time he picks | Yes |
+| 10 | The office's quote due in 24 hours by default; urgent 6 or 2 hours, with a push | Yes |
+| 11 | Due times skip closed time: 24 hours is the same time the next working day; urgent hours count office hours | Yes |
+| 12 | No part is left to the office: the kit and Arka's rules fill every part, the inverter from the size, the type and the phase | Yes |
+| 13 | Off-grid switched off in the quote maker, shown as Being built, until it is built | Yes |
 
 **Needed from him.**
 
@@ -1253,5 +1340,6 @@ Jobs.
 - His word on the screens, and his yes.
 
 **The build, after his yes.** The pieces stay those of sections 18 and 19: Q2a (the product list, the four doors,
-the picker), then Q1 with the quote screen of this section, then Q3 (the PDF, Short or Full, sending). The new
-numbers come with Q3.
+the picker), then Q1 with the quote screen of this section (its two halves, Finish later, who makes the quote with
+the due times, and End the meeting's quote choice), then Q3 (the PDF, Short or Full, sending). The new numbers come
+with Q3. On-grid and hybrid only; off-grid stays switched off.

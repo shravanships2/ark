@@ -1,6 +1,8 @@
 # The quote maker, a first draft (request R52, 26 Nov 2026): making a quote on the phone and on the PC, the
 # customer's quote file, the quote number, the picker for a part and the product list in Settings.
 # The rules are in docs/leads-visits-quotes.md, section 20. A draft for the product owner's word: nothing is built.
+# Second round (request R53): one quote screen at a visit or not; who makes the quote, with its due time; no part left
+# to the office (the inverter follows the size, the type and the phase); off-grid switched off, shown as Being built.
 # One customer all the way: Manoj Tiwari, 5 kW on-grid (option A, sent) and 5 kW hybrid (option B, being made).
 # The makes and sizes are those of Quote Maker v2.11's own list (reference/quote-maker/).
 # The PDF pages inside the screens are the real pages of design/new-look/quote/gen, drawn small. On the canvas the
@@ -18,8 +20,8 @@ from qart import QDEFS, pic  # noqa: E402  the pictures of the parts
 from b_art3d import ic  # noqa: E402
 from b_leads_win import w_btn, w_toggle  # noqa: E402
 from b_parts import block, field_label, money_field, opts, sheet, tagx  # noqa: E402
-from b_step1 import H2, LINK, SMALL, board, links  # noqa: E402
-from lib import (AMB_T, CAPS, CARD, GREEN, GROUND, HAIR, INK, LINE, MID, NUM, OK_T, QUIET, TINT, WHITE, avatar, btn, chip, icon,  # noqa: E402
+from b_step1 import H2, LINK, SMALL, board, checkbox, done_mark, links, radio  # noqa: E402
+from lib import (AMB_T, CAPS, CARD, GREEN, GROUND, HAIR, INK, LINE, MID, NUM, OK, OK_T, QUIET, TINT, WHITE, avatar, btn, chip, icon,  # noqa: E402
                  phone, pill, search_field, segmented, text_link, top_bar, windows)
 
 FILE = 'STG/Q/26-27/0124'
@@ -110,6 +112,78 @@ def chev(size=16):
     return icon('next', size, 2, QUIET)
 
 
+def type_seg(cur, h=44, fs=13):
+    """On-grid or hybrid. Off-grid is switched off until it is built (request R53)."""
+    def seg(text):
+        if text == 'Off-grid':
+            return (f'<button disabled aria-disabled="true" style="height: {h}px; border: 0; border-radius: 10px; font-family: inherit; padding: 0; '
+                    f'background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center">'
+                    f'<span style="font-size: {fs}px; line-height: 17px; font-weight: 500; color: #6F7B74">Off-grid</span>'
+                    f'<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: {AMB_T}">Being built</span></button>')
+        on = text == cur
+        st = (f'background: {WHITE}; font-weight: 600; color: {INK}; box-shadow: 0 1px 2px rgba(20, 32, 26, 0.14)' if on
+              else f'background: transparent; font-weight: 500; color: {MID}')
+        return (f'<button aria-pressed="{"true" if on else "false"}" style="height: {h}px; border: 0; border-radius: 10px; font-family: inherit; '
+                f'font-size: {fs}px; padding: 0; {st}">{text}</button>')
+    return ('<div style="padding: 2px; background: #E7EAE4; border-radius: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); '
+            'gap: 2px; flex: none">' + ''.join(seg(t) for t in ('On-grid', 'Hybrid', 'Off-grid')) + '</div>')
+
+
+def w_type_toggle(cur):
+    """The same on the PC: Off-grid greyed, with Being built."""
+    def seg(text):
+        if text == 'Off-grid':
+            return (f'<button disabled aria-disabled="true" style="height: 36px; padding: 0 10px 0 14px; border: 0; border-radius: 8px; background: transparent; '
+                    f'font-family: inherit; font-size: 13px; font-weight: 500; color: #6F7B74; display: flex; align-items: center; gap: 6px">Off-grid'
+                    f'<span style="font-size: 11px; line-height: 14px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #FBF0DC; '
+                    f'color: {AMB_T}">Being built</span></button>')
+        on = text == cur
+        st = (f'background: {WHITE}; font-weight: 600; color: {INK}; box-shadow: 0 1px 2px rgba(20, 32, 26, 0.14)' if on
+              else f'background: transparent; font-weight: 500; color: {MID}')
+        return (f'<button aria-pressed="{"true" if on else "false"}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; '
+                f'font-family: inherit; font-size: 13px; {st}">{text}</button>')
+    return ('<div style="padding: 2px; background: #E7EAE4; border-radius: 10px; display: flex; gap: 2px">'
+            + ''.join(seg(t) for t in ('On-grid', 'Hybrid', 'Off-grid')) + '</div>')
+
+
+def due_tile(top, bottom, on=False):
+    """A due time to pick: what it is, and the time it gives."""
+    st = f'border: 1.5px solid {GREEN}; background: {TINT}' if on else f'border: 1px solid #D5DAD3; background: {WHITE}'
+    return (f'<button aria-pressed="{"true" if on else "false"}" style="min-height: 52px; padding: 6px 6px; border-radius: 12px; font-family: inherit; '
+            f'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; {st}">'
+            f'<span style="font-size: 14px; line-height: 19px; font-weight: 600; color: {OK_T if on else INK}; white-space: nowrap">{top}</span>'
+            f'<span style="font-size: 12px; line-height: 16px; color: {MID}; white-space: nowrap">{bottom}</span></button>')
+
+
+def due_tiles(items, on):
+    return (f'<div style="display: grid; grid-template-columns: repeat({len(items)}, minmax(0, 1fr)); gap: 6px">'
+            + ''.join(due_tile(t, b, t == on) for t, b in items) + '</div>')
+
+
+OWN_DUE = [('Today', 'by 7 pm'), ('Tomorrow', 'by 12 pm'), ('Pick a time', 'day and hour')]
+
+
+def pick_card(title, sub, on=False, inner=''):
+    """One choice of who makes the quote, with what it needs under it when chosen."""
+    if on:
+        dot = (f'<span style="width: 20px; height: 20px; border-radius: 50%; border: 2px solid {GREEN}; display: flex; align-items: center; '
+               f'justify-content: center; box-sizing: border-box; flex: none"><span style="width: 10px; height: 10px; border-radius: 50%; '
+               f'background: {GREEN}"></span></span>')
+    else:
+        dot = '<span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #9AA39C; box-sizing: border-box; flex: none"></span>'
+    st = f'border: 1.5px solid {GREEN}; background: #F6FAF7' if on else f'border: 1px solid {LINE}; background: {WHITE}'
+    body = f'<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">{inner}</div>' if inner else ''
+    return (f'<div style="padding: 12px 14px; border-radius: 14px; {st}"><label style="display: flex; align-items: flex-start; gap: 10px">'
+            f'<span style="padding-top: 1px; display: flex">{dot}</span><span style="display: flex; flex-direction: column; gap: 1px">'
+            f'<span style="font-size: 15px; line-height: 21px; font-weight: 600">{title}</span><span style="{SMALL}">{sub}</span></span></label>{body}</div>')
+
+
+def note_box(text, label):
+    return (f'<label style="padding: 10px 12px; border: 1px solid #D5DAD3; border-radius: 12px; background: {WHITE}; display: block; box-sizing: border-box">'
+            f'<textarea rows="2" aria-label="{label}" style="border: 0; outline: 0; resize: none; width: 100%; display: block; font-family: inherit; '
+            f'font-size: 14px; line-height: 20px; color: {INK}; background: transparent; padding: 0">{text}</textarea></label>')
+
+
 def part_row(p, tag='', last=False):
     """One row of the system, as page 2 of the PDF prints it: the picture, the part, a bold line and its detail."""
     bd = '' if last else f'border-bottom: 1px solid {HAIR}; '
@@ -153,6 +227,7 @@ def cust_card():
 <span style="font-size: 15px; line-height: 21px; font-weight: 600">Manoj Tiwari</span>
 <span style="{SMALL}">Kamla Nagar, Agra · Torrent Power</span>
 <span style="{SMALL}; {NUM}">5 kW, single phase · bill ₹5,100 a month</span>
+<span style="{SMALL}">Own funds, no loan</span>
 </div></div>
 </section>'''
 
@@ -184,12 +259,12 @@ def quote_file(measure=False):
     b = f'''<section style="{CARD}; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; gap: 10px">{letter('B')}<h2 style="{name}">{NAME_B}</h2>{pill('Draft', 'grey')}</div>
 <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="{small}">0124-B · saved 4:26 pm</span><span style="{small}">No price yet</span></div>
-<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: {AMB_T}"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {GOLD}; flex: none"></span>1 thing left: the price</p>
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: {AMB_T}"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {GOLD}; flex: none"></span>1 thing left: the price · due today 7 pm</p>
 {btn('Continue', 'primary', 44, None, '; width: 100%')}
 </section>'''
     add = f'''<section style="border: 1.5px dashed #C3CAC3; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
 <div style="display: flex; align-items: center; gap: 12px">{ic('plus', 34)}<div style="display: flex; flex-direction: column; gap: 1px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Add an option</h2><p style="margin: 0; {SMALL}">A copy of A or B, with one thing different.</p></div></div>
-<div style="display: flex; flex-wrap: wrap; gap: 6px">{chip('Another size', False, 34)}{chip('Another make', False, 34)}{chip('Off-grid', False, 34)}{chip('From a kit', False, 34)}{chip('Start empty', False, 34)}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">{chip('Another size', False, 34)}{chip('Another make', False, 34)}{chip('From a kit', False, 34)}{chip('Start empty', False, 34)}</div>
 </section>'''
     note = f'<p style="margin: 0; padding: 0 4px; {SMALL}">When Manoj books one option, the other closes as Not chosen.</p>'
     main = f'<main style="padding: 0 20px 24px; display: flex; flex-direction: column; gap: 12px; flex: none">\n{a}\n{b}\n{add}\n{note}\n</main>'
@@ -200,7 +275,7 @@ def quote_build(measure=False):
     """Making the quote: size and type, a kit, the system as the PDF's own table, price and terms, the check."""
     size = f'''<section style="margin: 18px 20px 0; display: flex; flex-direction: column; gap: 10px; flex: none">
 <span style="{CAPS}; color: {MID}">Size and type</span>
-{segmented(['On-grid', 'Hybrid', 'Off-grid'], 'Hybrid', 40, 13, '0')}
+{type_seg('Hybrid')}
 <div style="display: flex; gap: 6px">{chip('3 kW')}{chip('4 kW')}{chip('5 kW', True)}{chip('6 kW')}{chip('Other')}</div>
 {fits_line()}
 </section>'''
@@ -208,7 +283,7 @@ def quote_build(measure=False):
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="{CAPS}; color: {MID}">Kit · one tap fills every part</span>{text_link('All 4')}</div>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">{kit_tile('Deye + Waaree', 'Waaree 580 W panels', True)}{kit_tile('Deye + Adani', 'Adani 620 W panels')}</div>
 </section>'''
-    tags = {'Cables': mark('Auto'), 'Structure': mark('Changed', 'green')}
+    tags = {'Cables': mark('Auto'), 'Inverter': mark('Auto'), 'Structure': mark('Changed', 'green')}
     rows = ''.join(part_row(p, tags.get(p['part'], '')) for p in ROWS)
     system = f'''<section style="margin: 18px 20px 0; display: flex; flex-direction: column; gap: 10px; flex: none">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="{CAPS}; color: {MID}">The system</span><span style="{SMALL}">As Manoj will read it</span></div>
@@ -230,9 +305,9 @@ def quote_build(measure=False):
 </section>'''
     bar = f'''<div style="flex: none; margin-top: 20px; background: {WHITE}; border-top: 1px solid {LINE}; padding: 10px 20px 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">{ready()}<span style="{SMALL}">The draft saves itself</span></div>
-<div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px">{btn('To the office', 'outline', 48)}{btn('Preview', 'primary', 48)}</div>
+<div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px">{btn('Finish later', 'outline', 48)}{btn('Preview', 'primary', 48)}</div>
 </div>'''
-    return phone(1728, QSVG + build_top() + cust_card() + size + kits + system + price + bar, None, measure)
+    return phone(1750, QSVG + build_top() + cust_card() + size + kits + system + price + bar, None, measure)
 
 
 def quote_pick(measure=False):
@@ -259,16 +334,19 @@ def quote_pick(measure=False):
     makes = (f'<div style="display: flex; align-items: center; gap: 6px">{chip("Deye", True, 34)}{chip("V-TAC", False, 34)}{chip("Su-Kam", False, 34)}'
              f'<span style="margin-left: auto; {SMALL}">Deye is the default</span></div>')
     models = (f'<div style="border: 1px solid {LINE}; border-radius: 14px; overflow: hidden">'
-              + model('Deye 5 kW hybrid', 'Up to 6.5 kW of panels · 5 years', True, mark('Fits best', 'white'))
+              + model('Deye 5 kW hybrid', 'Up to 6.5 kW of panels · 5 years', True, mark("Arka's pick", 'white'))
               + model('Deye 6 kW hybrid', 'Up to 7.8 kW of panels · 5 years')
               + model('Deye 3.6 kW hybrid', 'Up to 4.68 kW: small for these 9 panels', False, '', True, True) + '</div>')
-    inner = f'''{search_field('Search a make or a size', 'Search inverters')}
+    picked = (f'<div style="padding: 10px 12px; border-radius: 12px; background: {TINT}; display: flex; align-items: center; gap: 10px">{ic("done", 26)}'
+              f'<span style="font-size: 13px; line-height: 19px; color: {OK_T}">Arka picks the inverter from the size, the type and the phase. '
+              f'Change it only if Manoj asks for another.</span></div>')
+    inner = f'''{picked}
+{search_field('Search a make or a size', 'Search inverters')}
 {makes}
 {models}
 <a href="#" style="{LINK}; margin-top: -4px">Show all 5 sizes</a>
 <div style="display: flex; flex-direction: column; border-top: 1px solid {HAIR}">
-{way('pencil', 'Not in our list', 'Type it. The office sees what was typed.')}
-{way('people', 'Office decides', 'Leave this part to the Quote desk.', True)}
+{way('pencil', 'Not in our list', 'Type it. The office sees what was typed.', True)}
 </div>
 {btn('Use Deye 5 kW hybrid', 'primary', 48, None, '; width: 100%')}'''
     behind = build_top() + cust_card()
@@ -394,7 +472,7 @@ def quote_build_win(measure=False):
 <h1 style="{W_H1}">Manoj Tiwari</h1>
 <p style="margin: 0; font-size: 13px; line-height: 18px; color: {QUIET}"><span style="font-weight: 600; color: {INK}">{FILE}</span> · Kamla Nagar, Agra · Torrent Power · 5 kW, single phase · bill ₹5,100 · with Gaurav</p>
 </div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">{w_btn('Save as kit')}{w_btn('To the office')}{send}</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">{w_btn('Save as kit')}{w_btn('Finish later')}{send}</div>
 </div>'''
     add = (f'<a href="#" style="height: 52px; padding: 0 16px 0 12px; border-radius: 12px; box-sizing: border-box; border: 1.5px dashed #C3CAC3; display: flex; '
            f'align-items: center; gap: 8px; text-decoration: none; font-size: 14px; font-weight: 600; color: {GREEN}">{icon("plus", 16)}Add an option</a>')
@@ -405,7 +483,7 @@ def quote_build_win(measure=False):
     lab = f'font-size: 13px; line-height: 18px; color: {MID}'
     sizes = ''.join(chip(t, t == '5 kW', 36) for t in ['3 kW', '4 kW', '5 kW', '6 kW', 'Other'])
     setup = f'''<section style="{CARD}; padding: 16px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px 12px; align-items: center">
-<span style="{lab}">Type</span><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">{w_toggle(['On-grid', 'Hybrid', 'Off-grid'], 'Hybrid')}{fits_line()}</div>
+<span style="{lab}">Type</span><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">{w_type_toggle('Hybrid')}{fits_line()}</div>
 <span style="{lab}">Size</span><div style="display: flex; flex-wrap: wrap; gap: 6px">{sizes}</div>
 <span style="{lab}">Kit</span><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">{kit_tile('Deye + Waaree', 'Waaree 580 W panels', True)}{kit_tile('Deye + Adani', 'Adani 620 W panels')}{kit_tile('No kit', 'An empty table')}</div>
 </section>'''
@@ -415,7 +493,6 @@ def quote_build_win(measure=False):
 {pop_row('Waaree 550 W', 'Bifacial cells, DCR · 10 panels make 5.5 kW')}
 <span aria-hidden="true" style="height: 1px; background: {HAIR}; margin: 6px 4px"></span>
 {pop_row('Use "waa 5" as typed', 'Not in our list. The office sees it.', '', False, ic('pencil', 26))}
-{pop_row('Office decides', 'Leave the panels to the Quote desk.', '', False, ic('people', 26))}
 <span style="padding: 8px 10px 4px; font-size: 12px; line-height: 16px; color: {QUIET}">↑ ↓ to move · Enter picks · Esc closes</span>
 </div>'''
     p0 = ROWS[0]
@@ -424,7 +501,7 @@ def quote_build_win(measure=False):
 <label style="grid-column: 3 / 5; height: 40px; padding: 0 12px; border: 2px solid {GREEN}; border-radius: 10px; background: {WHITE}; display: flex; align-items: center; gap: 8px; box-sizing: border-box">{icon('search', 16)}<input value="waa 5" aria-label="Search a make or a model" style="border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 500; color: {INK}; flex: 1; min-width: 0; padding: 0"><span style="font-size: 12px; color: {QUIET}; flex: none">a make or a watt</span></label>
 {pop}
 </div>'''
-    tags = {'Cables': mark('Auto'), 'Structure': mark('Changed', 'green')}
+    tags = {'Cables': mark('Auto'), 'Inverter': mark('Auto'), 'Structure': mark('Changed', 'green')}
     rest = ''.join(w_part_row(p, tags.get(p['part'], '')) for p in ROWS[1:])
     system = f'''<section style="{CARD}; padding: 4px 16px 0">
 <div style="height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 8px"><h2 style="{W_H2}">The system</h2><span style="{SMALL}">The same table as page 2 of the PDF</span></div>
@@ -666,9 +743,9 @@ def quote_flow(measure=False):
                 f'<span style="font-size: 13.5px; line-height: 20px; color: {MID}">{text}</span></div>')
 
     arrow = f'<span aria-hidden="true" style="display: flex; align-items: center; color: #9AA39C">{icon("next", 20, 2)}</span>'
-    steps = [step(1, ic('people', 56), 'Open it from the lead', 'The name, the address, the DISCOM, the load and the bill come with it. Nothing is typed twice.'),
+    steps = [step(1, ic('people', 56), 'Open it from the lead', 'At a visit or not. The name, the DISCOM, the load and the bill come with it.'),
              step(2, ic('box', 56), 'Size and a kit', 'Arka marks the size that fits the bill. One tap on a kit fills every part.'),
-             step(3, pic('panel', 56), 'Change what he asked', 'Tap a part. Pick a make and a model, type one, or leave it to the office.'),
+             step(3, pic('panel', 56), 'Change what he asked', 'Tap a part. Pick a make and a model, or type one. Only what fits is offered.'),
              step(4, ic('coin', 56), 'Price and terms', 'Type the price. The subsidy, the payments and the last day fill in.'),
              step(5, wa_img(48), 'Preview and send', 'The PDF, short or full, goes to WhatsApp Business with the message.')]
     row = ('<div style="display: grid; grid-template-columns: 1fr 20px 1fr 20px 1fr 20px 1fr 20px 1fr; gap: 8px; align-items: stretch">'
@@ -687,23 +764,140 @@ def quote_flow(measure=False):
         return (f'<section style="{CARD}; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; flex-direction: column; '
                 f'gap: 2px"><h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">{title}</h2><span style="{SMALL}">{sub}</span></div>{inner}</section>')
 
-    three = box('Every part, three ways', 'So an executive is never stuck at the customer\'s house.',
+    three = box('Every part: pick it or type it', 'The office does not decide a part.',
                 way(ic('done', 32), 'Pick it', 'From the product list: the make, then its models. Only what fits is offered.')
-                + way(ic('pencil', 32), 'Type it', 'A part that is not in our list goes on the quote as typed. The office sees it and can add it.')
-                + way(ic('people', 32), 'Office decides', 'Leave the part to the Quote desk and send the sheet on.'))
+                + way(ic('pencil', 32), 'Type it', 'A part not in our list goes on the quote as typed. The office sees it and can add it.')
+                + way(pic('inverter', 32), "The inverter: Arka's pick", 'It follows the size, the type and the phase, Deye by default.'))
     worked = box('Arka works it out, and says so', 'A person can set any of these by hand. One tap gives it back.',
                  '<ul style="list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-direction: column">'
-                 + auto('The panel count, from the size and the watt') + auto('The cable size, from the phase and the kW')
-                 + auto('The subsidy and the net cost') + auto('Load enhancement, when the inverter is above the load')
-                 + auto('The quote number and the name of the option').replace(f'border-bottom: 1px solid {HAIR}; ', '') + '</ul>')
-    hands = box('Any hand, any time', 'The draft saves itself. Nothing blocks until the PDF.',
-                way(ic('phone', 32), 'Start on the phone', "At the customer's house, with or without network.")
-                + way(ic('swap', 32), 'To the office', 'The Quote desk opens the same screen on the PC and carries on.')
-                + way(ic('quote', 32), 'After Send', 'Follow-ups start. Revise makes Rev 2. Add an option makes B.'))
+                 + auto('The inverter, from the size, the type and the phase') + auto('The panel count, from the size and the watt') + auto('The cable size, from the phase and the kW')
+                 + auto('The subsidy and the net cost')
+                 + auto('Load enhancement, when the inverter is above the load').replace(f'border-bottom: 1px solid {HAIR}; ', '') + '</ul>')
+    hands = box('Who makes the quote', 'At a visit or not. The draft saves itself.',
+                way(ic('quote', 32), 'Make it now', 'The price, the PDF and WhatsApp, at once.')
+                + way(ic('clock', 32), 'I finish it later', 'His own task: due today 7 pm, or a time he picks.')
+                + way(ic('people', 32), 'The office makes it', 'Due in 24 hours, or urgent in 6 or 2, with a push.'))
     lower = f'<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch">{three}{worked}{hands}</div>'
     sub = ('A quote is built on the table the customer will read: page 2 of the PDF. A kit fills it, and a tap on a row changes that part. '
            'Sample: Gaurav makes a second option for Manoj Tiwari. Solution, section 20.')
-    b = board(1280, 752, 'Making a quote, in five steps', sub, row + '\n' + lower, measure, 24)
+    b = board(1280, 732, 'Making a quote, in five steps', sub, row + '\n' + lower, measure, 24)
+    return b.replace('<header ', QSVG + '<header ', 1)
+
+
+# ---- second round (request R53): at a visit or not, who makes the quote, and by when ----------------
+
+def quote_who(measure=False):
+    """Finish later on the quote screen: he keeps it, with a due time, or sends it to the office (24 hours, or urgent 6 or 2)."""
+    office = f"""{block(field_label('Due'), due_tiles([('24 hours', 'Fri 4:31 pm'), ('6 hours', 'Fri 1:31 pm'), ('2 hours', 'Today 6:31 pm')], '24 hours'), 6)}
+<p style="margin: -6px 0 0; {SMALL}">6 or 2 hours marks it urgent and rings Shravan.</p>
+{block(field_label('Note for the office'), note_box('He may want a 10 kWh battery. Price both.', 'Note for the office'), 6)}
+{block(field_label('When it is ready'), opts(['Back to me to send', 'The office sends it'], 2, ('Back to me to send',), 40, 13, 6), 6)}"""
+    inner = (pick_card('I finish it', 'A task in My Day, due today 7 pm')
+             + pick_card('The office makes it', 'On the Quote desk, with Shravan', True, office)
+             + btn('Send to the office', 'primary', 48, None, '; width: 100%'))
+    behind = build_top() + cust_card()
+    return phone(860, QSVG + behind + sheet('Finish later', '5 kW hybrid for Manoj Tiwari · the price is left', inner, 12), None, False,
+                 '; position: relative')
+
+
+def quote_meeting_end(measure=False):
+    """End the meeting at a visit: the requirement is the quote's top half, then who makes the quote, with its due time."""
+    behind = f"""{top_bar('Lead', '#', 'Manoj Tiwari', False)}
+<div style="padding: 8px 20px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; flex: none">
+{ic('shield', 88)}<h1 style="{H2}">Verified</h1><p style="margin: 0; {SMALL}">Meeting · 48:20</p></div>"""
+    quote = (radio('Make it now', False, 'The price, the PDF and WhatsApp, before you leave')
+             + radio('I finish it later', True, 'A task in your My Day')
+             + f'<div style="margin: 0 0 8px">{due_tiles(OWN_DUE, "Today")}</div>'
+             + radio('The office makes it', False, 'Due in 24 hours, or urgent in 6 or 2, with a note'))
+    inner = f"""<div style="padding: 10px 12px; border-radius: 12px; background: {GROUND}; display: flex; flex-wrap: wrap; gap: 6px 16px">{done_mark('Requirement: 5 kW hybrid')}{done_mark('Photos 4 of 4')}</div>
+{block(field_label('How ready is Manoj?'), opts(['Ready to book', 'Needs time', 'Not now'], 3, ('Needs time',), 44))}
+{block(field_label('He decides'), opts(['This week', 'In 15 days', 'Pick a day'], 3, ('In 15 days',), 40, 12.5, 6))}
+<div style="display: flex; flex-direction: column">
+{field_label('What comes next')}
+{checkbox('The quote', True, '', quote)}
+{checkbox('A technical survey', False, 'A request to Saurav; it never holds up the quote')}
+{checkbox('Booked now', False, 'The booking amount and the receipt photo')}
+{checkbox('Not interested, or not a fit', False, 'Close the lead with a reason').replace(f'border-bottom: 1px solid {HAIR}', 'border-bottom: 0')}
+</div>
+{btn('End the meeting', 'primary', 48, None, '; width: 100%')}"""
+    return phone(940, behind + sheet('End the meeting', 'Manoj Tiwari · 48 min · Verified', inner, 14), None, False, '; position: relative')
+
+
+def quote_when(measure=False):
+    """One quote screen, at a visit or not: the two halves, the two ways in, who makes it and by when."""
+    def ticks(lines):
+        return ('<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">'
+                + ''.join(f'<li style="display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 20px"><span style="color: {OK}; '
+                          f'display: flex; padding-top: 2px">{icon("check", 15, 2.6)}</span>{t}</li>' for t in lines) + '</ul>')
+
+    def half(picture, title, tag, lines):
+        return (f'<div style="flex: 1; min-width: 0; padding: 16px 18px; border-radius: 14px; background: {GROUND}; display: flex; gap: 14px">{picture}'
+                f'<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: center; gap: 8px">'
+                f'<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">{title}</h3>{tag}</div>{ticks(lines)}</div></div>')
+
+    arrow = f'<span aria-hidden="true" style="display: flex; align-items: center; color: #9AA39C">{icon("next", 22, 2)}</span>'
+    halves = (f'<section style="{CARD}; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">'
+              f'<h2 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600">One form: the requirement is the top half of the quote</h2>'
+              f'<div style="display: flex; align-items: stretch; gap: 10px">'
+              + half(ic('clipboard', 48), '1. What he wants', tagx('the requirement', 'green'),
+                     ['How he pays and his connection, from the lead', 'Size and type: on-grid or hybrid', 'A kit, then the parts as page 2 of the PDF',
+                      'More details, folded: the roof, notes'])
+              + arrow
+              + half(ic('coin', 48), '2. Price and terms', '',
+                     ['The price, typed for now, and the discount', 'The subsidy and the net cost: worked out', 'The payments and the last day',
+                      'The warranty years, from the settings'])
+              + f'</div><p style="margin: 0; {SMALL}">Saved after half 1, it is a requirement. Filled to the end, it is the quote. Every save is kept.</p></section>')
+
+    def lane(picture, title, sub, steps):
+        lis = ''.join(f'<li style="display: flex; gap: 10px; align-items: flex-start"><span style="width: 22px; height: 22px; border-radius: 50%; '
+                      f'background: {INK}; color: {WHITE}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; '
+                      f'flex: none; margin-top: 1px">{i}</span><span style="font-size: 14px; line-height: 21px">{t}</span></li>' for i, t in enumerate(steps, 1))
+        return (f'<section style="{CARD}; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; align-items: center; '
+                f'gap: 12px">{picture}<div style="display: flex; flex-direction: column; gap: 1px"><h2 style="margin: 0; font-size: 18px; line-height: 24px; '
+                f'font-weight: 600">{title}</h2><span style="{SMALL}">{sub}</span></div></div>'
+                f'<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">{lis}</ol></section>')
+
+    lanes = ('<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px">'
+             + lane(ic('house', 44), 'At a visit', "In the meeting at the customer's house",
+                    ['Tap Requirement in the meeting: the quote screen opens', 'Fill half 1. With the photos, it is a must to end the meeting',
+                     'He wants the price now? Fill half 2 and send it on WhatsApp there', 'Else End the meeting asks who makes the quote'])
+             + lane(ic('phone', 44), 'Not at a visit', 'A call, WhatsApp, a walk-in, a customer back after months',
+                    ['Open the lead and tap Quote', 'New quote, or Continue a draft', 'Fill both halves, Preview, Send on WhatsApp',
+                     'Not now? Finish later asks who finishes it'])
+             + '</div>')
+
+    def who(picture, title, text, due):
+        return (f'<section style="{CARD}; padding: 18px; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; '
+                f'gap: 12px">{picture}<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">{title}</h3></div>'
+                f'<p style="margin: 0; font-size: 14px; line-height: 20px; color: {MID}">{text}</p><div style="margin-top: auto">{due}</div></section>')
+
+    now_due = (f'<div style="min-height: 52px; padding: 0 14px; border-radius: 12px; background: {GROUND}; display: flex; align-items: center; '
+               f'font-size: 14px; font-weight: 600; color: {MID}">No due time: it goes now</div>')
+    whos = (f'<h2 style="margin: 0 0 -10px; {CAPS}; color: {MID}">Who makes the quote, and by when</h2>'
+            '<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch">'
+            + who(ic('quote', 40), 'Make it now', 'The price, the PDF and Send on WhatsApp, at once.', now_due)
+            + who(ic('clock', 40), 'I finish it later', 'A task in his My Day: "Make the quote, Manoj Tiwari".', due_tiles(OWN_DUE, 'Today'))
+            + who(ic('people', 40), 'The office makes it', 'On the Quote desk, with his note. Made, it comes back to him to send.',
+                  due_tiles([('24 hours', 'the default'), ('6 hours', 'urgent'), ('2 hours', 'urgent')], '24 hours'))
+            + '</div>'
+            f'<p style="margin: -6px 0 0; font-size: 13.5px; line-height: 20px; color: {MID}">Hours skip closed time: 24 hours is the same time the next '
+            'working day, and urgent hours count office hours, 10 am to 7 pm. Each choice shows the time it gives. An urgent request rings the desk.</p>')
+
+    def note(picture, title, text):
+        return (f'<section style="{CARD}; padding: 16px 18px; display: flex; align-items: flex-start; gap: 14px">{picture}<div style="display: flex; '
+                f'flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">{title}</h3>'
+                f'<p style="margin: 0; font-size: 14px; line-height: 20px; color: {MID}">{text}</p></div></section>')
+
+    notes = ('<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px">'
+             + note(pic('inverter', 40), 'No part is left to the office',
+                    'The kit and Arka fill every part: the inverter from the size, the type and the phase, Deye by default. A part not in the list is '
+                    'typed. Unsure of something? Send the whole quote to the office with a note.')
+             + note(ic('gear', 40), 'Off-grid: being built',
+                    'Only on-grid and hybrid for now. Off-grid shows greyed, with Being built, on the phone and the PC until it is built.')
+             + '</div>')
+    sub = ('At the customer\'s house or not, the executive opens the same screen from the lead page. Only a meeting\'s musts differ. '
+           'Sample: Gaurav and Manoj Tiwari. Solution, section 20 (request R53).')
+    b = board(1280, 1148, 'One quote screen, at a visit or not', sub, halves + '\n' + lanes + '\n' + whos + '\n' + notes, measure, 24)
     return b.replace('<header ', QSVG + '<header ', 1)
 
 
@@ -711,10 +905,13 @@ for _fn in (quote_send, quote_build_win, quote_number):
     _fn.head = POPPINS   # these boards show pages of the PDF
 
 BOARDS = [
-    ('QuoteFlow', 'Making a quote, in five steps', 1280, 752, quote_flow, True),
+    ('QuoteWhen', 'One quote screen, at a visit or not', 1280, 1148, quote_when, True),
+    ('QuoteWho', 'Finish later: who makes the quote, and by when, phone', 390, 860, quote_who, False),
+    ('QuoteMeetingEnd', 'End the meeting, with who makes the quote, phone', 390, 940, quote_meeting_end, False),
+    ('QuoteFlow', 'Making a quote, in five steps', 1280, 732, quote_flow, True),
     ('QuoteNumber', 'The quote number', 1200, 913, quote_number, True),
     ('QuoteFile', "The customer's quote file, phone", 390, 789, quote_file, True),
-    ('QuoteBuild', 'Making the quote, phone', 390, 1728, quote_build, True),
+    ('QuoteBuild', 'Making the quote, phone', 390, 1750, quote_build, True),
     ('QuotePick', 'Picking a part, phone', 390, 860, quote_pick, False),
     ('QuoteAddProduct', 'Adding a product, phone', 390, 860, quote_add, False),
     ('QuoteSend', 'Preview and send, phone', 390, 1141, quote_send, True),
