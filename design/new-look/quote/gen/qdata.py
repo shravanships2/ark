@@ -19,7 +19,7 @@ SYSTEM = dict(
     kind='On-grid', panel_brand='Waaree', panel_watt=540, panel_count=6, panel_cell='TOPCon',
     panel_build='glass on both sides (bifacial)', panel_dcr=True, panel_product_years=12, panel_power_years=30,
     inverter_brand='Growatt', inverter_kw=3, inverter_kind='On-grid string inverter', inverter_years=5,
-    structure='GI structure', structure_size='6 × 8 ft', structure_mount='standard',
+    structure='ZAM', structure_long='ZAM coated steel', structure_size='6 × 8 ft', structure_mount='standard',
 )
 
 PRICE = dict(system=190000, discount=5000)
@@ -47,6 +47,32 @@ UNITS_PER_KW_DAY = 4.2
 
 PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch', 50, 'Then the material comes to your home'),
             ('After installation', 15, 'When the system is fitted')]
+
+
+def parts():
+    # The six parts of the system, in the order the power travels: what we fit, and why it matters.
+    # "real" says the warranty is the maker's own; the others are filled from Settings.
+    s, c = SYSTEM, CUSTOMER
+    return [
+        dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
+             why='More units from the same roof, and it passes for the subsidy',
+             warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True),
+        dict(pic='structure', name='Structure', what=s['structure_long'], detail=f'{s["structure_mount"].capitalize()} height, {s["structure_size"]}',
+             why='A coat of zinc, aluminium and magnesium. It resists rust several times better than plain galvanised steel',
+             warranty=['from Settings'], real=False),
+        dict(pic='cable', name='Cables', what='Solar DC cable, copper', detail='AC cable in conduit',
+             why='Made for sun, heat and rain. Ordinary house wire cracks on a roof',
+             warranty=['from Settings'], real=False),
+        dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'On-grid, {c["phase"]}',
+             why='The part that works hardest: a proven make, sized to your connection',
+             warranty=[f'{s["inverter_years"]} yr'], real=True),
+        dict(pic='dbbox', name='Protection', what='ACDB and DCDB boxes', detail='Breakers and surge protection',
+             why='Switches the power off in a fault, on the panel side and on the house side',
+             warranty=['from Settings'], real=False),
+        dict(pic='earth', name='Earthing', what='3 earthing pits', detail='And a lightning arrester',
+             why='Takes a fault or a lightning strike safely into the ground',
+             warranty=['from Settings'], real=False),
+    ]
 
 
 def bill_for(units, load_kw):

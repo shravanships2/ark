@@ -1,6 +1,6 @@
 # Builds the quote PDF design three ways from the same pages:
 #   python3 qbuild.py preview   plain pages and pictures of them, for checking (needs Chrome and the Poppins files)
-#   python3 qbuild.py pdf       the sample PDF, as a customer would get it
+#   python3 qbuild.py pdf       the two sample PDFs, as a customer would get them: the full one and the short one
 #   python3 qbuild.py boards    the canvas boards (.dc.html); QUOTE_LOGO and QUOTE_WA give the two upload links
 # QUOTE_OUT says where preview/, shots/ and root/ are written (default: a folder beside this one).
 import os
@@ -45,7 +45,7 @@ CHECK_JS = '''() => {
   const rr = root.getBoundingClientRect();
   const foot = root.lastElementChild.getBoundingClientRect();
   if (foot.bottom > rr.bottom + 0.5) out.push('the page is too full by ' + Math.round(foot.bottom - rr.bottom) + ' px');
-  out.push('room left above the footer: ' + Math.round(foot.top - root.children[root.children.length - 2].getBoundingClientRect().bottom) + ' px');
+  if (HAS_FOOT) out.push('room left above the footer: ' + Math.round(foot.top - root.children[root.children.length - 2].getBoundingClientRect().bottom) + ' px');
   for (const el of root.querySelectorAll('a, h1, span, div')) {
     if (el.children.length) continue;
     const t = el.textContent.trim();
@@ -66,45 +66,49 @@ def preview():
     os.makedirs(shots, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for name, title, fn in P.PAGES:
+        for name, title, fn, w, h, has_foot in P.EVERY:
+            if ONLY and name not in ONLY:
+                continue
             path = os.path.join(prev, name + '.html')
             open(path, 'w', encoding='utf-8').write(plain(title, fn()))
-            pg = b.new_page(viewport={'width': P.W, 'height': P.H}, device_scale_factor=2)
+            pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=2)
             pg.goto('file://' + path)
             pg.wait_for_timeout(400)
             fonts = pg.evaluate("() => [400, 500, 600, 700].map(w => document.fonts.check(w + ' 14px Poppins')).join(' ')")
             pg.screenshot(path=os.path.join(shots, name + '.png'))
             print(f'{name}  fonts {fonts}')
-            for line in pg.evaluate(CHECK_JS):
+            for line in pg.evaluate(CHECK_JS.replace('HAS_FOOT', 'true' if has_foot else 'false')):
                 print('    ' + line)
             pg.close()
         b.close()
 
 
-def pdf(out=None):
+def pdf():
     from playwright.sync_api import sync_playwright
     local_assets()
-    pages = []
-    for i, (name, title, fn) in enumerate(P.PAGES):
-        inner = fn().replace('<div id="root" ', '<div ', 1)
-        if i:
-            inner = inner.replace(P.HIDDEN_DEFS, '', 1)
-        last = '' if i == len(P.PAGES) - 1 else 'break-after: page; '
-        pages.append(f'<div style="width: 210mm; height: 297mm; overflow: hidden; {last}">{inner}</div>')
-    extra = '@page{size:210mm 297mm;margin:0}\n*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     os.makedirs(BASE, exist_ok=True)
-    src = os.path.join(BASE, 'quote-sample.html')
-    q, c = P.D.QUOTE, P.D.CUSTOMER
-    open(src, 'w', encoding='utf-8').write(plain(f'ST Green Energy quotation {q["no"]} (sample)', '\n'.join(pages), extra))
-    out = out or os.path.join(BASE, 'ST-Green-quote-sample.pdf')
+    q = P.D.QUOTE
+    extra = '@page{size:210mm 297mm;margin:0}\n*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        pg = b.new_page()
-        pg.goto('file://' + src)
-        pg.wait_for_timeout(500)
-        pg.pdf(path=out, width='210mm', height='297mm', print_background=True, prefer_css_page_size=True)
+        for file, word, pages in (('ST-Green-quote-sample', 'sample', P.PAGES), ('ST-Green-quote-short-sample', 'short sample', P.SHORT)):
+            boxes = []
+            for i, (name, title, fn, w, h, has_foot) in enumerate(pages):
+                inner = fn().replace('<div id="root" ', '<div ', 1)
+                if i:
+                    inner = inner.replace(P.ALL_DEFS, '', 1)
+                last = '' if i == len(pages) - 1 else 'break-after: page; '
+                boxes.append(f'<div style="width: 210mm; height: 297mm; overflow: hidden; {last}">{inner}</div>')
+            src = os.path.join(BASE, file + '.html')
+            open(src, 'w', encoding='utf-8').write(plain(f'ST Green Energy quotation {q["no"]} ({word})', '\n'.join(boxes), extra))
+            out = os.path.join(BASE, file + '.pdf')
+            pg = b.new_page()
+            pg.goto('file://' + src)
+            pg.wait_for_timeout(500)
+            pg.pdf(path=out, width='210mm', height='297mm', print_background=True, prefer_css_page_size=True)
+            pg.close()
+            print('wrote', out, os.path.getsize(out) // 1024, 'KB')
         b.close()
-    print('wrote', out, os.path.getsize(out) // 1024, 'KB')
 
 
 HELMET = ('<helmet>\n<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap" rel="stylesheet">\n'
@@ -125,11 +129,13 @@ def boards():
     P.A['logo'], P.A['wa'] = logo, wa
     proj = os.path.join(BASE, 'root', 'project')
     os.makedirs(proj, exist_ok=True)
-    for name, title, fn in P.PAGES:
+    for name, title, fn, w, h, has_foot in P.EVERY:
         inner = fn().replace('<div id="root" ', '<div ', 1)
-        open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc_file(title, P.W, P.H, inner))
+        open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc_file(title, w, h, inner))
         print(f'{name}.dc.html  {len(inner) / 1024:.1f} KB')
 
+
+ONLY = set(sys.argv[2:])   # preview only these pages, by name
 
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'preview'

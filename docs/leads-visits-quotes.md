@@ -670,6 +670,10 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   On the canvas page "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote) and in
   `design/new-look/quote/`, with a sample PDF; `design/new-look/README.md` has the table. Whether it takes the
   place of the two v2.11 designs or sits beside them is his call.
+- **Second round, 26 Nov (request R45, note 77); it waits for his word.** Six new pictures for the parts (the
+  panel, the structure, the cable, the inverter, the protection box, earthing). Page 2 two ways: four cards, or
+  a table with why each part matters. A short quote of three pages (the offer; every part and why ST Green; the
+  steps with what is paid at each), for a customer who wants it brief. The look is named Sunlit.
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.

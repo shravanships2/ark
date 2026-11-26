@@ -326,3 +326,56 @@ balance); two options side by side (Q-0118 and Q-0118 B); hybrid and off-grid (t
 power cut); commercial; a light version for printing; the customer's own roof photo from the visit on
 page 2. Open for Bharat: is this the main design in place of Quote Maker's two (ST Green Signature and
 ST Green Classic), or a third beside them.
+
+## The quote PDF, second round: new part pictures, a table, the short quote, and the name Sunlit (26 Nov 2026, request R45, shown, waiting for his word)
+
+Bharat, 26 Nov, 12:06 pm, on the first PDF: the pictures for the panels, the inverter, the structure and the
+wiring were not drawn for them (the app icon's roof, a bolt, a helmet and a shield stood in). He likes page 2
+as four cards and wants a table version too. He wants a short version of the whole PDF, in 2 pages or 3, that
+also says what sets ST Green apart in Agra and Mathura. And he wants a name for the look. Design only, no app
+code.
+
+**Six new pictures** in the finish of the 3D set: `panel`, `structure`, `cable`, `inverter`, `dbbox` (the
+protection box) and `earth` (earthing with the lightning rod). Drawn in `quote/gen/qart.py`; SVG files in
+`quote/parts/`; the sheet is `quote/New-part-pictures.png`. They wait for his yes. Once approved they move into
+`leads/gen/b_art3d.py` and `art3d/` like every picture of the set, and the app's quote screens use them.
+
+**Page 2, two ways.** `QuotePdf2`: the four cards he likes, now with the new pictures and the ZAM structure.
+`QuotePdf2Table`: one table with a row for each of the six parts in the order the power travels (panels,
+structure, cables, inverter, protection, earthing): what is fitted, why it matters, the warranty. One of the
+two goes into a PDF; which one can be a page choice in Settings.
+
+**The short quote, 3 pages** (`QuoteShort1` to `QuoteShort3`, `ST-Green-quote-short-sample.pdf`, about 390 KB).
+He asked for 2 pages and allowed 3; 3 keeps every page easy.
+
+| Page | Its job | On it |
+| --- | --- | --- |
+| 1 The offer | What, how much, what it saves | Page 1 of the full PDF, with the kit as five picture tiles |
+| 2 Every part | Why ST Green | "Every part matters, not only the panels": the six parts down one line, each with what we fit and why it matters; "Chosen part by part by Shravan, our engineer"; "Comparing quotes? Ask each vendor what they fit for these six parts" |
+| 3 The steps and the money | What happens next | Six steps with who does each and what is paid at each (35% at booking, 50% before dispatch, 15% after fitting, the subsidy into the bank); the four papers; Call and WhatsApp; four terms |
+
+**How his point about other vendors is said.** No vendor is named and nothing bad is said about anyone. The
+page says that quotes get compared on the panel and the price, shows what ST Green fits in the parts nobody
+compares, and tells the customer to ask every vendor the same six things.
+
+**Checked on the web, 26 Nov:** ZAM is a coat of zinc, aluminium and magnesium that resists rust several times
+better than plain galvanised steel (its makers say 3 to 20 times); solar DC cable is made for sunlight, heat
+and moisture, and ordinary house wire fails on a roof. To confirm with Bharat: ZAM as the usual structure, the
+words for the cable, the earthing and the protection boxes, and the line about Shravan.
+
+**Sunlit: the name of the look.** Bharat asked for a name for the style of the app and the PDF (the icons, the
+look, the feel), so he can ask for designs by it later. The name given is **Sunlit**; Arka Gloss and Dhoop were
+offered beside it. The board `Sunlit` is its card. Its five rules:
+
+1. Lit from the top left: every picture is a soft 3D shape, light at the top left, darker at the bottom right,
+   one gloss mark, a soft shadow on the ground, no outlines (the 3D set in `art3d/`).
+2. The logo's colours: forest #2E7D32, deep green #1B5E20, gold #F9B233, cream #FFFBED, panel blue #205495.
+   Green for us and for done, gold for the sun and for the one figure that matters.
+3. Calm white cards: white, a hairline edge, round corners, plenty of air; one green button on a screen or a
+   page.
+4. Big figures, plain words: Poppins on what a customer sees (quotes, posts), Inter inside the app.
+5. One job at a time: each page or screen answers one question; an estimate is always marked as one.
+
+On the canvas: the page "Quote PDF, short" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort) and the page "Quote PDF: options and the
+style" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemore). The page "Quote PDF" keeps the five full pages, now with the new pictures.
+`gen/qbuild.py pdf` makes both PDFs; `gen/qbuild.py preview <names>` renders only the named pages.

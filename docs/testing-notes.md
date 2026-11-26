@@ -551,6 +551,15 @@ Request R44. The design is in `design/new-look/quote/` and on the canvas page "Q
 | --- | --- | --- | --- | --- |
 | 76 | The quote PDF | First design the PDF: how it will look, smart and good looking | Five A4 pages in ST Green's brand, drawn for a phone first and printable for a bank file: the offer (the price sum: you pay, less the subsidy to your bank, is your net cost), the system, the savings (the bill before and after, units by month, payback), price and payment (the three payments, how the subsidy reaches the customer), next steps and terms (who does each step, the papers to keep ready, signatures). Call and WhatsApp work inside the PDF. Every figure comes from one set of sums; the names and figures are samples | Shown 26 Nov; waits for his word |
 
+## 26 Nov 2026, 12:06 pm: the part pictures, a table, the short quote, a name for the look (drawn, waits for his word)
+
+Request R45. The design is in `design/new-look/quote/` and on the canvas pages "Quote PDF", "Quote PDF, short"
+and "Quote PDF: options and the style".
+
+| # | Where | What Bharat said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 77 | The quote PDF | The pictures for the panels, the inverter, the structure and the wiring were not made for them. He likes page 2 as cards; also a table version, smart and easy. A version of the whole PDF in 2 pages (3 if better): what they get, the money and the kW; then the process and what is different about us in Agra and Mathura: quality in every part, each part thought out by Shravan, an engineer, ZAM and the best from panels to wires and earthing, where others compete on price with poor material. Say it smartly, with icons or a diagram, do not copy his words, do not clutter. A name for the style of the app and the PDF | Six new pictures in the 3D finish (panel, structure, cable, inverter, protection box, earthing). Page 2 as cards with them, and as a table of the six parts with why each matters. A short quote of 3 pages: the offer; "Every part matters, not only the panels" (the six parts in the order the power travels, what we fit and why, chosen by Shravan, and "ask each vendor the same six things", with no vendor named); the six steps with what is paid at each. The look is named Sunlit, with five rules | Shown 26 Nov; waits for his word |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:

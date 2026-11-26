@@ -8,8 +8,10 @@ from urllib.parse import quote as urlquote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'leads', 'gen'))
 
-from b_art3d import HIDDEN_DEFS, ic  # noqa: E402  the 3D pictures of the app
+from qart import ALL_DEFS, pic  # noqa: E402  the app's 3D pictures, and the six new ones for the parts
 import qdata as D  # noqa: E402
+
+ic = pic
 
 W, H, M = 794, 1123, 48
 TOTAL = 5
@@ -81,18 +83,18 @@ def head():
             f'<div style="height: 1px; background: {LINE}; margin: 0 {M}px"></div>')
 
 
-def foot(n, extra=''):
+def foot(n, extra='', total=None):
     k = D.COMPANY
     return (f'<div style="margin-top: auto; padding: 0 {M}px 24px"><div style="height: 1px; background: {LINE}"></div>'
             f'<div style="display: flex; justify-content: space-between; gap: 16px; padding-top: 11px; font-size: 12.5px; color: {INK3}">'
             f'<span><span style="font-weight: 600; color: {FOREST}">{k["name"]}</span> · {k["address"]} · {" · ".join(k["phones"])}{extra}</span>'
-            f'<span style="white-space: nowrap">Page {n} of {TOTAL}</span></div></div>')
+            f'<span style="white-space: nowrap">Page {n} of {total or TOTAL}</span></div></div>')
 
 
-def page(inner, n, foot_extra=''):
+def page(inner, n, foot_extra='', total=None):
     return (f'<div id="root" style="width: {W}px; height: {H}px; box-sizing: border-box; position: relative; overflow: hidden; '
             f'display: flex; flex-direction: column; background: #fff; color: {INK}; font-family: {FONT}; font-size: 15px; '
-            f'line-height: 1.45">{HIDDEN_DEFS}{inner}{foot(n, foot_extra)}</div>')
+            f'line-height: 1.45">{ALL_DEFS}{inner}{foot(n, foot_extra, total)}</div>')
 
 
 def title(label, big, lead='', right=''):
@@ -115,8 +117,9 @@ def name_size(name, room=448):
     return 26
 
 
-def p1():
+def offer(tiles=False, total=None):
     c, q, s, e, r = D.CUSTOMER, D.QUOTE, D.SYSTEM, D.EXEC, D.work_out()
+    hero_h = 340
     top = (f'<div style="display: flex; align-items: center; justify-content: space-between; padding: 26px {M}px 20px">'
            f'<img src="{A["logo"]}" alt="ST Green Solar" style="height: 60px; width: auto; display: block">'
            f'<div style="text-align: right">'
@@ -129,7 +132,7 @@ def p1():
                 f'font-weight: 500; color: #EAF6EA; line-height: 1.5">{t}</span>')
 
     chips = chip('PM Surya Ghar') + chip(c['discom']) + chip(f'{c["sanctioned_kw"]} kW, {c["phase"]}')
-    hero = (f'<div style="position: relative; background: {DEEP}; color: #fff; padding: 32px {M}px 82px; height: 340px; box-sizing: border-box; '
+    hero = (f'<div style="position: relative; background: {DEEP}; color: #fff; padding: 32px {M}px 82px; height: {hero_h}px; box-sizing: border-box; '
             f'overflow: hidden; display: flex">'
             f'<div style="position: absolute; right: -74px; top: -84px; width: 470px; height: 470px; border-radius: 50%; background: #216725"></div>'
             f'<div style="position: absolute; right: 2px; top: -8px; width: 318px; height: 318px; border-radius: 50%; background: #287532"></div>'
@@ -196,7 +199,7 @@ def p1():
            f'<div style="display: flex; border: 1px solid {LINE}; border-radius: 16px">'
            + spec('Panels', f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', f'{s["panel_cell"]}, DCR')
            + spec('Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW', f'on-grid, {c["phase"]}')
-           + spec('Structure', f'GI, {s["structure_size"]}', f'{s["structure_mount"]} mounting')
+           + spec('Structure', f'{s["structure"]}, {s["structure_size"]}', f'{s["structure_mount"]} mounting')
            + spec('Paperwork', 'Net meter, subsidy', 'done by us', True) + '</div></div>')
 
     who = (f'<div style="display: flex; align-items: center; gap: 12px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 18px; '
@@ -206,13 +209,35 @@ def p1():
            f'<div style="flex: 1; min-width: 0"><div style="font-size: 18px; font-weight: 600; line-height: 1.25">{e["name"]}</div>'
            f'<div style="font-size: 13.5px; color: {INK2}">Your {e["role"].lower()}</div></div>{call_btn()}{wa_btn(CREAM_LINE)}</div>')
 
+    def tile(icon, label, main, sub):
+        return (f'<div style="flex: 1; min-width: 0; background: #fff; border: 1px solid {LINE}; border-radius: 14px; padding: 9px 11px 10px">'
+                f'<div style="display: flex; align-items: center; gap: 7px">{ic(icon, 34)}<span style="font-size: 12.5px; font-weight: 600; color: {INK3}">{label}</span></div>'
+                f'<div style="font-size: 14.5px; font-weight: 600; line-height: 1.28; margin-top: 4px; min-height: 37px">{main}</div>'
+                f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.35; margin-top: 1px; white-space: nowrap">{sub}</div></div>')
+
+    if tiles:
+        kit = (f'<div>{cap("What you get", extra="margin-bottom: 10px")}<div style="display: flex; gap: 9px">'
+               + tile('panel', 'Panels', f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', f'{s["panel_cell"]}, DCR')
+               + tile('inverter', 'Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW', f'{s["inverter_years"]} yr warranty')
+               + tile('structure', 'Structure', s['structure_long'], s['structure_size'])
+               + tile('cable', 'Wiring', 'Solar DC cable', '3 earthing pits')
+               + tile('clipboard', 'Papers', 'Net meter, subsidy', 'done by us') + '</div></div>')
+        return page(top + hero + eq + body(ests, kit, who, gap=16, top=19), 1, total=total)
     return page(top + hero + eq + body(ests, kit, who, gap=20, top=22), 1)
+
+
+def p1():
+    return offer()
+
+
+def s1():
+    return offer(True, 3)
 
 
 # ---- page 2: the system ------------------------------------------------------------------------------------------
 
-def p2():
-    c, s, r = D.CUSTOMER, D.SYSTEM, D.work_out()
+def how_block():
+    s = D.SYSTEM
 
     def step(icon, text):
         return (f'<div style="flex: 1; min-width: 0; text-align: center"><div style="display: flex; justify-content: center">{ic(icon, 56)}</div>'
@@ -220,14 +245,44 @@ def p2():
 
     b = 'font-weight: 600'
     gap = arrow(extra='margin-top: 18px')
-    how = (f'<div style="background: {SOFT}; border-radius: 18px; padding: 16px 18px 15px">{cap("How on-grid solar works")}'
-           f'<div style="display: flex; align-items: flex-start; gap: 6px; margin-top: 12px">'
-           + step('roof', f'Sunlight falls on your <span style="{b}">{s["panel_count"]} panels</span>') + gap
-           + step('bolt', f'The <span style="{b}">inverter</span> turns it into power for your home') + gap
-           + step('house', f'Your <span style="{b}">home</span> uses this power first') + gap
-           + step('swap', f'Extra units go to the <span style="{b}">grid</span> and come off your bill')
-           + f'</div><div style="border-top: 1px solid #D5E5D6; margin-top: 13px; padding-top: 10px; font-size: 13px; color: {INK2}; text-wrap: balance">'
-           f'On-grid has no battery. In a power cut the system switches off for safety, and starts again by itself when the power is back.</div></div>')
+    return (f'<div style="background: {SOFT}; border-radius: 18px; padding: 16px 18px 15px">{cap("How on-grid solar works")}'
+            f'<div style="display: flex; align-items: flex-start; gap: 6px; margin-top: 12px">'
+            + step('panel', f'Sunlight falls on your <span style="{b}">{s["panel_count"]} panels</span>') + gap
+            + step('inverter', f'The <span style="{b}">inverter</span> turns it into power for your home') + gap
+            + step('house', f'Your <span style="{b}">home</span> uses this power first') + gap
+            + step('swap', f'Extra units go to the <span style="{b}">grid</span> and come off your bill')
+            + f'</div><div style="border-top: 1px solid #D5E5D6; margin-top: 13px; padding-top: 10px; font-size: 13px; color: {INK2}; text-wrap: balance">'
+            f'On-grid has no battery. In a power cut the system switches off for safety, and starts again by itself when the power is back.</div></div>')
+
+
+def paper_block():
+    c = D.CUSTOMER
+
+    def done(t):
+        return f'<div style="display: flex; gap: 8px">{tick()}<span>{t}</span></div>'
+
+    return (f'<div style="display: flex; align-items: center; gap: 16px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 16px; '
+            f'padding: 15px 18px">{ic("clipboard", 52)}<div style="flex: 1; min-width: 0">'
+            f'<div style="font-size: 18px; font-weight: 600; line-height: 1.25">The paperwork is ours</div>'
+            f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; font-size: 14px; color: {INK2}; margin-top: 6px">'
+            + done('PM Surya Ghar registration') + done(f'{c["discom"]} approval, net meter')
+            + done('Subsidy claim, central and UP') + done('Warranty cards at handover') + '</div></div></div>')
+
+
+def not_in_price():
+    c = D.CUSTOMER
+    return (f'<div style="font-size: 13px; color: {INK3}; line-height: 1.5"><span style="font-weight: 600; color: {INK2}">Not in this price:</span> '
+            f'{c["discom"]}\'s own fees for a higher load or a name change, if needed.</div>')
+
+
+def system_title():
+    s, r = D.SYSTEM, D.work_out()
+    return title('What you get', f'Your {r["kw"]:g} kW solar system',
+                 f'{s["panel_count"]} panels on your roof, one inverter, and every form filled by us.')
+
+
+def p2():
+    c, s, r = D.CUSTOMER, D.SYSTEM, D.work_out()
 
     def part(icon, label, name, lines, badges):
         li = ''.join(f'<div style="display: flex; gap: 8px">{tick()}<span>{t}</span></div>' for t in lines)
@@ -237,42 +292,51 @@ def p2():
                     else f'color: {INK3}; background: #fff; border: 1px dashed #B9C6BB')
             bd += f'<span style="font-size: 12.5px; font-weight: 600; {look}; border-radius: 99px; padding: 3px 10px; line-height: 1.5">{text}</span>'
         return (f'<div style="background: #fff; border: 1px solid {LINE}; border-radius: 16px; padding: 15px 18px 16px; display: flex; '
-                f'flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; gap: 12px">{ic(icon, 46)}'
+                f'flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; gap: 12px">{ic(icon, 50)}'
                 f'<div style="min-width: 0">{cap(label, INK3, 12)}<div style="font-size: 18px; font-weight: 600; line-height: 1.25">{name}</div></div></div>'
                 f'<div style="display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: {INK2}; line-height: 1.45">{li}</div>'
                 f'<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 2px">{bd}</div></div>')
 
     parts = (f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">'
-             + part('roof', 'Solar panels', f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W',
+             + part('panel', 'Solar panels', f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W',
                     [f'{r["kw"]:g} kW in all', f'{s["panel_cell"]} cells, glass on both sides', 'DCR panels, as the subsidy needs'],
                     [(f'Warranty: {s["panel_product_years"]} yr product, {s["panel_power_years"]} yr power', True)])
-             + part('bolt', 'Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW',
+             + part('inverter', 'Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW',
                     [s['inverter_kind'], f'{c["phase"].capitalize()}, for a {c["sanctioned_kw"]} kW connection', 'Starts and stops by itself'],
                     [(f'Warranty: {s["inverter_years"]} yr', True)])
-             + part('helmet', 'Structure and fitting', f'GI, {s["structure_mount"]} {s["structure_size"]}',
-                    ['Galvanised iron frame on your roof', "Fitted by ST Green's own installers"],
+             + part('structure', 'Structure and fitting', f'{s["structure"]}, {s["structure_mount"]} {s["structure_size"]}',
+                    ['Zinc, aluminium and magnesium coated steel', "Fitted by ST Green's own installers"],
                     [('Warranty: from Settings', False)])
-             + part('shield', 'Wiring and safety', 'Cables, boxes, earthing',
-                    ['DC and AC cables in conduit', 'ACDB and DCDB protection boxes', '3 earthing pits and a lightning arrester'],
+             + part('cable', 'Wiring and safety', 'Cables, boxes, earthing',
+                    ['Solar DC cable and AC cable in conduit', 'ACDB and DCDB protection boxes', '3 earthing pits and a lightning arrester'],
                     [('Cable brands: from Settings', False)])
              + '</div>')
+    return page(head() + body(system_title(), how_block(), parts, paper_block(), not_in_price(), gap=16, top=22), 2)
 
-    def done(t):
-        return f'<div style="display: flex; gap: 8px">{tick()}<span>{t}</span></div>'
 
-    paper = (f'<div style="display: flex; align-items: center; gap: 16px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 16px; '
-             f'padding: 15px 18px">{ic("clipboard", 52)}<div style="flex: 1; min-width: 0">'
-             f'<div style="font-size: 18px; font-weight: 600; line-height: 1.25">The paperwork is ours</div>'
-             f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; font-size: 14px; color: {INK2}; margin-top: 6px">'
-             + done('PM Surya Ghar registration') + done(f'{c["discom"]} approval, net meter')
-             + done('Subsidy claim, central and UP') + done('Warranty cards at handover') + '</div></div></div>')
+def warranty_cell(lines, real):
+    look = (f'color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {PALE_GOLD}' if real
+            else f'color: {INK3}; background: #fff; border: 1px dashed #B9C6BB')
+    return (f'<div style="font-size: 12.5px; font-weight: 600; line-height: 1.4; {look}; border-radius: 10px; padding: 4px 10px; text-align: center">'
+            + '<br>'.join(lines) + '</div>')
 
-    out = (f'<div style="font-size: 13px; color: {INK3}; line-height: 1.5"><span style="font-weight: 600; color: {INK2}">Not in this price:</span> '
-           f'{c["discom"]}\'s own fees for a higher load or a name change, if needed.</div>')
 
-    head_block = title('What you get', f'Your {r["kw"]:g} kW solar system',
-                       f'{s["panel_count"]} panels on your roof, one inverter, and every form filled by us.')
-    return page(head() + body(head_block, how, parts, paper, out, gap=16, top=22), 2)
+def p2t():
+    # Page 2 as a table: one row for each part, with why it matters.
+    cols = 'display: grid; grid-template-columns: 46px 206px 1fr 112px; column-gap: 14px; align-items: center'
+    rows = (f'<div style="{cols}; padding: 9px 16px; background: {SOFT}; border-bottom: 1px solid {LINE}">'
+            f'<span></span>{cap("The part", INK3, 12)}{cap("Why it matters", INK3, 12)}{cap("Warranty", INK3, 12, "text-align: center")}</div>')
+    items = D.parts()
+    for i, it in enumerate(items):
+        edge = '' if i == len(items) - 1 else f'border-bottom: 1px solid {LINE}; '
+        rows += (f'<div style="{cols}; padding: 7px 16px; {edge}">{ic(it["pic"], 46)}'
+                 f'<div style="min-width: 0">{cap(it["name"], FOREST, 12)}'
+                 f'<div style="font-size: 15.5px; font-weight: 600; line-height: 1.3">{it["what"]}</div>'
+                 f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.35">{it["detail"]}</div></div>'
+                 f'<div style="font-size: 13px; color: {INK2}; line-height: 1.42">{it["why"]}</div>'
+                 f'{warranty_cell(it["warranty"], it["real"])}</div>')
+    table = f'<div style="border: 1px solid {LINE}; border-radius: 16px; overflow: hidden">{rows}</div>'
+    return page(head() + body(system_title(), how_block(), table, paper_block(), gap=16, top=22), 2)
 
 
 # ---- page 3: the savings -----------------------------------------------------------------------------------------
@@ -501,6 +565,156 @@ def p5():
     return page(head() + body(head_block, steps, ready, why, terms, signs, gap=18, top=22), 5, ' · GSTIN [GSTIN]')
 
 
-PAGES = [('QuotePdf1', 'Quote PDF, page 1: the offer', p1), ('QuotePdf2', 'Quote PDF, page 2: the system', p2),
-         ('QuotePdf3', 'Quote PDF, page 3: the savings', p3), ('QuotePdf4', 'Quote PDF, page 4: price and payment', p4),
-         ('QuotePdf5', 'Quote PDF, page 5: next steps and terms', p5)]
+# ---- the short PDF: three pages (the offer is offer(True) above) -------------------------------------------------
+
+def s2():
+    # Why ST Green: every part, in the order the power travels, with why it matters.
+    k = D.COMPANY
+    items = D.parts()
+    rows = ''
+    for it in items:
+        rows += (f'<div style="position: relative; display: flex; align-items: center; gap: 16px">'
+                 f'<div style="flex: none; width: 78px; height: 78px; border-radius: 50%; background: #fff; border: 1px solid {LINE}; display: flex; '
+                 f'align-items: center; justify-content: center">{ic(it["pic"], 56)}</div>'
+                 f'<div style="flex: none; width: 232px">{cap(it["name"], FOREST, 12)}'
+                 f'<div style="font-size: 19px; font-weight: 600; line-height: 1.25">{it["what"]}</div>'
+                 f'<div style="font-size: 14px; color: {INK2}; line-height: 1.35">{it["detail"]}</div></div>'
+                 f'<div style="flex: 1; min-width: 0; font-size: 14.5px; color: {INK2}; line-height: 1.45; border-left: 2px solid {MINT}; padding-left: 14px">{it["why"]}</div></div>')
+    chain = (f'<div style="position: relative"><div style="position: absolute; left: 38px; top: 40px; bottom: 40px; width: 2px; background: {MINT}"></div>'
+             f'<div style="display: flex; flex-direction: column; gap: 22px">{rows}</div></div>')
+
+    engineer = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 14px 18px">'
+                f'<div style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center">'
+                f'{ic("helmet", 36)}</div><div style="flex: 1; min-width: 0">'
+                f'<div style="font-size: 18px; font-weight: 600; line-height: 1.25">Chosen part by part by Shravan, our engineer</div>'
+                f'<div style="font-size: 13.5px; color: #CFE8D0">For 25 years on your roof, not for the lowest quote.</div></div>'
+                f'<div style="flex: none; font-size: 14px; font-weight: 600; color: #FFD98A">{k["tagline"]}</div></div>')
+
+    ask = (f'<div style="display: flex; align-items: center; gap: 14px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 16px; padding: 12px 18px">'
+           f'{ic("search", 40)}<div><div style="font-size: 16px; font-weight: 600; line-height: 1.3">Comparing quotes?</div>'
+           f'<div style="font-size: 13.5px; color: {INK2}">Ask each vendor what they fit for these six parts. The answers explain the price.</div></div></div>')
+
+    head_block = title('Why ST Green', 'Every part matters, not only the panels',
+                       'Quotes get compared on the panel and the price. A system lasts 25 years only when the parts around the panel '
+                       'are as good. This is what we fit, from the panel to the earth pit.')
+    return page(head() + body(head_block, chain, engineer, ask, gap=20, top=22), 2, total=3)
+
+
+def s3():
+    # What happens next, with what is paid at each step.
+    c, q, e, r = D.CUSTOMER, D.QUOTE, D.EXEC, D.work_out()
+    who = {'you': ('You', BROWN, PALE_GOLD), 'us': ('ST Green', DEEP, '#DDEFDE'), 'out': (c['discom'], '#1D4A86', '#E3ECF8'),
+           'gov': ('Government', '#1D4A86', '#E3ECF8')}
+    st = r['steps']
+
+    def chip(amount, words, get=False):
+        ink, bg = (DEEP, '#DDEFDE') if get else (BROWN, PALE_GOLD)
+        return (f'<div style="flex: none; width: 158px; box-sizing: border-box; background: {bg}; border-radius: 12px; padding: 6px 12px 7px">'
+                f'<div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; color: {ink}; line-height: 1.4">{"YOU GET" if get else "YOU PAY"}</div>'
+                f'<div style="font-size: 18px; font-weight: 700; line-height: 1.2">{D.inr(amount)}</div>'
+                f'<div style="font-size: 12px; font-weight: 500; color: {ink}; line-height: 1.35; white-space: nowrap">{words}</div></div>')
+
+    def step(n, by, name, text, chips=''):
+        word, ink, bg = who[by]
+        return (f'<div style="position: relative; display: flex; align-items: center; gap: 14px">'
+                f'<span style="flex: none; width: 34px; height: 34px; border-radius: 50%; background: {FOREST}; color: #fff; font-size: 15.5px; font-weight: 600; '
+                f'display: flex; align-items: center; justify-content: center">{n}</span>'
+                f'<div style="flex: 1; min-width: 0"><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">'
+                f'<span style="font-size: 17.5px; font-weight: 600; line-height: 1.3">{name}</span>'
+                f'<span style="font-size: 12px; font-weight: 600; color: {ink}; background: {bg}; border-radius: 99px; padding: 2px 9px; line-height: 1.5">{word}</span></div>'
+                f'<div style="font-size: 14px; color: {INK2}; line-height: 1.4">{text}</div></div>'
+                f'<div style="flex: none; display: flex; gap: 8px">{chips}</div></div>')
+
+    rows = (step(1, 'you', 'You book', 'Pay the token. It counts in this payment.', chip(st[0][2], f'{st[0][1]}% at booking'))
+            + step(2, 'us', 'Registration', 'We register your home on the PM Surya Ghar portal.')
+            + step(3, 'out', 'Approval', 'We apply for you. Load or name changes happen here.')
+            + step(4, 'us', 'Material and fitting', 'It reaches your home and our team fits it.',
+                   chip(st[1][2], f'{st[1][1]}% before dispatch') + chip(st[2][2], f'{st[2][1]}% after fitting'))
+            + step(5, 'out', 'Net meter', 'The net meter is fitted and your system is switched on.')
+            + step(6, 'gov', 'Subsidy', 'We file the claim for you.', chip(r['subsidy'], 'in your bank account', True)))
+    journey = (f'<div style="position: relative"><div style="position: absolute; left: 16px; top: 24px; bottom: 24px; width: 2px; background: {MINT}"></div>'
+               f'<div style="display: flex; flex-direction: column; gap: 32px">{rows}</div></div>')
+
+    def have(t):
+        return f'<div style="display: flex; gap: 7px; white-space: nowrap">{tick()}<span>{t}</span></div>'
+
+    ready = (f'<div style="display: flex; align-items: center; gap: 14px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 16px; '
+             f'padding: 12px 18px 13px">{ic("clipboard", 44)}<div style="flex: 1; min-width: 0">'
+             f'<div style="font-size: 15.5px; font-weight: 600; line-height: 1.3">Keep these four ready</div>'
+             f'<div style="display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 30px; font-size: 13.5px; color: {INK2}; margin-top: 3px">'
+             + have('Aadhaar card') + have('Latest electricity bill') + have('PAN card') + have('Bank passbook or a cancelled cheque')
+             + '</div></div></div>')
+
+    book = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 15px 16px 15px 20px">'
+            f'<div style="flex: 1; min-width: 0"><div style="font-size: 20px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
+            f'<div style="font-size: 13.5px; color: #CFE8D0">Call or WhatsApp {e["name"]}.</div></div>{call_btn(False)}{wa_btn("#fff")}</div>')
+
+    def term(t):
+        return (f'<div style="display: flex; gap: 8px; break-inside: avoid; margin-bottom: 3px"><span style="flex: none; width: 4px; height: 4px; border-radius: 50%; '
+                f'background: {INK3}; margin-top: 8px"></span><span>{t}</span></div>')
+
+    terms = (f'<div style="columns: 2; column-gap: 26px; font-size: 12.5px; color: {INK3}; line-height: 1.5">'
+             + term(f'This quote is valid until {q["valid"]}, for the system and the site described in it.')
+             + term('Savings, units and payback are estimates, not guarantees.')
+             + term('The subsidy is decided and paid by the government. We file the claim for you.')
+             + term(f'{c["discom"]}\'s own fees for a higher load or a name change are extra, as charged.') + '</div>')
+
+    head_block = title('What happens next', 'You book. We do the rest.', 'Six steps, with what you pay at each one.')
+    return page(head() + body(head_block, journey, ready, book, terms, gap=20, top=22), 3, ' · GSTIN [GSTIN]', total=3)
+
+
+# ---- the style card: the name of the look, for later work ----------------------------------------------------------
+
+SUNLIT_H = 860
+
+
+def sunlit():
+    def rule(n, name, text, show=''):
+        return (f'<div style="display: flex; gap: 14px; align-items: flex-start">'
+                f'<span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: {FOREST}; color: #fff; font-size: 14px; font-weight: 600; '
+                f'display: flex; align-items: center; justify-content: center">{n}</span>'
+                f'<div style="flex: 1; min-width: 0"><div style="font-size: 16.5px; font-weight: 600; line-height: 1.3">{name}</div>'
+                f'<div style="font-size: 13.5px; color: {INK2}; line-height: 1.45">{text}</div>{show}</div></div>')
+
+    def sw(hexa, name, dark=False):
+        return (f'<div style="display: flex; align-items: center; gap: 7px"><span style="width: 26px; height: 26px; border-radius: 8px; background: {hexa}; '
+                f'border: 1px solid {LINE}"></span><span style="font-size: 12.5px; color: {INK2}">{name}<br><span style="color: {INK3}">{hexa}</span></span></div>')
+
+    pics = f'<div style="display: flex; gap: 10px; margin-top: 8px">{ic("sun", 46)}{ic("house", 46)}{ic("coin", 46)}{ic("shield", 46)}{ic("trophy", 46)}</div>'
+    colours = (f'<div style="display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px">' + sw(FOREST, 'Forest') + sw(DEEP, 'Deep green')
+               + sw(GOLD, 'Gold') + sw(CREAM, 'Cream') + sw('#205495', 'Panel blue') + '</div>')
+    card = (f'<div style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><div style="background: #fff; border: 1px solid {LINE}; border-radius: 16px; '
+            f'padding: 10px 14px"><div style="font-size: 12px; font-weight: 600; letter-spacing: 0.11em; color: {INK3}">YOUR NET COST</div>'
+            f'<div style="font-size: 24px; font-weight: 700; line-height: 1.2">₹77,000</div></div>'
+            f'<span style="background: {FOREST}; color: #fff; font-size: 14.5px; font-weight: 600; border-radius: 12px; padding: 10px 16px">One green button</span></div>')
+
+    new = ''.join(f'<div style="flex: 1; text-align: center">{ic(n, 74)}<div style="font-size: 12.5px; color: {INK2}; margin-top: 2px">{t}</div></div>'
+                  for n, t in (('panel', 'Solar panel'), ('structure', 'Structure'), ('cable', 'Solar cable'), ('inverter', 'Inverter'),
+                               ('dbbox', 'Protection box'), ('earth', 'Earthing')))
+
+    return (f'<div id="root" style="width: {W}px; height: {SUNLIT_H}px; box-sizing: border-box; position: relative; overflow: hidden; background: #fff; color: {INK}; '
+            f'font-family: {FONT}; font-size: 15px; line-height: 1.45; padding: 40px {M}px 36px; display: flex; flex-direction: column; gap: 22px">{ALL_DEFS}'
+            f'<div style="display: flex; align-items: center; gap: 18px">{ic("sun", 84)}<div>{cap("The name of our look")}'
+            f'<div style="font-size: 54px; font-weight: 700; line-height: 1.05; letter-spacing: -0.01em">Sunlit</div>'
+            f'<div style="font-size: 15px; color: {INK2}; max-width: 520px">Arka and everything ST Green sends to a customer: objects lit by the sun, '
+            f'on calm white cards, in the logo\'s green and gold.</div></div></div>'
+            f'<div style="display: flex; flex-direction: column; gap: 16px">'
+            + rule(1, 'Lit from the top left', 'Every picture is a soft 3D shape: light at the top left, darker at the bottom right, one gloss mark, '
+                   'a soft shadow on the ground, no outlines.', pics)
+            + rule(2, 'The logo\'s colours', 'Green for us and for done, gold for the sun and for the one figure that matters, cream for a warm note.', colours)
+            + rule(3, 'Calm white cards', 'White, a hairline edge, round corners, plenty of air. One green button on a screen or a page.', card)
+            + rule(4, 'Big figures, plain words', 'Poppins on what a customer sees (quotes, posts), Inter inside the app. Short sentences, no jargon.')
+            + rule(5, 'One job at a time', 'Each page or screen answers one question. An estimate is always marked as an estimate.')
+            + f'</div><div style="background: {SOFT}; border-radius: 18px; padding: 14px 16px 12px">{cap("New in the set on 26 Nov: the parts of a solar system")}'
+            f'<div style="display: flex; gap: 6px; margin-top: 8px">{new}</div></div></div>')
+
+
+# name, title, builder, width, height, has the page footer
+A4 = (W, H, True)
+PAGES = [('QuotePdf1', 'Quote PDF, page 1: the offer', p1) + A4, ('QuotePdf2', 'Quote PDF, page 2: the system', p2) + A4,
+         ('QuotePdf3', 'Quote PDF, page 3: the savings', p3) + A4, ('QuotePdf4', 'Quote PDF, page 4: price and payment', p4) + A4,
+         ('QuotePdf5', 'Quote PDF, page 5: next steps and terms', p5) + A4]
+SHORT = [('QuoteShort1', 'Short quote, page 1: the offer', s1) + A4, ('QuoteShort2', 'Short quote, page 2: every part', s2) + A4,
+         ('QuoteShort3', 'Short quote, page 3: the steps and the money', s3) + A4]
+MORE = [('QuotePdf2Table', 'Quote PDF, page 2 as a table', p2t) + A4, ('Sunlit', 'Sunlit: the name of our look', sunlit, W, SUNLIT_H, False)]
+EVERY = PAGES + SHORT + MORE
