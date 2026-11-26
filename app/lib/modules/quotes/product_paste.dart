@@ -36,7 +36,8 @@ String _cellWord(String c) => switch (c) { 'topcon' => 'TOPCon', 'mono_perc' => 
 List<PastedRow> readPastedList(String text, {String? category, List<String> knownBrands = const []}) {
   final rows = <PastedRow>[];
   for (final raw in text.split(RegExp(r'[\r\n]+'))) {
-    final line = raw.replaceAll(RegExp(r'^[\s\-*•\d.)]+(?=[A-Za-z])'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    // a list's bullet or number ("1.", "2)", "-", "•") goes; a size at the start ("580 W") stays
+    final line = raw.replaceAll(RegExp(r'^\s*(?:[-*•]+|\d+[.)])\s+'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (line.isEmpty) continue;
     rows.add(readPastedLine(line, category: category, knownBrands: knownBrands));
   }

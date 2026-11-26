@@ -274,9 +274,14 @@ class _ProductsPaneState extends ConsumerState<ProductsPane> {
     );
     if (r == null || !context.mounted) return;
     final repo = ref.read(quoteRepositoryProvider);
-    if (r == 'default') await _run(context, () => repo.makeDefault('brand', b.id), done: '${b.name} is the default make');
-    if (r == 'retire') await _run(context, () => repo.retire('brand', b.id, retired: !b.retired));
-    if (r == 'edit' && context.mounted) await _brand(context, b);
+    switch (r) {
+      case 'default':
+        await _run(context, () => repo.makeDefault('brand', b.id), done: '${b.name} is the default make');
+      case 'retire':
+        await _run(context, () => repo.retire('brand', b.id, retired: !b.retired));
+      case 'edit':
+        await _brand(context, b);
+    }
   }
 
   Future<void> _modelMenu(BuildContext context, ProductList list, ProductBrand b, Product p) async {
@@ -293,9 +298,14 @@ class _ProductsPaneState extends ConsumerState<ProductsPane> {
     );
     if (r == null || !context.mounted) return;
     final repo = ref.read(quoteRepositoryProvider);
-    if (r == 'default') await _run(context, () => repo.makeDefault('product', p.id));
-    if (r == 'retire') await _run(context, () => repo.retire('product', p.id, retired: !p.retired));
-    if (r == 'edit' && context.mounted) await _model(context, list, b, p);
+    switch (r) {
+      case 'default':
+        await _run(context, () => repo.makeDefault('product', p.id));
+      case 'retire':
+        await _run(context, () => repo.retire('product', p.id, retired: !p.retired));
+      case 'edit':
+        await _model(context, list, b, p);
+    }
   }
 
   Future<void> _brand(BuildContext context, ProductBrand? b) async {

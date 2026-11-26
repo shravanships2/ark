@@ -94,7 +94,7 @@ class _FinishLaterState extends ConsumerState<_FinishLater> {
     ];
     final ownKey = _own ?? (today != null && own != null && own.isAtSameMomentAs(today) ? 'today' : 'tomorrow');
     final what = [
-      '${widget.lead.name}',
+      widget.lead.name,
       if (widget.left.isNotEmpty) '${widget.left.map(missingWord).join(', ').toLowerCase()} ${widget.left.length == 1 ? 'is' : 'are'} left',
     ].join(' · ');
 
