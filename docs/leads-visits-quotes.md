@@ -19,6 +19,9 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   R46, note 78). The warranty of each part is filled in the quote form (request R47, note 79). Every headline,
   make, size and warranty year on the PDF is a quote setting (request R48, note 80). The short quote writes
   each part as a bold line with its detail under it, and its last page is four things (request R49, note 81).
+- Section 19 (the quote module: the product list with brands and models, the dropdowns, the PDF that every
+  quote makes, short by default, and sending on WhatsApp) is **proposed, not approved** (request R50,
+  26 Nov, 3:21 pm, note 82). It adds to section 18 and waits for his yes. No code.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -738,7 +741,9 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
 
 **Settings, Quote Maker** (the CEO): the catalogue and the kits, the kit prices, the PDF pages and designs,
 the calculations (tariffs, generation, subsidy, the off-grid calculator), the payment terms, the caption.
-Filled once from Quote Maker's own export file, so nothing is typed again.
+Filled once from Quote Maker's own export file, so nothing is typed again. Section 19 (request R50) sets out
+the catalogue (the product list with brands and models), the dropdowns, the short or full PDF and the
+WhatsApp message in detail.
 
 **What can be changed, and where (Bharat, 26 Nov, request R48).** Nothing on the PDF is fixed in its design.
 Each of these has a default in Settings, Quote Maker, and the quote form can change it for one quote:
@@ -811,3 +816,161 @@ page, price and terms, the PDF preview), then code, one piece at a time.
 - The quote page link for the customer waits for the domain.
 - Quotes and settings saved in v2.11 on the office PC come over once, through its export file.
 - Jobs are on hold, so nothing changes there.
+
+## 19. The quote module: the product list, the PDF and WhatsApp (proposed 26 Nov, request R50; waits for his yes)
+
+Bharat, 26 Nov, 3:21 pm: every quote makes its PDF in the new design; Send on WhatsApp sends the PDF and the
+message together, the message being the one Quote Maker had, with the names and figures filled in by itself;
+in the quote settings he picks the long or the short PDF, the short one by default; the quotation app's settings
+and its way of making a quote come into Arka: the dropdowns, the brands and the models of each brand, adding
+new brands. First note his features, look at what the quotation app has, then write what to build. No code.
+**Proposed. Nothing is built until his yes.** It adds to section 18 (Part 3 and Settings, Quote Maker) and
+changes nothing locked.
+
+**What was looked at.**
+
+- **Quote Maker v2.11.** Its source was shared in the first thread on 1 Nov (`stg-quote-maker-source-2.11.0.tgz`,
+  an Electron app of about 130 files) and went with that session: it is not on GitHub, in the project or in the
+  Drive that is connected. What survives is the first thread's reading of its guide: settings in five groups
+  with search (company and team, quotation PDF, products, calculations, lists) with export and import; kits by
+  size and brand; panels by brand, type and watt, with DCR and warranties; the inverter sized from the system
+  and the phase; battery or none; structure type, legs, steel brand, built-for kW and warranty; wiring with
+  cable brands; protection and earthing; price, discount, GST note and payment splits; two PDF designs with
+  pages on or off; Send on WhatsApp with its caption; a Not sent list; a must-fill check before any PDF. Its
+  exact lists, screens and caption text need the source or its settings export again.
+- **Arka today (Build 16).**
+
+  | Piece | Today |
+  | --- | --- |
+  | Product picks | In the requirement form, a brand field, then a model field (a wattage for panels): pick from the list or type in the same field, as Quote Maker does. A typed one is saved as Not in our list ("its price comes from Shravan"); a listed one fills its specs (a panel's cell type, glass and DCR; an inverter's kW and type; a battery's type and kWh) |
+  | The list | Seven items written into the app (`app/lib/modules/leads/leads_products.dart`): four Waaree panels, two Growatt inverters, one Luminous battery. No screen changes it: a new brand or model needs a new build |
+  | Structure, cables, earthing | Fixed choices for the structure (material, mounting, the leg heights). No fields for cables, ACDB and DCDB or earthing |
+  | WhatsApp | Saved messages in Settings, Sales, with blanks (`{name}`, `{staff}`, `{company}`, `{visit}`, `{quote_no}`, `{valid_until}`) filled when WhatsApp opens. Arka sends nothing itself, and no file goes with a message |
+  | Quote settings | Settings, Sales: how long a quote is valid (15 days), the follow-up days after a quote, the Quote desk's owner and due times; discount limits by role |
+
+**Part 1: the product list.** One list of everything ST Green fits, in Settings, Quote Maker, Products. It
+replaces the seven fixed items and feeds every dropdown, the kits, the PDF and its warranty band. Later the same
+list is the inventory's item list (stock, serials, dispatch), so an item is set up once.
+
+| Category | A brand has models, and a model holds |
+| --- | --- |
+| Solar panels (modules) | Watt peak; the cell (Mono PERC, TOPCon, HJT); bifacial or not; DCR or non-DCR; ALMM listed; product and power warranty years |
+| Inverters | Capacity in kW; the type (on-grid string, hybrid, off-grid PCU, micro); single or three phase; a monitoring app; warranty years |
+| Batteries | The chemistry (LFP lithium, tubular lead-acid); capacity in kWh, or volts and Ah; warranty years |
+| Structure | The material (ZAM, HDG, Pre-GI); the width (160 mm, 150 mm); standard or elevated; the usual legs; warranty years |
+| Cables | DC or AC; the size (4, 6 or 10 sq mm); pure copper. The size is picked by the rule of section 18 |
+| ACDB and DCDB | The box; the phase; with a surge guard |
+| Earthing | Copper bonded or GI pipe; the rod length (2 m or 3 m); the lightning arrester |
+| Extras | Anything else that is quoted, such as a monitoring dongle, extra cable or a raised structure, each with its unit |
+
+- **A brand** holds its name, its category, the "why" line the full PDF prints (such as "India's largest panel
+  maker"), and warranty years that its models take by default.
+- **A model** holds what its category asks and its label in the dropdown ("545 W TOPCon bifacial, DCR";
+  "3 kW on-grid, single phase"). For the CEO only it also holds its cost and its price (stage 3 of the price,
+  section 18). A datasheet PDF can be kept with it and sent if a customer asks.
+- **Add a brand, add a model** in Settings, with the category's fields as one-tap picks. A model or brand is
+  **retired**, never deleted: old quotes keep it and new quotes stop offering it. One brand or model in a
+  category can be **the default** (Deye for inverters, section 18). The list has a search; its order is set by
+  hand, and the dropdowns put the default first and then the most quoted.
+- **Who changes it:** the CEO, and anyone he gives the new right "Edit the product list" (Pankaj, the inventory
+  manager, is the natural one). Everyone else picks from it.
+- **Filled once** from Quote Maker's export file (its brands, models, kits, caption and PDF words), so nothing
+  is typed again. Until the file comes, the list can be typed in once in Settings.
+
+**Part 2: the dropdowns, in place of typing.**
+
+- Every part of the quote is two dropdowns, the brand, then the models of that brand, each with a search.
+  Picking a model fills the rest of the part.
+- **Only what fits is offered**, with Show all under the list: inverters of the system type (on-grid, hybrid,
+  off-grid) and of the connection's phase, the closest sizes first; batteries only for hybrid and off-grid; DCR
+  panels only while the PM Surya Ghar subsidy is picked (a non-DCR panel says "no subsidy").
+- **Worked out, not typed:** the panel count from the size and the watt, with the kWp shown; the cable size from
+  the phase and the kW; the structure width from the material; "Load enhancement needed" when the inverter is
+  above the sanctioned load.
+- **Kits first:** the kits of the size show as cards, and one tap fills every part. Then only what the customer
+  asked is changed.
+- **Not in our list:** a part not in the list is typed in the same field, as now, and marked on the quote. Whoever
+  holds the right sees Add to our list inside the dropdown itself. The CEO sees what was typed in the week in one
+  list, with Add to the list, or Same as, which merges a typed "waree 545" into "Waaree 545 W TOPCon".
+- **Office decides** stays on every part (section 18).
+- **The quote keeps a copy** of each part as it was picked, so a later change to the list never changes a quote
+  already made or sent.
+
+**Part 3: the PDF.**
+
+- Every quote makes its PDF by itself, in the approved Sunlit design, from the quote's own fields: the customer,
+  the parts from the list, the warranties from the list (or as changed on this quote), the price, the payments
+  and the executive.
+- **Short or full:** Settings, Quote Maker, PDF has Short (3 pages) and Full (5 pages); **Short is the default**.
+  One quote can be switched, such as the full one for a bank loan file.
+- Arka draws the PDF itself, on the phone or the PC, the same on both and with no network needed at the site. It
+  is checked page by page against the approved boards.
+- On-grid and hybrid first, as drawn; off-grid, commercial and a loan's payment block next.
+- The file is named like "ST Green quote Q-0118, Ramesh Chandra Saxena.pdf" and kept with the quote: Send again
+  uses it, and a revised quote (R2) makes its own.
+
+**Part 4: the WhatsApp message.**
+
+- Settings, Quote Maker, WhatsApp message: the text with blanks, put in by tapping chips, with a preview on a real
+  lead. The blanks: the customer's name, the size, the system type, the quote number, You pay, the subsidy, the
+  net cost, saves a month, valid until, the executive's name and phone, the company. The default text is
+  Quote Maker's own caption, from its export.
+- Three texts: a new quote; a revised quote, which says what changed (Arka knows it, such as "R2: 4 kW to 5 kW");
+  and a quote sent again after it ran out.
+- In stage 1 (below) the filled message can be changed for one send before it goes.
+
+**Part 5: sending, in two stages.**
+
+| Stage | When | What happens |
+| --- | --- | --- |
+| 1 | With the build. No WhatsApp API needed | Send on WhatsApp makes the PDF and fills the message. On the phone it opens the customer's chat with the PDF and the message attached, and the executive taps Send. On the PC it opens the chat with the message typed and the PDF ready to paste (Ctrl+V), then Enter. Back in Arka one tap says Sent, and the follow-ups start. The exact taps are checked on the office phones at the start of the build (WhatsApp or WhatsApp Business) |
+| 2 | Once the WhatsApp updates number and Meta's verification are done (waiting since 22 Oct) | Send sends it from ST Green's own number by itself, with nobody's phone in hand, so the Quote desk can send too. Delivered and read show on the quote, and a reply from the customer lands on the lead |
+
+What stage 2 needs and costs: a message template approved by Meta, of the utility kind, with the PDF as its
+document header and the blanks in its text. Meta reviews a template in up to 24 hours, and changed wording is
+reviewed again, so the wording is set once and the blanks carry the names and figures. Meta charges for each
+delivered message: in India about ₹0.115 plus GST when it files the template as utility (about ₹0.86 if it files
+it as marketing), so 150 quotes a month cost about ₹20 to ₹155 with GST. Since 1 Oct 2026 utility messages are
+charged inside the 24 hour window too. The customer's consent to WhatsApp messages is recorded on the lead, as Meta asks.
+
+**Settings, Quote Maker, as one page (the CEO).**
+
+| Group | What it holds |
+| --- | --- |
+| Products | The list: categories, brands, models; retire; the default |
+| Kits | A kit for each size and system type, made from the list; its price (stage 2 of the price) |
+| PDF | Short or full by default; the headlines and fixed lines (section 18); the default warranty years; pages on or off in the full PDF |
+| WhatsApp message | The three texts with blanks, and the preview |
+| Calculations | The tariff, the generation pattern, the subsidy, the off-grid calculator (from Quote Maker) |
+| Payment terms | 35 / 50 / 15, a loan, the commercial split, custom lines |
+| Import | Quote Maker's export file, once |
+
+The validity, the follow-up days, the discount limits and the Quote desk stay in Settings, Sales, where they are.
+
+**The build, as pieces of section 18.** Q1 (the requirement that travels) and Q4 (the prices) stay as written.
+
+| Piece | What | Needs |
+| --- | --- | --- |
+| Q2a | The product list and the kits in Settings, the import, and the dropdowns in the requirement and the quote | The export file (or the list typed in once) |
+| Q3 | The PDF drawn by Arka (short and full; on-grid and hybrid first), Short or full in Settings, the WhatsApp message with blanks, sending in stage 1 | Nothing more |
+| Q5 | Sending in stage 2 | The updates number, Meta's verification, an approved template |
+
+**The decisions, with their defaults.**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | One product list for quotes, and later for the inventory | Yes |
+| 2 | Who edits it | The CEO, and anyone he gives the right to |
+| 3 | A part not in the list can still be typed, marked Not in our list, with Add to our list for those with the right | Yes |
+| 4 | The dropdowns offer only what fits, with Show all | Yes |
+| 5 | The short PDF by default, and one quote can switch | Yes |
+| 6 | Sending in two stages: stage 1 with this build, stage 2 with the WhatsApp API | Yes |
+| 7 | Arka draws the PDF itself, so it works with no network | Yes |
+
+**Needed from Bharat.**
+
+- The Quote Maker source again (the same `.tgz` attached in the chat, or on GitHub), its settings export from the
+  office PC, and two or three screenshots of its product settings, so the import and the dropdowns copy what the
+  staff already know.
+- Which WhatsApp the office phones use: WhatsApp or WhatsApp Business.
+- His yes on sections 18 and 19.
