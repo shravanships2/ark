@@ -823,7 +823,7 @@ class _NumbersPaneState extends _SettingsPaneState<_NumbersPane> {
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaNote(icon: ArkaIcons.quotes, kind: ArkaNoteKind.mint, strong: sample, text: 'is the next customer\'s file. Then -B for a second option, and Rev 2 for a sent quote that changed.'),
+      ArkaNote(icon: ArkaIcons.quotes, kind: ArkaNoteKind.mint, strong: sample, text: 'is where that year\'s files start (or the one after the last given, if that is higher). Then -B for a second option, and Rev 2 for a sent quote that changed.'),
       field('The prefix', _prefix!),
       field('Digits in the number', _digits!, number: true),
       field('The year these numbers are for (April to March), such as 26-27', _fy!),

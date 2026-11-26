@@ -72,6 +72,41 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
   final _scroll = ScrollController();
   final _priceKey = GlobalKey();
 
+  // read once: the last save can run while the screen closes, when ref is no longer safe to use
+  late final QuoteRepository _repo;
+  late final OfflineCache _cache;
+  late final DateTime Function() _clock;
+
+  /// A draft kept on this phone when the network was off, put back when the screen opens again.
+  Map<String, dynamic>? _kept;
+  DateTime? _keptAt;
+  bool _keptRead = false;
+  bool _keptDirty = false;
+
+  String get _keptKey => 'quote_draft:${widget.leadId}:${widget.lineId ?? 'new'}';
+
+  @override
+  void initState() {
+    super.initState();
+    _repo = ref.read(quoteRepositoryProvider);
+    _cache = ref.read(offlineCacheProvider);
+    _clock = ref.read(clockProvider);
+    unawaited(_readKept());
+  }
+
+  Future<void> _readKept() async {
+    try {
+      final k = await _cache.get(_keptKey);
+      if (k != null && k.data is Map) {
+        _kept = Map<String, dynamic>.from(k.data as Map);
+        _keptAt = k.at;
+      }
+    } catch (_) {
+      // nothing kept
+    }
+    if (mounted) setState(() => _keptRead = true);
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -118,6 +153,15 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
         if (kits.isNotEmpty) applyKit(d, kits.first, list, phase: lead.phase, settings: settings);
       }
     }
+    // the draft kept on this phone while the network was off, unless the option changed since: put back and saved
+    final kept = _kept, keptAt = _keptAt, changedAt = line?.updatedAt;
+    if (kept != null && (widget.lineId == null || changedAt == null || (keptAt != null && keptAt.isAfter(changedAt)))) {
+      d = QuoteDraft.fromLine({...?line?.raw, ...kept, 'id': d.lineId, 'letter': d.letter, 'name': d.name, 'version': d.version});
+      _keptDirty = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_saveNow());
+      });
+    }
     if (d.systemType == 'off_grid') d.systemType = 'on_grid';
     fillAuto(d, list, phase: lead.phase, settings: settings);
     d.pdfKind ??= null;
@@ -161,23 +205,29 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
     }
     _saving = true;
     _timer = null;
-    final repo = ref.read(quoteRepositoryProvider);
     try {
-      final line = await repo.saveOption(widget.leadId, d.toSave(), line: d.lineId, how: widget.how, copyOf: d.lineId == null ? widget.copyOf : null);
+      final line = await _repo.saveOption(widget.leadId, d.toSave(), line: d.lineId, how: widget.how, copyOf: d.lineId == null ? widget.copyOf : null);
       final first = d.lineId == null;
       d
         ..lineId = line.id
         ..letter = line.text('letter')
         ..version = line.version
         ..name = line.name;
-      if (first) widget.onLine?.call(line.id);
+      if (first && mounted) widget.onLine?.call(line.id);
       _offline = false;
       _error = null;
-      _savedAt = ref.read(clockProvider)();
+      _savedAt = _clock();
+      if (_keptDirty) {
+        _keptDirty = false;
+        unawaited(_cache.put(_keptKey, null));
+      }
     } catch (e) {
       if (isOfflineError(e)) {
+        // kept on this phone, and tried again while the screen is open; put back when it opens again
         _offline = true;
-        unawaited(ref.read(offlineCacheProvider).put('quote_draft:${widget.leadId}:${d.lineId ?? 'new'}', d.toSave()));
+        _keptDirty = true;
+        unawaited(_cache.put(_keptKey, d.toSave()));
+        if (mounted) _timer = Timer(const Duration(seconds: 20), () => unawaited(_saveNow()));
       } else {
         _error = QuoteRepository.explain(e);
       }
@@ -478,6 +528,11 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
       return widget.embedded ? body : ArkaPage(navBar: const ArkaNavBar(back: 'Quotes', title: 'Quote'), children: [body]);
     }
     final lead = _lead(page)!;
+    if (_d == null && !_keptRead) {
+      // a moment, while the draft kept on this phone (if any) is read
+      const wait = Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+      return widget.embedded ? wait : ArkaPage(navBar: const ArkaNavBar(back: 'Quotes', title: 'Quote'), children: const [wait]);
+    }
     if (_d == null && widget.lineId != null && !page.lines.any((l) => l.id == widget.lineId)) {
       // never a new option in its place: that would make a second one
       final gone = Center(child: Padding(padding: const EdgeInsets.all(40), child: Text('This option is not in the quote file any more.', style: ArkaType.sub)));
@@ -549,9 +604,15 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
     final children = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 2),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(optionName(d).trim().isEmpty ? 'New option' : optionName(d), style: ArkaType.sectionTitle.copyWith(fontSize: 24, height: 30 / 24)),
-          Text('$number · ${d.lineId == null ? 'Draft, not saved yet' : 'Draft'} · $saved', style: ArkaType.sub),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(optionName(d).trim().isEmpty ? 'New option' : optionName(d), style: ArkaType.sectionTitle.copyWith(fontSize: 24, height: 30 / 24)),
+              Text('$number · ${d.lineId == null ? 'Draft, not saved yet' : 'Draft'} · $saved', style: ArkaType.sub),
+            ]),
+          ),
+          // the PC's builder has no bar of its own: Save as kit, All details and Remove sit here
+          if (widget.embedded) ArkaIconButton(icon: ArkaIcons.menu, onPressed: () => _menu(list, lead, canAdd)),
         ]),
       ),
       const ArkaLabel('For · from the lead'),
@@ -742,7 +803,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
         ]),
       ),
       if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!),
-      if (_offline) const ArkaNote(icon: ArkaIcons.offline, kind: ArkaNoteKind.blue, text: 'No network: the draft is kept on this phone, and saves when the network is back. The number and the sending wait for it.'),
+      if (_offline) const ArkaNote(icon: ArkaIcons.offline, kind: ArkaNoteKind.blue, text: 'No network: the draft is kept on this phone and saves by itself when the network is back. The number and the sending wait for it.'),
       const ArkaGap(20),
     ];
 
