@@ -2,7 +2,7 @@
 #   python3 qbuild.py preview   plain pages and pictures of them, for checking (needs Chrome and the Poppins files)
 #   python3 qbuild.py pdf       the sample PDFs, as a customer would get them: the full one, and the short one for on-grid and for hybrid
 #   python3 qbuild.py boards    the canvas boards (.dc.html); QUOTE_LOGO and QUOTE_WA give the two upload links
-#   python3 qbuild.py sheet     one picture of the new part pictures on their own
+#   python3 qbuild.py sheet     one picture of the new pictures on their own (the parts and the sales executive)
 # QUOTE_OUT says where preview/, shots/ and root/ are written (default: a folder beside this one).
 import os
 import sys
@@ -144,11 +144,11 @@ def boards():
 def sheet():
     from playwright.sync_api import sync_playwright
     names = (('panel', 'Solar panel'), ('structure', 'Mounting structure'), ('cable', 'Cable'), ('inverter', 'Inverter'),
-             ('battery', 'Battery'), ('dbbox', 'Protection box'), ('earth', 'Earthing and lightning rod'))
+             ('battery', 'Battery'), ('dbbox', 'Protection box'), ('earth', 'Earthing and lightning rod'), ('executive', 'Sales executive'))
     cells = ''.join(f'<div style="width: 300px; text-align: center; padding: 14px 0 18px">{P.pic(n, 200)}'
                     f'<div style="font-size: 17px; font-weight: 600; margin-top: 4px">{t}</div></div>' for n, t in names)
     inner = (f'<div id="root" style="width: 1260px; font-family: {P.FONT}; color: {P.INK}; background: #fff">{P.ALL_DEFS}'
-             f'<div style="padding: 34px 30px 8px; font-size: 26px; font-weight: 600">The seven part pictures, in the Sunlit style</div>'
+             f'<div style="padding: 34px 30px 8px; font-size: 26px; font-weight: 600">The eight new pictures, in the Sunlit style</div>'
              f'<div style="display: flex; flex-wrap: wrap; justify-content: center; padding: 0 30px 24px">{cells}</div></div>')
     os.makedirs(BASE, exist_ok=True)
     src = os.path.join(BASE, 'New-part-pictures.html')

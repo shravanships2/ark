@@ -470,3 +470,40 @@ On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA
 (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid). Still open for Bharat from the third round: what the widths 160 mm and 150 mm
 are measured on and the figure for Pre-GI; his own reason for Deye, in a line, for the full quote; the battery
 makes and sizes offered with a hybrid.
+
+## The quote PDF, fifth round: the last design changes (26 Nov 2026, request R48, shown, waiting for his word)
+
+Bharat, 26 Nov, 1:31 pm, "one last change in the design": a proper sales executive icon; the warranty out of the
+table and shown in a smarter way (mainly the panels, the inverter and the structure matter); ACDB and DCDB in the
+table, Havells or Waaree only; earthing as 3 pits, 2 m, copper bonded, with the kind and the length changeable;
+his name off the line "Chosen part by part by Shravan", with something smart in its place; and the headlines and
+every such value changeable from the quote settings. Design only, no app code.
+
+- **The sales executive** has a picture of his own, `executive` in `gen/qart.py` (`parts/executive.svg`): a
+  person in the company's green jacket, a white shirt, a gold tie and a name badge. It stands in the executive's
+  card on page 1 of both quotes, in place of the plain person. It waits for his yes with the seven part pictures;
+  the sheet `New-part-pictures.png` shows all eight.
+- **The short quote's table** (`QuoteShort2`, `QuoteShortHybrid2`): a picture, The part, What we fit (the make or
+  the material), Size and details. No warranty column and no description. Rows: solar panels, structure, cables,
+  inverter, battery (hybrid), ACDB and DCDB (Havells or Waaree), earthing (copper bonded; 3 pits, 2 m rods, with
+  a lightning arrester).
+- **The warranty band** under the table (`warranty_card` in `gen/qpages.py`, the list in `qdata.warranties`):
+  pale gold, the shield, and one cell for each part whose warranty a customer asks about: the panels (30 years on
+  power, 12 on the product), the inverter (5 years), the structure, and the battery in a hybrid. Years not set
+  yet show as an empty dashed box; the real PDF leaves such a part out.
+- **The line without a name:** "A system is only as strong as its weakest part" and under it "So an engineer
+  picks each of ours, for 25 years on your roof." No PDF names Shravan any more.
+- **The full quote** takes the same facts on page 2: the cards say "ACDB and DCDB: Havells or Waaree" and "3
+  earthing pits, 2 m copper bonded", and carry a warranty pill only for the panels, the inverter and the
+  structure; `QuotePdf2Table` shows a warranty only in those rows. The stand-in now reads "from quote settings".
+- **Everything is a setting.** The headlines and fixed lines are in `WORDS` in `gen/qdata.py`; the structure
+  kinds and widths, the cable rule, the box makes, the earthing kinds and lengths and the warranty years sit
+  beside it. The pages only print them. The app does the same from Settings, Quote Maker, with the quote form
+  able to change a value for one quote (solution, section 18, "What can be changed, and where").
+
+Open for Bharat: the warranty years of the structure (and of a battery); "GI boghi" earthing is read as a GI pipe
+rod; and from before, what the widths 160 mm and 150 mm are measured on, the figure for Pre-GI, his reason for
+Deye for the full quote, and the battery makes and sizes.
+
+On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort), "Quote PDF, short: hybrid"
+(https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid) and "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote).

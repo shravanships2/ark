@@ -579,6 +579,16 @@ Request R47. The design is in `design/new-look/quote/` and on the canvas pages "
 | --- | --- | --- | --- | --- |
 | 79 | The short quote, page 2 | Remove the description from the short one and keep it in table format. The warranty and the like we fill in the quote form, and the PDF goes by that. He does not like the page as it is: go with an easy table, simple yet smart. Everything else seems fine | One plain table: a picture, the part, what we fit (the make and size, its specification under it) and the warranty. No description of a part. Six rows on-grid, seven with the battery, in the order the power travels. The warranty of each part is a field of the quote form, and the PDF prints what the form holds; a part with none filled shows none. The full quote keeps the reasons on its page 2 | Shown 26 Nov; waits for his word |
 
+## 26 Nov 2026, 1:31 pm: the last design changes to the quote PDF, and what the quote settings hold (drawn, waits for his word)
+
+Request R48. The design is in `design/new-look/quote/` and on the canvas pages "Quote PDF, short: on-grid",
+"Quote PDF, short: hybrid" and "Quote PDF". The rule for the settings is in the solution, section 18, "What can
+be changed, and where".
+
+| # | Where | What Bharat said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 80 | The quote PDF and the quote settings | One last change in the design. The sales executive's icon should look like a sales executive. From the quote module I can change headlines such as "Every part matters, not only the panels". Remove the warranty from the table: every item differs and it complicates it; mainly we look at the panels, the inverter and the structure; pull it out or show it in another smart way. These values (the warranty, 4 sq mm, the width of the structure and the rest) can be changed from the quote settings, right? Earthing can be copper bonded or GI, 2 metres or 3 metres: make it changeable from the quote settings and the form; for now 3 earthing pits, 2 metres, copper bonded. Remove my name from "Chosen part by part by Shravan" and say something smart. Add ACDB and DCDB to the table: Havells and Waaree only, not cheap ones | A sales executive picture in the 3D finish. The short quote's table: the part, what we fit, its size and details, with ACDB and DCDB (Havells or Waaree) and earthing (copper bonded, 3 pits, 2 m rods) as rows and no warranty column. A warranty band under it with big years for the panels, the inverter and the structure (and a battery in a hybrid). The line without a name: "A system is only as strong as its weakest part". Yes to the settings: every headline, make, size, earthing choice and warranty year has a default in Settings, Quote Maker, and the quote form can change it for one quote | Shown 26 Nov; waits for his word. Open: the warranty years of the structure and of a battery; "GI boghi" read as a GI pipe rod |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:

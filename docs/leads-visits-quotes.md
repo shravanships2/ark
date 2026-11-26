@@ -16,7 +16,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   (request R43, 26 Nov, 10:34 am). It waits for his yes. No code. The look of the PDF was drawn first, as he
   asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word. What ST Green
   fits (the inverter, the structure, the cables) is in section 18, Part 3, as he set it at 12:40 pm (request
-  R46, note 78). The warranty of each part is filled in the quote form (request R47, note 79).
+  R46, note 78). The warranty of each part is filled in the quote form (request R47, note 79). Every headline,
+  make, size and warranty year on the PDF is a quote setting (request R48, note 80).
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -651,8 +652,9 @@ The states stay as built: Asked, Being made, Ready, Sent. A late one shows in Ne
 **Part 2, price and terms.** Quote Maker's form with its own rules: the price, the discount, the GST note,
 the subsidy and the net cost; the payment steps (own funds 35 / 50 / 15; a loan as the token, the bank loan
 and the balance; the commercial split; custom lines); the validity; pages on or off; the design.
-Since 26 Nov (request R47) it also holds the warranty of each part: the PDF prints what is filled here, and a
-part with no warranty filled shows none.
+Since 26 Nov (requests R47 and R48) it also holds the warranty years of the parts that carry one (the panels,
+the inverter, the structure, a battery). They come filled from the quote settings and can be changed here for
+one quote; the PDF prints what the quote holds, and a part with no years set is left out.
 
 The price comes in three stages, so nothing waits:
 
@@ -692,13 +694,23 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   | Structure | The customer's choice: ZAM (width 160 mm), HDG (width 150 mm) or Pre-GI (normally less). The quote names the one chosen, with its width and its legs, and says why it is good |
   | Cables, AC and DC | Havells or Polycab only; pure copper, not copper coated. 4 sq mm on single phase up to 5 kW; 6 sq mm on three phase from 5 kW; 10 sq mm from 10 kW. The quote picks the size from the phase and the kW |
   | Battery | A hybrid may have one. It is a line of its own in the quote |
+  | ACDB and DCDB | Havells or Waaree only (request R48) |
+  | Earthing | Copper bonded or GI pipe rods, 2 m or 3 m long, picked in the quote settings and the quote form. In the design: 3 pits, 2 m, copper bonded (request R48) |
 
   Open: what the two widths are measured on, and the figure for Pre-GI; his own reason for Deye, in a line, for
-  the PDF; the battery makes and sizes offered. A single phase system above 5 kW is given 4 sq mm until he says
-  otherwise.
+  the full quote; the battery makes and sizes offered; the warranty years of the structure and of a battery. A
+  single phase system above 5 kW is given 4 sq mm until he says otherwise. "GI boghi earthing" in his words is
+  read as earthing with a GI pipe rod: to confirm with him.
 - **Fourth round, 26 Nov (request R47, note 79); it waits for his word.** The short quote carries no description
   of the parts: its page 2 is one plain table (the part, what we fit, the warranty). The full quote keeps the
   reasons on its page 2. The warranty of each part is filled in the quote form (Part 2) and printed as filled.
+- **Fifth round, 26 Nov (request R48, note 80); it waits for his word.** The table of the short quote has no
+  warranty column: its columns are the part, what we fit, and its size and details. The warranties a customer
+  asks about (the panels, the inverter, the structure, and a battery when there is one) stand in a band under
+  the table, as big years with plain words. The sales executive has a picture of his own. The line that named
+  Shravan now reads "A system is only as strong as its weakest part. So an engineer picks each of ours, for
+  25 years on your roof." Every headline, make, size and warranty on the PDF is a quote setting (the table
+  under Settings, Quote Maker, below).
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.
@@ -717,6 +729,22 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
 **Settings, Quote Maker** (the CEO): the catalogue and the kits, the kit prices, the PDF pages and designs,
 the calculations (tariffs, generation, subsidy, the off-grid calculator), the payment terms, the caption.
 Filled once from Quote Maker's own export file, so nothing is typed again.
+
+**What can be changed, and where (Bharat, 26 Nov, request R48).** Nothing on the PDF is fixed in its design.
+Each of these has a default in Settings, Quote Maker, and the quote form can change it for one quote:
+
+| What | In the quote settings | The default in the design |
+| --- | --- | --- |
+| The headlines and fixed lines of the PDF | PDF words: every headline and line with its default, and Reset to default. A line with a figure keeps a marker for it, such as the bill or the size | "Every part matters, not only the panels", "You book. We do the rest.", "A system is only as strong as its weakest part", and the rest |
+| Structure | The kinds offered, each with its width and its words | ZAM 160 mm, HDG 150 mm, Pre-GI |
+| Cables | The makes, and the size by phase and kW | Havells or Polycab; 4, 6 or 10 sq mm |
+| Inverter | The default make | Deye |
+| ACDB and DCDB | The makes | Havells or Waaree |
+| Earthing | The kind of rod (copper bonded or GI pipe), its length (2 m or 3 m), the number of pits | 3 pits, 2 m, copper bonded |
+| Warranty years | One figure for each part that carries a warranty (the panels have two: power and product) | Panels and inverter as their makers give; the structure and the battery wait for his figures |
+
+The design's own generator already works this way: the words and the values sit in one file
+(`design/new-look/quote/gen/qdata.py`, `WORDS` and the rules beside it) and the pages only print them.
 
 **The cases it covers.**
 

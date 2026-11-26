@@ -29,9 +29,33 @@ CABLE_BRANDS = 'Havells or Polycab'
 # Why this make. Waaree is India's largest maker of solar panels (checked on the web, 26 Nov 2026).
 PANEL_MAKER_WHY = {'Waaree': "India's largest panel maker"}
 INVERTER_FIRST = 'Our first choice in inverters'
-# The warranty of each part is filled in the quote form, and the PDF prints what the form holds (Bharat, 26 Nov,
-# request R47). This is the stand-in a sample shows where the form is still empty.
-WARRANTY_OPEN = 'from the quote form'
+# The warranty years of a part are a default in the quote settings, and the quote form can change them for one
+# quote; the PDF prints what the quote holds (Bharat, 26 Nov, requests R47 and R48). This is the stand-in a sample
+# shows where no years are set yet.
+WARRANTY_OPEN = 'from quote settings'
+# The protection boxes: Havells or Waaree only (request R48).
+DB_BRANDS = 'Havells or Waaree'
+# Earthing: the kind of rod and its length are picks in the quote settings and the quote form (request R48).
+# Bharat's "GI boghi" is read as a GI pipe electrode; to confirm with him.
+EARTHING = {'copper': 'Copper bonded', 'gi': 'GI pipe'}
+EARTH_LENGTHS_M = (2, 3)
+
+# The headlines and fixed lines of the PDF. In the app the CEO changes them in the quote settings (request R48);
+# these are the defaults. Words in braces are filled from the quote.
+WORDS = dict(
+    system_label='What you get', system_title='Your {kw} kW solar system',
+    system_lead='{panels} panels on your roof, one inverter, and every form filled by us.',
+    savings_label='Your savings', savings_title='Your {bill} bill becomes about {after}',
+    price_label='Price and payment', price_title='You pay {pay}.<br>The government sends you {subsidy}.',
+    next_label='What happens next', next_title='You book. We do the rest.',
+    next_lead='Six steps, from your yes to the subsidy in your bank account.',
+    parts_label='Why ST Green', parts_title='Every part matters, not only the panels',
+    strip_title='A system is only as strong as its weakest part',
+    strip_sub='So an engineer picks each of ours, for 25 years on your roof.',
+    compare_title='Comparing quotes?',
+    compare_text='Ask each vendor what they fit for these {count} parts. The answers explain the price.',
+    warranty_label='Warranty',
+)
 
 
 def cable_sqmm(kw, phase):
@@ -60,7 +84,7 @@ SAMPLES = {
         EXEC=dict(name='Aryan', role='Sales executive', phone='97626 69501'),
         SYSTEM=dict(kind='On-grid', kind_line='on-grid, with a net meter', panel_brand='Waaree', panel_watt=540, panel_count=6,
                     panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=3,
-                    inverter_kind='On-grid inverter', inverter_years=5, structure_key='zam', structure_legs='6 ft and 8 ft',
+                    inverter_kind='On-grid inverter', inverter_years=5, structure_key='zam', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='copper', earth_m=2,
                     structure_mount='standard', battery=None),
         PRICE=dict(system=190000, discount=5000)),
     'hybrid': dict(
@@ -70,7 +94,7 @@ SAMPLES = {
         EXEC=dict(name='Gaurav', role='Sales executive', phone='97600 18973'),
         SYSTEM=dict(kind='Hybrid', kind_line='hybrid, with battery and net meter', panel_brand='Waaree', panel_watt=540, panel_count=10,
                     panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=5,
-                    inverter_kind='Hybrid inverter', inverter_years=5, structure_key='hdg', structure_legs='6 ft and 8 ft',
+                    inverter_kind='Hybrid inverter', inverter_years=5, structure_key='hdg', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='copper', earth_m=2,
                     structure_mount='standard', battery=dict(brand='Luminous', kwh=5, kind='Lithium (LFP)')),
         PRICE=dict(system=460000, discount=10000)),
 }
@@ -114,40 +138,65 @@ PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch',
 
 
 def parts():
-    # The parts of the system in the order the power travels. "why" says why this make or this material is the
-    # better one, never what the part does. "warranty" is what the quote form holds for the part; in these samples
-    # only the makers' own warranties are filled ("real"), and an empty one shows the stand-in WARRANTY_OPEN.
+    # The parts of the system in the order the power travels.
+    #   part, make, spec    the short quote's table: the part, what we fit, its size and details
+    #   name, what, detail  the full quote's table; "why" says why this make or material is the better one
+    #   warranty, real      the years the quote holds (empty: none set yet); "real" marks a maker's own warranty
+    #   covered             a part whose warranty the customer asks about (the others show none)
     s, c = SYSTEM, CUSTOMER
     st = STRUCTURES[s['structure_key']]
     sq = cable_sqmm(s['inverter_kw'], c['phase'])
     hybrid = s['battery'] is not None
+    rod = EARTHING[s['earth_kind']]
     rows = [
         dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
+             make=s['panel_brand'], spec=f'{s["panel_count"]} × {s["panel_watt"]} W, {s["panel_cell"]} cells, DCR',
              why=f'{PANEL_MAKER_WHY[s["panel_brand"]]}. {s["panel_cell"]} cells give more power in heat and weak light. DCR, so the subsidy applies.',
-             warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True),
-        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), why=st['why'], warranty=[], real=False),
+             warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True, covered=True),
+        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), make=st['long'], spec=structure_size(),
+             why=st['why'], warranty=[], real=False, covered=True),
         dict(pic='cable', name='Cables', what=f'{sq} sq mm pure copper', detail=f'AC and DC, {CABLE_BRANDS}',
+             make=CABLE_BRANDS, spec=f'{sq} sq mm pure copper, AC and DC',
              why=f'Pure copper, not copper-coated wire: less loss and less heat. {CABLE_BRANDS} only.',
-             warranty=[], real=False),
+             warranty=[], real=False, covered=False),
         dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'{s["kind"]}, {c["phase"]}',
+             make=s['inverter_brand'], spec=f'{s["inverter_kw"]} kW, {s["kind"].lower()}, {c["phase"]}',
              why=(f'{INVERTER_FIRST}: one box runs the panels, the battery and the grid, and it works with most lithium batteries.' if hybrid
                   else f'{INVERTER_FIRST}: a {s["inverter_years"]} year warranty, and your units show live on your phone.'),
-             warranty=[f'{s["inverter_years"]} yr'], real=True),
+             warranty=[f'{s["inverter_years"]} yr'], real=True, covered=True),
     ]
     if hybrid:
         b = s['battery']
         rows.append(dict(pic='battery', name='Battery', what=f'{b["brand"]} {b["kwh"]} kWh', detail=b['kind'],
+                         make=b['brand'], spec=f'{b["kwh"]} kWh, {b["kind"][0].lower()}{b["kind"][1:]}',
                          why='Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space.',
-                         warranty=[], real=False))
+                         warranty=[], real=False, covered=True))
     rows += [
-        dict(pic='dbbox', name='Protection', what='ACDB and DCDB boxes', detail='Breakers and surge guards',
-             why='Two boxes, not one: the panel side and the house side each get their own breaker and surge guard.',
-             warranty=[], real=False),
-        dict(pic='earth', name='Earthing', what='3 earthing pits', detail='And a lightning arrester',
-             why='Three separate pits, not one shared: the panels, the inverter and the lightning arrester each get their own.',
-             warranty=[], real=False),
+        dict(pic='dbbox', name='Protection', part='ACDB and DCDB', what='ACDB and DCDB boxes', detail=DB_BRANDS,
+             make=DB_BRANDS, spec='Breakers and surge guards',
+             why=f'{DB_BRANDS} only. Two boxes, not one: the panel side and the house side each get their own.',
+             warranty=[], real=False, covered=False),
+        dict(pic='earth', name='Earthing', what=f'{s["earth_pits"]} {rod.lower()} pits', detail=f'{s["earth_m"]} m rods, lightning arrester',
+             make=rod, spec=f'{s["earth_pits"]} pits, {s["earth_m"]} m rods, with a lightning arrester',
+             why=(f'Three separate pits with {s["earth_m"]} m {rod.lower()} rods: one each for the panels, the inverter and the lightning arrester.'),
+             warranty=[], real=False, covered=False),
     ]
+    for r in rows:
+        r.setdefault('part', r['name'])
     return rows
+
+
+def warranties():
+    # The warranties a customer asks about, shown on their own and not in the table (request R48): the panels, the
+    # inverter and the structure, and the battery when there is one. (picture, part, years or None, the words under)
+    s = SYSTEM
+    st = STRUCTURES[s['structure_key']]
+    out = [('panel', 'Solar panels', f'{s["panel_power_years"]} years', f'on power, {s["panel_product_years"]} on the product'),
+           ('inverter', 'Inverter', f'{s["inverter_years"]} years', f'{s["inverter_brand"]}\'s own warranty'),
+           ('structure', 'Structure', None, f'on the {st["short"]} structure')]
+    if s['battery'] is not None:
+        out.append(('battery', 'Battery', None, f'on the {s["battery"]["brand"]} battery'))
+    return out
 
 
 def bill_for(units, load_kw):
@@ -244,5 +293,7 @@ if __name__ == '__main__':
     assert h['pay'] - h['subsidy'] == h['net'] and sum(a for _, _, a, _ in h['steps']) == h['pay']
     assert [cable_sqmm(3, 'single phase'), cable_sqmm(5, 'single phase'), cable_sqmm(5, 'three phase'), cable_sqmm(8, 'three phase'),
             cable_sqmm(10, 'three phase')] == [4, 4, 6, 6, 10]
+    assert [p['part'] for p in parts()] == ['Solar panels', 'Structure', 'Cables', 'Inverter', 'Battery', 'ACDB and DCDB', 'Earthing']
+    assert len(warranties()) == 4 and SYSTEM['earth_m'] in EARTH_LENGTHS_M
     print('hybrid:', h['kw'], 'kW, pay', h['pay'], 'net', h['net'], 'saves', h['save_month'], 'payback', round(h['payback'], 2))
     print('sums agree')

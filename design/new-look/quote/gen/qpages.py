@@ -223,7 +223,7 @@ def offer(short=False, total=None):
     who = (f'<div style="display: flex; align-items: center; gap: 12px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 18px; '
            f'padding: {who_pad}">'
            f'<div style="flex: none; width: {face}px; height: {face}px; border-radius: 50%; background: #fff; border: 1px solid {CREAM_LINE}; display: flex; '
-           f'align-items: center; justify-content: center">{ic("user", face - 16)}</div>'
+           f'align-items: center; justify-content: center">{ic("executive", face - 10)}</div>'
            f'<div style="flex: 1; min-width: 0"><div style="font-size: {19.5 if short else 18}px; font-weight: 600; line-height: 1.25">{e["name"]}</div>'
            f'<div style="font-size: {14 if short else 13.5}px; color: {INK2}">Your {e["role"].lower()}</div></div>{call_btn()}{wa_btn(CREAM_LINE)}</div>')
 
@@ -283,8 +283,8 @@ def not_in_price():
 
 def system_title():
     s, r = D.SYSTEM, D.work_out()
-    return title('What you get', f'Your {r["kw"]:g} kW solar system',
-                 f'{s["panel_count"]} panels on your roof, one inverter, and every form filled by us.')
+    w = D.WORDS
+    return title(w['system_label'], w['system_title'].format(kw=f'{r["kw"]:g}'), w['system_lead'].format(panels=s['panel_count']))
 
 
 def p2():
@@ -297,11 +297,11 @@ def p2():
             look = (f'color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {PALE_GOLD}' if real
                     else f'color: {INK3}; background: #fff; border: 1px dashed #B9C6BB')
             bd += f'<span style="font-size: 12.5px; font-weight: 600; {look}; border-radius: 99px; padding: 3px 10px; line-height: 1.5">{text}</span>'
+        bd = f'<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 2px">{bd}</div>' if bd else ''
         return (f'<div style="background: #fff; border: 1px solid {LINE}; border-radius: 16px; padding: 15px 18px 16px; display: flex; '
                 f'flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; gap: 12px">{ic(icon, 50)}'
                 f'<div style="min-width: 0">{cap(label, INK3, 12)}<div style="font-size: 18px; font-weight: 600; line-height: 1.25">{name}</div></div></div>'
-                f'<div style="display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: {INK2}; line-height: 1.45">{li}</div>'
-                f'<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 2px">{bd}</div></div>')
+                f'<div style="display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: {INK2}; line-height: 1.45">{li}</div>{bd}</div>')
 
     st = D.STRUCTURES[s['structure_key']]
     sq = D.cable_sqmm(s['inverter_kw'], c['phase'])
@@ -314,15 +314,18 @@ def p2():
                     [(f'Warranty: {s["inverter_years"]} yr', True)])
              + part('structure', 'Structure', st['long'], st['lines'] + [D.structure_size()], [(f'Warranty: {D.WARRANTY_OPEN}', False)])
              + part('cable', 'Cables and safety', f'{sq} sq mm copper cable',
-                    [f'{D.CABLE_BRANDS} only, AC and DC', 'Pure copper, not copper-coated wire', 'ACDB and DCDB protection boxes',
-                     '3 earthing pits, lightning arrester'],
-                    [(f'Warranty: {D.WARRANTY_OPEN}', False)])
+                    [f'{D.CABLE_BRANDS} only, AC and DC', 'Pure copper, not copper-coated wire', f'ACDB and DCDB: {D.DB_BRANDS}',
+                     f'{s["earth_pits"]} earthing pits, {s["earth_m"]} m {D.EARTHING[s["earth_kind"]].lower()}', 'Lightning arrester'],
+                    [])
              + '</div>')
     return page(head() + body(system_title(), how_block(), parts, paper_block(), not_in_price(), gap=16, top=22), 2)
 
 
-def warranty_cell(lines, real, size=12.5):
-    # What the quote form holds for the part's warranty. Empty in the form: the sample shows a stand-in.
+def warranty_cell(lines, real, covered=True, size=12.5):
+    # The years the quote holds for the part. None set yet: the sample shows a stand-in, and nothing at all for a
+    # part whose warranty nobody asks about.
+    if not lines and not covered:
+        return '<span></span>'
     look = (f'color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {PALE_GOLD}' if real
             else f'color: {INK3}; background: #fff; border: 1px dashed #B9C6BB')
     text, wrap = ('<br>'.join(lines), 'white-space: nowrap') if lines else (D.WARRANTY_OPEN, 'text-wrap: balance')
@@ -343,7 +346,7 @@ def p2t():
                  f'<div style="font-size: 15.5px; font-weight: 600; line-height: 1.3">{it["what"]}</div>'
                  f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.35">{it["detail"]}</div></div>'
                  f'<div style="font-size: 13px; color: {INK2}; line-height: 1.42; text-wrap: pretty">{it["why"]}</div>'
-                 f'{warranty_cell(it["warranty"], it["real"])}</div>')
+                 f'{warranty_cell(it["warranty"], it["real"], it["covered"])}</div>')
     table = f'<div style="border: 1px solid {LINE}; border-radius: 16px; overflow: hidden">{rows}</div>'
     return page(head() + body(system_title(), how_block(), table, paper_block(), gap=16, top=22), 2)
 
@@ -412,7 +415,7 @@ def p3():
            + note('Shade, dust, weather and the way you use power change the result.')
            + '</div></div>')
 
-    head_block = title('Your savings', f'Your {D.inr(c["bill"])} bill becomes about {D.inr(r["after"])}', right=EST)
+    head_block = title(D.WORDS['savings_label'], D.WORDS['savings_title'].format(bill=D.inr(c['bill']), after=D.inr(r['after'])), right=EST)
     return page(head() + body(head_block, bill, stats, back, how, gap=34, top=30), 3)
 
 
@@ -483,7 +486,7 @@ def p4():
             f'<div style="font-size: 13.5px; color: #CFE8D0">The token counts in your first payment.</div></div>'
             f'{call_btn(False)}{wa_btn("#fff")}</div>')
 
-    head_block = title('Price and payment', f'You pay {D.inr(r["pay"])}.<br>The government sends you {D.inr(r["subsidy"])}.',
+    head_block = title(D.WORDS['price_label'], D.WORDS['price_title'].format(pay=D.inr(r['pay']), subsidy=D.inr(r['subsidy'])),
                        right=pill(f'Valid until {q["valid"]}'))
     return page(head() + body(head_block, table, plan, sub, book, gap=20, top=22), 4)
 
@@ -570,45 +573,64 @@ def p5():
     signs = (f'<div style="display: flex; gap: 14px">' + sign(f'For {k["name"]}', 'Authorised signatory')
              + sign('Accepted by the customer', f'{c["name"]} · Date') + '</div>')
 
-    head_block = title('What happens next', 'You book. We do the rest.', 'Six steps, from your yes to the subsidy in your bank account.')
+    head_block = title(D.WORDS['next_label'], D.WORDS['next_title'], D.WORDS['next_lead'])
     return page(head() + body(head_block, steps, ready, why, terms, signs, gap=18, top=22), 5, ' · GSTIN [GSTIN]')
 
 
 # ---- the short PDF: three pages (the offer is offer(True) above) -------------------------------------------------
 
+def warranty_card():
+    # The warranties a customer asks about, on their own and not in the table (request R48): big years, plain words.
+    # Years not set yet show as an empty dashed box; the real PDF leaves such a part out.
+    cells = D.warranties()
+    narrow = len(cells) > 3
+    out = ''
+    for pic_name, part, years, under in cells:
+        fig = (years if years else '<span style="display: inline-block; width: 30px; height: 21px; box-sizing: border-box; background: #fff; '
+               'border: 1.5px dashed #B99A3E; border-radius: 6px; vertical-align: -2px; margin-right: 6px"></span>years')
+        out += (f'<div style="flex: 1; min-width: 0; border-left: 1px solid #EBD9A5; padding: 1px {12 if narrow else 16}px 0">'
+                f'<div style="font-size: 13.5px; font-weight: 600; color: {BROWN}; line-height: 1.3">{part}</div>'
+                f'<div style="font-size: 23px; font-weight: 700; line-height: 1.25; white-space: nowrap">{fig}</div>'
+                f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.35">{under}</div></div>')
+    return (f'<div style="display: flex; align-items: stretch; background: {PALE_GOLD}; border: 1px solid #F3D48A; border-radius: 18px; padding: 14px 6px 14px 16px">'
+            f'<div style="flex: none; width: {104 if narrow else 122}px; display: flex; flex-direction: column; justify-content: center; gap: 4px">{ic("shield", 34)}'
+            f'{cap(D.WORDS["warranty_label"], BROWN)}</div>{out}</div>')
+
+
 def s2():
-    # Why ST Green: every part in one plain table, in the order the power travels: the part, what we fit, its warranty.
-    # The short quote carries no description of a part (Bharat, request R47); the cells print what the quote form holds.
-    k = D.COMPANY
+    # Why ST Green: every part in one plain table, in the order the power travels: the part, what we fit, its size and
+    # details. No description of a part (request R47) and no warranty column (request R48): the warranties that
+    # matter stand under the table. The headline and the lines come from the quote settings.
+    k, w = D.COMPANY, D.WORDS
     items = D.parts()
     tight = len(items) > 6
-    art, pad = (52, 15) if tight else (58, 19)
-    cols = 'display: grid; grid-template-columns: 64px 124px 1fr 158px; column-gap: 16px; align-items: center'
+    art, pad = (48, 10) if tight else (52, 13)
+    cols = 'display: grid; grid-template-columns: 56px 132px 172px 1fr; column-gap: 16px; align-items: center'
     rows = (f'<div style="{cols}; padding: 11px 20px; background: {SOFT}; border-bottom: 1px solid {LINE}">'
-            f'<span></span>{cap("The part", INK3, 12)}{cap("What we fit", INK3, 12)}{cap("Warranty", INK3, 12, "text-align: center")}</div>')
+            f'<span></span>{cap("The part", INK3, 12)}{cap("What we fit", INK3, 12)}{cap("Size and details", INK3, 12)}</div>')
     for i, it in enumerate(items):
         edge = '' if i == len(items) - 1 else f'border-bottom: 1px solid {LINE}; '
         rows += (f'<div style="{cols}; padding: {pad}px 20px; {edge}">'
                  f'<div style="display: flex; justify-content: center">{ic(it["pic"], art)}</div>'
-                 f'<div style="font-size: 16px; font-weight: 600; color: {FOREST}; line-height: 1.3">{it["name"]}</div>'
-                 f'<div style="min-width: 0"><div style="font-size: 18px; font-weight: 600; line-height: 1.25">{it["what"]}</div>'
-                 f'<div style="font-size: 14px; color: {INK2}; line-height: 1.35">{it["detail"]}</div></div>'
-                 f'{warranty_cell(it["warranty"], it["real"], 13)}</div>')
+                 f'<div style="font-size: 16px; font-weight: 600; color: {FOREST}; line-height: 1.3">{it["part"]}</div>'
+                 f'<div style="font-size: 17px; font-weight: 600; line-height: 1.3">{it["make"]}</div>'
+                 f'<div style="font-size: 14px; color: {INK2}; line-height: 1.4; text-wrap: pretty">{it["spec"]}</div></div>')
     table = f'<div style="border: 1px solid {LINE}; border-radius: 18px; overflow: hidden">{rows}</div>'
 
-    engineer = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 14px 18px">'
-                f'<div style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center">'
-                f'{ic("helmet", 36)}</div><div style="flex: 1; min-width: 0">'
-                f'<div style="font-size: 18px; font-weight: 600; line-height: 1.25">Chosen part by part by Shravan, our engineer</div>'
-                f'<div style="font-size: 13.5px; color: #CFE8D0">For 25 years on your roof, not for the lowest quote.</div></div>'
-                f'<div style="flex: none; font-size: 14px; font-weight: 600; color: #FFD98A">{k["tagline"]}</div></div>')
+    strip = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 14px 18px">'
+             f'<div style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center">'
+             f'{ic("helmet", 36)}</div><div style="flex: 1; min-width: 0">'
+             f'<div style="font-size: 17.5px; font-weight: 600; line-height: 1.25; text-wrap: balance">{w["strip_title"]}</div>'
+             f'<div style="font-size: 13.5px; color: #CFE8D0; margin-top: 1px">{w["strip_sub"]}</div></div>'
+             f'<div style="flex: none; font-size: 14px; font-weight: 600; color: #FFD98A">{k["tagline"]}</div></div>')
 
+    count = ('zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine')[len(items)]
     ask = (f'<div style="display: flex; align-items: center; gap: 14px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 16px; padding: 12px 18px">'
-           f'{ic("search", 40)}<div><div style="font-size: 16px; font-weight: 600; line-height: 1.3">Comparing quotes?</div>'
-           f'<div style="font-size: 13.5px; color: {INK2}">Ask each vendor what they fit for these {"seven" if tight else "six"} parts. The answers explain the price.</div></div></div>')
+           f'{ic("search", 40)}<div><div style="font-size: 16px; font-weight: 600; line-height: 1.3">{w["compare_title"]}</div>'
+           f'<div style="font-size: 13.5px; color: {INK2}">{w["compare_text"].format(count=count)}</div></div></div>')
 
-    head_block = title('Why ST Green', 'Every part matters, not only the panels')
-    return page(head() + body(head_block, table, engineer, ask, gap=24, top=24), 2, total=3)
+    head_block = title(w['parts_label'], w['parts_title'])
+    return page(head() + body(head_block, table, warranty_card(), strip, ask, gap=22, top=24), 2, total=3)
 
 
 def s3():
@@ -628,7 +650,7 @@ def s3():
              + term('The subsidy is decided and paid by the government. We file the claim for you.')
              + term(f'{c["discom"]}\'s own fees for a higher load or a name change are extra, as charged.') + '</div></div>')
 
-    head_block = title('What happens next', 'You book. We do the rest.', 'Six steps, from your yes to the subsidy in your bank account.')
+    head_block = title(D.WORDS['next_label'], D.WORDS['next_title'], D.WORDS['next_lead'])
     return page(head() + body(head_block, steps_grid(), pay_plan(), ready_card(), book, terms, gap=26, top=24), 3, ' · GSTIN [GSTIN]', total=3)
 
 

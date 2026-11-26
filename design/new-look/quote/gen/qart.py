@@ -1,5 +1,5 @@
 # New pictures for the parts of a solar system, drawn in the finish of the app's 3D set (request R45; the battery
-# came with R46):
+# came with R46, the sales executive with R48):
 # the panel, the inverter, the mounting structure, the solar cable, earthing with the lightning rod, and the
 # protection box. They stay here until Bharat approves them; then they move into leads/gen/b_art3d.py and
 # design/new-look/art3d/, like every picture of the set.
@@ -16,7 +16,7 @@ from b_art3d import HIDDEN_DEFS, gl, ic, lin, sh  # noqa: E402
 QDEFS = ''.join([
     lin('soil', '#C4905A', '#774822', 0, 1), lin('copper', '#F8C594', '#B9621C'), lin('wire', '#FF8E78', '#C3261C'),
     lin('body', '#FFFFFF', '#DCE4ED', 0.35, 1), lin('glass', '#E3EFFC', '#A3C3EA'), lin('beam', '#F4F7FA', '#B5C2D1'),
-    lin('beamD', '#AEBBCB', '#77889D'),
+    lin('beamD', '#AEBBCB', '#77889D'), lin('skin', '#FFDCBD', '#DFA176'),
 ])
 ALL_DEFS = (HIDDEN_DEFS + '<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>' + QDEFS + '</defs></svg>')
 
@@ -114,7 +114,23 @@ BATTERY = ('Battery', sh(48, 89, 26, 3.8)
            + '<rect x="19.5" y="16.5" width="57" height="61" rx="8.6" fill="url(#a3-ink)"/>' + _lv
            + '<path d="M72 30l-5 8h4l-2.5 7 7-9.5h-4z" fill="url(#a3-goldL)"/>' + gl(31, 21.5, 9, 2.4, -6, 0.3))
 
-PARTS = {'battery': BATTERY, 'panel': PANEL, 'inverter': INVERTER, 'structure': STRUCTURE, 'cable': CABLE, 'earth': EARTH, 'dbbox': DBBOX}
+# The sales executive: a person in the company's green jacket, a white shirt and a gold tie (request R48).
+EXECUTIVE = ('Sales executive', sh(48, 88.5, 29, 4)
+             + '<path d="M13 87C13 67 27 57 48 57C69 57 83 67 83 87Z" fill="url(#a3-green)"/>'
+             + '<polygon points="36.5,57.6 59.5,57.6 48,79" fill="url(#a3-silver)"/>'
+             + '<polygon points="36.5,57.6 48,79 39.5,75.5 31,62" fill="url(#a3-greenD)"/>'
+             + '<polygon points="59.5,57.6 48,79 56.5,75.5 65,62" fill="url(#a3-greenD)"/>'
+             + '<rect x="42.5" y="46" width="11" height="12.5" rx="4" fill="#D2935F"/>'
+             + '<polygon points="40.5,56 48,61.5 43.6,65" fill="#fff"/><polygon points="55.5,56 48,61.5 52.4,65" fill="#fff"/>'
+             + '<polygon points="45.4,60.5 50.6,60.5 49.7,64.6 46.3,64.6" fill="url(#a3-goldL)"/>'
+             + '<polygon points="46.3,64.6 49.7,64.6 51.4,74 48,78.6 44.6,74" fill="url(#a3-goldL)"/>'
+             + '<circle cx="48" cy="34" r="15.5" fill="url(#a3-skin)"/>'
+             + '<path d="M32.5 35.4C31 22.6 38.2 15 48.6 15C58.8 15 65.4 21.8 63.6 34.6C63 29.8 61.6 26.8 58.8 24.6'
+             'C53.2 27.8 43.4 28.6 36.2 26.6C34.2 28.8 33 31.6 32.5 35.4Z" fill="url(#a3-ink)"/>'
+             + '<rect x="59.5" y="70.5" width="9.5" height="6.4" rx="1.7" fill="#fff"/><rect x="61.2" y="72.6" width="6.1" height="1.5" rx="0.75" fill="url(#a3-goldL)"/>'
+             + gl(42.5, 20.2, 6.2, 2.3, -18, 0.3))
+
+PARTS = {'executive': EXECUTIVE, 'battery': BATTERY, 'panel': PANEL, 'inverter': INVERTER, 'structure': STRUCTURE, 'cable': CABLE, 'earth': EARTH, 'dbbox': DBBOX}
 
 
 def pic(name, size=72, extra=''):
