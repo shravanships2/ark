@@ -118,7 +118,7 @@ class QuoteEngine {
 
     final double loadNow = (sanctionedKw ?? 0) > 0 ? sanctionedKw! : math.max(1.0, systemKw.ceilToDouble());
     final enhance = inverterKw != null && sanctionedKw != null && sanctionedKw > 0 && inverterKw > sanctionedKw;
-    final double loadAfter = enhance ? math.max(loadNow, inverterKw!.ceilToDouble()) : loadNow;
+    final double loadAfter = enhance ? math.max(loadNow, inverterKw.ceilToDouble()) : loadNow;
 
     var units = (monthlyUnits ?? 0).toDouble();
     if (units <= 0 && (monthlyBill ?? 0) > 0) {

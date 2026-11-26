@@ -261,7 +261,9 @@ double? warrantyYears(QuoteDraft d, String part, {bool power = false}) {
   final key = power ? '${part}_power' : part;
   if (w is Map && w[key] is num) return (w[key] as num).toDouble();
   final p = d.part(part);
-  return ((power ? p?['power_years'] : p?['warranty_years']) as num?)?.toDouble();
+  if (p == null) return null;
+  final v = p[power ? 'power_years' : 'warranty_years'];
+  return v is num ? v.toDouble() : null;
 }
 
 /// The bold line and the line under it of a part, as the short PDF's table writes it ("6 x Waaree 580 W" over

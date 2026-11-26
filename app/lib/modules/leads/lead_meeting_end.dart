@@ -63,7 +63,6 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
   String _quoteBy = 'me';
   final _quoteNote = TextEditingController();
   final _budget = TextEditingController();
-  bool _urgent = false;
   // Build 17 (request R53): when his own quote is due, and the office's hours
   String _ownDue = 'default';
   DateTime? _ownPicked;
@@ -402,10 +401,7 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
                           (key: '${o['hours']}', top: '${o['hours']} hours', bottom: DateTime.tryParse('${o['at']}') == null ? '' : dueWords(DateTime.parse('${o['at']}'), ref.read(clockProvider)())),
                     ],
                     selected: '$_hours',
-                    onSelect: (k) => setState(() {
-                      _hours = int.parse(k);
-                      _urgent = _hours < 24;
-                    }),
+                    onSelect: (k) => setState(() => _hours = int.parse(k)),
                   ),
                   Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text(MeetingWords.requestDue, style: ArkaType.sub)),
                   Text('Who sends the finished quote', style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600)),
