@@ -535,8 +535,12 @@ ok('the survey is saved: Survey done, Hot, the consumer number from the bill', s
 ok('a feasible roof and Hot after the visit add dots', l1s.dots_why.adds.includes('Roof feasible') && l1s.dots_why.adds.includes('Marked Hot after the visit'));
 ok('the quotation task is his, due by 7 pm', (await one(`select owner_id, kind from public.tasks where lead_id = $1 and kind = 'quote' and status = 'open'`, [L1.id])).owner_id === who.Aryan.staff
   && (await one(`select status from public.survey_bookings where id = $1`, [b1.id])).status === 'done');
-ok('the quote is due at 7 pm, or 7 pm the next day when made after it', (await one(`select (private.quote_due($1) at time zone 'Asia/Kolkata')::text as a,
-  (private.quote_due($2) at time zone 'Asia/Kolkata')::text as b`, [IST('2026-11-03', '15:00'), IST('2026-11-03', '20:00')])).b === '2026-11-04 19:00:00');
+{
+  const due = await one(`select (private.quote_due($1) at time zone 'Asia/Kolkata')::text as a,
+    (private.quote_due($2) at time zone 'Asia/Kolkata')::text as b`, [IST('2026-11-03', '15:00'), IST('2026-11-03', '17:30')]);
+  ok('the quote is due at 7 pm, or at 12 pm the next working day when made after 5 pm (request R53)',
+    due.a === '2026-11-03 19:00:00' && due.b === '2026-11-04 12:00:00', JSON.stringify(due));
+}
 
 console.log('\ntechnical site checks');
 const sc = await asOne('Aryan', `select * from public.site_check_ask($1, $2, array['structure_height', 'roof_strength'], 'Customer wants it elevated')`, [L1.id, await atDay(2, '10:00')]);
@@ -3521,8 +3525,9 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   const t1 = await one(`select owner_id, due_at, ref_table from public.tasks where id = $1`, [rq.task_id]);
   ok('the office makes it: a quote request on the quote desk, the CEO\'s by default, with his task', rq.state === 'asked' && rq.maker_id === who.Shravan.staff
     && t1.owner_id === who.Shravan.staff && t1.ref_table === 'quote_requests' && Number(rq.budget) === 180000, JSON.stringify([rq.state, rq.maker_id, t1]));
-  const due = await one(`select private.local_day($1)::text as d, to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [rq.due_at]);
-  ok('asked before 4 pm: due by 7 pm the same day', due.t === '19:00', JSON.stringify(due));
+  const due = await one(`select $1::timestamptz = private.local_at(private.working_day_from(private.local_day($2::timestamptz) + 1),
+    ($2::timestamptz at time zone 'Asia/Kolkata')::time) as ok, rq.due_hours, rq.urgent from public.quote_requests rq where rq.id = $3`, [rq.due_at, rq.asked_at, rq.id]);
+  ok('the office makes it: due in 24 hours, the same time the next working day (request R53)', due.ok && due.due_hours === 24 && !due.urgent, JSON.stringify(due));
   const sv = await one(`select * from public.surveys where booking_id = $1`, [b1.id]);
   ok('the meeting is recorded: the photos, how ready, the visit done', sv && sv.ready === 'ready' && sv.keen === 'hot' && sv.photos.roof_corners.length === 2
     && (await one(`select status from public.survey_bookings where id = $1`, [b1.id])).status === 'done');
@@ -3575,7 +3580,8 @@ console.log('\nBuild 16: the site visit step by step (part F1, solution sections
   ok('called off by its asker, with the reason; its task goes too', cx.state === 'cancelled'
     && (await one(`select status from public.tasks where id = $1`, [cx.task_id])).status === 'cancelled');
   const night = await one(`select private.quote_request_due(private.local_at(private.local_day(now()), '17:30')) as d`);
-  ok('asked after 4 pm: due by noon the next working day', (await one(`select to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t`, [night.d])).t === '12:00');
+  ok('asked at 5:30 pm: due at 5:30 pm the next working day', (await one(`select to_char($1 at time zone 'Asia/Kolkata', 'HH24:MI') as t,
+    private.local_day($1) = private.working_day_from(private.local_day(now()) + 1) as next`, [night.d])).t === '17:30');
   ok('the CEO holds the quote desk', (await one(`select private.can($1, 'quotes.desk') as c`, [who.Shravan.staff])).c === true);
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_desk_owner()`)));
 }
@@ -3777,6 +3783,103 @@ console.log('\nBuild 17: the product list (solution sections 19 and 20)');
   ok('typed in quotes: Same as a model, or Leave', same.typed === 'waree 580' && same.product_id === w580.id && left.state === 'left' && left.product_id === null
     && /invalid_value/.test(await err('Shravan', `select public.product_alias_set('panel', 'x', 'same_as', null)`)));
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.product_label('panel', '{"watt": 500}')`)));
+}
+
+// ================================================================ Build 17, Q1 and Q3: the quote maker
+console.log('\nBuild 17: the quote maker, its numbers and who makes it by when (solution section 20, request R53)');
+{
+  const prod = async (cat, where) => one(`select p.*, b.name as brand from public.products p join public.product_brands b on b.id = p.brand_id
+                                           where p.category = $1 and ${where} limit 1`, [cat]);
+  const pan = await prod('panel', `(p.specs->>'watt')::int = 580 and b.name = 'Waaree'`);
+  const inv3 = await prod('inverter', `b.name = 'Deye' and p.specs->>'type' = 'on_grid' and (p.specs->>'kw')::numeric = 3 and p.specs->>'phase' = 'single'`);
+  const hyb5 = await prod('inverter', `b.name = 'Deye' and p.specs->>'type' = 'hybrid' and (p.specs->>'kw')::numeric = 5 and p.specs->>'phase' = 'single'`);
+  const bat = await prod('battery', `p.is_default`);
+  const hdg = await prod('structure', `p.specs->>'material' = 'hdg' and p.is_default`);
+  const zam = await prod('structure', `p.specs->>'material' = 'zam'`);
+  const part = (p, extra = {}) => ({ product_id: p.id, brand: p.brand, label: p.label, ...p.specs, ...extra });
+  const partsA = { panel: part(pan, { count: 6 }), inverter: part(inv3, { auto: true }), structure: part(hdg, { height: '6x8' }),
+    cable: { makes: ['Havells', 'Polycab'], sqmm: 4, scope: 'acdc' }, box: { makes: ['Havells', 'Waaree'] },
+    earthing: { rod: 'copper', length_m: 2, pits: 3 } };
+  const M = await Lx('Manoj Tiwari Quote', '9811977701', 'Aryan', null, { monthly_bill: 3200, sanctioned_kw: 3, phase: 'single', own_house: true });
+  const A = await asOne('Aryan', `select * from public.requirement_save($1, null, $2::jsonb, 'visit')`,
+    [M.id, JSON.stringify({ system_type: 'on_grid', system_kw: 3, parts: partsA })]);
+  const lead = await one(`select quote_file_no from public.leads where id = $1`, [M.id]);
+  ok('the first option has no letter, and the customer\'s quote file takes its number at the first save', A.letter === null
+    && /^STG\/Q\/26-27\/0\d{3}$/.test(lead.quote_file_no) && Number(lead.quote_file_no.slice(-4)) >= 101, JSON.stringify([A.letter, lead]));
+  ok('the old part columns follow the parts, so Build 16 reads the same line', A.panel_brand === 'Waaree' && A.panel_count === 6
+    && A.panel_watt === '580' && Number(A.inverter_kw) === 3 && A.inverter_type === 'on_grid_string' && A.structure_material === 'hdg'
+    && A.structure_height === '6x8' && A.panel_in_list === true && A.name === '3 kW on-grid', JSON.stringify(A));
+  const B = await asOne('Aryan', `select * from public.requirement_save($1, null, $2::jsonb, 'visit')`, [M.id, JSON.stringify({ copy_of: A.id,
+    system_type: 'hybrid', system_kw: 5, parts: { ...partsA, inverter: part(hyb5, { auto: true }), battery: part(bat, { count: 1 }), panel: part(pan, { count: 9 }) } })]);
+  ok('Add an option: B, started from A, with its battery', B.letter === 'B' && B.system_type === 'hybrid' && B.battery_brand === 'Deye'
+    && Number(B.battery_kwh) === 5.12 && B.battery_type === 'lfp' && B.parts.earthing.pits === 3 && B.name === '5 kW hybrid, 5.12 kWh battery', JSON.stringify(B));
+  const inc = await err('Aryan', `select public.quote_issue($1)`, [A.id]);
+  ok('a quote with no price is not ready: what is missing is named', /quote_incomplete/.test(inc));
+  ok('a discount above the role\'s limit is refused', /discount_over_limit/.test(await err('Aryan', `select public.requirement_save($1, $2, '{"price": 200000, "discount": 60000}'::jsonb)`, [M.id, A.id])));
+  await asOne('Aryan', `select * from public.requirement_save($1, $2, '{"price": 190000, "discount": 1000, "terms": {"subsidy": "auto"}}'::jsonb)`, [M.id, A.id]);
+  const q1 = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  ok('the quote of option A: the file number, a copy of the parts and the price', q1.quote_no === lead.quote_file_no && q1.status === 'not_sent'
+    && q1.revision === 1 && q1.parts.panel.count === 6 && Number(q1.net_cost) === 189000 && q1.terms.subsidy === 'auto', JSON.stringify(q1));
+  await asOne('Aryan', `select * from public.requirement_save($1, $2, '{"price": 192000}'::jsonb)`, [M.id, A.id]);
+  const q1b = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  ok('a draft never sent is simply changed', q1b.id === q1.id && q1b.quote_no === q1.quote_no && Number(q1b.price) === 192000);
+  await asOne('Aryan', `select * from public.quote_mark_sent($1, null, 'whatsapp')`, [q1.id]);
+  const again = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  ok('Send again: a sent quote with nothing changed is the same quote', again.id === q1.id && again.status === 'sent');
+  await asOne('Aryan', `select * from public.requirement_save($1, $2, $3::jsonb)`, [M.id, A.id, JSON.stringify({ price: 199000, parts: { ...partsA, structure: part(zam, { height: '6x8' }) } })]);
+  const q2 = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  const old = await one(`select state from public.quotes where id = $1`, [q1.id]);
+  ok('a change after sending makes Rev 2, with what changed in words', q2.quote_no === lead.quote_file_no + ' Rev 2' && q2.revision === 2
+    && q2.replaces === q1.id && old.state === 'replaced' && q2.changes === 'HDG to ZAM; ₹1,91,000 to ₹1,98,000', JSON.stringify([q2.quote_no, q2.changes]));
+  await asOne('Aryan', `select * from public.requirement_save($1, $2, '{"price": 452000}'::jsonb)`, [M.id, B.id]);
+  const qb = await asOne('Aryan', `select * from public.quote_issue($1)`, [B.id]);
+  ok('option B is numbered -B', qb.quote_no === lead.quote_file_no + '-B' && qb.option === 'B', qb.quote_no);
+  ok('the lead list carries the file number', (await asOne('Aryan', `select quote_file_no from public.lead_list where id = $1`, [M.id])).quote_file_no === lead.quote_file_no);
+  await one(`update public.quotes set status = 'booked' where id = $1`, [qb.id]);
+  const other = await one(`select status, note from public.quotes where id = $1`, [q2.id]);
+  ok('Booked on one option: the others close as Not chosen', other.status === 'lost' && other.note === 'Not chosen', JSON.stringify(other));
+
+  const N = await Lx('Finish Later Lead', '9811977702', 'Aryan', null, { monthly_bill: 2500 });
+  ok('his own quote, due in the past, is refused', /date_in_past/.test(await err('Aryan', `select public.quote_finish_later($1, $2::jsonb)`,
+    [N.id, JSON.stringify({ who: 'me', due_at: new Date(Date.now() - 3600e3).toISOString() })])));
+  const pick = await one(`select private.local_at(private.working_day_from(private.local_day(now()) + 1), '15:00') as at`);
+  const me = await asOne('Aryan', `select public.quote_finish_later($1, $2::jsonb) as r`, [N.id, JSON.stringify({ who: 'me', due_at: pick.at })]);
+  const mt = await one(`select owner_id, due_at, title from public.tasks where id = $1`, [me.r.task]);
+  ok('I finish it later: his task, due at the time he picked', mt.owner_id === who.Aryan.staff && new Date(mt.due_at).getTime() === new Date(pick.at).getTime()
+    && mt.title === 'Make the quote: Finish Later Lead', JSON.stringify(mt));
+  const L2 = await asOne('Aryan', `select * from public.requirement_save($1, null, '{"system_type": "on_grid", "system_kw": 4}'::jsonb, 'call')`, [N.id]);
+  const of = await asOne('Aryan', `select public.quote_finish_later($1, $2::jsonb) as r`, [N.id, JSON.stringify({ who: 'office', due_hours: 6, line_id: L2.id, note: '10 kWh battery, or 5?' })]);
+  const rq = await one(`select r.*, r.due_at = private.office_add(r.asked_at, 360) as six from public.quote_requests r where r.id = $1`, [of.r.request]);
+  ok('the office makes it, urgent in 6 office hours, for the option named', rq.urgent && rq.due_hours === 6 && rq.six && rq.line_id === L2.id
+    && rq.note === '10 kWh battery, or 5?' && rq.maker_id === who.Shravan.staff, JSON.stringify(rq));
+  const sat = await one(`select (private.quote_office_due($1, 24) at time zone 'Asia/Kolkata')::text as a, (private.quote_office_due($2, 2) at time zone 'Asia/Kolkata')::text as b,
+    (private.quote_office_due($3, 6) at time zone 'Asia/Kolkata')::text as c`, [IST('2026-11-21', '18:30'), IST('2026-11-25', '18:30'), IST('2026-11-26', '10:31')]);
+  ok('24 hours skips the closed day; urgent hours count office hours only', sat.a === '2026-11-23 18:30:00' && sat.b === '2026-11-26 11:30:00'
+    && sat.c === '2026-11-26 16:31:00', JSON.stringify(sat));
+  const old16 = await asOne('Anjali', `select * from public.quote_request_add($1, '{"urgent": true}'::jsonb)`, [(await Lx('Old Phone Urgent', '9811977703', 'Anjali')).id]);
+  ok('an old phone\'s Urgent is 2 office hours', old16.urgent && old16.due_hours === 2);
+
+  await asOne('Aryan', `select * from public.requirement_save($1, $2, $3::jsonb)`, [N.id, L2.id, JSON.stringify({ parts: { panel: { typed: true, text: 'Vikram  545 W', count: 8 } } })]);
+  const typed = await asAll('Shravan', `select * from public.product_typed_list(7)`);
+  ok('typed in quotes: what the team typed, for the office to add or merge', typed.some((t) => t.category === 'panel' && t.typed === 'vikram 545 w' && t.times >= 1 && t.last_by === 'Aryan'),
+    JSON.stringify(typed));
+  ok('only the product list right sees it', /not_allowed/.test(await err('Aryan', `select * from public.product_typed_list()`)));
+  await asOne('Shravan', `select * from public.product_alias_set('panel', 'Vikram 545 W', 'left')`);
+  ok('once left, it leaves the list', !(await asAll('Shravan', `select * from public.product_typed_list(7)`)).some((t) => t.typed === 'vikram 545 w'));
+
+  const sq = await asOne('Shravan', `select public.settings_update('quote', '{"pdf": "full", "payments": {"booking": 40, "dispatch": 50, "after": 10}}'::jsonb) as v`);
+  ok('Settings, Quote Maker: the PDF and the payments', sq.v.pdf === 'full' && sq.v.payments.booking === 40 && sq.v.numbers.prefix === 'STG/Q');
+  ok('payments that do not come to 100 are refused', /invalid_value/.test(await err('Shravan', `select public.settings_update('quote', '{"payments": {"booking": 40, "dispatch": 50, "after": 20}}'::jsonb)`)));
+  const sd = await asOne('Shravan', `select public.settings_update('crm', '{"quote_due": {"own_today": "18:30", "own_switch": "16:00", "own_tomorrow": "11:00", "office_hours": 48, "urgent_hours": [3, 6]}}'::jsonb) as v`);
+  const d2 = await one(`select (private.quote_due($1) at time zone 'Asia/Kolkata')::text as a`, [IST('2026-11-25', '16:30')]);
+  ok('the due times sit in Settings, Sales, and the rules read them', sd.v.quote_due.office_hours === 48 && d2.a === '2026-11-26 11:00:00', JSON.stringify(d2));
+  await asOne('Shravan', `select public.settings_update('crm', '{"quote_due": {"own_today": "19:00", "own_switch": "17:00", "own_tomorrow": "12:00", "office_hours": 24, "urgent_hours": [2, 6]}}'::jsonb)`);
+  await asOne('Shravan', `select public.settings_update('quote', $1::jsonb)`, [JSON.stringify({ pdf: 'short', payments: { booking: 35, dispatch: 50, after: 15 }, numbers: { prefix: 'STG/Q', digits: 4, next_fy: '26-27', next: 300 } })]);
+  const P = await Lx('Number Jump Lead', '9811977704', 'Aryan');
+  await asOne('Aryan', `select * from public.requirement_save($1, null, '{"system_type": "on_grid", "system_kw": 2}'::jsonb)`, [P.id]);
+  ok('the next number in Settings starts Arka above Quote Maker\'s last one', (await one(`select quote_file_no from public.leads where id = $1`, [P.id])).quote_file_no === 'STG/Q/26-27/0300');
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_file_for($1, now())`, [P.id]))
+    && /permission denied/.test(await err('Aryan', `select private.quote_office_due(now(), 6)`)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

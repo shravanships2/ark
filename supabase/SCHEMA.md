@@ -1704,6 +1704,56 @@ model), `made_by`, `made_at`.
 | `quote_kit_save(p_kit uuid, p_data jsonb)` | quote_kits | `products.edit` | A kit, new or changed: `name`, `system_type`, `system_kw`, `phase`, `parts` (each product of its part's category), `position` |
 | `product_alias_set(p_category text, p_typed text, p_state text, p_product uuid = null)` | product_aliases | `products.edit` | A typed part is `same_as` a model, or `left` |
 
+### The quote maker: options, numbers, who makes the quote by when (pieces Q1 and Q3, solution section 20)
+
+Migration `20261127110000_build17_quote_maker.sql`.
+
+- One option of the customer's quote file is one **requirement line**, holding both halves of the quote. New
+  columns: `letter` (null for the first option, A; then `B` to `Z`, given at the first save, never reused), `parts`
+  jsonb (what was picked, a copy, below), `kit_id`, `price` (typed, before the discount), `discount`, `terms` jsonb
+  (the subsidy, the payments, the warranty years as changed for this quote; read by the app's PDF), `pdf_kind`
+  (`short`, `full`; null: Settings), `asked` (what the customer asked to change). When `parts` is saved the old part
+  columns follow from it (`private.parts_columns`), unless they are sent too: `panel_brand`, `panel_watt`,
+  `panel_cell`, `panel_module`, `panel_dcr`, `panel_count`, `panel_in_list`, the inverter's, the structure's and, on
+  hybrid and off-grid, the battery's. `requirement_lines` joins the live feed.
+- `parts`: `panel` {product_id, brand, label, watt, cell, bifacial, dcr, count, typed, text, warranty_years,
+  power_years, auto}; `inverter` {product_id, brand, label, kw, type, phase, auto, typed, text, warranty_years};
+  `battery` {product_id, brand, label, kwh, chem, count, ...}; `structure` {product_id, label, material, width_mm,
+  height (`4x6`, `6x8`, `8x10`, `custom`), mounting, legs, warranty_years}; `cable` {makes, sqmm, sqmm_auto, scope
+  (`acdc`, `ac`, `dc`, `none`)}; `box` {makes}; `earthing` {product_id, rod, length_m, pits}; `extras` [{product_id,
+  label, count, unit, typed, text}]; `left_out` [part keys the customer brings himself]. A part typed as Not in our
+  list has `typed` true and its words in `text`.
+- `leads.quote_file_no`: the customer's quote file, STG/Q/26-27/0124, given at the first save on the lead
+  (`private.quote_file_for`) from `quote_counters` (one running number a financial year, April to March; read by
+  `settings.edit` and `view.all`), starting at Settings' next number in its year. `lead_list` carries it.
+- `quotes` gains `parts`, `terms` and `pdf_kind`: the copy of the line when the quote was made. A quote's number is
+  the file, the letter after a hyphen and Rev n for a changed sent quote: `STG/Q/26-27/0124-B Rev 2`
+  (`private.quote_no_for`). Quotes of Build 15 and 16 keep their Q- numbers. When one quote is booked, the lead's
+  other current quotes close as `lost` with the note "Not chosen" (trigger `quotes_booked_others`).
+- `quote_requests` gains `line_id` (the option to quote) and `due_hours`. The due times (request R53):
+  `private.quote_due` (his own quote; also every quote task's default) is today 7 pm until 5 pm, then 12 pm the
+  next working day; `private.quote_office_due(p_at, p_hours)` lands whole days at the same time on the next
+  working day and counts fewer hours in office hours only; `private.quote_request_due` is 24 hours.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `requirement_save(p_lead uuid, p_line uuid = null, p_data jsonb = '{}', p_how text = 'office')` | requirement_lines | works the lead | As before, with the keys `parts`, `kit_id`, `price`, `discount` (`discount_over_limit`), `terms`, `pdf_kind`, `asked`; `copy_of` starts a new option from another; gives the letter and the file number |
+| `quote_issue(p_line uuid, p_data jsonb = '{}')` | quotes | works the lead | The quote of an option, ready for its PDF: `quote_incomplete` with what is missing (`size`, `type`, `panels`, `inverter`, `battery` on hybrid, `price`) in its detail; a draft never sent is changed in place; a sent quote with nothing changed comes back as it is (Send again); a sent quote whose option changed goes out as the next revision, the old one `replaced`, with `changes` in words ("HDG to ZAM; ₹1,91,000 to ₹1,98,000"). Marked sent with `quote_mark_sent` |
+| `quote_finish_later(p_lead uuid, p_data jsonb)` | jsonb `{task, request, due_at}` | works the lead | `who` `me`: his quote task, due at `due_at` (`date_in_past`) or by the rule; `office`: a quote request with `due_hours` (24 by default; fewer is urgent), `note`, `budget`, `send_by`, `line_id` |
+| `quote_request_add(p_lead uuid, p_data jsonb = '{}', p_booking uuid = null)` | quote_requests | works the lead | As in Build 16, with `due_hours` and `line_id`; an old phone's `urgent` true alone is 2 office hours |
+| `meeting_end(p_booking uuid, p_data jsonb)` | jsonb | as before | As in Build 16, with `quote_due_at` for `me` and `now` and `due_hours`, `line_id` for `office` |
+| `product_typed_list(p_days int = 7)` | table (category, typed, words, times, leads, last_at, last_by) | `products.edit` | The parts typed as Not in our list in the last days, by what was typed, less what the office already decided |
+
+## Settings: Quote Maker (key `quote`, Build 17)
+
+`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
+pits}, `payments` {booking, dispatch, after; 100 in all}, `loan` {bank, own; 100 in all}, `subsidy` {central_1kw,
+central_2kw, central_3kw, state_1kw, state_2kw}, `generation` {per_kwp_year}, `office_above_kw` (Arka suggests the
+office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new,
+revised, again: the WhatsApp texts with blanks `{name}`, `{size}`, `{type}`, `{quote_no}`, `{pay}`, `{subsidy}`,
+`{net}`, `{saves}`, `{valid_until}`, `{staff}`, `{staff_phone}`, `{company}`, `{changes}`}. In `crm` (Settings, Sales):
+`quote_due` {own_today 19:00, own_switch 17:00, own_tomorrow 12:00, office_hours 24, urgent_hours [2, 6]}.
+
 ## Error codes
 
 | Code | Means |
@@ -1841,3 +1891,4 @@ model), `made_by`, `made_at`.
 | `name_taken` | a make or model of that name is in the list already (Build 17) |
 | `name_required` | a make needs its name (Build 17) |
 | `label_required` | a model needs its words (Build 17) |
+| `quote_incomplete` | the quote is not ready for its PDF; the detail names what is missing (Build 17) |
