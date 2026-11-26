@@ -590,7 +590,7 @@ The popup, as noted:
 
 Built in Step 1, Part G. The count is kept on the device; nothing changes in the database.
 
-## 18. The requirement and the quote PDF: Quote Maker inside Arka (proposed 26 Nov, request R43; waits for his yes)
+## 18. The requirement and the quote PDF: Quote Maker inside Arka (proposed 26 Nov, request R43; approved 26 Nov, 5:23 pm, request R54; built in Build 17)
 
 Bharat, 26 Nov, 10:34 am: a quote is the quote PDF, sent to the customer straight from the app, as the
 standalone Quote Maker does; that app comes into Arka as a module. The executive fills an easy requirement
@@ -838,7 +838,7 @@ page, price and terms, the PDF preview), then code, one piece at a time.
 - Quotes and settings saved in v2.11 on the office PC come over once, through its export file.
 - Jobs are on hold, so nothing changes there.
 
-## 19. The quote module: the product list, the PDF and WhatsApp (proposed 26 Nov, request R50; waits for his yes)
+## 19. The quote module: the product list, the PDF and WhatsApp (proposed 26 Nov, request R50; approved 26 Nov, 5:23 pm, request R54; built in Build 17)
 
 Bharat, 26 Nov, 3:21 pm: every quote makes its PDF in the new design; Send on WhatsApp sends the PDF and the
 message together, the message being the one Quote Maker had, with the names and figures filled in by itself;
@@ -1046,7 +1046,13 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 Answered on 26 Nov, 4:12 pm (request R52): he is Shravan Chaudhary, so the licence question is closed; the office
 phones use WhatsApp Business; Boghi is the earthing process, and the rod is GI or copper bonded.
 
-## 20. Making a quote: the flow, the quote file and the quote number (draft 26 Nov, requests R52 and R53; waits for his yes)
+## 20. Making a quote: the flow, the quote file and the quote number (draft 26 Nov, requests R52 and R53; approved 26 Nov, 5:23 pm, request R54; built in Build 17)
+
+**Built (Build 17, 26 Nov).** The contract is `docs/build-17.md`; the app's module is `app/lib/modules/quotes`
+(its guide `MODULE.md`); the test list is "Build 17: what to test" in `docs/testing-notes.md`. On top of this
+section, request R55: four WhatsApp texts, picked by Arka from what went to that customer before (the first
+quote, a changed quote Rev 2 with what changed, another option, the same quote again), all in Settings, Quote
+Maker. Prices by product (Q4) and sending by itself (Q5) are not built.
 
 The product owner, 26 Nov, 4:12 pm: is there a smart way to make a quote and to set it up, as flexible as Quote
 Maker and better in its screens and its whole process? First a draft of how it works, with the screens on the
