@@ -21,7 +21,12 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   each part as a bold line with its detail under it, and its last page is four things (request R49, note 81).
 - Section 19 (the quote module: the product list with brands and models, the dropdowns, the PDF that every
   quote makes, short by default, and sending on WhatsApp) is **proposed, not approved** (request R50,
-  26 Nov, 3:21 pm, note 82). It adds to section 18 and waits for his yes. No code.
+  26 Nov, 3:21 pm, note 82). It adds to section 18 and waits for his yes. No code. What Quote Maker v2.11 has
+  was read from its source the same day (request R51); the source is kept in `reference/quote-maker/`.
+- Section 20 (making a quote: the flow on one screen, the customer's quote file with options and revisions,
+  the quote number, the product list fed day by day, the phone and the PC) is **a first draft, not approved**
+  (request R52, 26 Nov, 4:12 pm, note 83). Its nine screens are in `design/new-look/quotemaker/`. It waits
+  for his word. No code.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -1127,7 +1132,7 @@ options.
 - On the phone the options are cards. On the PC they are tabs, and Compare puts two side by side with the
   differences marked.
 - **A revision.** Changing a quote that was sent makes Rev 2 of that option. Arka writes what changed ("HDG to
-  ZAM; ₹2,05,000 to ₹2,12,000") for the message and for the file. The earlier PDF stays in the file. A draft that
+  ZAM; ₹2,95,000 to ₹3,02,000") for the message and for the file. The earlier PDF stays in the file. A draft that
   was never sent has no revisions: it is simply changed.
 - **When he books,** Booked is marked on one option and the others close as Not chosen, with no reason asked.
 - A different site of the same customer (his shop) is a new lead with its own file; each lead names the other.
@@ -1209,6 +1214,21 @@ it is checked on the office phones at the start of the build; either way the PDF
 | A quote for his second site | A new lead and a new file; each names the other |
 | He comes back next year | The same file: a new option, or a revision |
 | No network at the site | The draft is saved on the phone; the number and the sending wait for the network |
+
+**The screens (drawn 26 Nov, note 83).** Nine boards, with one sample all the way: Manoj Tiwari, 5 kW on-grid
+sent and revised (option A) and 5 kW hybrid being made (option B), in the makes and sizes of Quote Maker's own list.
+
+| Board | What it shows |
+| --- | --- |
+| Making a quote, in five steps | The flow in one view, and what makes it flexible: every part three ways, what Arka works out, any hand |
+| The quote number | The number piece by piece, one customer's four asks, and where the number shows: the app, the PDF, the file |
+| Phone 1: the customer's quotes | The quote file: option A sent as Rev 2 with what changed, option B a draft with what is left, Add an option |
+| Phone 2: making the quote | One screen: the customer from the lead, size and type, a kit, the system as the PDF's own table, price and terms, the check and the two buttons |
+| Phone 3: picking a part | The picker, for the inverter: what fits, a search, the makes, the models, Not in our list, Office decides |
+| Phone 4: preview and send | The PDF, Short or Full, its file name, the message filled in, Send on WhatsApp |
+| Phone 5: adding a product | A part typed in a quote becomes a product everyone can pick |
+| PC: making the quote | The options as tabs, the builder with the panels' dropdown open on a typed search, the PDF live beside it |
+| PC: Settings, Quote Maker, Products | The categories, the makes with their models, Paste a list, Add a make, Typed in quotes, Last changes |
 
 **What is not in this draft.** Prices by product (his note: later, day by day; the price is typed for now, and
 the list is shaped to take a price on each row). Sending by itself through the WhatsApp API (stage 2, section 19).

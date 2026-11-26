@@ -561,3 +561,49 @@ code. The full quote is unchanged.
 
 On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort) and "Quote PDF, short: hybrid"
 (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid). The open questions of the fifth round still stand.
+
+## The quote maker, a first draft: the flow, the screens and the quote number (26 Nov 2026, request R52, shown, waiting for his word)
+
+He asked for a smarter way to make a quote and to set it up, as flexible as Quote Maker, on the phone and on the
+PC, with a good number for a customer who has several requirements. The rules are in
+`docs/leads-visits-quotes.md`, section 20. Nine boards, drawn by `leads/gen/b_quotemaker.py`, saved in
+`design/new-look/quotemaker/`, on the canvas page "Quote maker: draft" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemaker).
+
+| Board | What it shows |
+| --- | --- |
+| `QuoteFlow` | The five steps, and what makes it flexible: every part three ways, what Arka works out, any hand |
+| `QuoteNumber` | The number piece by piece, one customer's four asks, where the number shows (the app, the PDF, the file) |
+| `QuoteFile`, phone | The customer's quote file: option A sent as Rev 2, option B a draft, Add an option |
+| `QuoteBuild`, phone | Making the quote on one screen: the customer from the lead, size and type, a kit, the system as the PDF's own table, price and terms, the check |
+| `QuotePick`, phone | The picker for a part: what fits, a search, the makes, the models, Not in our list, Office decides |
+| `QuoteSend`, phone | The PDF, Short or Full, the message, and Send on WhatsApp |
+| `QuoteAddProduct`, phone | A part typed in a quote added to the product list |
+| `QuoteBuildWindows`, PC | The options as tabs, the builder with the panels' dropdown open on a typed search, the PDF live |
+| `QuoteProductsWindows`, PC | Settings, Quote Maker, Products: categories, makes with their models, Paste a list, Typed in quotes, Last changes |
+
+- **One sample all the way.** Manoj Tiwari, the customer of the hybrid PDF sample, with Gaurav: option A, 5 kW
+  on-grid, sent and then revised; option B, 5 kW hybrid, being made. The makes and sizes are those of Quote
+  Maker's own list (Waaree 580 W, Deye 5 kW hybrid, Deye 5.12 kWh), not the 540 W panel of the PDF samples. The
+  prices, the dates and the staff names are sample figures.
+- **The system rows are the PDF's rows.** The screens read `parts()` of `quote/gen/qdata.py`, and the PDF pages
+  inside the screens are the real pages of `quote/gen/qpages.py`, drawn small (`mini`). So a screen and its PDF
+  cannot say different things. The approved PDF samples are not touched: `option_b()` sets the quote for the
+  length of one call and puts the sample back.
+- **The warranty band inside the screens is filled** with Quote Maker's own figures (the HDG structure 10 years,
+  the Deye battery 10 years), because a screen shows a quote as it would go out. The approved PDF samples still
+  leave them open until he confirms the years.
+- **WhatsApp buttons** carry his WhatsApp icon unchanged, on the green main button too.
+- **A number with a hyphen is not set in tabular figures.** In Inter they stretch the hyphen until it reads as a
+  dash ("26 - 27"). Prices keep tabular figures.
+- **Noticed for the PDF, to fix when it is built (piece Q3):** a size with two decimals (5.22 kW) is wider than
+  the samples' 5.4, and on page 1 of a hybrid quote the line under it then takes two lines. The figure must
+  shrink to fit, as the customer's name already does.
+- **The generator.** `build.py` loads `b_quotemaker.py`, and lets a board ask for one more font (`head`: the
+  PDF's Poppins). `shot.py` skips what is inside a small PDF page (`data-clip`) when it looks for cut or stray
+  text. For the canvas, build with `QUOTE_LOGO` and `QUOTE_WA` set to the two upload links, as for the quote
+  boards; without them the two pictures are read from the repository, which is right for checking only.
+- **Checked:** all nine render with nothing cut and nothing outside its frame, and each was looked at.
+
+Open, for his word: the flow; the number (STG/Q/26-27/0124, then -B and Rev 2) and leaving out Quote Maker's R
+and C letter; the four doors for products; the PDF live on the PC. Needed: the starting list of products, and
+Quote Maker's last quote number of this year.

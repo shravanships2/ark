@@ -12,6 +12,7 @@ import build  # noqa: E402
 OVERFLOW_JS = '''() => {
   const out = [];
   for (const el of document.querySelectorAll('#root *')) {
+    if (el.closest('[data-clip]')) continue;   // a PDF page drawn small is clipped on purpose
     const cs = getComputedStyle(el);
     if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) {
       out.push('cut: ' + el.textContent.trim().slice(0, 60));
@@ -20,6 +21,7 @@ OVERFLOW_JS = '''() => {
   const root = document.getElementById('root');
   const rr = root.getBoundingClientRect();
   for (const el of root.querySelectorAll('button, a, h1, h2, p, span, li')) {
+    if (el.closest('[data-clip]')) continue;
     const r = el.getBoundingClientRect();
     if (r.width > 0 && (r.right > rr.right + 1 || r.left < rr.left - 1)) {
       const t = el.textContent.trim().slice(0, 40);

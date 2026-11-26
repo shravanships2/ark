@@ -48,6 +48,11 @@ try:
     BOARDS += S1.BOARDS
 except ImportError as e:
     print('b_step1 not loaded:', e)
+try:
+    import b_quotemaker as QM
+    BOARDS += QM.BOARDS
+except ImportError as e:
+    print('b_quotemaker not loaded:', e)
 
 
 def main():
@@ -57,7 +62,11 @@ def main():
     os.makedirs(prev, exist_ok=True)
     for name, title, w, h, fn, can_measure in BOARDS:
         inner = fn()
-        open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc_file(title, w, h, inner.replace('<div id="root" ', '<div ', 1)))
+        dc = dc_file(title, w, h, inner.replace('<div id="root" ', '<div ', 1))
+        head = getattr(fn, 'head', '')   # a board that needs one more font says so
+        if head:
+            dc = dc.replace('</helmet>', head + '\n</helmet>', 1)
+        open(os.path.join(proj, name + '.dc.html'), 'w', encoding='utf-8').write(dc)
         open(os.path.join(prev, name + '.html'), 'w', encoding='utf-8').write(preview_file(title, inner))
         if can_measure:
             open(os.path.join(prev, name + '_m.html'), 'w', encoding='utf-8').write(preview_file(title, fn(True)))
