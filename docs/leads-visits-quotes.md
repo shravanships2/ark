@@ -699,12 +699,16 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   | Cables, AC and DC | Havells or Polycab only; pure copper, not copper coated. 4 sq mm on single phase up to 5 kW; 6 sq mm on three phase from 5 kW; 10 sq mm from 10 kW. The quote picks the size from the phase and the kW |
   | Battery | A hybrid may have one. It is a line of its own in the quote |
   | ACDB and DCDB | Havells or Waaree only (request R48) |
-  | Earthing | Copper bonded or GI pipe rods, 2 m or 3 m long, picked in the quote settings and the quote form. In the design: 3 pits, 2 m, copper bonded (request R48) |
+  | Earthing | Copper bonded, or GI chemical earthing of the Boghi make (Quote Maker's earthing make), 2 m or 3 m long, picked in the quote settings and the quote form. In the design: 3 pits, 2 m, copper bonded (request R48) |
 
-  Open: what the two widths are measured on, and the figure for Pre-GI; his own reason for Deye, in a line, for
-  the full quote; the battery makes and sizes offered; the warranty years of the structure and of a battery. A
-  single phase system above 5 kW is given 4 sq mm until he says otherwise. "GI boghi earthing" in his words is
-  read as earthing with a GI pipe rod: to confirm with him.
+  Open: his own reason for Deye, in a line, for the full quote; the battery makes and sizes offered. A single
+  phase system above 5 kW is given 4 sq mm until he says otherwise. Read from Quote Maker's source on 26 Nov
+  (request R51, section 19), to confirm with him: the widths are the structure size that Quote Maker calls
+  3-inch or 6-inch (6-inch is about 152 mm, close to his 150 mm); Pre-GI is a 3-inch structure with no warranty
+  and is not on the PM Surya Ghar list of structure materials, so a subsidy quote with it gets a warning; the
+  structure warranty is 10 years for HDG and ZAM (ZAM set like HDG) and none for Pre-GI; a battery's warranty is
+  its maker's (Deye lithium 10 years, Luminous tubular 6 years); "GI boghi earthing" is Boghi's GI chemical
+  earthing.
 - **Fourth round, 26 Nov (request R47, note 79); it waits for his word.** The short quote carries no description
   of the parts: its page 2 is one plain table (the part, what we fit, the warranty). The full quote keeps the
   reasons on its page 2. The warranty of each part is filled in the quote form (Part 2) and printed as filled.
@@ -755,7 +759,7 @@ Each of these has a default in Settings, Quote Maker, and the quote form can cha
 | Cables | The makes, and the size by phase and kW | Havells or Polycab; 4, 6 or 10 sq mm |
 | Inverter | The default make | Deye |
 | ACDB and DCDB | The makes | Havells or Waaree |
-| Earthing | The kind of rod (copper bonded or GI pipe), its length (2 m or 3 m), the number of pits | 3 pits, 2 m, copper bonded |
+| Earthing | The kind (copper bonded, or GI chemical of the Boghi make), the rod length (2 m or 3 m), the number of pits | 3 pits, 2 m, copper bonded |
 | Warranty years | One figure for each part that carries a warranty (the panels have two: power and product) | Panels and inverter as their makers give; the structure and the battery wait for his figures |
 
 The design's own generator already works this way: the words and the values sit in one file
@@ -791,10 +795,9 @@ page, price and terms, the PDF preview), then code, one piece at a time.
 
 **Needed from Bharat.**
 
-- The Quote Maker v2.11 source again, as a zip or on GitHub: the copy shared in the first thread cannot be
-  reached from the repository or from this thread.
-- Its settings export from the office PC, and three PDFs it made (a home on-grid quote with own funds, a
-  loan one, an off-grid or commercial one) to compare against.
+- The Quote Maker v2.11 source arrived again on 26 Nov, 3:46 pm (request R51; what it has is in section 19).
+  Still wanted: its settings export from the office PC if the office copy has changed since 26 Oct (kits, field
+  executives, brands, logos), and Shravan Chaudhary's written OK under its licence (section 19).
 - The kit prices, whenever he is ready (stage 2 of the price).
 
 **The decisions, with their defaults.**
@@ -829,15 +832,9 @@ changes nothing locked.
 
 **What was looked at.**
 
-- **Quote Maker v2.11.** Its source was shared in the first thread on 1 Nov (`stg-quote-maker-source-2.11.0.tgz`,
-  an Electron app of about 130 files) and went with that session: it is not on GitHub, in the project or in the
-  Drive that is connected. What survives is the first thread's reading of its guide: settings in five groups
-  with search (company and team, quotation PDF, products, calculations, lists) with export and import; kits by
-  size and brand; panels by brand, type and watt, with DCR and warranties; the inverter sized from the system
-  and the phase; battery or none; structure type, legs, steel brand, built-for kW and warranty; wiring with
-  cable brands; protection and earthing; price, discount, GST note and payment splits; two PDF designs with
-  pages on or off; Send on WhatsApp with its caption; a Not sent list; a must-fill check before any PDF. Its
-  exact lists, screens and caption text need the source or its settings export again.
+- **Quote Maker v2.11.** Its source was shared in the first thread on 1 Nov and went with that session. Bharat
+  attached it again on 26 Nov at 3:46 pm (request R51): what it has is the table under "What Quote Maker v2.11
+  has", below.
 - **Arka today (Build 16).**
 
   | Piece | Today |
@@ -847,6 +844,52 @@ changes nothing locked.
   | Structure, cables, earthing | Fixed choices for the structure (material, mounting, the leg heights). No fields for cables, ACDB and DCDB or earthing |
   | WhatsApp | Saved messages in Settings, Sales, with blanks (`{name}`, `{staff}`, `{company}`, `{visit}`, `{quote_no}`, `{valid_until}`) filled when WhatsApp opens. Arka sends nothing itself, and no file goes with a message |
   | Quote settings | Settings, Sales: how long a quote is valid (15 days), the follow-up days after a quote, the Quote desk's owner and due times; discount limits by role |
+
+**What Quote Maker v2.11 has** (read from its source on 26 Nov, request R51). Built by Shravan Chaudhary as a
+Windows app that works offline, v2.0 to v2.11 from 23 to 26 Oct 2026; its guide is `GUIDE.md` in the source.
+
+| Area | What it has |
+| --- | --- |
+| The quote form | In order: the customer (home or business; the field executive, whose mobile fills in); the connection (the sanctioned load, the phase rule, meter work with load enhancement set by itself when the inverter is above the load, the units or the bill with the size that fits); the system (kits first; on-grid, hybrid or off-grid with a calculator; the size); panels; inverter; battery; structure, wiring and protection; price and payment; dates and status. A must-fill lock keeps Save PDF and Send on WhatsApp closed until the required boxes are filled |
+| The dropdowns | Every ▾ box is a list that also takes typing. Panels go brand, then type (TOPCon, Bifacial, HJT), then watt, and only the watts in stock show. The inverter's size is suggested from the system size and the phase. Batteries go chemistry (lithium, lead-acid, or No battery), brand, size, filtered by the inverter's battery voltage, with the quantity worked out. The steel brand list follows the structure. A box the app filled and a person changed shows "↺ auto" to go back |
+| The product list | Settings, Products. Panels: Waaree (550 W bifacial; 580, 605 and 615 W TOPCon), Adani (620 to 630 W), Premier Energies (580 to 625 W), UTL (600 W), Reliance (710 W HJT), Avaada (720 W, non-DCR), Tata (no rows yet); each row has its spec line, product and power warranty and a DCR tick. On-grid inverters: Havells and Luminous (10 years), Polycab (8 years), sizes by phase with "supports up to". Hybrid inverters: Deye (5 years), V-TAC, Su-Kam. Batteries: lithium (Deye, V-TAC, Cellcronic, Flowatt) and lead-acid (Luminous, Exide, Livguard). Off-grid PCUs (Luminous, UTL, Livguard, Microtek) and solar drives (Veichi, INVT, Delta, Shakti). Structures: Pre-GI 3-inch (no warranty, not on the PM Surya Ghar list), HDG 3-inch and 6-inch, ZAM 6-inch (10 years each), aluminium rails; steel brands for each; legs 4×6, 6×8 and 8×10 ft. Wiring: AC Havells, DC Polycab, 4 sq mm on single phase and 6 on three phase. ACDB and DCDB: Havells, Polycab, Standard make, Reliance, Schneider. Earthing: Boghi or standard chemical, 2 m or 3 m |
+| Adding and removing | Add panel brand, Add watt, Add size, Add battery brand, Add structure; Delete brand; untick In list to hide a size not stocked; brand logos, 11 built in |
+| Kits | A grid on the quote, a row for each size and a button for each brand; one tap fills the system; an optional price; Save as kit |
+| Settings | Five groups with a search box: company and team, quotation PDF, products, calculations, lists. Export and import one file; each laptop keeps its own quote numbers |
+| Calculations | 4.2 units per kW a day with an Agra month by month pattern; the customer's bill worked out slab by slab before and after solar (UPERC tariffs, net metering to 31 March, ₹2 a unit for what is left); the subsidy; payback and ROI; business tariffs (LMV-2, LMV-4B, LMV-6) and the tax benefit; the off-grid calculator. Its own tests check the figures |
+| The PDF | Two designs, ST Green Signature and ST Green Classic, of about eight to ten pages (cover, generation, ROI, timeline, components, offer and terms, the bill, environment, what runs on off-grid, thank you), switched on or off for homes, businesses and off-grid; every sentence in one words file, with variants for business, hybrid, loan and each structure; "Estimates, not guarantees" on every page with figures; the comparing-quotes checklist |
+| WhatsApp | The caption ("Namaste {customer name} ji", with the expert's name) in Settings, with a preview. Send on WhatsApp puts the PDF on the clipboard and opens the customer's chat with the caption typed; Ctrl+V and Enter send it, and the quote is marked Sent with the time. A Not sent list; the statuses Not sent, Sent, Booked, Lost |
+| Quotes | Numbers like STG/Q/26-27/R-004 (R for homes, C for businesses); valid 7 days; every change kept as a draft; Duplicate makes option B; a CSV of all quotes |
+
+**What it changes in this plan.**
+
+- The product list takes Quote Maker's shape: panels by brand, type and watt; inverters by brand, phase and size;
+  batteries by chemistry, brand and size; structures with their steel brands; In list; kits; "↺ auto"; the
+  must-fill lock. It is filled from this source's defaults, and from the office PC's export file if the office
+  copy has changed since 26 Oct.
+- Arka adds, on top: one list for every phone and PC (Quote Maker's lives on one PC); a right for who edits it;
+  retire in place of delete; Add to our list from the quote; the weekly list of typed parts; the DCR filter on a
+  subsidy quote; a copy of each part kept on the quote; and later the inventory.
+- Bharat's rules change its list: Deye on-grid sizes are added and made the default (Quote Maker has Deye only
+  as a hybrid inverter); ACDB and DCDB become Havells or Waaree; the cable gets the 10 sq mm step from 10 kW
+  (Quote Maker sizes it by phase only). The wiring keeps Quote Maker's four choices: AC and DC, AC only, DC only,
+  or the customer's own.
+- Sending, stage 1, is what Quote Maker already does on the PC; on the phone the share opens the customer's chat
+  with the PDF and the caption attached.
+- The caption comes over word for word. The design's longer message, sent when the caption is empty, is in Hindi
+  written in English letters; Arka keeps the English caption only, unless Bharat says otherwise.
+- Quote numbers: proposed in Quote Maker's format, which customers know (STG/Q/26-27/R-004), with Arka's option
+  letter and revision after it (STG/Q/26-27/R-004-B, R2), in place of Arka's Q-0118. Arka's validity setting
+  (15 days now) stays in place of Quote Maker's 7 days.
+- The PDF's sample figures move to Quote Maker's engine when it is ported: its Agra pattern and its bill worked
+  out month by month replace the stand-ins in `design/new-look/quote/gen/qdata.py`.
+
+**The licence.** Quote Maker's `LICENSE.txt` says the software, its designs, its settings and data files and its
+guide belong to Shravan Chaudhary; copying, changing or adapting any part needs his written licence, and ST Green
+uses it on the terms of its agreement with him. ST Green's own material in it (its name, prices, rates, staff and
+business details) belongs to ST Green. So bringing Quote Maker's rules, calculations or designs into Arka, and
+keeping a copy of the source in a repository, waits for his written OK. The source is not in the repository for
+that reason; it sits only in this session's uploads.
 
 **Part 1: the product list.** One list of everything ST Green fits, in Settings, Quote Maker, Products. It
 replaces the seven fixed items and feeds every dropdown, the kits, the PDF and its warranty band. Later the same
@@ -860,7 +903,7 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
 | Structure | The material (ZAM, HDG, Pre-GI); the width (160 mm, 150 mm); standard or elevated; the usual legs; warranty years |
 | Cables | DC or AC; the size (4, 6 or 10 sq mm); pure copper. The size is picked by the rule of section 18 |
 | ACDB and DCDB | The box; the phase; with a surge guard |
-| Earthing | Copper bonded or GI pipe; the rod length (2 m or 3 m); the lightning arrester |
+| Earthing | Copper bonded, or GI chemical of the Boghi make; the rod length (2 m or 3 m); the lightning arrester |
 | Extras | Anything else that is quoted, such as a monitoring dongle, extra cable or a raised structure, each with its unit |
 
 - **A brand** holds its name, its category, the "why" line the full PDF prints (such as "India's largest panel
@@ -966,11 +1009,13 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 | 5 | The short PDF by default, and one quote can switch | Yes |
 | 6 | Sending in two stages: stage 1 with this build, stage 2 with the WhatsApp API | Yes |
 | 7 | Arka draws the PDF itself, so it works with no network | Yes |
+| 8 | Quote numbers in Quote Maker's format (STG/Q/26-27/R-004, then -B and R2) | Yes |
 
 **Needed from Bharat.**
 
-- The Quote Maker source again (the same `.tgz` attached in the chat, or on GitHub), its settings export from the
-  office PC, and two or three screenshots of its product settings, so the import and the dropdowns copy what the
-  staff already know.
+- Shravan Chaudhary's written OK under Quote Maker's licence, to bring its rules, calculations and designs into
+  Arka and to keep its source in a private repository.
+- Its settings export from the office PC (Settings, Export) if the office copy has changed since 26 Oct.
 - Which WhatsApp the office phones use: WhatsApp or WhatsApp Business.
-- His yes on sections 18 and 19.
+- His word on the three answers read from Quote Maker (the structure size, Boghi earthing, the structure
+  warranty), and his yes on sections 18 and 19.

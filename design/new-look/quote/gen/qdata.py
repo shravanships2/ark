@@ -36,8 +36,8 @@ WARRANTY_OPEN = 'from quote settings'
 # The protection boxes: Havells or Waaree only (request R48).
 DB_BRANDS = 'Havells or Waaree'
 # Earthing: the kind of rod and its length are picks in the quote settings and the quote form (request R48).
-# Bharat's "GI boghi" is read as a GI pipe electrode; to confirm with him.
-EARTHING = {'copper': 'Copper bonded', 'gi': 'GI pipe'}
+# Bharat's "GI boghi" is Boghi's GI chemical earthing: Boghi is the earthing make in Quote Maker v2.11 (request R51).
+EARTHING = {'copper': 'Copper bonded', 'gi': 'GI chemical (Boghi)'}
 EARTH_LENGTHS_M = (2, 3)
 
 # The headlines and fixed lines of the PDF. In the app the CEO changes them in the quote settings (request R48);
