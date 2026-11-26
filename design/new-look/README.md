@@ -409,7 +409,7 @@ not one), the earthing (three separate pits, not one shared).
 | Board | What changed |
 | --- | --- |
 | `QuoteShort1`, `QuoteShortHybrid1` | Page 1 of the short quote without "What you get": the band, the price sum, three bigger estimate tiles, the executive. A long amount steps down in size to stay inside its cell |
-| `QuoteShort2`, `QuoteShortHybrid2` | No line under the heading. The columns are "What we fit" and "Why this one". Six parts on-grid, seven with the battery |
+| `QuoteShort2`, `QuoteShortHybrid2` | No line under the heading. The columns are "What we fit" and "Why this one". Six parts on-grid, seven with the battery. Changed again the same day: a plain table with no description (request R47, the next section) |
 | `QuoteShort3`, `QuoteShortHybrid3` | The six steps as cards with a picture each, as on page 5 of the full quote; under them the three payments; then the four papers, Ready to book and four terms |
 | `QuotePdf1` | The kit strip: Deye, and the structure with its width and legs |
 | `QuotePdf2`, `QuotePdf2Table` | The same reasons as the short quote; the table's middle column is "Why this one" |
@@ -441,3 +441,32 @@ On the canvas: "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#pa
 "Quote PDF, short: hybrid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid) and "Quote PDF: options and the style"
 (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemore). `gen/qbuild.py pdf` makes the three PDFs; `gen/qbuild.py sheet` draws
 `New-part-pictures.png`; `python3 gen/qart.py parts` writes the SVG files.
+
+## The quote PDF, fourth round: the short quote's parts as a plain table (26 Nov 2026, request R47, shown, waiting for his word)
+
+Bharat, 26 Nov, 1:15 pm, on the third round: remove the description from the short quote and keep its parts in
+table format; the warranty and the like are filled in the quote form and the PDF goes by that; an easy table,
+simple yet smart; everything else seems fine. Design only, no app code.
+
+- **`QuoteShort2` and `QuoteShortHybrid2`:** one table in a card. Columns: a picture, The part (in green), What we
+  fit (the make and size in bold, its specification under it), Warranty (a pill). Six rows on-grid, seven with
+  the battery, in the order the power travels. No description of a part. The heading, the line about Shravan and
+  "Comparing quotes?" stay as they were.
+- **The warranty comes from the quote form:** the PDF prints what the form holds for each part. In the samples
+  only the makers' own warranties are filled (Waaree 12 yr product and 30 yr power, Deye 5 yr); the others show
+  the stand-in "from the quote form" in a dashed pill (`WARRANTY_OPEN` in `gen/qdata.py`). The same stand-in
+  replaces "from Settings" on `QuotePdf2` and `QuotePdf2Table`. In the real PDF a part with no warranty filled
+  shows no pill.
+- **The full quote keeps its reasons** ("Why this one") on page 2, as the four cards or as the table.
+- **A lesson for anything drawn into a PDF.** A see-through stroke (`stroke-opacity`) made the gradient fills
+  drawn after it come out faint in PDF viewers of the Poppler family, while Chrome's engine drew them right: the
+  battery's green bars nearly vanished. The part pictures in `gen/qart.py` now use solid strokes, and see-through
+  fills only (the structure, the cable and the battery changed; they look the same). Checked by drawing every page
+  of the three PDFs in both engines (pypdfium2 and pdftoppm) and comparing them: no difference is left. The
+  approved 3D set has one such stroke, the rim of its round marks (`disc` in `leads/gen/b_art3d.py`); it shows no
+  difference on these pages and is left as it is. Run the same check when the app draws its own PDFs.
+
+On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort) and "Quote PDF, short: hybrid"
+(https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid). Still open for Bharat from the third round: what the widths 160 mm and 150 mm
+are measured on and the figure for Pre-GI; his own reason for Deye, in a line, for the full quote; the battery
+makes and sizes offered with a hybrid.

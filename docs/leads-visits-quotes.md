@@ -16,7 +16,7 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   (request R43, 26 Nov, 10:34 am). It waits for his yes. No code. The look of the PDF was drawn first, as he
   asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word. What ST Green
   fits (the inverter, the structure, the cables) is in section 18, Part 3, as he set it at 12:40 pm (request
-  R46, note 78).
+  R46, note 78). The warranty of each part is filled in the quote form (request R47, note 79).
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -651,6 +651,8 @@ The states stay as built: Asked, Being made, Ready, Sent. A late one shows in Ne
 **Part 2, price and terms.** Quote Maker's form with its own rules: the price, the discount, the GST note,
 the subsidy and the net cost; the payment steps (own funds 35 / 50 / 15; a loan as the token, the bank loan
 and the balance; the commercial split; custom lines); the validity; pages on or off; the design.
+Since 26 Nov (request R47) it also holds the warranty of each part: the PDF prints what is filled here, and a
+part with no warranty filled shows none.
 
 The price comes in three stages, so nothing waits:
 
@@ -694,6 +696,9 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   Open: what the two widths are measured on, and the figure for Pre-GI; his own reason for Deye, in a line, for
   the PDF; the battery makes and sizes offered. A single phase system above 5 kW is given 4 sq mm until he says
   otherwise.
+- **Fourth round, 26 Nov (request R47, note 79); it waits for his word.** The short quote carries no description
+  of the parts: its page 2 is one plain table (the part, what we fit, the warranty). The full quote keeps the
+  reasons on its page 2. The warranty of each part is filled in the quote form (Part 2) and printed as filled.
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.

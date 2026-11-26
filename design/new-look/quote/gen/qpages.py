@@ -312,20 +312,22 @@ def p2():
              + part('inverter', 'Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW',
                     [D.INVERTER_FIRST, 'Your units show live on your phone', f'{s["kind"]}, {c["phase"]}'],
                     [(f'Warranty: {s["inverter_years"]} yr', True)])
-             + part('structure', 'Structure', st['long'], st['lines'] + [D.structure_size()], [('Warranty: from Settings', False)])
+             + part('structure', 'Structure', st['long'], st['lines'] + [D.structure_size()], [(f'Warranty: {D.WARRANTY_OPEN}', False)])
              + part('cable', 'Cables and safety', f'{sq} sq mm copper cable',
                     [f'{D.CABLE_BRANDS} only, AC and DC', 'Pure copper, not copper-coated wire', 'ACDB and DCDB protection boxes',
                      '3 earthing pits, lightning arrester'],
-                    [('Warranty: from Settings', False)])
+                    [(f'Warranty: {D.WARRANTY_OPEN}', False)])
              + '</div>')
     return page(head() + body(system_title(), how_block(), parts, paper_block(), not_in_price(), gap=16, top=22), 2)
 
 
-def warranty_cell(lines, real):
+def warranty_cell(lines, real, size=12.5):
+    # What the quote form holds for the part's warranty. Empty in the form: the sample shows a stand-in.
     look = (f'color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {PALE_GOLD}' if real
             else f'color: {INK3}; background: #fff; border: 1px dashed #B9C6BB')
-    return (f'<div style="font-size: 12.5px; font-weight: 600; line-height: 1.4; {look}; border-radius: 10px; padding: 4px 8px; text-align: center; white-space: nowrap">'
-            + '<br>'.join(lines) + '</div>')
+    text, wrap = ('<br>'.join(lines), 'white-space: nowrap') if lines else (D.WARRANTY_OPEN, 'text-wrap: balance')
+    return (f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.4; {look}; border-radius: 10px; padding: 4px 8px; text-align: center; '
+            f'{wrap}">{text}</div>')
 
 
 def p2t():
@@ -575,25 +577,24 @@ def p5():
 # ---- the short PDF: three pages (the offer is offer(True) above) -------------------------------------------------
 
 def s2():
-    # Why ST Green: every part in the order the power travels, with why this make or this material is the better one.
+    # Why ST Green: every part in one plain table, in the order the power travels: the part, what we fit, its warranty.
+    # The short quote carries no description of a part (Bharat, request R47); the cells print what the quote form holds.
     k = D.COMPANY
     items = D.parts()
     tight = len(items) > 6
-    disc, art, gap = (70, 52, 21) if tight else (78, 56, 28)
-    rows = ''
-    for it in items:
-        rows += (f'<div style="position: relative; display: flex; align-items: center; gap: 16px">'
-                 f'<div style="flex: none; width: {disc}px; height: {disc}px; border-radius: 50%; background: #fff; border: 1px solid {LINE}; display: flex; '
-                 f'align-items: center; justify-content: center">{ic(it["pic"], art)}</div>'
-                 f'<div style="flex: none; width: 232px">{cap(it["name"], FOREST, 12)}'
-                 f'<div style="font-size: {18 if tight else 19}px; font-weight: 600; line-height: 1.25">{it["what"]}</div>'
+    art, pad = (52, 15) if tight else (58, 19)
+    cols = 'display: grid; grid-template-columns: 64px 124px 1fr 158px; column-gap: 16px; align-items: center'
+    rows = (f'<div style="{cols}; padding: 11px 20px; background: {SOFT}; border-bottom: 1px solid {LINE}">'
+            f'<span></span>{cap("The part", INK3, 12)}{cap("What we fit", INK3, 12)}{cap("Warranty", INK3, 12, "text-align: center")}</div>')
+    for i, it in enumerate(items):
+        edge = '' if i == len(items) - 1 else f'border-bottom: 1px solid {LINE}; '
+        rows += (f'<div style="{cols}; padding: {pad}px 20px; {edge}">'
+                 f'<div style="display: flex; justify-content: center">{ic(it["pic"], art)}</div>'
+                 f'<div style="font-size: 16px; font-weight: 600; color: {FOREST}; line-height: 1.3">{it["name"]}</div>'
+                 f'<div style="min-width: 0"><div style="font-size: 18px; font-weight: 600; line-height: 1.25">{it["what"]}</div>'
                  f'<div style="font-size: 14px; color: {INK2}; line-height: 1.35">{it["detail"]}</div></div>'
-                 f'<div style="flex: 1; min-width: 0; font-size: {14 if tight else 14.5}px; color: {INK2}; line-height: 1.45; border-left: 2px solid {MINT}; '
-                 f'padding-left: 14px; text-wrap: pretty">{it["why"]}</div></div>')
-    heads = (f'<div style="display: flex; gap: 16px; margin-bottom: {gap - 6}px"><span style="flex: none; width: {disc}px"></span>'
-             f'<span style="flex: none; width: 232px">{cap("What we fit", INK3, 12)}</span><span style="padding-left: 16px">{cap("Why this one", INK3, 12)}</span></div>')
-    chain = (f'<div>{heads}<div style="position: relative"><div style="position: absolute; left: {disc // 2 - 1}px; top: {disc // 2}px; bottom: {disc // 2}px; '
-             f'width: 2px; background: {MINT}"></div><div style="display: flex; flex-direction: column; gap: {gap}px">{rows}</div></div></div>')
+                 f'{warranty_cell(it["warranty"], it["real"], 13)}</div>')
+    table = f'<div style="border: 1px solid {LINE}; border-radius: 18px; overflow: hidden">{rows}</div>'
 
     engineer = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 14px 18px">'
                 f'<div style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center">'
@@ -607,7 +608,7 @@ def s2():
            f'<div style="font-size: 13.5px; color: {INK2}">Ask each vendor what they fit for these {"seven" if tight else "six"} parts. The answers explain the price.</div></div></div>')
 
     head_block = title('Why ST Green', 'Every part matters, not only the panels')
-    return page(head() + body(head_block, chain, engineer, ask, gap=18 if tight else 22, top=22), 2, total=3)
+    return page(head() + body(head_block, table, engineer, ask, gap=24, top=24), 2, total=3)
 
 
 def s3():

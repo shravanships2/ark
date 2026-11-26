@@ -3,6 +3,8 @@
 # the panel, the inverter, the mounting structure, the solar cable, earthing with the lightning rod, and the
 # protection box. They stay here until Bharat approves them; then they move into leads/gen/b_art3d.py and
 # design/new-look/art3d/, like every picture of the set.
+# No see-through strokes here (stroke-opacity): PDF viewers of the Poppler family then draw the gradient fills that
+# follow faint. A see-through fill (opacity on a filled shape) is safe.
 import os
 import sys
 
@@ -59,7 +61,7 @@ STRUCTURE = ('Mounting structure', sh(48, 88, 34, 4)
              + f'<rect x="39" y="74" width="11" height="3" rx="1.5" {_d}/><rect x="69" y="74" width="11" height="3" rx="1.5" {_d}/>'
              # the panel it carries, as a ghost
              + '<polygon points="14,57 51,21 77,12 41,48" fill="url(#a3-blue)" opacity="0.34"/>'
-             + '<polygon points="14,57 51,21 77,12 41,48" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="1"/>'
+             + '<polygon points="14,57 51,21 77,12 41,48" fill="none" stroke="#F3F7FC" stroke-width="1"/>'
              # the rails across
              + f'<polygon points="16,53 43,44 44,48 17,57" {_b}/><polygon points="31,38 58,29 59,33 32,42" {_b}/>'
              + f'<polygon points="47,22 74,13 75,17 48,26" {_b}/>'
@@ -73,8 +75,8 @@ STRUCTURE = ('Mounting structure', sh(48, 88, 34, 4)
 CABLE = ('Solar cable', sh(46, 87, 30, 4.5)
          + '<ellipse cx="42" cy="44" rx="27" ry="25" fill="none" stroke="url(#a3-wire)" stroke-width="8.5"/>'
          + '<ellipse cx="42" cy="44" rx="17.5" ry="16" fill="none" stroke="url(#a3-ink)" stroke-width="8.5"/>'
-         + '<path d="M18 36a27 25 0 0 1 19-16.5" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round"/>'
-         + '<path d="M27.5 38a17.5 16 0 0 1 10-9" fill="none" stroke="#fff" stroke-opacity="0.32" stroke-width="2.2" stroke-linecap="round"/>'
+         + '<path d="M18 36a27 25 0 0 1 19-16.5" fill="none" stroke="#FBC0B6" stroke-width="2.4" stroke-linecap="round"/>'
+         + '<path d="M27.5 38a17.5 16 0 0 1 10-9" fill="none" stroke="#8F9A93" stroke-width="2.2" stroke-linecap="round"/>'
          + '<path d="M61 61C67 68 71 72 77 74" fill="none" stroke="url(#a3-wire)" stroke-width="6.2" stroke-linecap="round"/>' + plug(82, 75.5, 14)
          + '<path d="M58 50C65 52 70 51 76 50" fill="none" stroke="#2A3630" stroke-width="6.2" stroke-linecap="round"/>' + plug(82, 49.5, -6, 'goldL'))
 
@@ -108,7 +110,8 @@ _lv = ''.join(f'<rect x="28" y="{y}" width="40" height="8.5" rx="3" fill="{c}"/>
 BATTERY = ('Battery', sh(48, 89, 26, 3.8)
            + '<rect x="29" y="9" width="12" height="9" rx="2.6" fill="#D8402F"/><rect x="55" y="9" width="12" height="9" rx="2.6" fill="url(#a3-steel)"/>'
            + '<rect x="18" y="15" width="60" height="64" rx="10" fill="url(#a3-ink)"/>'
-           + '<rect x="18.8" y="15.8" width="58.4" height="62.4" rx="9.4" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="1.4"/>' + _lv
+           + '<rect x="18" y="15" width="60" height="64" rx="10" fill="#fff" opacity="0.14"/>'
+           + '<rect x="19.5" y="16.5" width="57" height="61" rx="8.6" fill="url(#a3-ink)"/>' + _lv
            + '<path d="M72 30l-5 8h4l-2.5 7 7-9.5h-4z" fill="url(#a3-goldL)"/>' + gl(31, 21.5, 9, 2.4, -6, 0.3))
 
 PARTS = {'battery': BATTERY, 'panel': PANEL, 'inverter': INVERTER, 'structure': STRUCTURE, 'cable': CABLE, 'earth': EARTH, 'dbbox': DBBOX}

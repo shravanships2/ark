@@ -29,6 +29,9 @@ CABLE_BRANDS = 'Havells or Polycab'
 # Why this make. Waaree is India's largest maker of solar panels (checked on the web, 26 Nov 2026).
 PANEL_MAKER_WHY = {'Waaree': "India's largest panel maker"}
 INVERTER_FIRST = 'Our first choice in inverters'
+# The warranty of each part is filled in the quote form, and the PDF prints what the form holds (Bharat, 26 Nov,
+# request R47). This is the stand-in a sample shows where the form is still empty.
+WARRANTY_OPEN = 'from the quote form'
 
 
 def cable_sqmm(kw, phase):
@@ -112,7 +115,8 @@ PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch',
 
 def parts():
     # The parts of the system in the order the power travels. "why" says why this make or this material is the
-    # better one, never what the part does. "real" marks a maker's own warranty; the others come from Settings.
+    # better one, never what the part does. "warranty" is what the quote form holds for the part; in these samples
+    # only the makers' own warranties are filled ("real"), and an empty one shows the stand-in WARRANTY_OPEN.
     s, c = SYSTEM, CUSTOMER
     st = STRUCTURES[s['structure_key']]
     sq = cable_sqmm(s['inverter_kw'], c['phase'])
@@ -121,10 +125,10 @@ def parts():
         dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
              why=f'{PANEL_MAKER_WHY[s["panel_brand"]]}. {s["panel_cell"]} cells give more power in heat and weak light. DCR, so the subsidy applies.',
              warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True),
-        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), why=st['why'], warranty=['from Settings'], real=False),
+        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), why=st['why'], warranty=[], real=False),
         dict(pic='cable', name='Cables', what=f'{sq} sq mm pure copper', detail=f'AC and DC, {CABLE_BRANDS}',
              why=f'Pure copper, not copper-coated wire: less loss and less heat. {CABLE_BRANDS} only.',
-             warranty=['from Settings'], real=False),
+             warranty=[], real=False),
         dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'{s["kind"]}, {c["phase"]}',
              why=(f'{INVERTER_FIRST}: one box runs the panels, the battery and the grid, and it works with most lithium batteries.' if hybrid
                   else f'{INVERTER_FIRST}: a {s["inverter_years"]} year warranty, and your units show live on your phone.'),
@@ -134,14 +138,14 @@ def parts():
         b = s['battery']
         rows.append(dict(pic='battery', name='Battery', what=f'{b["brand"]} {b["kwh"]} kWh', detail=b['kind'],
                          why='Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space.',
-                         warranty=['from Settings'], real=False))
+                         warranty=[], real=False))
     rows += [
         dict(pic='dbbox', name='Protection', what='ACDB and DCDB boxes', detail='Breakers and surge guards',
              why='Two boxes, not one: the panel side and the house side each get their own breaker and surge guard.',
-             warranty=['from Settings'], real=False),
+             warranty=[], real=False),
         dict(pic='earth', name='Earthing', what='3 earthing pits', detail='And a lightning arrester',
              why='Three separate pits, not one shared: the panels, the inverter and the lightning arrester each get their own.',
-             warranty=['from Settings'], real=False),
+             warranty=[], real=False),
     ]
     return rows
 

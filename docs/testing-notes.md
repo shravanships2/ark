@@ -570,6 +570,15 @@ the solution, section 18, Part 3.
 | --- | --- | --- | --- | --- |
 | 78 | The quote PDF | Keep "You book. We do the rest." in the short PDF as it is in the big one. Remove "What you get" from page 1 of the short PDF, and the description under "Every part matters, not only the panels". The structure depends on what the customer chooses: ZAM (width 160 mm), HDG (width 150 mm) or Pre-GI (normally less). AC and DC cables are Havells or Polycab only, pure copper, not copper coated: 4 sq mm for single phase up to 5 kW, 6 sq mm from 5 kW on three phase, 10 sq mm for 10 kW and up. The inverter is Deye by default, in on-grid too. In the description of each part do not tell what it does: tell why this brand or material, and how it is better (as ZAM is), short and crisp. A hybrid may use a battery: make both on-grid and hybrid. The long PDF stays, with its headings and descriptions changed the same way, and without the units graph | The short quote in two kinds, three pages each: on-grid and hybrid with a battery. Page 1 without "What you get". Page 2: the parts in the order the power travels, each with why this make or material (panels, structure with its width and legs, cable by size, Deye inverter, the battery in a hybrid, protection boxes, earthing). Page 3: the six steps drawn as in the full quote, the three payments under them, the four papers, Ready to book. The full quote: the same words on pages 1 and 2 (cards and table); page 3 without the units graph, with three figures in its place (the roof makes, the home uses, the bill falls by). The quote picks the cable size from the phase and the kW, and the structure words from the customer's choice. A seventh part picture, the battery | Shown 26 Nov; waits for his word. Open: what the two widths are measured on, the figure for Pre-GI, his reason for Deye in a line |
 
+## 26 Nov 2026, 1:15 pm: the short quote's parts as a plain table (drawn, waits for his word)
+
+Request R47. The design is in `design/new-look/quote/` and on the canvas pages "Quote PDF, short: on-grid" and
+"Quote PDF, short: hybrid".
+
+| # | Where | What Bharat said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 79 | The short quote, page 2 | Remove the description from the short one and keep it in table format. The warranty and the like we fill in the quote form, and the PDF goes by that. He does not like the page as it is: go with an easy table, simple yet smart. Everything else seems fine | One plain table: a picture, the part, what we fit (the make and size, its specification under it) and the warranty. No description of a part. Six rows on-grid, seven with the battery, in the order the power travels. The warranty of each part is a field of the quote form, and the PDF prints what the form holds; a part with none filled shows none. The full quote keeps the reasons on its page 2 | Shown 26 Nov; waits for his word |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
