@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 26 Nov 2026, 12:19 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 26 Nov 2026, 1:10 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: Build 16 with its finishing (request R41), merged 26 Nov at 1:32 am (commit f7d0bc7) for
   Bharat to test; the release is the App workflow's run on that commit ("Latest test build").
@@ -288,7 +288,7 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 77) and the Build 14, 15 and 16 test lists |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 78) and the Build 14, 15 and 16 test lists |
 | `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (sections 1 to 17 approved and locked: 1 to 15 on 24 Nov, 16 and 17 on 25 Nov; section 18, Quote Maker inside Arka, proposed 26 Nov and waiting for his yes): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
@@ -310,7 +310,7 @@ People, or the "Make or reset a login" workflow does.
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
   `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings, the
   approved sketches and the quote PDF);
-  `claude/arka-testing-notes.md` (a copy of `docs/testing-notes.md` as of 26 Nov, notes 1 to 77),
+  `claude/arka-testing-notes.md` (a copy of `docs/testing-notes.md` as of 26 Nov, notes 1 to 78),
   `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
