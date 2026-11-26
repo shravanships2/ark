@@ -292,6 +292,9 @@ class _Builder {
   // ------------------------------------------------------------------ page 1: the offer
   pw.Widget offer({bool full = false}) {
     final heroH = full ? 340.0 : 384.0, house = full ? 238.0 : 250.0, houseTop = full ? 18.0 : 34.0, kwSize = full ? 64.0 : 70.0;
+    // the full quote's hero is shorter: less air above and before the chips, so the kW line and the chips fit (the
+    // pdf package leaves out what does not fit)
+    final heroTop = full ? 20.0 : 32.0, chipGap = full ? 10.0 : 18.0;
     final top = pw.Padding(
       padding: pw.EdgeInsets.fromLTRB(_u(48), _u(26), _u(48), _u(20)),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
@@ -321,7 +324,7 @@ class _Builder {
         pw.Positioned(right: _u(42), top: _u(houseTop), child: img('icon-house', house)),
         pw.Positioned(
           left: _u(48),
-          top: _u(32),
+          top: _u(heroTop),
           bottom: _u(82 - 58),
           child: pw.SizedBox(
             width: _u(452),
@@ -350,7 +353,7 @@ class _Builder {
                     ]),
                   ),
                 ]),
-                gap(18),
+                gap(chipGap),
                 pw.Wrap(spacing: _u(8), runSpacing: _u(6), children: [for (final c in chips) chip(c)]),
               ]),
             ]),
