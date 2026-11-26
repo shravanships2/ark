@@ -699,7 +699,7 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   | Cables, AC and DC | Havells or Polycab only; pure copper, not copper coated. 4 sq mm on single phase up to 5 kW; 6 sq mm on three phase from 5 kW; 10 sq mm from 10 kW. The quote picks the size from the phase and the kW |
   | Battery | A hybrid may have one. It is a line of its own in the quote |
   | ACDB and DCDB | Havells or Waaree only (request R48) |
-  | Earthing | Copper bonded, or GI chemical earthing of the Boghi make (Quote Maker's earthing make), 2 m or 3 m long, picked in the quote settings and the quote form. In the design: 3 pits, 2 m, copper bonded (request R48) |
+  | Earthing | Done by the Boghi process (his word for how the earthing is done; it is not a make), with a GI rod or a copper bonded rod in each pit, 2 m or 3 m long. The rod and its length are picked in the quote settings and the quote form. In the design: 3 pits, 2 m, copper bonded (requests R48 and R52) |
 
   Open: his own reason for Deye, in a line, for the full quote; the battery makes and sizes offered. A single
   phase system above 5 kW is given 4 sq mm until he says otherwise. Read from Quote Maker's source on 26 Nov
@@ -707,8 +707,9 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   3-inch or 6-inch (6-inch is about 152 mm, close to his 150 mm); Pre-GI is a 3-inch structure with no warranty
   and is not on the PM Surya Ghar list of structure materials, so a subsidy quote with it gets a warning; the
   structure warranty is 10 years for HDG and ZAM (ZAM set like HDG) and none for Pre-GI; a battery's warranty is
-  its maker's (Deye lithium 10 years, Luminous tubular 6 years); "GI boghi earthing" is Boghi's GI chemical
-  earthing.
+  its maker's (Deye lithium 10 years, Luminous tubular 6 years). He set the earthing right at 4:12 pm (request
+  R52): Boghi is the process of doing the earthing, not a make; GI is one kind of rod that goes in it, and copper
+  bonded is the other.
 - **Fourth round, 26 Nov (request R47, note 79); it waits for his word.** The short quote carries no description
   of the parts: its page 2 is one plain table (the part, what we fit, the warranty). The full quote keeps the
   reasons on its page 2. The warranty of each part is filled in the quote form (Part 2) and printed as filled.
@@ -759,7 +760,7 @@ Each of these has a default in Settings, Quote Maker, and the quote form can cha
 | Cables | The makes, and the size by phase and kW | Havells or Polycab; 4, 6 or 10 sq mm |
 | Inverter | The default make | Deye |
 | ACDB and DCDB | The makes | Havells or Waaree |
-| Earthing | The kind (copper bonded, or GI chemical of the Boghi make), the rod length (2 m or 3 m), the number of pits | 3 pits, 2 m, copper bonded |
+| Earthing | The rod (GI or copper bonded), its length (2 m or 3 m), the number of pits. The process is Boghi | 3 pits, 2 m, copper bonded |
 | Warranty years | One figure for each part that carries a warranty (the panels have two: power and product) | Panels and inverter as their makers give; the structure and the battery wait for his figures |
 
 The design's own generator already works this way: the words and the values sit in one file
@@ -795,9 +796,9 @@ page, price and terms, the PDF preview), then code, one piece at a time.
 
 **Needed from Bharat.**
 
-- The Quote Maker v2.11 source arrived again on 26 Nov, 3:46 pm (request R51; what it has is in section 19).
-  Still wanted: its settings export from the office PC if the office copy has changed since 26 Oct (kits, field
-  executives, brands, logos), and Shravan Chaudhary's written OK under its licence (section 19).
+- The Quote Maker v2.11 source arrived again on 26 Nov, 3:46 pm (request R51; what it has is in section 19) and
+  is kept in the repository as `reference/quote-maker/` since request R52. Still wanted: its settings export from
+  the office PC if the office copy has changed since 26 Oct (kits, field executives, brands, logos).
 - The kit prices, whenever he is ready (stage 2 of the price).
 
 **The decisions, with their defaults.**
@@ -874,6 +875,8 @@ Windows app that works offline, v2.0 to v2.11 from 23 to 26 Oct 2026; its guide 
   as a hybrid inverter); ACDB and DCDB become Havells or Waaree; the cable gets the 10 sq mm step from 10 kW
   (Quote Maker sizes it by phase only). The wiring keeps Quote Maker's four choices: AC and DC, AC only, DC only,
   or the customer's own.
+- Earthing follows his words (request R52): Boghi is the process, and the pick is the rod, GI or copper bonded,
+  with its length. Quote Maker lists Boghi under its earthing makes.
 - Sending, stage 1, is what Quote Maker already does on the PC; on the phone the share opens the customer's chat
   with the PDF and the caption attached.
 - The caption comes over word for word. The design's longer message, sent when the caption is empty, is in Hindi
@@ -887,9 +890,11 @@ Windows app that works offline, v2.0 to v2.11 from 23 to 26 Oct 2026; its guide 
 **The licence.** Quote Maker's `LICENSE.txt` says the software, its designs, its settings and data files and its
 guide belong to Shravan Chaudhary; copying, changing or adapting any part needs his written licence, and ST Green
 uses it on the terms of its agreement with him. ST Green's own material in it (its name, prices, rates, staff and
-business details) belongs to ST Green. So bringing Quote Maker's rules, calculations or designs into Arka, and
-keeping a copy of the source in a repository, waits for his written OK. The source is not in the repository for
-that reason; it sits only in this session's uploads.
+business details) belongs to ST Green. **Closed on 26 Nov, 4:12 pm (request R52):** the product owner said he is
+Shravan Chaudhary, the author named in the licence. So Quote Maker's rules, calculations, words and designs come
+into Arka, and its source is kept in the repository as the archive he attached (`reference/quote-maker/`, with a
+note on how to read it). The credit "Developed by Shravan Chaudhary" and the copyright notices stay wherever its
+code or designs are used, as the licence asks; where the credit shows in Arka is his call.
 
 **Part 1: the product list.** One list of everything ST Green fits, in Settings, Quote Maker, Products. It
 replaces the seven fixed items and feeds every dropdown, the kits, the PDF and its warranty band. Later the same
@@ -903,7 +908,7 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
 | Structure | The material (ZAM, HDG, Pre-GI); the width (160 mm, 150 mm); standard or elevated; the usual legs; warranty years |
 | Cables | DC or AC; the size (4, 6 or 10 sq mm); pure copper. The size is picked by the rule of section 18 |
 | ACDB and DCDB | The box; the phase; with a surge guard |
-| Earthing | Copper bonded, or GI chemical of the Boghi make; the rod length (2 m or 3 m); the lightning arrester |
+| Earthing | The rod: GI or copper bonded; its length (2 m or 3 m); the number of pits; the Boghi process; the lightning arrester |
 | Extras | Anything else that is quoted, such as a monitoring dongle, extra cable or a raised structure, each with its unit |
 
 - **A brand** holds its name, its category, the "why" line the full PDF prints (such as "India's largest panel
@@ -966,7 +971,7 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
 
 | Stage | When | What happens |
 | --- | --- | --- |
-| 1 | With the build. No WhatsApp API needed | Send on WhatsApp makes the PDF and fills the message. On the phone it opens the customer's chat with the PDF and the message attached, and the executive taps Send. On the PC it opens the chat with the message typed and the PDF ready to paste (Ctrl+V), then Enter. Back in Arka one tap says Sent, and the follow-ups start. The exact taps are checked on the office phones at the start of the build (WhatsApp or WhatsApp Business) |
+| 1 | With the build. No WhatsApp API needed | Send on WhatsApp makes the PDF and fills the message. On the phone it opens the customer's chat with the PDF and the message attached, and the executive taps Send. On the PC it opens the chat with the message typed and the PDF ready to paste (Ctrl+V), then Enter. Back in Arka one tap says Sent, and the follow-ups start. The exact taps are checked on the office phones at the start of the build. The office phones use WhatsApp Business (request R52), so that is the app Arka opens |
 | 2 | Once the WhatsApp updates number and Meta's verification are done (waiting since 22 Oct) | Send sends it from ST Green's own number by itself, with nobody's phone in hand, so the Quote desk can send too. Delivered and read show on the quote, and a reply from the customer lands on the lead |
 
 What stage 2 needs and costs: a message template approved by Meta, of the utility kind, with the PDF as its
@@ -1013,9 +1018,10 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 
 **Needed from Bharat.**
 
-- Shravan Chaudhary's written OK under Quote Maker's licence, to bring its rules, calculations and designs into
-  Arka and to keep its source in a private repository.
 - Its settings export from the office PC (Settings, Export) if the office copy has changed since 26 Oct.
-- Which WhatsApp the office phones use: WhatsApp or WhatsApp Business.
-- His word on the three answers read from Quote Maker (the structure size, Boghi earthing, the structure
-  warranty), and his yes on sections 18 and 19.
+- The starting list of products; more come day by day (request R52).
+- His word on the two answers read from Quote Maker (the structure size and the structure warranty), and his
+  yes on sections 18 and 19.
+
+Answered on 26 Nov, 4:12 pm (request R52): he is Shravan Chaudhary, so the licence question is closed; the office
+phones use WhatsApp Business; Boghi is the earthing process, and the rod is GI or copper bonded.

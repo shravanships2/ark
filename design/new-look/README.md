@@ -504,7 +504,8 @@ every such value changeable from the quote settings. Design only, no app code.
 
 Open for Bharat: the warranty years of the structure (and of a battery); "GI boghi" earthing is read as a GI pipe
 rod; and from before, what the widths 160 mm and 150 mm are measured on, the figure for Pre-GI, his reason for
-Deye for the full quote, and the battery makes and sizes.
+Deye for the full quote, and the battery makes and sizes. Answered since (request R52): Boghi is the process of
+doing the earthing, not a make, and the rod in it is GI or copper bonded.
 
 On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort), "Quote PDF, short: hybrid"
 (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid) and "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote).

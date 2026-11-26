@@ -36,8 +36,16 @@ WARRANTY_OPEN = 'from quote settings'
 # The protection boxes: Havells or Waaree only (request R48).
 DB_BRANDS = 'Havells or Waaree'
 # Earthing: the kind of rod and its length are picks in the quote settings and the quote form (request R48).
-# Bharat's "GI boghi" is Boghi's GI chemical earthing: Boghi is the earthing make in Quote Maker v2.11 (request R51).
-EARTHING = {'copper': 'Copper bonded', 'gi': 'GI chemical (Boghi)'}
+# Boghi is the process of doing the earthing, not a make; the rod that goes in it is GI or copper bonded
+# (Bharat, 26 Nov, request R52).
+EARTHING = {'copper': 'Copper bonded', 'gi': 'GI'}
+EARTH_PROCESS = 'Boghi'
+
+
+def rod_words(kind):
+    # The rod inside a sentence: "copper bonded", but "GI" keeps its capitals.
+    word = EARTHING[kind]
+    return word if word.isupper() else word.lower()
 EARTH_LENGTHS_M = (2, 3)
 
 # The headlines and fixed lines of the PDF. In the app the CEO changes them in the quote settings (request R48);
@@ -154,7 +162,7 @@ def parts():
     st = STRUCTURES[s['structure_key']]
     sq = cable_sqmm(s['inverter_kw'], c['phase'])
     hybrid = s['battery'] is not None
-    rod = EARTHING[s['earth_kind']]
+    rod = rod_words(s['earth_kind'])
     rows = [
         dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
              why=f'{PANEL_MAKER_WHY[s["panel_brand"]]}. {s["panel_cell"]} cells give more power in heat and weak light. DCR, so the subsidy applies.',
@@ -179,9 +187,9 @@ def parts():
              fit=DB_BRANDS, fit_detail='Breakers and surge guards',
              why=f'{DB_BRANDS} only. Two boxes, not one: the panel side and the house side each get their own.',
              warranty=[], real=False, covered=False),
-        dict(pic='earth', name='Earthing', what=f'{s["earth_pits"]} {rod.lower()} pits', detail=f'{s["earth_m"]} m rods, lightning arrester',
+        dict(pic='earth', name='Earthing', what=f'{s["earth_pits"]} {rod} pits', detail=f'{s["earth_m"]} m rods, lightning arrester',
              fit_detail=f'{s["earth_m"]} m rods, with a lightning arrester',
-             why=(f'Three separate pits with {s["earth_m"]} m {rod.lower()} rods: one each for the panels, the inverter and the lightning arrester.'),
+             why=(f'Three separate pits with {s["earth_m"]} m {rod} rods: one each for the panels, the inverter and the lightning arrester.'),
              warranty=[], real=False, covered=False),
     ]
     for r in rows:

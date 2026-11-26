@@ -88,6 +88,7 @@ supabase/
   demo/demo_data.sql    the demo story for the test database
   SCHEMA.md             tables, functions and error codes
 tool/                   ci_check.sh, rpc_check.py, compare.py, platforms.sh
+reference/              quote-maker/: the source of Quote Maker v2.11 as an archive, with a note on how to read it
 .github/workflows/      App, Check, Database, demo data, logins, the signing key
 ```
 
