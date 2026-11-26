@@ -95,7 +95,7 @@ class _FinishLaterState extends ConsumerState<_FinishLater> {
     final ownKey = _own ?? (today != null && own != null && own.isAtSameMomentAs(today) ? 'today' : 'tomorrow');
     final what = [
       widget.lead.name,
-      if (widget.left.isNotEmpty) '${widget.left.map(missingWord).join(', ').toLowerCase()} ${widget.left.length == 1 ? 'is' : 'are'} left',
+      if (widget.left.isNotEmpty) '${leftWords(widget.left)} ${widget.left.length == 1 ? 'is' : 'are'} left',
     ].join(' · ');
 
     Widget choice(String key, String title, String line, List<Widget> inner) {
@@ -136,8 +136,8 @@ class _FinishLaterState extends ConsumerState<_FinishLater> {
       choice('me', 'I finish it', 'A task in My Day, due ${own == null ? 'today 7 pm' : dueWords(own, now).toLowerCase()}', [
         DueTiles(
           items: [
-            if (today != null) (key: 'today', top: 'Today', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(today))}'),
-            if (tomorrow != null) (key: 'tomorrow', top: 'Tomorrow', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(tomorrow))}'),
+            if (today != null) (key: 'today', top: 'Today', bottom: 'by ${OfficeTime.clockShort(OfficeTime.wall(today))}'),
+            if (tomorrow != null) (key: 'tomorrow', top: 'Tomorrow', bottom: 'by ${OfficeTime.clockShort(OfficeTime.wall(tomorrow))}'),
             (key: 'pick', top: 'Pick a time', bottom: _picked == null ? 'day and hour' : dueWords(_picked!, now)),
           ],
           selected: ownKey,

@@ -193,6 +193,13 @@ String missingWord(String key) => switch (key) {
       _ => key,
     };
 
+/// What is left of a quote in a sentence: "the price", "the inverter and the price".
+String leftWords(List<String> keys) {
+  final w = [for (final k in keys) 'the ${missingWord(k).toLowerCase()}'];
+  if (w.length < 2) return w.join();
+  return '${w.sublist(0, w.length - 1).join(', ')} and ${w.last}';
+}
+
 const offGridBeingBuilt = 'Being built';
 const offGridLine = 'Off-grid is being built. Quote on-grid or hybrid for now.';
 

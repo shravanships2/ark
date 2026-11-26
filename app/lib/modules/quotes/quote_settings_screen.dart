@@ -28,6 +28,18 @@ String _tabName(QuoteSettingsTab t) => switch (t) {
       QuoteSettingsTab.payments => 'Payment terms',
     };
 
+/// Each page's picture of the 3D set: a box of products, the kits' grid, the PDF, WhatsApp, the number's scan, the
+/// sums' chart, the money.
+IconData _tabIcon(QuoteSettingsTab t) => switch (t) {
+      QuoteSettingsTab.products => ArkaIcons.truck,
+      QuoteSettingsTab.kits => ArkaIcons.more,
+      QuoteSettingsTab.pdf => ArkaIcons.quotes,
+      QuoteSettingsTab.message => ArkaIcons.whatsapp,
+      QuoteSettingsTab.numbers => ArkaIcons.serials,
+      QuoteSettingsTab.calculations => ArkaIcons.salesTeam,
+      QuoteSettingsTab.payments => ArkaIcons.money,
+    };
+
 /// The page's name in the phone's bar, short enough to sit beside "Quote Maker".
 String _tabShort(QuoteSettingsTab t) => switch (t) {
       QuoteSettingsTab.message => 'Messages',
@@ -108,7 +120,7 @@ class _QuoteMakerSettingsScreenState extends ConsumerState<QuoteMakerSettingsScr
         ArkaGroup(children: [
           for (final t in QuoteSettingsTab.values)
             ArkaCell(
-              leading: ArkaTile(icon: t == QuoteSettingsTab.message ? ArkaIcons.whatsapp : (t == QuoteSettingsTab.products ? ArkaIcons.list : ArkaIcons.quotes)),
+              leading: ArkaTile(icon: _tabIcon(t)),
               title: _tabName(t),
               subtitle: _tabLine(t),
               chevron: true,
@@ -155,21 +167,26 @@ class _ProductsPaneState extends ConsumerState<ProductsPane> {
     final brands = list.brandsOf(_cat, retired: true);
     final models = list.productsOf(_cat, retired: true);
     final offered = list.productsOf(_cat).length;
+    final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(categoryName(_cat), style: ArkaType.sectionTitle),
+      Text('${brands.length} makes · ${models.length} models · $offered offered', style: ArkaType.sub),
+    ]);
+    final buttons = [
+      if (canEdit && _cat != 'extra') ...[
+        ArkaButton('Paste a list', kind: ArkaButtonKind.white, small: true, onPressed: () => _paste(context, list)),
+        const SizedBox(width: 8),
+      ],
+      if (canEdit) ArkaButton('Add a make', small: true, onPressed: () => _brand(context, null)),
+    ];
+    // the PC: the buttons beside the title; the phone: under it, where they have the room
     final head = Padding(
       padding: EdgeInsets.fromLTRB(widget.wide ? 0 : 16, 4, widget.wide ? 0 : 16, 10),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(categoryName(_cat), style: ArkaType.sectionTitle),
-            Text('${brands.length} makes · ${models.length} models · $offered offered', style: ArkaType.sub),
-          ]),
-        ),
-        if (canEdit && _cat != 'extra') ...[
-          ArkaButton('Paste a list', kind: ArkaButtonKind.white, small: true, onPressed: () => _paste(context, list)),
-          const SizedBox(width: 8),
-        ],
-        if (canEdit) ArkaButton('Add a make', small: true, onPressed: () => _brand(context, null)),
-      ]),
+      child: widget.wide
+          ? Row(children: [Expanded(child: title), ...buttons])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              title,
+              if (buttons.isNotEmpty) ...[const SizedBox(height: 10), Row(children: buttons)],
+            ]),
     );
     final makes = <Widget>[
       for (final b in brands) _brandCard(context, list, b, canEdit),
@@ -224,12 +241,16 @@ class _ProductsPaneState extends ConsumerState<ProductsPane> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
             child: Row(children: [
-              Text(b.name, style: ArkaType.title.copyWith(fontWeight: FontWeight.w600, color: b.retired ? ArkaColors.ink3 : ArkaColors.ink)),
-              const SizedBox(width: 8),
-              if (b.isDefault) const ArkaTag('Default make', status: ArkaStatus.ok, small: true),
-              if (b.retired) const ArkaTag('Retired', small: true),
-              const SizedBox(width: 8),
-              Expanded(child: Text(years.isEmpty ? '${models.length} models' : years, style: ArkaType.caption, overflow: TextOverflow.ellipsis)),
+              // the name and its tags, with the years beside them on the PC and under them on the phone
+              Expanded(
+                child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(b.name, style: ArkaType.title.copyWith(fontWeight: FontWeight.w600, color: b.retired ? ArkaColors.ink3 : ArkaColors.ink)),
+                  if (b.isDefault) const ArkaTag('Default make', status: ArkaStatus.ok, small: true),
+                  if (b.retired) const ArkaTag('Retired', small: true),
+                  if (widget.wide) Text(years.isEmpty ? '${models.length} models' : years, style: ArkaType.caption),
+                  if (!widget.wide) SizedBox(width: double.infinity, child: Text(years.isEmpty ? '${models.length} models' : years, style: ArkaType.caption)),
+                ]),
+              ),
               if (canEdit) ArkaButton('Add a model', kind: ArkaButtonKind.plain, small: true, onPressed: () => _model(context, list, b, null)),
               if (canEdit) ArkaIconButton(icon: ArkaIcons.menu, onPressed: () => _brandMenu(context, b)),
             ]),

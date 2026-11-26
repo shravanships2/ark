@@ -364,8 +364,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
                   padding: const EdgeInsets.fromLTRB(34, 0, 0, 8),
                   child: DueTiles(
                     items: [
-                      if (DateTime.tryParse('${_times['today']}') != null) (key: 'today', top: 'Today', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(DateTime.parse('${_times['today']}')))}'),
-                      if (DateTime.tryParse('${_times['tomorrow']}') != null) (key: 'tomorrow', top: 'Tomorrow', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(DateTime.parse('${_times['tomorrow']}')))}'),
+                      if (DateTime.tryParse('${_times['today']}') != null) (key: 'today', top: 'Today', bottom: 'by ${OfficeTime.clockShort(OfficeTime.wall(DateTime.parse('${_times['today']}')))}'),
+                      if (DateTime.tryParse('${_times['tomorrow']}') != null) (key: 'tomorrow', top: 'Tomorrow', bottom: 'by ${OfficeTime.clockShort(OfficeTime.wall(DateTime.parse('${_times['tomorrow']}')))}'),
                       (key: 'pick', top: 'Pick a time', bottom: _ownPicked == null ? 'day and hour' : dueWords(_ownPicked!, ref.read(clockProvider)())),
                     ],
                     selected: _ownKey,

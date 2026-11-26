@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/ui/arka_ui.dart';
 import '../leads/leads_time.dart' show OfficeTime;
@@ -114,9 +115,13 @@ class DueTiles extends StatelessWidget {
         onTap: () => onSelect(it.key),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+          // each line stays on one line, a little smaller where the tile is narrow ("day and hour")
           child: Column(children: [
-            Text(it.top, style: ArkaType.body.copyWith(fontWeight: FontWeight.w600, color: on ? ArkaColors.tint : ArkaColors.ink), textAlign: TextAlign.center),
-            Text(it.bottom, style: ArkaType.caption, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.visible),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(it.top, style: ArkaType.body.copyWith(fontWeight: FontWeight.w600, color: on ? ArkaColors.tint : ArkaColors.ink), maxLines: 1, softWrap: false),
+            ),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(it.bottom, style: ArkaType.caption, maxLines: 1, softWrap: false)),
           ]),
         ),
       ),
@@ -128,8 +133,9 @@ class DueTiles extends StatelessWidget {
 String dueWords(DateTime at, DateTime now) {
   final w = OfficeTime.wall(at), n = OfficeTime.wall(now);
   final days = OfficeTime.daysBetween(n, w);
-  if (days == 0) return 'Today ${OfficeTime.clock(w)}';
-  if (days == 1) return 'Tomorrow ${OfficeTime.clock(w)}';
+  if (days == 0) return 'Today ${OfficeTime.clockShort(w)}';
+  // the weekday, short enough for a tile ("Fri 4:31 pm", "Fri 12 pm"), within the week; a date further on
+  if (days > 0 && days < 7) return '${DateFormat('EEE').format(w)} ${OfficeTime.clockShort(w)}';
   return OfficeTime.when(at, now: now);
 }
 
