@@ -193,12 +193,12 @@ class _Builder {
 
   // A pill's radius is half its height, exactly: the pdf package draws a radius larger than that as crossing
   // curves across the page.
+  // (centred with a width factor of 1, so a pill in a Wrap stays as wide as its words)
   pw.Widget pill(String s) => pw.Container(
         height: _u(22),
-        alignment: pw.Alignment.center,
         padding: pw.EdgeInsets.symmetric(horizontal: _u(11)),
         decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.75), borderRadius: pw.BorderRadius.circular(_u(11))),
-        child: text(s, 12, w: 500, color: _ink2),
+        child: pw.Align(widthFactor: 1, child: text(s, 12, w: 500, color: _ink2)),
       );
 
   pw.Widget gap(double px) => pw.SizedBox(height: _u(px));
@@ -292,6 +292,9 @@ class _Builder {
   // ------------------------------------------------------------------ page 1: the offer
   pw.Widget offer({bool full = false}) {
     final heroH = full ? 340.0 : 384.0, house = full ? 238.0 : 250.0, houseTop = full ? 18.0 : 34.0, kwSize = full ? 64.0 : 70.0;
+    // the full quote's hero is shorter: less air above and before the chips, so the kW line and the chips fit (the
+    // pdf package leaves out what does not fit)
+    final heroTop = full ? 20.0 : 32.0, chipGap = full ? 10.0 : 18.0;
     final top = pw.Padding(
       padding: pw.EdgeInsets.fromLTRB(_u(48), _u(26), _u(48), _u(20)),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
@@ -307,10 +310,9 @@ class _Builder {
     final nameSize = doc.customer.length * 0.64 * 33 <= 448 ? 33.0 : (doc.customer.length * 0.64 * 28 <= 448 ? 28.0 : 26.0);
     pw.Widget chip(String s) => pw.Container(
           height: _u(26),
-          alignment: pw.Alignment.center,
           padding: pw.EdgeInsets.symmetric(horizontal: _u(12)),
           decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor(1, 1, 1, 0.4), width: 0.75), borderRadius: pw.BorderRadius.circular(_u(13))),
-          child: text(s, 12.5, w: 500, color: PdfColor.fromHex('#EAF6EA')),
+          child: pw.Align(widthFactor: 1, child: text(s, 12.5, w: 500, color: PdfColor.fromHex('#EAF6EA'))),
         );
     final chips = [if (subsidy) 'PM Surya Ghar', if (doc.discom != null && doc.discom!.isNotEmpty) doc.discom!, if (doc.connection != null && doc.connection!.isNotEmpty) doc.connection!];
     final hero = pw.Container(
@@ -322,7 +324,7 @@ class _Builder {
         pw.Positioned(right: _u(42), top: _u(houseTop), child: img('icon-house', house)),
         pw.Positioned(
           left: _u(48),
-          top: _u(32),
+          top: _u(heroTop),
           bottom: _u(82 - 58),
           child: pw.SizedBox(
             width: _u(452),
@@ -351,7 +353,7 @@ class _Builder {
                     ]),
                   ),
                 ]),
-                gap(18),
+                gap(chipGap),
                 pw.Wrap(spacing: _u(8), runSpacing: _u(6), children: [for (final c in chips) chip(c)]),
               ]),
             ]),
@@ -668,10 +670,9 @@ class _Builder {
               pw.SizedBox(width: _u(8)),
               pw.Container(
                 height: _u(20),
-                alignment: pw.Alignment.center,
                 padding: pw.EdgeInsets.symmetric(horizontal: _u(9)),
                 decoration: pw.BoxDecoration(color: bg, borderRadius: pw.BorderRadius.circular(_u(10))),
-                child: text(s.$2, 12, w: 600, color: fg),
+                child: pw.Align(widthFactor: 1, child: text(s.$2, 12, w: 600, color: fg)),
               ),
               pw.Spacer(),
               img(s.$4, art),
