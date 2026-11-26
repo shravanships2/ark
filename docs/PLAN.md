@@ -31,14 +31,15 @@ The whole plan, and every request or order from Bharat with what was done about 
 | 3c Operations | Tasks, steps, waits, issues, escalations, documents, photos, scanners | Mostly done; the rest is on hold with Jobs (section 4) |
 | 3d Money and customers | Receipts, collections, loans, WhatsApp, the tracking page | Money and loans done; the rest is on hold with Jobs (section 4) |
 | 3e Owner and import | Settings, running jobs import, dashboards, reports, backups | Settings and the running jobs import done; the rest left |
-| 3f Quote Maker | Quote Maker v2.11 inside Arka | Not started; it is Step 2 now |
+| 3f Quote Maker | Quote Maker v2.11 inside Arka | Built in Build 17 (26 Nov, requests R52 to R55): the product list, the quote screen, the quote file, the PDF and sending, on the phone and the PC; the price typed until the kit prices come |
 | 4 Pilot | 2 weeks live with 5 new jobs and all running ones | Not started |
 | 5 Go-live | 1 week; training for each role; job updates leave WhatsApp groups, sheets and paper | Not started |
 
 Builds so far: Builds 11 to 13 (1 to 2 Nov: the design system rebuild, the roles editor, the step recipe);
 Build 14 (11 Nov: notes 2 to 22 and the Leads rework); Build 15 (14 Nov: notes 23 to 49, the Torrent, DVVNL
-and loan steps, outside work, the roles, field phones, the rest of sprint 3a). Each build's test list is in
-`docs/testing-notes.md`.
+and loan steps, outside work, the roles, field phones, the rest of sprint 3a); Build 16 (25 and 26 Nov: Step 1,
+the leads, with the quote desk and the technical survey); Build 17 (26 Nov: the quote maker, released as
+"Build 18" in the app). Each build's test list is in `docs/testing-notes.md`.
 
 **Since 24 Nov (request R25):** Jobs are on hold, as they are in Build 15. The sprint is leads, quotes,
 inventory and attendance, in this order: the solution with no code (`docs/leads-visits-quotes.md`,
@@ -48,7 +49,7 @@ then inventory and attendance.
 ## 3. Next: Step 1 and Step 2
 
 The spec for both steps is `docs/leads-visits-quotes.md`: sections 1 to 15 are approved and locked (24 Nov),
-sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Section 18 (the requirement and the quote PDF: Quote Maker inside Arka) is proposed (26 Nov, R43) and waits for his yes; nothing of it is built. Section 19 (R50) adds the product list, the PDF and WhatsApp; section 20 (R52) is the first draft of the quote screen, the customer's quote file and the quote number, with nine boards in `design/new-look/quotemaker/`. Step 1 started on 25 Nov, 4:47 pm (R37), with Part A; the code started at 5:17 pm (R38) on the `build16` branch, piece by piece in the order of `docs/build-16.md`: B1 (the 3D pictures, the WhatsApp icon, the Jobs label), D1 (the rating), B3 (the app icon), D2 (the first call form), D3 (closing with a reason) and E1 (Progress) are done.
+sections 16 (the site's location) and 17 (the update popup) are approved and locked (25 Nov, R36). Sections 18 to 20 (the quote maker: Quote Maker inside Arka, the product list, the PDF and WhatsApp, the quote screen, the customer's quote file and the quote number; boards in `design/new-look/quotemaker/`) were approved on 26 Nov at 5:23 pm (R54) and built in Build 17 the same evening (`docs/build-17.md`). Step 1 started on 25 Nov, 4:47 pm (R37), with Part A; the code started at 5:17 pm (R38) on the `build16` branch, piece by piece in the order of `docs/build-16.md`: B1 (the 3D pictures, the WhatsApp icon, the Jobs label), D1 (the rating), B3 (the app icon), D2 (the first call form), D3 (closing with a reason) and E1 (Progress) are done.
 Each step is one build with one release and a test list in `docs/testing-notes.md`. Inside a step the
 parts are done one after the other, each saved on GitHub with its checks passing before the next starts.
 
@@ -73,7 +74,7 @@ parts are done one after the other, each saved on GitHub with its checks passing
 | B | The price list in Settings and the quote at the site, by the rules of Quote Maker v2.11 (note 35, solution section 7). How it is built, and what comes before the price list, is proposed in section 18 of the solution (note 75): the easy requirement form, the quote sheet that changes hands, Quote Maker's engine and its PDF inside Arka, kit prices; pieces Q1 to Q4. Section 19 (R50, note 82) adds the product list with brands and models, the dropdowns, the PDF that every quote makes (short by default) and sending on WhatsApp in two stages; pieces Q2a, Q3 and Q5. Section 20 (R52, note 83) drafts the quote screen itself: one screen on the PDF's own table, the quote file with options and revisions, the number STG/Q/26-27/0124 with -B and Rev 2, the product list fed day by day | Approved 24 Nov; sections 18 to 20 approved 26 Nov, 5:23 pm (R54), as changed by R53. Built in Build 17 the same evening (`docs/build-17.md`: Q2a, Q1, Q3), on the phone and the PC, price typed; to test with the list "Build 17: what to test". Next: Q4 (the kit prices, the discount limits and the CEO's OK) once the prices come, and Q5 (sending by itself) once the WhatsApp number is verified |
 | C | The quote request and the Quote desk; the Windows page Quotes | Approved 24 Nov |
 | D | The technical survey: the request, the technician's tasks, the visit steps, the guided form; the Windows page Visits (section 8) | Approved 24 Nov |
-| E | The merge, the release, and the Build 17 test list | |
+| E | The merge, the release, and the Build 17 test list | Merged 26 Nov at 7:27 pm (6663b29), released at 7:41 pm as "Build 18" in the app; the list is "Build 17: what to test" in `docs/testing-notes.md` |
 
 - If Bharat sends Build 15 test results first, they become notes 85 onward in `docs/testing-notes.md`.
   Leads results go into Step 1; ask him about the others, because Jobs are on hold.
@@ -116,13 +117,12 @@ says so.
 
 | What | Since | Needed for |
 | --- | --- | --- |
-| His yes on section 19 of the solution (request R50): one product list with brands and models in Settings, Quote Maker, the dropdowns that offer only what fits, the PDF that every quote makes (short by default), the WhatsApp message with blanks, sending in two stages. Answered on 26 Nov, 4:12 pm (request R52): the office phones use WhatsApp Business. The quote numbers are worked out again in section 20 | 26 Nov | Pieces Q2a, Q3 and Q5 |
+| His test of Build 17, the quote maker: checks 1 to 14 of "Build 17: what to test" in `docs/testing-notes.md` ("Build 18" in the app). His yes to sections 18 to 20 and the quote maker draft came on 26 Nov at 5:23 pm (request R54) | 26 Nov | Notes from 85 on; the next pass on the PC builder |
+| Quote Maker's last quote number of this year, to set in Settings, Quote Maker, Quote numbers, so that Arka's files go on above it (they start at 0101 until then) | 26 Nov | The quote numbers |
 | His word on the last design changes (requests R48 and R49). Read from Quote Maker's source on 26 Nov (request R51), to confirm: the structure warranty is 10 years for HDG and ZAM and none for Pre-GI; the widths 160 mm and 150 mm are the structure size Quote Maker calls 6-inch; Pre-GI is a 3-inch structure, off the PM Surya Ghar list. Answered at 4:12 pm (request R52): Boghi is the process of doing the earthing, and the rod in it is GI or copper bonded. Still open from request R46: his own reason for Deye, in a line, for the full quote; the battery makes and sizes offered with a hybrid | 26 Nov | The words on the PDF; the catalogue in Settings, Quote Maker (piece Q2) |
 | What is left of the second round (request R45): his yes on the new pictures (eight: seven parts and the sales executive), page 2 of the full quote as cards or as a table, and the name Sunlit | 26 Nov | The pictures going into the app's set; the PDF pages in piece Q3 |
 | His word on the look of the quote PDF (request R44): the five pages, and whether it takes the place of Quote Maker's two designs or sits beside them | 26 Nov | The PDF pages for the other kinds of quote (a loan, two options, hybrid and off-grid, commercial), then piece Q3 |
-| His word on the quote maker draft (requests R52 and R53; solution, section 20; the canvas page "Quote maker: draft"): R53's one quote screen at a visit or not, who makes the quote and its due times (his own task today 7 pm by default; the office 24 hours, urgent 6 or 2 hours; hours that skip closed time), no part left to the office, off-grid being built; and from R52 the flow on one screen, the quote file with options and revisions, the number STG/Q/26-27/0124 with -B and Rev 2 and without Quote Maker's R and C letter, the four doors for products, the PDF live on the PC. And Quote Maker's last quote number of this year, so that Arka starts above it | 26 Nov | The quote screens in their final shape, then pieces Q2a, Q1 and Q3 |
-| His yes, or changes, on section 18 of the solution (the requirement and the quote PDF), with its five decisions | 26 Nov | The quote work: boards, then pieces Q1 to Q4 |
-| The starting list of products for the product list; more come day by day (request R52). And Quote Maker's settings export from the office PC, if the office copy has changed since 26 Oct. The source arrived on 26 Nov (request R51) and is kept in `reference/quote-maker/`; the licence question closed at 4:12 pm (request R52): he is its author, Shravan Chaudhary | 26 Nov | Pieces Q2, Q2a and Q3: Quote Maker's engine, the product list and its dropdowns, the PDF |
+| Products day by day (request R52): Quote Maker v2.11's whole list is in the product list since Build 17; he adds the rest in Settings, Quote Maker, Products (Paste a list, Add a make, Add a model). Quote Maker's settings export from the office PC only if the office copy changed since 26 Oct. The source is kept in `reference/quote-maker/`; he is its author, Shravan Chaudhary (request R52) | 26 Nov | The product list |
 | The kit prices: one price for each kit and size, and one for each extra | 26 Nov | Piece Q4: quotes that price themselves |
 | Before any public release: Meta's official WhatsApp icon from its brand page (https://about.meta.com/brand/resources/whatsapp/whatsapp-brand), to replace the one he attached on 25 Nov | 25 Nov | A Play Store release |
 | The name of the person for technical surveys, if it is not Saurav | 24 Nov | Step 2 |
