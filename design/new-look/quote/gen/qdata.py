@@ -55,6 +55,11 @@ WORDS = dict(
     compare_title='Comparing quotes?',
     compare_text='Ask each vendor what they fit for these {count} parts. The answers explain the price.',
     warranty_label='Warranty',
+    # the last page of the short quote (request R49)
+    pay_label='How you pay us', pay_total='{total} in three payments',
+    book_title='Ready to book?', book_sub='Call or WhatsApp {name}.',
+    papers_label='Keep ready', papers_line='Aadhaar · PAN · latest electricity bill · bank passbook or cancelled cheque',
+    terms_label='Terms',
 )
 
 
@@ -139,10 +144,12 @@ PAY_PLAN = [('At booking', 35, 'Your token counts in this'), ('Before dispatch',
 
 def parts():
     # The parts of the system in the order the power travels.
-    #   part, make, spec    the short quote's table: the part, what we fit, its size and details
-    #   name, what, detail  the full quote's table; "why" says why this make or material is the better one
-    #   warranty, real      the years the quote holds (empty: none set yet); "real" marks a maker's own warranty
-    #   covered             a part whose warranty the customer asks about (the others show none)
+    #   name, what, detail      the full quote's table: a bold line with its detail under it; "why" says why this
+    #                           make or material is the better one
+    #   part, fit, fit_detail   the short quote's table, written the same way (request R49): the part, then a bold
+    #                           line with its detail under it. They are "name", "what" and "detail" unless a row says otherwise.
+    #   warranty, real          the years the quote holds (empty: none set yet); "real" marks a maker's own warranty
+    #   covered                 a part whose warranty the customer asks about (the others show none)
     s, c = SYSTEM, CUSTOMER
     st = STRUCTURES[s['structure_key']]
     sq = cable_sqmm(s['inverter_kw'], c['phase'])
@@ -150,17 +157,14 @@ def parts():
     rod = EARTHING[s['earth_kind']]
     rows = [
         dict(pic='panel', name='Solar panels', what=f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', detail=f'{s["panel_cell"]} cells, DCR',
-             make=s['panel_brand'], spec=f'{s["panel_count"]} × {s["panel_watt"]} W, {s["panel_cell"]} cells, DCR',
              why=f'{PANEL_MAKER_WHY[s["panel_brand"]]}. {s["panel_cell"]} cells give more power in heat and weak light. DCR, so the subsidy applies.',
              warranty=[f'{s["panel_product_years"]} yr product', f'{s["panel_power_years"]} yr power'], real=True, covered=True),
-        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(), make=st['long'], spec=structure_size(),
+        dict(pic='structure', name='Structure', what=st['long'], detail=structure_size(),
              why=st['why'], warranty=[], real=False, covered=True),
         dict(pic='cable', name='Cables', what=f'{sq} sq mm pure copper', detail=f'AC and DC, {CABLE_BRANDS}',
-             make=CABLE_BRANDS, spec=f'{sq} sq mm pure copper, AC and DC',
              why=f'Pure copper, not copper-coated wire: less loss and less heat. {CABLE_BRANDS} only.',
              warranty=[], real=False, covered=False),
         dict(pic='inverter', name='Inverter', what=f'{s["inverter_brand"]} {s["inverter_kw"]} kW', detail=f'{s["kind"]}, {c["phase"]}',
-             make=s['inverter_brand'], spec=f'{s["inverter_kw"]} kW, {s["kind"].lower()}, {c["phase"]}',
              why=(f'{INVERTER_FIRST}: one box runs the panels, the battery and the grid, and it works with most lithium batteries.' if hybrid
                   else f'{INVERTER_FIRST}: a {s["inverter_years"]} year warranty, and your units show live on your phone.'),
              warranty=[f'{s["inverter_years"]} yr'], real=True, covered=True),
@@ -168,21 +172,22 @@ def parts():
     if hybrid:
         b = s['battery']
         rows.append(dict(pic='battery', name='Battery', what=f'{b["brand"]} {b["kwh"]} kWh', detail=b['kind'],
-                         make=b['brand'], spec=f'{b["kwh"]} kWh, {b["kind"][0].lower()}{b["kind"][1:]}',
                          why='Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space.',
                          warranty=[], real=False, covered=True))
     rows += [
         dict(pic='dbbox', name='Protection', part='ACDB and DCDB', what='ACDB and DCDB boxes', detail=DB_BRANDS,
-             make=DB_BRANDS, spec='Breakers and surge guards',
+             fit=DB_BRANDS, fit_detail='Breakers and surge guards',
              why=f'{DB_BRANDS} only. Two boxes, not one: the panel side and the house side each get their own.',
              warranty=[], real=False, covered=False),
         dict(pic='earth', name='Earthing', what=f'{s["earth_pits"]} {rod.lower()} pits', detail=f'{s["earth_m"]} m rods, lightning arrester',
-             make=rod, spec=f'{s["earth_pits"]} pits, {s["earth_m"]} m rods, with a lightning arrester',
+             fit_detail=f'{s["earth_m"]} m rods, with a lightning arrester',
              why=(f'Three separate pits with {s["earth_m"]} m {rod.lower()} rods: one each for the panels, the inverter and the lightning arrester.'),
              warranty=[], real=False, covered=False),
     ]
     for r in rows:
         r.setdefault('part', r['name'])
+        r.setdefault('fit', r['what'])
+        r.setdefault('fit_detail', r['detail'])
     return rows
 
 

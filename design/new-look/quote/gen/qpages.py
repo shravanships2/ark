@@ -493,21 +493,24 @@ def p4():
 
 # ---- page 5: next steps, terms and the sign-off -------------------------------------------------------------------
 
-def steps_grid():
+def steps_grid(roomy=False):
+    # The six steps as cards. "roomy" is for the short quote's last page, which has the space: the same cards, a
+    # little taller, with bigger pictures. The words keep their size, so every line breaks where it did.
     c = D.CUSTOMER
     who = {'you': ('You', BROWN, PALE_GOLD), 'us': ('ST Green', DEEP, '#DDEFDE'), 'out': (c['discom'], '#1D4A86', '#E3ECF8'),
            'gov': ('Government', '#1D4A86', '#E3ECF8')}
+    pad, disc, art, name_size, name_top, text_top = ('17px 14px 18px', 28, 42, 16.5, 8, 3) if roomy else ('12px 14px 13px', 26, 36, 15.5, 5, 2)
 
     def step(n, by, icon, name, text):
         word, ink, bg = who[by]
-        return (f'<div style="background: #fff; border: 1px solid {LINE}; border-radius: 16px; padding: 12px 14px 13px">'
+        return (f'<div style="background: #fff; border: 1px solid {LINE}; border-radius: 16px; padding: {pad}">'
                 f'<div style="display: flex; align-items: center; gap: 8px">'
-                f'<span style="flex: none; width: 26px; height: 26px; border-radius: 50%; background: {FOREST}; color: #fff; font-size: 14px; font-weight: 600; '
+                f'<span style="flex: none; width: {disc}px; height: {disc}px; border-radius: 50%; background: {FOREST}; color: #fff; font-size: 14px; font-weight: 600; '
                 f'display: flex; align-items: center; justify-content: center">{n}</span>'
                 f'<span style="font-size: 12px; font-weight: 600; color: {ink}; background: {bg}; border-radius: 99px; padding: 2px 9px; line-height: 1.5">{word}</span>'
-                f'<span style="margin-left: auto; display: flex">{ic(icon, 36)}</span></div>'
-                f'<div style="font-size: 15.5px; font-weight: 600; line-height: 1.3; margin-top: 5px">{name}</div>'
-                f'<div style="font-size: 13px; color: {INK2}; line-height: 1.4; margin-top: 2px">{text}</div></div>')
+                f'<span style="margin-left: auto; display: flex">{ic(icon, art)}</span></div>'
+                f'<div style="font-size: {name_size}px; font-weight: 600; line-height: 1.3; margin-top: {name_top}px">{name}</div>'
+                f'<div style="font-size: 13px; color: {INK2}; line-height: 1.4; margin-top: {text_top}px">{text}</div></div>')
 
     return (f'<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px">'
             + step(1, 'you', 'coin', 'You book', 'Pay the token. It counts in your first payment.')
@@ -598,23 +601,24 @@ def warranty_card():
 
 
 def s2():
-    # Why ST Green: every part in one plain table, in the order the power travels: the part, what we fit, its size and
-    # details. No description of a part (request R47) and no warranty column (request R48): the warranties that
-    # matter stand under the table. The headline and the lines come from the quote settings.
+    # Why ST Green: every part in one plain table, in the order the power travels: the part, then what we fit, written
+    # as a bold line with its detail under it (request R49). No description of a part (request R47) and no warranty
+    # column (request R48): the warranties that matter stand under the table. The headline and the lines come from
+    # the quote settings.
     k, w = D.COMPANY, D.WORDS
     items = D.parts()
     tight = len(items) > 6
     art, pad = (48, 10) if tight else (52, 13)
-    cols = 'display: grid; grid-template-columns: 56px 132px 172px 1fr; column-gap: 16px; align-items: center'
+    cols = 'display: grid; grid-template-columns: 60px 190px 1fr; column-gap: 18px; align-items: center'
     rows = (f'<div style="{cols}; padding: 11px 20px; background: {SOFT}; border-bottom: 1px solid {LINE}">'
-            f'<span></span>{cap("The part", INK3, 12)}{cap("What we fit", INK3, 12)}{cap("Size and details", INK3, 12)}</div>')
+            f'<span></span>{cap("The part", INK3, 12)}{cap("What we fit", INK3, 12)}</div>')
     for i, it in enumerate(items):
         edge = '' if i == len(items) - 1 else f'border-bottom: 1px solid {LINE}; '
         rows += (f'<div style="{cols}; padding: {pad}px 20px; {edge}">'
                  f'<div style="display: flex; justify-content: center">{ic(it["pic"], art)}</div>'
                  f'<div style="font-size: 16px; font-weight: 600; color: {FOREST}; line-height: 1.3">{it["part"]}</div>'
-                 f'<div style="font-size: 17px; font-weight: 600; line-height: 1.3">{it["make"]}</div>'
-                 f'<div style="font-size: 14px; color: {INK2}; line-height: 1.4; text-wrap: pretty">{it["spec"]}</div></div>')
+                 f'<div style="min-width: 0"><div style="font-size: 18px; font-weight: 600; line-height: 1.25">{it["fit"]}</div>'
+                 f'<div style="font-size: 14px; color: {INK2}; line-height: 1.35">{it["fit_detail"]}</div></div></div>')
     table = f'<div style="border: 1px solid {LINE}; border-radius: 18px; overflow: hidden">{rows}</div>'
 
     strip = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 14px 18px">'
@@ -633,25 +637,48 @@ def s2():
     return page(head() + body(head_block, table, warranty_card(), strip, ask, gap=22, top=24), 2, total=3)
 
 
+def pay_band():
+    # The short quote's payments (request R49): one calm band in place of three tiles. Each cell says what share,
+    # when, and how much. No notes and no numbered discs, so nothing here is mixed up with the six steps above it.
+    # The cells stand under the three columns of step cards, and their words start where the cards' words start.
+    r, w = D.work_out(), D.WORDS
+    size = fit_size([D.inr(a) for _, _, a, _ in r['steps']], 184, 30)
+    cells = ''
+    for i, (name, pct, amount, _) in enumerate(r['steps']):
+        edge = 'padding: 1px 15px 2px' if i == 0 else 'margin-left: -6.5px; border-left: 1px solid #D5E5D6; padding: 1px 15px 2px 20.5px'
+        cells += (f'<div style="min-width: 0; {edge}">'
+                  f'<div style="font-size: 14.5px; color: {INK2}; line-height: 1.3; white-space: nowrap">'
+                  f'<span style="font-weight: 600; color: {INK}">{pct}%</span> {name[0].lower()}{name[1:]}</div>'
+                  f'<div style="font-size: {size}px; font-weight: 700; line-height: 1.2; margin-top: 3px; white-space: nowrap">{D.inr(amount)}</div></div>')
+    return (f'<div><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">{cap(w["pay_label"])}'
+            f'<span style="font-size: 13.5px; color: {INK2}">{w["pay_total"].format(total=D.inr(r["pay"]))}</span></div>'
+            f'<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 12px; background: {SOFT}; border-radius: 18px; '
+            f'padding: 21px 0">{cells}</div></div>')
+
+
 def s3():
-    # What happens next, drawn as in the full quote.
-    c, q, e = D.CUSTOMER, D.QUOTE, D.EXEC
-    book = (f'<div style="display: flex; align-items: center; gap: 14px; background: {DEEP}; color: #fff; border-radius: 18px; padding: 15px 16px 15px 20px">'
-            f'<div style="flex: 1; min-width: 0"><div style="font-size: 20px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
-            f'<div style="font-size: 13.5px; color: #CFE8D0">Call or WhatsApp {e["name"]}.</div></div>{call_btn(False)}{wa_btn("#fff")}</div>')
+    # What happens next, and how the customer pays (request R49). Four things only, with air between them: the six
+    # steps as cards, the payments as one band, one closing bar that also names the papers to keep ready, and the
+    # terms as small print.
+    c, q, e, w = D.CUSTOMER, D.QUOTE, D.EXEC, D.WORDS
+    book = (f'<div style="background: {DEEP}; color: #fff; border-radius: 18px; overflow: hidden">'
+            f'<div style="display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 15px">'
+            f'<div style="flex: 1; min-width: 0"><div style="font-size: 20px; font-weight: 600; line-height: 1.25">{w["book_title"]}</div>'
+            f'<div style="font-size: 13.5px; color: #CFE8D0">{w["book_sub"].format(name=e["name"])}</div></div>{call_btn(False)}{wa_btn("#fff")}</div>'
+            f'<div style="display: flex; align-items: baseline; gap: 12px; background: #174F1B; padding: 10px 15px 11px; font-size: 13.5px; line-height: 1.45; '
+            f'color: #EAF6EA; white-space: nowrap"><span style="font-weight: 600; color: #FFD98A">{w["papers_label"]}</span>'
+            f'<span>{w["papers_line"]}</span></div></div>')
 
-    def term(t):
-        return (f'<div style="display: flex; gap: 8px; break-inside: avoid; margin-bottom: 3px"><span style="flex: none; width: 4px; height: 4px; border-radius: 50%; '
-                f'background: {INK3}; margin-top: 8px"></span><span>{t}</span></div>')
+    small = (f'<div style="font-size: 12.5px; color: {INK3}; line-height: 1.55; text-wrap: pretty">'
+             f'<span style="font-weight: 600; color: {INK2}">{w["terms_label"]}.</span> '
+             f'This quote is valid until {q["valid"]}, for the system and the site described in it. '
+             f'Savings, units and payback are estimates, not guarantees. '
+             f'The subsidy is decided and paid by the government. We file the claim for you. '
+             f'{c["discom"]}\'s own fees for a higher load or a name change are extra, as charged. '
+             f'Pay by UPI, bank transfer or cheque. You get a receipt for every payment.</div>')
 
-    terms = (f'<div>{cap("Terms", INK3, 12)}<div style="columns: 2; column-gap: 26px; font-size: 12.5px; color: {INK3}; line-height: 1.5; margin-top: 6px">'
-             + term(f'This quote is valid until {q["valid"]}, for the system and the site described in it.')
-             + term('Savings, units and payback are estimates, not guarantees.')
-             + term('The subsidy is decided and paid by the government. We file the claim for you.')
-             + term(f'{c["discom"]}\'s own fees for a higher load or a name change are extra, as charged.') + '</div></div>')
-
-    head_block = title(D.WORDS['next_label'], D.WORDS['next_title'], D.WORDS['next_lead'])
-    return page(head() + body(head_block, steps_grid(), pay_plan(), ready_card(), book, terms, gap=26, top=24), 3, ' · GSTIN [GSTIN]', total=3)
+    head_block = title(w['next_label'], w['next_title'], w['next_lead'])
+    return page(head() + body(head_block, steps_grid(True), pay_band(), book, small, gap=46, top=24), 3, ' · GSTIN [GSTIN]', total=3)
 
 
 # ---- the style card: the name of the look, for later work ----------------------------------------------------------
@@ -707,9 +734,9 @@ PAGES = [('QuotePdf1', 'Quote PDF, page 1: the offer', p1) + A4 + ('ongrid',), (
          ('QuotePdf5', 'Quote PDF, page 5: next steps and terms', p5) + A4 + ('ongrid',)]
 SHORT = [('QuoteShort1', 'Short quote, on-grid, page 1: the offer', s1) + A4 + ('ongrid',),
          ('QuoteShort2', 'Short quote, on-grid, page 2: every part', s2) + A4 + ('ongrid',),
-         ('QuoteShort3', 'Short quote, on-grid, page 3: what happens next', s3) + A4 + ('ongrid',)]
+         ('QuoteShort3', 'Short quote, on-grid, page 3: the steps and the payments', s3) + A4 + ('ongrid',)]
 SHORT_H = [('QuoteShortHybrid1', 'Short quote, hybrid, page 1: the offer', s1) + A4 + ('hybrid',),
            ('QuoteShortHybrid2', 'Short quote, hybrid, page 2: every part', s2) + A4 + ('hybrid',),
-           ('QuoteShortHybrid3', 'Short quote, hybrid, page 3: what happens next', s3) + A4 + ('hybrid',)]
+           ('QuoteShortHybrid3', 'Short quote, hybrid, page 3: the steps and the payments', s3) + A4 + ('hybrid',)]
 MORE = [('QuotePdf2Table', 'Quote PDF, page 2 as a table', p2t) + A4 + ('ongrid',), ('Sunlit', 'Sunlit: the name of our look', sunlit, W, SUNLIT_H, False, 'ongrid')]
 EVERY = PAGES + SHORT + SHORT_H + MORE

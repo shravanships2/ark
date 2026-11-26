@@ -486,7 +486,8 @@ every such value changeable from the quote settings. Design only, no app code.
 - **The short quote's table** (`QuoteShort2`, `QuoteShortHybrid2`): a picture, The part, What we fit (the make or
   the material), Size and details. No warranty column and no description. Rows: solar panels, structure, cables,
   inverter, battery (hybrid), ACDB and DCDB (Havells or Waaree), earthing (copper bonded; 3 pits, 2 m rods, with
-  a lightning arrester).
+  a lightning arrester). Since the sixth round (request R49) the table has two columns and each part is a bold
+  line with its detail under it.
 - **The warranty band** under the table (`warranty_card` in `gen/qpages.py`, the list in `qdata.warranties`):
   pale gold, the shield, and one cell for each part whose warranty a customer asks about: the panels (30 years on
   power, 12 on the product), the inverter (5 years), the structure, and the battery in a hybrid. Years not set
@@ -507,3 +508,55 @@ Deye for the full quote, and the battery makes and sizes.
 
 On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort), "Quote PDF, short: hybrid"
 (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid) and "Quote PDF" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quote).
+
+## The quote PDF, sixth round: the table written his way, and a calmer last page (26 Nov 2026, request R49, shown, waiting for his word)
+
+Bharat, 26 Nov, 1:57 pm, with a screenshot of one row ("6 × Waaree 540 W" in bold, "TOPCon cells, DCR" under
+it): he liked it written this way. On the last page of the short PDF he wants the cards of "You book. We do the
+rest." and, after them, "How you pay us" too, but the page feels cluttered: any solution? Design only, no app
+code. The full quote is unchanged.
+
+- **The short quote's table** (`QuoteShort2`, `QuoteShortHybrid2`): two columns after the picture, The part and
+  What we fit. Every part is a bold line with its detail under it (`fit` and `fit_detail` in `qdata.parts`; they
+  are the full table's `what` and `detail` unless a row says otherwise):
+
+  | The part | The bold line | Under it |
+  | --- | --- | --- |
+  | Solar panels | 6 × Waaree 540 W | TOPCon cells, DCR |
+  | Structure | ZAM coated steel | Width 160 mm, legs 6 ft and 8 ft |
+  | Cables | 4 sq mm pure copper | AC and DC, Havells or Polycab |
+  | Inverter | Deye 3 kW | On-grid, single phase |
+  | Battery (hybrid) | Luminous 5 kWh | Lithium (LFP) |
+  | ACDB and DCDB | Havells or Waaree | Breakers and surge guards |
+  | Earthing | 3 copper bonded pits | 2 m rods, with a lightning arrester |
+
+  The warranty band, the line about the weakest part and "Comparing quotes?" stay under it.
+- **The last page** (`QuoteShort3`, `QuoteShortHybrid3`): the clutter came from six blocks in six looks. Now
+  there are four, with 46 px of air between them:
+  1. The six step cards, as he likes them: a little taller, with bigger pictures (`steps_grid(True)`). The
+     words keep their size, so every line breaks where it did.
+  2. "How you pay us" as one soft green band of three cells (`pay_band`): "35% at booking", "50% before
+     dispatch", "15% after installation", each over its amount in big figures; the total stands at the right of
+     the heading ("₹1,85,000 in three payments"). No numbered discs and no notes, so the payments are not mixed
+     up with the six steps. The cells stand under the three columns of cards.
+  3. One closing bar: "Ready to book?", Call and WhatsApp, and inside it a darker strip that reads "Keep ready"
+     and then "Aadhaar · PAN · latest electricity bill · bank passbook or cancelled cheque". The card "Keep
+     these four ready" is gone from this page.
+  4. The terms as one paragraph of small print (12.5 px), which also says how to pay and that every payment
+     gets a receipt.
+
+  The words in the cards, the band and the bar all start on one line down the page (63 px from the edge).
+- **Dropped from the short quote, to be put back if he asks:** the note under each payment ("Your token counts
+  in this", "Then we send the material", "When the system is fitted"). Step 1 already says the token counts in
+  the first payment. The full quote keeps the three payment tiles with their notes on its page 4, and the
+  papers card on its page 5.
+- **The new fixed lines are settings** like the other headlines: `pay_label`, `pay_total`, `book_title`,
+  `book_sub`, `papers_label`, `papers_line` and `terms_label` in `WORDS` (`gen/qdata.py`).
+- **Checked:** every page has room above its footer and no word is cut; the four changed pages draw the same
+  in Chrome's engine and in Poppler. At 96 px an inch the only pixels over the limit are one or two on the
+  right edge of page 1, where the full-width green band ends; they were there before and are the two engines
+  rounding that edge differently. Drawn larger, a few pixels inside big bold figures differ too: that is the
+  two engines smoothing letters, not a fault.
+
+On the canvas: "Quote PDF, short: on-grid" (https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshort) and "Quote PDF, short: hybrid"
+(https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quoteshorthybrid). The open questions of the fifth round still stand.

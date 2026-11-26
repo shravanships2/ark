@@ -17,7 +17,8 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   asked at 11:27 am (request R44, note 76): `design/new-look/quote/`; it waits for his word. What ST Green
   fits (the inverter, the structure, the cables) is in section 18, Part 3, as he set it at 12:40 pm (request
   R46, note 78). The warranty of each part is filled in the quote form (request R47, note 79). Every headline,
-  make, size and warranty year on the PDF is a quote setting (request R48, note 80).
+  make, size and warranty year on the PDF is a quote setting (request R48, note 80). The short quote writes
+  each part as a bold line with its detail under it, and its last page is four things (request R49, note 81).
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
@@ -711,6 +712,15 @@ Sent today; a switch in Settings makes it wait for the CEO's OK.
   Shravan now reads "A system is only as strong as its weakest part. So an engineer picks each of ours, for
   25 years on your roof." Every headline, make, size and warranty on the PDF is a quote setting (the table
   under Settings, Quote Maker, below).
+- **Sixth round, 26 Nov (request R49, note 81); it waits for his word.** He liked a part written as a bold line
+  with its detail under it, so the table of the short quote has two columns, the part and what we fit, and
+  every row is written that way ("6 × Waaree 540 W" over "TOPCon cells, DCR"). He found its last page
+  cluttered and asked for a way out. The page now holds four things, with air between them: the six step
+  cards; "How you pay us" as one band of three cells under the three columns of cards (the share, when, the
+  amount; the total beside the heading); one closing bar, "Ready to book?" with Call and WhatsApp, with the
+  four papers to keep ready as a strip inside it; the terms and the ways to pay as one paragraph of small
+  print. The payments carry no numbers of their own, so they are not mixed up with the six steps. The full
+  quote keeps its pages.
 - Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
   and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
   figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.
@@ -735,7 +745,7 @@ Each of these has a default in Settings, Quote Maker, and the quote form can cha
 
 | What | In the quote settings | The default in the design |
 | --- | --- | --- |
-| The headlines and fixed lines of the PDF | PDF words: every headline and line with its default, and Reset to default. A line with a figure keeps a marker for it, such as the bill or the size | "Every part matters, not only the panels", "You book. We do the rest.", "A system is only as strong as its weakest part", and the rest |
+| The headlines and fixed lines of the PDF | PDF words: every headline and line with its default, and Reset to default. A line with a figure keeps a marker for it, such as the bill or the size | "Every part matters, not only the panels", "You book. We do the rest.", "A system is only as strong as its weakest part", "How you pay us", "Ready to book?", the papers to keep ready, and the rest |
 | Structure | The kinds offered, each with its width and its words | ZAM 160 mm, HDG 150 mm, Pre-GI |
 | Cables | The makes, and the size by phase and kW | Havells or Polycab; 4, 6 or 10 sq mm |
 | Inverter | The default make | Deye |
