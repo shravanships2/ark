@@ -53,9 +53,10 @@ class ArkaButton extends StatelessWidget {
     final content = FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-        // the glyph on a filled button stays a line; on the other kinds it is the icon's picture
+        // the glyph on a filled button stays a line; on the other kinds it is the icon's picture. WhatsApp's own
+        // icon goes on every WhatsApp button, filled too (25 Nov; the QuoteSend board)
         if (icon != null) ...[
-          kind == ArkaButtonKind.filled
+          kind == ArkaButtonKind.filled && arkaPictureFor(icon) != 'whatsapp'
               ? Icon(icon, size: small ? 16 : 18, color: foreground)
               : ArkaGlyph(icon!, size: small ? 16 : 18, color: foreground, pictureSize: small ? 20 : 24, look: enabled ? ArkaPictureLook.normal : ArkaPictureLook.disabled),
           const SizedBox(width: 8),

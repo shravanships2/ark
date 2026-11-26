@@ -28,6 +28,14 @@ String _tabName(QuoteSettingsTab t) => switch (t) {
       QuoteSettingsTab.payments => 'Payment terms',
     };
 
+/// The page's name in the phone's bar, short enough to sit beside "Quote Maker".
+String _tabShort(QuoteSettingsTab t) => switch (t) {
+      QuoteSettingsTab.message => 'Messages',
+      QuoteSettingsTab.numbers => 'Numbers',
+      QuoteSettingsTab.payments => 'Payments',
+      _ => _tabName(t),
+    };
+
 String _tabLine(QuoteSettingsTab t) => switch (t) {
       QuoteSettingsTab.products => 'Makes and models in every dropdown',
       QuoteSettingsTab.kits => 'One tap fills every part',
@@ -91,7 +99,7 @@ class _QuoteMakerSettingsScreenState extends ConsumerState<QuoteMakerSettingsScr
       ]);
     }
     if (widget.tab != null) {
-      return ArkaPage(navBar: ArkaNavBar(back: 'Quote Maker', title: _tabName(widget.tab!)), children: [_pane(widget.tab!, wide: false), const ArkaGap(24)]);
+      return ArkaPage(navBar: ArkaNavBar(back: 'Quote Maker', title: _tabShort(widget.tab!)), children: [_pane(widget.tab!, wide: false), const ArkaGap(24)]);
     }
     return ArkaPage(
       navBar: const ArkaNavBar(back: 'Settings', title: 'Quote Maker'),
@@ -257,7 +265,9 @@ class _ProductsPaneState extends ConsumerState<ProductsPane> {
       'structure' => [if (p.widthMm != null) 'width ${p.widthMm} mm', if (p.flag('psg_ok') == false) 'not on the PM Surya Ghar list'],
       _ => <String>[],
     };
-    return [...bits.where((s) => s.isNotEmpty), if (years.isNotEmpty) '$years years'].join(' · ');
+    // what the model's own words already say is not said again ("580 W TOPCon bifacial, DCR")
+    final label = p.label.toLowerCase();
+    return [...bits.where((s) => s.isNotEmpty && !label.contains(s.toLowerCase())), if (years.isNotEmpty) '$years years'].join(' · ');
   }
 
   Future<void> _brandMenu(BuildContext context, ProductBrand b) async {

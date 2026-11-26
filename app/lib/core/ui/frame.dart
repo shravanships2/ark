@@ -159,7 +159,8 @@ class ArkaNavBar extends StatelessWidget implements PreferredSizeWidget {
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 const Icon(ArkaIcons.back, size: 24, color: ArkaColors.tint),
                                 const SizedBox(width: 2),
-                                Text(back!, style: ArkaType.navBack),
+                                // a long word beside a long title ends in an ellipsis rather than spilling over
+                                Flexible(child: Text(back!, style: ArkaType.navBack, maxLines: 1, overflow: TextOverflow.ellipsis)),
                               ]),
                             ),
                           ),

@@ -18,6 +18,7 @@ import '../settings/settings_models.dart' show CompanyDetails;
 import 'quote_engine.dart';
 import 'quote_models.dart';
 import 'quote_pdf.dart';
+import 'quote_picker.dart' show SheetHead, showQuoteSheet;
 import 'quote_repository.dart';
 import 'quote_rules.dart';
 import 'quote_words.dart';
@@ -208,22 +209,24 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       }
       if (!mounted) return;
       final first = lead.name.split(' ').first;
-      final went = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: ArkaColors.card,
-          title: Text('Did it go to $first?', style: ArkaType.sheetTitle),
-          content: Text(
-            !kIsWeb && Platform.isAndroid
+      final went = await showQuoteSheet<bool>(
+        context,
+        builder: (ctx) => ArkaSheet(children: [
+          SheetHead(
+            'Did it go to $first?',
+            line: !kIsWeb && Platform.isAndroid
                 ? 'Arka cannot see WhatsApp. Say Yes once you tapped Send there.'
                 : 'The PDF is in Documents, Arka Quotes, and the message is copied. Drop the PDF into $first\'s chat, paste the message (Ctrl+V), then Enter.',
-            style: ArkaType.sub,
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet', style: ArkaType.body.copyWith(color: ArkaColors.ink2))),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Yes, sent', style: ArkaType.body.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600))),
-          ],
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Row(children: [
+              Expanded(child: ArkaButton('Not yet', kind: ArkaButtonKind.gray, onPressed: () => Navigator.pop(ctx, false))),
+              const SizedBox(width: 10),
+              Expanded(child: ArkaButton('Yes, sent', onPressed: () => Navigator.pop(ctx, true))),
+            ]),
+          ),
+        ]),
       );
       if (went != true || !mounted) return;
       final repo = ref.read(quoteRepositoryProvider);
@@ -253,9 +256,12 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final now = ref.watch(clockProvider)();
     final line = page?.lines.where((l) => l.id == widget.lineId).firstOrNull;
-    final contact = ref.watch(staffContactProvider(page?.lead.ownerId)).valueOrNull;
+    final contactA = ref.watch(staffContactProvider(page?.lead.ownerId));
+    final contact = contactA.valueOrNull;
     final q = _quote;
-    if (page == null || settings == null || bits == null || line == null || q == null) {
+    // the executive's name and phone go on the PDF and in the message: wait for them (or their error)
+    final waiting = !contactA.hasValue && !contactA.hasError;
+    if (page == null || settings == null || bits == null || line == null || q == null || waiting) {
       return ArkaPage(
         navBar: const ArkaNavBar(back: 'Option', title: 'Preview'),
         children: [
@@ -430,8 +436,10 @@ class _LiveQuotePdfState extends ConsumerState<LiveQuotePdf> {
     final settings = ref.watch(quoteSettingsProvider).valueOrNull;
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final d = widget.draft;
-    if (page != null && settings != null && bits != null && d != null && _drawn != widget.version) {
-      final contact = ref.watch(staffContactProvider(page.lead.ownerId)).valueOrNull;
+    final contactA = page == null ? null : ref.watch(staffContactProvider(page.lead.ownerId));
+    final contactReady = contactA != null && (contactA.hasValue || contactA.hasError);
+    if (page != null && settings != null && bits != null && d != null && contactReady && _drawn != widget.version) {
+      final contact = contactA.valueOrNull;
       final doc = quoteDocOf(
         lead: page.lead,
         draft: d,

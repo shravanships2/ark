@@ -191,9 +191,13 @@ class _Builder {
 
   pw.Widget img(String name, double px) => pw.Image(a.images[name]!, width: _u(px), height: _u(px), fit: pw.BoxFit.contain);
 
+  // A pill's radius is half its height, exactly: the pdf package draws a radius larger than that as crossing
+  // curves across the page.
   pw.Widget pill(String s) => pw.Container(
-        padding: pw.EdgeInsets.symmetric(horizontal: _u(11), vertical: _u(3)),
-        decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.75), borderRadius: pw.BorderRadius.circular(_u(99))),
+        height: _u(22),
+        alignment: pw.Alignment.center,
+        padding: pw.EdgeInsets.symmetric(horizontal: _u(11)),
+        decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.75), borderRadius: pw.BorderRadius.circular(_u(11))),
         child: text(s, 12, w: 500, color: _ink2),
       );
 
@@ -302,8 +306,10 @@ class _Builder {
     );
     final nameSize = doc.customer.length * 0.64 * 33 <= 448 ? 33.0 : (doc.customer.length * 0.64 * 28 <= 448 ? 28.0 : 26.0);
     pw.Widget chip(String s) => pw.Container(
-          padding: pw.EdgeInsets.symmetric(horizontal: _u(12), vertical: _u(4)),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor(1, 1, 1, 0.4), width: 0.75), borderRadius: pw.BorderRadius.circular(_u(99))),
+          height: _u(26),
+          alignment: pw.Alignment.center,
+          padding: pw.EdgeInsets.symmetric(horizontal: _u(12)),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor(1, 1, 1, 0.4), width: 0.75), borderRadius: pw.BorderRadius.circular(_u(13))),
           child: text(s, 12.5, w: 500, color: PdfColor.fromHex('#EAF6EA')),
         );
     final chips = [if (subsidy) 'PM Surya Ghar', if (doc.discom != null && doc.discom!.isNotEmpty) doc.discom!, if (doc.connection != null && doc.connection!.isNotEmpty) doc.connection!];
@@ -661,8 +667,10 @@ class _Builder {
               pw.Container(width: _u(disc), height: _u(disc), alignment: pw.Alignment.center, decoration: pw.BoxDecoration(color: _forest, shape: pw.BoxShape.circle), child: text('${s.$1}', 14, w: 600, color: _white)),
               pw.SizedBox(width: _u(8)),
               pw.Container(
-                padding: pw.EdgeInsets.symmetric(horizontal: _u(9), vertical: _u(2)),
-                decoration: pw.BoxDecoration(color: bg, borderRadius: pw.BorderRadius.circular(_u(99))),
+                height: _u(20),
+                alignment: pw.Alignment.center,
+                padding: pw.EdgeInsets.symmetric(horizontal: _u(9)),
+                decoration: pw.BoxDecoration(color: bg, borderRadius: pw.BorderRadius.circular(_u(10))),
                 child: text(s.$2, 12, w: 600, color: fg),
               ),
               pw.Spacer(),

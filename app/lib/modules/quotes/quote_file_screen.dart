@@ -10,6 +10,7 @@ import '../leads/leads_time.dart' show OfficeTime;
 import 'quote_engine.dart';
 import 'quote_finish_sheet.dart';
 import 'quote_models.dart';
+import 'quote_picker.dart' show SheetHead, showQuoteSheet;
 import 'quote_rules.dart';
 import 'quote_screen.dart';
 import 'quote_send.dart';
@@ -42,6 +43,10 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
   QuoteDraft? _live;
   int _liveVersion = 0;
 
+  /// The PC's builder: a new one for each tab picked or option started, the same one when a new option gets its
+  /// line at its first save (so what he is typing stays).
+  int _builder = 0;
+
   Future<void> _open(BuildContext context, {String? lineId, String? copyOf, String? start}) async {
     if (ArkaFrame.isWide(context)) {
       setState(() {
@@ -49,6 +54,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
         _newCopy = lineId == null ? copyOf : null;
         _newStart = lineId == null ? (start ?? 'empty') : null;
         _live = null;
+        _builder++;
       });
       return;
     }
@@ -230,7 +236,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.add_circle, color: ArkaColors.tint, size: 30),
+          const ArkaPicture('plus', size: 30),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -276,6 +282,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
               _newStart = null;
               _newCopy = null;
               _live = null;
+              _builder++;
             }),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
@@ -340,7 +347,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: Row(children: [
-                      const Icon(Icons.add_circle, color: ArkaColors.tint, size: 22),
+                      const ArkaPicture('plus', size: 24),
                       const SizedBox(width: 8),
                       Text(_newStart != null ? 'New option' : 'Add an option', style: ArkaType.body.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600)),
                     ]),
@@ -358,7 +365,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
                   decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(ArkaRadius.card)),
                   clipBehavior: Clip.antiAlias,
                   child: QuoteScreen(
-                    key: ValueKey('${open ?? 'new'}:$_newStart:$_newCopy'),
+                    key: ValueKey('builder-$_builder'),
                     leadId: widget.leadId,
                     lineId: creating ? null : open,
                     copyOf: _newCopy,
@@ -400,12 +407,11 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
       return;
     }
     final last = lines.last;
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        backgroundColor: ArkaColors.card,
-        title: Text('Add an option', style: ArkaType.sheetTitle),
-        children: [
+    final r = await showQuoteSheet<String>(
+      context,
+      builder: (ctx) => ArkaSheet(children: [
+        SheetHead('Add an option', line: 'A copy of ${_letter(last)} with one thing different, or a new one'),
+        ArkaGroup(inset: ArkaInset.none, children: [
           for (final o in [
             ('size', 'Another size', 'A copy of ${_letter(last)}, another size'),
             if (last.text('system_type') == 'on_grid') ('hybrid', 'Hybrid with a battery', 'A copy of ${_letter(last)}, as a hybrid'),
@@ -413,9 +419,9 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
             ('kit', 'From a kit', 'A new option from a kit'),
             ('empty', 'Start empty', 'Nothing filled'),
           ])
-            ArkaCell(title: o.$2, subtitle: o.$3, onTap: () => Navigator.pop(ctx, o.$1)),
-        ],
-      ),
+            ArkaCell(title: o.$2, subtitle: o.$3, chevron: true, onTap: () => Navigator.pop(ctx, o.$1)),
+        ]),
+      ]),
     );
     if (r == null || !context.mounted) return;
     await _open(context, copyOf: r == 'kit' || r == 'empty' ? null : last.id, start: r);

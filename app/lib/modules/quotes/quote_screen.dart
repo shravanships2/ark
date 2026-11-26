@@ -173,7 +173,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
       if (first) widget.onLine?.call(line.id);
       _offline = false;
       _error = null;
-      _savedAt = DateTime.now();
+      _savedAt = ref.read(clockProvider)();
     } catch (e) {
       if (isOfflineError(e)) {
         _offline = true;
@@ -478,9 +478,17 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
       return widget.embedded ? body : ArkaPage(navBar: const ArkaNavBar(back: 'Quotes', title: 'Quote'), children: [body]);
     }
     final lead = _lead(page)!;
+    if (_d == null && widget.lineId != null && !page.lines.any((l) => l.id == widget.lineId)) {
+      // never a new option in its place: that would make a second one
+      final gone = Center(child: Padding(padding: const EdgeInsets.all(40), child: Text('This option is not in the quote file any more.', style: ArkaType.sub)));
+      return widget.embedded ? gone : ArkaPage(navBar: const ArkaNavBar(back: 'Quotes', title: 'Quote'), children: [gone]);
+    }
     if (_d == null) {
-      _d = _startDraft(page, list, settings);
-      widget.onDraft?.call(_d!);
+      final d0 = _d = _startDraft(page, list, settings);
+      // the PC's live PDF hears of the first draft after this frame (a parent cannot change while this builds)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onDraft?.call(d0);
+      });
       if (widget.lineId == null && (widget.copyOf != null || widget.start != null)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_saveNow()));
       }
@@ -604,7 +612,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
           ),
         ArkaCell(
           dense: true,
-          leading: const Icon(Icons.add_circle, color: ArkaColors.tint, size: 22),
+          leading: const ArkaPicture('plus', size: 24),
           title: 'Add a line',
           titleStyle: ArkaType.body.copyWith(color: ArkaColors.tint, fontWeight: FontWeight.w600),
           onTap: () => _addLine(list, lead, canAdd),
