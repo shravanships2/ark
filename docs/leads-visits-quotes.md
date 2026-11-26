@@ -881,9 +881,10 @@ Windows app that works offline, v2.0 to v2.11 from 23 to 26 Oct 2026; its guide 
   with the PDF and the caption attached.
 - The caption comes over word for word. The design's longer message, sent when the caption is empty, is in Hindi
   written in English letters; Arka keeps the English caption only, unless Bharat says otherwise.
-- Quote numbers: proposed in Quote Maker's format, which customers know (STG/Q/26-27/R-004), with Arka's option
-  letter and revision after it (STG/Q/26-27/R-004-B, R2), in place of Arka's Q-0118. Arka's validity setting
-  (15 days now) stays in place of Quote Maker's 7 days.
+- Quote numbers: Quote Maker's family, which customers know (STG/Q/26-27/...), in place of Arka's Q-0118, worked
+  out for a customer with several requirements in section 20 (request R52): STG/Q/26-27/0124, then -B for a second
+  requirement and Rev 2 for a changed quote. Arka's validity setting (15 days now) stays in place of Quote Maker's
+  7 days.
 - The PDF's sample figures move to Quote Maker's engine when it is ported: its Agra pattern and its bill worked
   out month by month replace the stand-ins in `design/new-look/quote/gen/qdata.py`.
 
@@ -954,8 +955,8 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
 - Arka draws the PDF itself, on the phone or the PC, the same on both and with no network needed at the site. It
   is checked page by page against the approved boards.
 - On-grid and hybrid first, as drawn; off-grid, commercial and a loan's payment block next.
-- The file is named like "ST Green quote Q-0118, Ramesh Chandra Saxena.pdf" and kept with the quote: Send again
-  uses it, and a revised quote (R2) makes its own.
+- The file is named as section 20 sets out ("ST Green Quote 0124-B, Manoj Tiwari, 5 kW hybrid.pdf") and kept with
+  the quote: Send again uses it, and a revised quote (Rev 2) makes its own.
 
 **Part 4: the WhatsApp message.**
 
@@ -963,7 +964,7 @@ list is the inventory's item list (stock, serials, dispatch), so an item is set 
   lead. The blanks: the customer's name, the size, the system type, the quote number, You pay, the subsidy, the
   net cost, saves a month, valid until, the executive's name and phone, the company. The default text is
   Quote Maker's own caption, from its export.
-- Three texts: a new quote; a revised quote, which says what changed (Arka knows it, such as "R2: 4 kW to 5 kW");
+- Three texts: a new quote; a revised quote, which says what changed (Arka knows it, such as "Rev 2: 4 kW to 5 kW");
   and a quote sent again after it ran out.
 - In stage 1 (below) the filled message can be changed for one send before it goes.
 
@@ -1014,7 +1015,7 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 | 5 | The short PDF by default, and one quote can switch | Yes |
 | 6 | Sending in two stages: stage 1 with this build, stage 2 with the WhatsApp API | Yes |
 | 7 | Arka draws the PDF itself, so it works with no network | Yes |
-| 8 | Quote numbers in Quote Maker's format (STG/Q/26-27/R-004, then -B and R2) | Yes |
+| 8 | Quote numbers in Quote Maker's family, as section 20 sets out (STG/Q/26-27/0124, then -B and Rev 2) | Yes |
 
 **Needed from Bharat.**
 
@@ -1025,3 +1026,212 @@ The validity, the follow-up days, the discount limits and the Quote desk stay in
 
 Answered on 26 Nov, 4:12 pm (request R52): he is Shravan Chaudhary, so the licence question is closed; the office
 phones use WhatsApp Business; Boghi is the earthing process, and the rod is GI or copper bonded.
+
+## 20. Making a quote: the flow, the quote file and the quote number (draft 26 Nov, request R52; waits for his yes)
+
+The product owner, 26 Nov, 4:12 pm: is there a smart way to make a quote and to set it up, as flexible as Quote
+Maker and better in its screens and its whole process? First a draft of how it works, with the screens on the
+phone and the PC, in the new look; no code. He will feed the products day by day, after a starting list. The
+office phones use WhatsApp Business. The quote number or name should be good where one customer has several
+requirements. Prices come later, product by product, so that an executive only picks the products; that is not
+planned here.
+**A draft. Nothing is built until his yes.** It stands on section 18 (one quote sheet that changes hands) and
+section 19 (the product list, the PDF, WhatsApp), and it replaces what they say about the quote number. The
+screens are on the canvas page "Quote maker: draft"
+(https://claude.ai/artifact/RVv8En3DA9Mwi1NLY7oR5a#page-quotemaker) and in `design/new-look/quotemaker/`.
+
+**The idea: a quote is built on the table the customer will read.** Page 2 of the PDF is a table: the part, and
+what we fit. The quote screen shows that same table, filled by a kit. A tap on a row changes that part. So nobody
+fills a form and then hopes the PDF is right: what is on the screen is what is printed.
+
+**What stays from Quote Maker, and what gets better.**
+
+| | Quote Maker v2.11 | Arka |
+| --- | --- | --- |
+| Where it works | One Windows PC | Every phone and PC, with one product list and one run of numbers. A draft can be made at the site with no network |
+| The customer | Typed for every quote | Comes from the lead: name, mobile, address, DISCOM, load, phase, bill. Not typed again |
+| The form | One long form in nine blocks | One screen: size and type, a kit, the system as the PDF's own table, price and terms |
+| Flexibility | Every box takes typing; kits; "↺ auto"; Save as kit | Kept, on every part: pick it, type it, or leave it to the office; Auto with one tap back; kits; Save as kit; a line added or left out |
+| Several requirements | Duplicate makes option B | The customer's quote file: options A, B, C side by side, each with its name, number, state and price |
+| The PDF | Seen after Save PDF | Live beside the form on the PC; one tap away on the phone |
+| Products | Lists in Settings on that PC | One list for everyone, fed day by day: in Settings, from the phone, or from the quote where a part was typed |
+| Sending | The PDF on the clipboard, then Ctrl+V | The phone hands the PDF and the message to WhatsApp Business together |
+| After sending | A status in a list | The follow-ups start, the last day counts down, a changed requirement marks the quote Revise |
+| Numbers | Each laptop keeps its own | One counter on the server |
+
+**The flow.**
+
+1. **Open it from the lead.** New quote on the lead; I make it now at the end of a meeting; a quote task in My
+   Day; Make the quote on the Quote desk. On the PC also Quotes, New quote, then the lead by name or mobile. The
+   customer's details come with it.
+2. **Size and type.** On-grid, hybrid or off-grid, and the size as chips. The size that fits the bill is marked.
+   What the requirement already holds is filled.
+3. **A kit.** The kits of that size and type show as cards, and one tap fills every part. No kit is also a pick:
+   the table starts empty.
+4. **The system.** The table of the PDF. He changes only what the customer asked: a tap on a row opens the picker
+   (below).
+5. **Price and terms.** The price is typed for now. The subsidy, the net cost, the payment steps, the last day
+   and the warranty years fill in from the settings, and each can be changed for this quote.
+6. **The check.** A line at the bottom says "Ready for the PDF", or names what is missing ("2 things left:
+   Battery, Price"), and a tap goes there. Nothing stops him before that: the draft saves itself as he goes.
+7. **Preview.** The PDF as the customer gets it, Short or Full.
+8. **Send on WhatsApp.** The PDF and the message go to WhatsApp Business; back in Arka one tap says Sent.
+9. **After.** Sent starts the follow-ups. From the quote file: Send again, Revise, Add an option, Booked.
+
+At any step **To the office** hands the sheet to the Quote desk as it stands (section 18): the desk opens the same
+screen on the PC and carries on.
+
+**The requirement and the quote are one screen.** Steps 2 to 4 are the requirement; step 5 makes it a quote. An
+executive who stops after step 4 has saved a requirement; one who goes on has made the quote. This is the easy
+form of section 18 in its final shape.
+
+**Seven rules that make it quick.**
+
+| # | Rule | On the screen |
+| --- | --- | --- |
+| 1 | Nothing is asked twice | The customer's card comes from the lead, with Edit |
+| 2 | A kit first, then only the changes | One tap fills the table |
+| 3 | Every part has three ways | Pick it from the list, type it (Not in our list), or Office decides |
+| 4 | Arka works out what it can, and says so | The panel count, the cable size, the structure width, the subsidy, load enhancement. Such a row says Auto. A person can set it by hand, and one tap gives it back to Arka |
+| 5 | Only what fits is offered | Inverters of the right type and phase, the closest size first; DCR panels on a subsidy quote; batteries the inverter can take. Show all is always there |
+| 6 | One search finds a make or a model | "waa 580", "deye 5" |
+| 7 | A warning never blocks | "Non-DCR panels: no subsidy on this quote", "Pre-GI is not on the PM Surya Ghar list", "5 kW on a 3 kW connection: load enhancement added" |
+
+**The picker: one way to choose any part.** A sheet from the bottom on the phone, a dropdown in place on the PC,
+the same for every part.
+
+- The title is the part, and the line under it says what fits ("Hybrid, single phase, for 5 kW").
+- A search box; then the makes as chips, the default first and then the most quoted; then the models of the chosen
+  make, the best fit first.
+- One tap picks a model and closes the picker. What follows from it is worked out again (the panel count, the
+  battery that fits, the cable).
+- At the foot, always: Show all, Not in our list (type it), Office decides. Those with the right also see Add to
+  our list.
+- What each part asks. Panels: the make, then the watt (its cell and DCR show in the name); the count is worked
+  out. Inverter: the make, then the size. Battery: lithium or lead-acid, the make, the size; how many is worked
+  out. Structure: the material, standard or raised, the legs. Cables: the make for AC and for DC; the size is
+  worked out. ACDB and DCDB: the make. Earthing: the rod (GI or copper bonded), its length and the number of pits,
+  done by the Boghi process.
+- Add a line puts in an extra (a monitoring dongle, extra cable, meter work). Leave out removes a line the
+  customer brings himself, and the PDF says so.
+
+**The customer's quote file.** One file for each lead. It holds every requirement the customer asked for, as
+options.
+
+- Each option is a quote of its own, with a name that Arka makes from what it is: "5 kW on-grid", "5 kW hybrid,
+  5 kWh battery". Where two options differ only by a make, the make is added ("5 kW on-grid, Adani"). The name can
+  be changed.
+- **Add an option** starts from the one already there, with one difference picked in one tap: another size, hybrid
+  with a battery, another make of panels. Or it starts from a kit, or empty. Arka applies the difference by the
+  rules (a hybrid swaps the inverter and asks for the battery) and marks what changed.
+- On the phone the options are cards. On the PC they are tabs, and Compare puts two side by side with the
+  differences marked.
+- **A revision.** Changing a quote that was sent makes Rev 2 of that option. Arka writes what changed ("HDG to
+  ZAM; ₹2,05,000 to ₹2,12,000") for the message and for the file. The earlier PDF stays in the file. A draft that
+  was never sent has no revisions: it is simply changed.
+- **When he books,** Booked is marked on one option and the others close as Not chosen, with no reason asked.
+- A different site of the same customer (his shop) is a new lead with its own file; each lead names the other.
+
+**The quote number.**
+
+| Piece | Example | What it is |
+| --- | --- | --- |
+| The prefix | STG/Q | ST Green, quotation. A setting |
+| The year | 26-27 | The financial year, April to March, in which the file was opened |
+| The file | 0124 | The customer's quote file. A running number given by the server, so two phones can never give the same one. It starts again at 0001 each April |
+| The option | -B | The second requirement of the same customer; then -C, -D. The first has no letter |
+| The revision | Rev 2 | A sent quote that was changed. The first has no Rev |
+
+One customer, as an example (Manoj Tiwari):
+
+| When | He asks for | The quote |
+| --- | --- | --- |
+| Mon 23 Nov | 5 kW on-grid | STG/Q/26-27/0124 |
+| Tue 24 Nov | A ZAM structure in place of HDG | STG/Q/26-27/0124, Rev 2 |
+| Thu 26 Nov | Also a hybrid with a battery | STG/Q/26-27/0124-B |
+| Later | A quote for his shop | A new file, STG/Q/26-27/0131 |
+
+- **In the app** the name comes first and the number is short: "B · 5 kW hybrid" with "0124-B". Search takes
+  "124", "124b", a name or a mobile. On a call it is said "one two four B".
+- **On the PDF** the full number, with "Rev 2" before the date when it is one.
+- **The file** is named "ST Green Quote 0124-B, Manoj Tiwari, 5 kW hybrid.pdf" (a file name cannot hold a slash).
+- A number is given when the quote is first saved. A draft made with no network shows "Draft" until the phone is
+  back online; it cannot be sent before that anyway.
+- A number that went to a customer is never used again and never renamed.
+- Quote Maker's letter for the kind of customer (R for homes, C for businesses) is left out: beside an option
+  letter and Rev it reads like one of them. Arka knows a home from a business from the lead. Quotes already sent
+  from Quote Maker keep their numbers. Arka starts above Quote Maker's last number of the year (a setting, such as
+  0101), so an old and a new quote never look alike.
+- Settings, Quote Maker, Quote numbers: the prefix, the number of digits, the next number.
+
+**Feeding the product list, day by day.** The list starts with what Quote Maker already holds (its makes and
+sizes, read from its source) and the starting list he gives. After that it grows through four doors, and none
+needs a new build:
+
+| Door | Where | How |
+| --- | --- | --- |
+| Paste a list | Settings, Products, on the PC | Lines such as "Waaree 580 W TOPCon DCR" are read into make, watt, cell and DCR, shown as a table to check, and added in one tap. Good for the starting list and for a distributor's list |
+| Add a make, add a model | Settings, Products, on the PC or the phone | The category's fields as one-tap picks; the warranty years come from the make |
+| From a quote | The picker | A part typed as Not in our list has Add to our list beside it, for those with the right |
+| Typed in quotes | Settings, Products | What the team typed this week, with how often: Add, Same as (merges "waree 580" into "Waaree 580 W TOPCon"), or Leave |
+
+A product needs a make and a model to be quoted, nothing more: no price is asked. Each one can be switched off
+(not offered, kept on old quotes), and one in a category is the default. When prices come (his note of 26 Nov; not
+planned here), a price sits on the same row.
+
+**The phone and the PC.**
+
+| | Phone | PC |
+| --- | --- | --- |
+| Shape | One column. Each choice is a sheet from the bottom | Three areas: the options as tabs, the builder, the PDF |
+| The PDF | The Preview step | Live on the right, changing as he picks |
+| Picking | The picker sheet | A dropdown in place: type to search, the arrow keys, Enter |
+| The check | A bar above the main button, always in sight | Above the PDF |
+| Best for | The customer's house; a usual quote | The Quote desk; unusual quotes; two options side by side; the product list |
+
+**Sending with WhatsApp Business** (stage 1 of section 19). Send on WhatsApp makes the PDF, fills the message and
+hands both to WhatsApp Business, for the customer's chat. The executive taps Send there. Back in Arka it asks "Did
+it go to Manoj?", and Yes, sent closes it. Where a phone has both WhatsApp apps, Arka opens WhatsApp Business. On
+the PC it is as Quote Maker does today. Whether WhatsApp opens the customer's chat by itself or asks him to pick
+it is checked on the office phones at the start of the build; either way the PDF and the message go together.
+
+**The cases it covers.**
+
+| Case | What happens |
+| --- | --- |
+| A usual home | The size, a kit, the price, Preview, Send |
+| He wants another make | A tap on the row, then the make and the model |
+| The make is not in the list | It is typed and goes out; the office sees it under Typed in quotes |
+| He does not know which battery | Office decides on that row, then To the office |
+| On-grid and hybrid, to compare | Add an option, Hybrid with a battery; two quotes, 0124 and 0124-B |
+| A change after sending | Revise; Rev 2 goes out, and its message says what changed |
+| The customer brings his own structure or wiring | Leave out on that row; the PDF says "By the customer" |
+| A quote for his second site | A new lead and a new file; each names the other |
+| He comes back next year | The same file: a new option, or a revision |
+| No network at the site | The draft is saved on the phone; the number and the sending wait for the network |
+
+**What is not in this draft.** Prices by product (his note: later, day by day; the price is typed for now, and
+the list is shaped to take a price on each row). Sending by itself through the WhatsApp API (stage 2, section 19).
+Jobs.
+
+**The decisions, with their defaults.**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | The quote screen is the PDF's own table: one screen for the requirement and the quote | Yes |
+| 2 | One quote file for each lead, with options and revisions | Yes |
+| 3 | The number: STG/Q/26-27/0124, then -B and Rev 2 | Yes |
+| 4 | Quote Maker's R and C letter is left out | Yes; his call |
+| 5 | The running number starts again each April | Yes |
+| 6 | Products are fed through the four doors, and need no price | Yes |
+| 7 | On the PC the PDF is live beside the builder | Yes |
+
+**Needed from him.**
+
+- The starting list of products, in any form: a sheet, a photo of a list, a message.
+- Quote Maker's last quote number of this year, or its export file, so that Arka starts above it.
+- His word on the screens, and his yes.
+
+**The build, after his yes.** The pieces stay those of sections 18 and 19: Q2a (the product list, the four doors,
+the picker), then Q1 with the quote screen of this section, then Q3 (the PDF, Short or Full, sending). The new
+numbers come with Q3.
