@@ -734,7 +734,7 @@ final leadListProvider = FutureProvider.autoDispose.family<List<LeadRow>, String
 });
 
 /// The tables the lead page shows (docs/build-14.md, 5.1), with the lead's documents (Build 15).
-const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records', 'documents'};
+const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records', 'documents', 'requirement_lines', 'quote_requests'};
 
 /// One lead with everything on it; null when it is not there or not the person's to see. Live: a change
 /// to this lead on any phone or PC reloads it.

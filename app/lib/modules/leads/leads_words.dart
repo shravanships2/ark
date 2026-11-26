@@ -514,23 +514,23 @@ class MeetingWords {
 
   /// Who makes the quote after the meeting.
   static const quoteBy = {
-    'me': 'I make it, by 7 pm today',
-    'office': 'The office makes it',
     'now': 'Make it now',
+    'me': 'I finish it later',
+    'office': 'The office makes it',
   };
 
   static const quoteByLines = {
-    'me': 'A quote task for you',
-    'office': 'A quote request to the quote desk',
-    'now': 'The quote right here, the price typed by hand until the price list',
+    'now': 'The price, the PDF and WhatsApp, before you leave',
+    'me': 'A task in your My Day',
+    'office': 'Due in 24 hours, or urgent in 6 or 2, with a note',
   };
 
   /// Who sends the finished quote to the customer (quote_requests.send_by).
   static const sendBy = {'asker': 'Back to me, I send it', 'maker': 'The maker sends it'};
 
   /// When a quote request is due, in the words of quote_request_due (solution, section 7).
-  static const requestDue = 'Asked before 4 pm it is due today by 7 pm, else by noon the next working day.';
-  static const requestUrgent = 'Urgent: due within 2 office hours.';
+  static const requestDue = '24 hours is the same time the next working day. 6 or 2 office hours marks it urgent and rings the quote desk.';
+  static const requestUrgent = 'Urgent: due in office hours.';
 
   /// A quote request's state.
   static const states = {

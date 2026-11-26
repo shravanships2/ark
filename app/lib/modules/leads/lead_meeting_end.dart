@@ -7,15 +7,16 @@ import '../../core/data/photos.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart' show meProvider;
 import '../people/people_repository.dart' show myRightsProvider;
+import '../quotes/quote_repository.dart' show quoteDueTimesProvider;
+import '../quotes/quote_widgets.dart' show DueTiles, dueWords;
 import 'lead_actions.dart';
 import 'lead_page_details.dart' show ConnectionGroup;
 import 'lead_page_parts.dart' show LeadView;
-import 'lead_widgets.dart' show FormWidth;
+import 'lead_widgets.dart' show FormWidth, pickDayAndTime;
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
-import 'requirement_page.dart';
 import 'survey_page.dart' show surveyPhotoPath;
 
 /// What follows the end of a meeting, done by the opener once the page is closed (openMeetingEnd).
@@ -63,6 +64,10 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
   final _quoteNote = TextEditingController();
   final _budget = TextEditingController();
   bool _urgent = false;
+  // Build 17 (request R53): when his own quote is due, and the office's hours
+  String _ownDue = 'default';
+  DateTime? _ownPicked;
+  int _hours = 24;
   String _sendBy = 'asker';
   bool _survey = false;
   bool _booked = false;
@@ -103,8 +108,9 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
     }
   }
 
+  /// Build 17 (request R53): the requirement is the top half of the quote screen; the price can wait.
   Future<void> _requirement(LeadPage page) async {
-    await openPage<bool>(context, RequirementPage(page: page, how: 'visit'));
+    await openRequirement(context, page, how: 'visit');
     ref.invalidate(leadPageProvider(widget.leadId));
   }
 
@@ -117,6 +123,28 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         _picked = day;
       });
     }
+  }
+
+  /// The due times the choices give now (quote_due_times), and the option to quote.
+  Map<String, dynamic> get _times => ref.read(quoteDueTimesProvider).valueOrNull ?? const {};
+
+  String get _ownKey {
+    if (_ownDue != 'default') return _ownDue;
+    final today = DateTime.tryParse('${_times['today']}'), own = DateTime.tryParse('${_times['own_default']}');
+    return today != null && own != null && own.isAtSameMomentAs(today) ? 'today' : 'tomorrow';
+  }
+
+  DateTime? get _ownDueAt => switch (_ownDue) {
+        'today' => DateTime.tryParse('${_times['today']}'),
+        'tomorrow' => DateTime.tryParse('${_times['tomorrow']}'),
+        'pick' => _ownPicked,
+        _ => null,
+      };
+
+  String? get _lineId {
+    final page = ref.read(leadPageProvider(widget.leadId)).valueOrNull;
+    final lines = [for (final l in page?.lines ?? const <RequirementLine>[]) if (l.active) l];
+    return lines.isEmpty ? null : lines.last.id;
   }
 
   Future<void> _save(VisitBooking visit) async {
@@ -140,8 +168,11 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         if (quote != null) 'quote': quote,
         if (quote == 'office' && _quoteNote.text.trim().isNotEmpty) 'quote_note': _quoteNote.text.trim(),
         if (quote == 'office' && budget != null) 'budget': budget,
-        if (quote == 'office') 'urgent': _urgent,
+        if (quote == 'office') 'urgent': _hours < 24,
+        if (quote == 'office') 'due_hours': _hours,
         if (quote == 'office') 'send_by': _sendBy,
+        if (quote == 'office' && _lineId != null) 'line_id': _lineId,
+        if ((quote == 'me' || quote == 'now') && _ownDueAt != null) 'quote_due_at': _ownDueAt!.toUtc().toIso8601String(),
         if (_close) 'close': true,
         if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
       });
@@ -153,8 +184,8 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         booked: _booked && !_close,
         words: [
           'Meeting saved.',
-          if (quote == 'me') 'The quote task is yours, by 7 pm.',
-          if (quote == 'office') 'The quote request is on the quote desk.',
+          if (quote == 'me') 'The quote task is in your My Day.',
+          if (quote == 'office') 'The quote request is on the quote desk, due ${_hours < 24 ? 'in $_hours office hours' : 'in $_hours hours'}.',
         ].join(' '),
       );
       navigator.pop(next);
@@ -167,6 +198,7 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(quoteDueTimesProvider); // keeps the due times of the tiles fresh
     final page = ref.watch(leadPageProvider(widget.leadId)).valueOrNull;
     final visit = page == null ? null : firstOr(page.visits, (b) => b.id == widget.bookingId);
     if (page == null || visit == null) {
@@ -253,7 +285,7 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         const ArkaLabel('The requirement'),
         ArkaCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('The size, the kit, the payment way, one line for each option the customer wants.', style: TextStyle(fontSize: 14)),
+            Text('The top half of the quote: size and type, a kit, the parts. The price can wait, or go now.', style: ArkaType.body),
             const ArkaGap(10),
             ArkaButton('Take the requirement', kind: ArkaButtonKind.tint, onPressed: () => _requirement(page)),
           ]),
@@ -326,7 +358,33 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           choice('The quote', _quote && !_close, (v) => setState(() => _quote = v), enabled: !_close),
           if (_quote && !_close) ...[
-            for (final k in MeetingWords.quoteBy.keys) radio(k),
+            for (final k in MeetingWords.quoteBy.keys) ...[
+              radio(k),
+              if (k == 'me' && _quoteBy == 'me')
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(34, 0, 0, 8),
+                  child: DueTiles(
+                    items: [
+                      if (DateTime.tryParse('${_times['today']}') != null) (key: 'today', top: 'Today', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(DateTime.parse('${_times['today']}')))}'),
+                      if (DateTime.tryParse('${_times['tomorrow']}') != null) (key: 'tomorrow', top: 'Tomorrow', bottom: 'by ${OfficeTime.clock(OfficeTime.wall(DateTime.parse('${_times['tomorrow']}')))}'),
+                      (key: 'pick', top: 'Pick a time', bottom: _ownPicked == null ? 'day and hour' : dueWords(_ownPicked!, ref.read(clockProvider)())),
+                    ],
+                    selected: _ownKey,
+                    onSelect: (k) async {
+                      if (k == 'pick') {
+                        final wall = await pickDayAndTime(context);
+                        if (wall == null || !mounted) return;
+                        setState(() {
+                          _ownPicked = OfficeTime.moment(wall);
+                          _ownDue = 'pick';
+                        });
+                      } else {
+                        setState(() => _ownDue = k);
+                      }
+                    },
+                  ),
+                ),
+            ],
             if (_quoteBy == 'office')
               Padding(
                 padding: const EdgeInsets.fromLTRB(34, 4, 0, 8),
@@ -335,7 +393,21 @@ class _MeetingEndPageState extends ConsumerState<MeetingEndPage> {
                   const SizedBox(height: 8),
                   ArkaTextArea(hint: 'The customer\'s budget, if he said (rupees)', controller: _budget, lines: 1),
                   const SizedBox(height: 4),
-                  choice('Urgent', _urgent, (v) => setState(() => _urgent = v), line: _urgent ? MeetingWords.requestUrgent : MeetingWords.requestDue),
+                  Text('Due', style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  DueTiles(
+                    items: [
+                      for (final o in (_times['office'] as List? ?? const []))
+                        if (o is Map)
+                          (key: '${o['hours']}', top: '${o['hours']} hours', bottom: DateTime.tryParse('${o['at']}') == null ? '' : dueWords(DateTime.parse('${o['at']}'), ref.read(clockProvider)())),
+                    ],
+                    selected: '$_hours',
+                    onSelect: (k) => setState(() {
+                      _hours = int.parse(k);
+                      _urgent = _hours < 24;
+                    }),
+                  ),
+                  Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text(MeetingWords.requestDue, style: ArkaType.sub)),
                   Text('Who sends the finished quote', style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   ArkaSegmented<String>(

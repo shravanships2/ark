@@ -46,13 +46,13 @@ class QuotesTab extends ConsumerWidget {
     final tasks = [for (final t in page.tasks) if (t.kind == 'quote') t];
     final quotes = [...page.quotes]..sort(quoteOrder);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaLabel('Requirement, one quote per line', first: true, action: canEdit ? 'Add a line' : null, onAction: () => openRequirement(context, page)),
+      ArkaLabel('Options, one quote each', first: true, action: canEdit ? 'Add an option' : null, onAction: () => openRequirement(context, page)),
       ArkaGroup(margin: _margin(wide), children: [
         if (lines.isEmpty)
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.list, color: ArkaTileColor.soft),
-            title: 'No requirement yet',
-            subtitle: 'Add a line when the customer says what they want, before or after the survey',
+            title: 'No option yet',
+            subtitle: 'Start the quote: size and type, a kit, the parts. The price can wait',
             onTap: canEdit ? () => openRequirement(context, page) : null,
           ),
         for (final l in lines)
@@ -98,7 +98,7 @@ class QuotesTab extends ConsumerWidget {
         ]),
         if (v.works) const ArkaCaption('The task closes by itself once the quote is sent.'),
       ],
-      ArkaLabel('Quotes', action: canEdit ? 'Make the quote' : null, onAction: () => openMakeQuote(context, page, task: firstOr(tasks, (t) => !t.isRevise))),
+      ArkaLabel('Quotes', action: 'Open the quote file', onAction: () => openQuotes(context, page.lead.id)),
       ArkaGroup(margin: _margin(wide), children: [
         if (quotes.isEmpty)
           ArkaCell(
@@ -108,7 +108,7 @@ class QuotesTab extends ConsumerWidget {
           ),
         for (final q in quotes) _quoteCell(context, ref, q, quotes, canEdit),
       ]),
-      ArkaCaption('A quote holds for ${v.settings.quoteValidDays} days from the day it is sent. Revise makes the next number (R2) and says what changed; the one before reads Replaced.'),
+      ArkaCaption('A quote holds for ${v.settings.quoteValidDays} days from the day it is sent. A change after sending goes out as the next revision (Rev 2), with what changed; the one before reads Replaced.'),
     ]);
   }
 

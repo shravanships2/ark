@@ -3826,6 +3826,11 @@ console.log('\nBuild 17: the quote maker, its numbers and who makes it by when (
   await asOne('Aryan', `select * from public.quote_mark_sent($1, null, 'whatsapp')`, [q1.id]);
   const again = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
   ok('Send again: a sent quote with nothing changed is the same quote', again.id === q1.id && again.status === 'sent');
+  const v0 = (await one(`select version from public.requirement_lines where id = $1`, [A.id])).version;
+  const pk = await asOne('Aryan', `select * from public.requirement_save($1, $2, '{"pdf_kind": "full"}'::jsonb)`, [M.id, A.id]);
+  const again2 = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  ok('Short or Full alone is no new version: the sent quote stays the same quote', pk.version === v0 && pk.pdf_kind === 'full'
+    && again2.id === q1.id && again2.revision === 1, JSON.stringify([v0, pk.version, pk.pdf_kind, again2.revision]));
   await asOne('Aryan', `select * from public.requirement_save($1, $2, $3::jsonb)`, [M.id, A.id, JSON.stringify({ price: 199000, parts: { ...partsA, structure: part(zam, { height: '6x8' }) } })]);
   const q2 = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
   const old = await one(`select state from public.quotes where id = $1`, [q1.id]);
@@ -3856,6 +3861,9 @@ console.log('\nBuild 17: the quote maker, its numbers and who makes it by when (
     (private.quote_office_due($3, 6) at time zone 'Asia/Kolkata')::text as c`, [IST('2026-11-21', '18:30'), IST('2026-11-25', '18:30'), IST('2026-11-26', '10:31')]);
   ok('24 hours skips the closed day; urgent hours count office hours only', sat.a === '2026-11-23 18:30:00' && sat.b === '2026-11-26 11:30:00'
     && sat.c === '2026-11-26 16:31:00', JSON.stringify(sat));
+  const dt = await asOne('Aryan', `select public.quote_due_times() as d`);
+  ok('the tiles show the times each choice gives', dt.d.office.map((o) => o.hours).join() === '24,6,2' && dt.d.tomorrow && dt.d.own_default
+    && new Date(dt.d.office[2].at) < new Date(dt.d.office[0].at), JSON.stringify(dt.d));
   const old16 = await asOne('Anjali', `select * from public.quote_request_add($1, '{"urgent": true}'::jsonb)`, [(await Lx('Old Phone Urgent', '9811977703', 'Anjali')).id]);
   ok('an old phone\'s Urgent is 2 office hours', old16.urgent && old16.due_hours === 2);
 
@@ -3869,6 +3877,8 @@ console.log('\nBuild 17: the quote maker, its numbers and who makes it by when (
 
   const sq = await asOne('Shravan', `select public.settings_update('quote', '{"pdf": "full", "payments": {"booking": 40, "dispatch": 50, "after": 10}}'::jsonb) as v`);
   ok('Settings, Quote Maker: the PDF and the payments', sq.v.pdf === 'full' && sq.v.payments.booking === 40 && sq.v.numbers.prefix === 'STG/Q');
+  ok('four WhatsApp texts: the first quote, a revision, the same again, and another option (request R55)', ['new', 'revised', 'again', 'option'].every((k) => sq.v.messages[k].startsWith('*Namaste {name} ji*'))
+    && sq.v.messages.option.includes('one more option'));
   ok('payments that do not come to 100 are refused', /invalid_value/.test(await err('Shravan', `select public.settings_update('quote', '{"payments": {"booking": 40, "dispatch": 50, "after": 20}}'::jsonb)`)));
   const sd = await asOne('Shravan', `select public.settings_update('crm', '{"quote_due": {"own_today": "18:30", "own_switch": "16:00", "own_tomorrow": "11:00", "office_hours": 48, "urgent_hours": [3, 6]}}'::jsonb) as v`);
   const d2 = await one(`select (private.quote_due($1) at time zone 'Asia/Kolkata')::text as a`, [IST('2026-11-25', '16:30')]);

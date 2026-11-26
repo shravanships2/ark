@@ -71,7 +71,8 @@ insert into public.settings (key, value) values ('quote', $j${
   "messages": {
     "new": "*Namaste {name} ji* 🌞\n\n🚨 *Exciting Update: Your Quotation is Ready* 🙌🏻\n\nYour solar future is taking shape!\n\nOur expert, {staff}, will walk you through the plan, answer your questions, and tailor the details to your home and savings.\n\nYay! The next step towards energy freedom is just a call away. 🚀",
     "revised": "*Namaste {name} ji* 🌞\n\nYour revised quotation {quote_no} is ready. What changed: {changes}.\n\n{staff} will walk you through it. Call or WhatsApp {staff_phone} anytime.",
-    "again": "*Namaste {name} ji* 🌞\n\nHere is your quotation {quote_no} again, now valid until {valid_until}.\n\n{staff} is a call away: {staff_phone}."
+    "again": "*Namaste {name} ji* 🌞\n\nHere is your quotation {quote_no} again, now valid until {valid_until}.\n\n{staff} is a call away: {staff_phone}.",
+    "option": "*Namaste {name} ji* 🌞\n\nHere is one more option for you: {size} {type}, quotation {quote_no}. You pay {pay}, and after the subsidy your net cost is {net}.\n\nCompare it with the quote you have, and {staff} will help you choose: {staff_phone}."
   }
 }$j$::jsonb) on conflict (key) do nothing;
 
@@ -99,7 +100,7 @@ language sql immutable as $$
       "office_above_kw": {"t": "num", "min": 1, "max": 1000},
       "words": {"t": "map", "pattern": "^[a-z][a-z0-9_]{1,39}$", "val": {"t": "text", "max": 400}},
       "messages": {"t": "obj", "keys": {"new": {"t": "text", "max": 2000, "required": true}, "revised": {"t": "text", "max": 2000, "required": true},
-                   "again": {"t": "text", "max": 2000, "required": true}}}}$j$::jsonb
+                   "again": {"t": "text", "max": 2000, "required": true}, "option": {"t": "text", "max": 2000, "optional": true}}}}$j$::jsonb
     when p_key = 'crm' then private.setting_spec_b16(p_key) || $j${
       "quote_due": {"t": "obj", "keys": {"own_today": {"t": "time"}, "own_switch": {"t": "time"}, "own_tomorrow": {"t": "time"},
                     "office_hours": {"t": "int", "min": 1, "max": 240}, "urgent_hours": {"t": "days", "min": 1, "max": 23}}}}$j$::jsonb
@@ -145,6 +146,22 @@ end $$;
 create or replace function private.quote_request_due(p_at timestamptz) returns timestamptz
 language sql stable set search_path = public as $$
   select private.quote_office_due(p_at, null)
+$$;
+
+-- The due times the choices give now, for the tiles of End the meeting and Finish later ("24 hours: Fri 4:31
+-- pm"): today (while it is before own_today), tomorrow (the next working day at own_tomorrow), his default, and
+-- the office's for its hours, the longest first.
+create or replace function public.quote_due_times() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'today', case when now() < private.local_at(private.local_day(now()), coalesce((d->>'own_today')::time, '19:00'))
+                  then private.local_at(private.local_day(now()), coalesce((d->>'own_today')::time, '19:00')) end,
+    'tomorrow', private.local_at(private.working_day_from(private.local_day(now()) + 1), coalesce((d->>'own_tomorrow')::time, '12:00')),
+    'own_default', private.quote_due(now()),
+    'office', (select jsonb_agg(jsonb_build_object('hours', h, 'at', private.quote_office_due(now(), h)) order by h desc)
+                 from (select distinct h from unnest(array[coalesce((d->>'office_hours')::int, 24)]
+                       || coalesce((select array_agg((x #>> '{}')::int) from jsonb_array_elements(d->'urgent_hours') x), array[2, 6])) h) u))
+    from (select coalesce(private.crm()->'quote_due', '{}'::jsonb) as d) s
 $$;
 
 -- ============================================================ 4. the quote file and its numbers
@@ -279,7 +296,9 @@ begin
     from jsonb_each(v_old) o join jsonb_each(to_jsonb(r)) n using (key)
    where o.value is distinct from n.value and key = any (v_keys);
   perform private.quote_file_for(p_lead, p_at);
-  if not v_new and v_diff = '{}' and nullif(btrim(p_data->>'name'), '') is null then return r; end if;
+  -- Short or Full alone is how the quote is printed, not a change of the option: no new version, so a sent quote
+  -- stays the same quote (Send again), not Rev 2
+  if not v_new and (v_diff - 'pdf_kind') = '{}' and nullif(btrim(p_data->>'name'), '') is null then return r; end if;
   update public.requirement_lines set
     version = case when v_new then 1 else version + 1 end,
     name = case when nullif(btrim(p_data->>'name'), '') is not null then btrim(p_data->>'name')
@@ -684,7 +703,7 @@ do $do$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'public' and p.proname in ('quote_issue', 'quote_finish_later', 'product_typed_list', 'meeting_end')
+            where n.nspname = 'public' and p.proname in ('quote_issue', 'quote_finish_later', 'product_typed_list', 'meeting_end', 'quote_due_times')
   loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);

@@ -84,6 +84,13 @@ class SettingsScreen extends ConsumerWidget {
       (ArkaIcons.office, ArkaTileColor.teal, 'Places', 'The office, the Torrent and DVVNL offices and bank branches, for naming location stops', '$base/places'),
       (ArkaIcons.document, ArkaTileColor.purple, 'Company details', 'The name, address, phone, email and GSTIN on receipts', '$base/company'),
       (LucideIcons.uploadCloud, ArkaTileColor.indigo, 'Google Drive', 'Whether the connection is set up, and a test upload', '$base/drive'),
+      (
+        ArkaIcons.quotes,
+        ArkaTileColor.yellow,
+        'Quote Maker',
+        'The makes and models, kits, the PDF, the WhatsApp messages, quote numbers and payment terms',
+        '$base/quote-maker',
+      ),
     ];
 
     if (ArkaFrame.isWide(context)) {

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../attendance/attendance_routes.dart';
 import '../people/people_routes.dart';
 import '../people/people_screen.dart';
+import '../quotes/quote_settings_screen.dart';
 import 'company_screen.dart';
 import 'drive_screen.dart';
 import 'hours_screen.dart';
@@ -17,7 +18,8 @@ import 'steps_screen.dart';
 /// (`/settings/roles/new`, `/settings/roles/:id`), the step recipe (`/settings/steps`), the sales settings
 /// (`/settings/sales`), office hours and holidays (`/settings/hours`), the office pin (`/settings/office`),
 /// the places (`/settings/places`), the company details (`/settings/company`), Google Drive
-/// (`/settings/drive`) and the people it opens (`/settings/people/:id`). The attendance page (`/attendance`,
+/// (`/settings/drive`), the Quote Maker (`/settings/quote-maker`, a tab on the phone at
+/// `/settings/quote-maker/:tab`) and the people it opens (`/settings/people/:id`). The attendance page (`/attendance`,
 /// the sidebar's Attendance and More on the phone) rides along here, as the router takes this list.
 final List<RouteBase> settingsRoutes = [
   GoRoute(
@@ -31,6 +33,16 @@ final List<RouteBase> settingsRoutes = [
       GoRoute(path: 'places', builder: (context, state) => const PlacesScreen()),
       GoRoute(path: 'company', builder: (context, state) => const CompanyScreen()),
       GoRoute(path: 'drive', builder: (context, state) => const DriveScreen()),
+      GoRoute(
+        path: 'quote-maker',
+        builder: (context, state) => const QuoteMakerSettingsScreen(),
+        routes: [
+          GoRoute(
+            path: ':tab',
+            builder: (context, state) => QuoteMakerSettingsScreen(tab: QuoteMakerSettingsScreen.tabOf(state.pathParameters['tab'])),
+          ),
+        ],
+      ),
       GoRoute(path: 'roles/new', builder: (context, state) => const RoleScreen()),
       GoRoute(path: 'roles/:id', builder: (context, state) => RoleScreen(roleId: state.pathParameters['id'])),
       GoRoute(
@@ -56,6 +68,16 @@ final GoRoute moreSettingsRoute = GoRoute(
     GoRoute(path: 'places', builder: (context, state) => const PlacesScreen(base: '/more/settings')),
     GoRoute(path: 'company', builder: (context, state) => const CompanyScreen(base: '/more/settings')),
     GoRoute(path: 'drive', builder: (context, state) => const DriveScreen(base: '/more/settings')),
+    GoRoute(
+      path: 'quote-maker',
+      builder: (context, state) => const QuoteMakerSettingsScreen(base: '/more/settings'),
+      routes: [
+        GoRoute(
+          path: ':tab',
+          builder: (context, state) => QuoteMakerSettingsScreen(tab: QuoteMakerSettingsScreen.tabOf(state.pathParameters['tab']), base: '/more/settings'),
+        ),
+      ],
+    ),
     GoRoute(path: 'roles/new', builder: (context, state) => const RoleScreen(base: '/more/settings', peopleBase: '/more/people')),
     GoRoute(
       path: 'roles/:id',

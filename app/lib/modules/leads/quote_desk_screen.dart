@@ -182,6 +182,9 @@ class _DeskRowState extends ConsumerState<_DeskRow> {
         if (r.isOpen) ...[
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
+            // Build 17: the quote screen of the option asked for, the same on the phone and the PC
+            if (mine || widget.desk)
+              ArkaButton('Make the quote', small: true, onPressed: _busy ? null : () => context.push('/leads/${r.leadId}/quotes${r.lineId == null ? '' : '?line=${r.lineId}'}')),
             ArkaButton(_busy ? 'Saving' : 'Open the lead', small: true, kind: ArkaButtonKind.tint, onPressed: _busy ? null : () => context.push('/leads/${r.leadId}')),
             if ((mine || widget.desk) && r.state == 'asked')
               ArkaButton('Being made', small: true, kind: ArkaButtonKind.gray, onPressed: _busy ? null : () => _run(() => ref.read(leadsRepositoryProvider).quoteRequestStart(r.id), 'Marked Being made.')),

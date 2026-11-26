@@ -1742,6 +1742,7 @@ Migration `20261127110000_build17_quote_maker.sql`.
 | `quote_finish_later(p_lead uuid, p_data jsonb)` | jsonb `{task, request, due_at}` | works the lead | `who` `me`: his quote task, due at `due_at` (`date_in_past`) or by the rule; `office`: a quote request with `due_hours` (24 by default; fewer is urgent), `note`, `budget`, `send_by`, `line_id` |
 | `quote_request_add(p_lead uuid, p_data jsonb = '{}', p_booking uuid = null)` | quote_requests | works the lead | As in Build 16, with `due_hours` and `line_id`; an old phone's `urgent` true alone is 2 office hours |
 | `meeting_end(p_booking uuid, p_data jsonb)` | jsonb | as before | As in Build 16, with `quote_due_at` for `me` and `now` and `due_hours`, `line_id` for `office` |
+| `quote_due_times()` | jsonb `{today, tomorrow, own_default, office: [{hours, at}]}` | staff | The due times each choice gives now, for the tiles; `today` is null after its time |
 | `product_typed_list(p_days int = 7)` | table (category, typed, words, times, leads, last_at, last_by) | `products.edit` | The parts typed as Not in our list in the last days, by what was typed, less what the office already decided |
 
 ## Settings: Quote Maker (key `quote`, Build 17)
@@ -1749,8 +1750,8 @@ Migration `20261127110000_build17_quote_maker.sql`.
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
 pits}, `payments` {booking, dispatch, after; 100 in all}, `loan` {bank, own; 100 in all}, `subsidy` {central_1kw,
 central_2kw, central_3kw, state_1kw, state_2kw}, `generation` {per_kwp_year}, `office_above_kw` (Arka suggests the
-office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new,
-revised, again: the WhatsApp texts with blanks `{name}`, `{size}`, `{type}`, `{quote_no}`, `{pay}`, `{subsidy}`,
+office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new (the first quote to the customer),
+revised (a changed quote, Rev 2), again (the same quote once more), option (another option after one went out): the WhatsApp texts with blanks `{name}`, `{size}`, `{type}`, `{quote_no}`, `{pay}`, `{subsidy}`,
 `{net}`, `{saves}`, `{valid_until}`, `{staff}`, `{staff_phone}`, `{company}`, `{changes}`}. In `crm` (Settings, Sales):
 `quote_due` {own_today 19:00, own_switch 17:00, own_tomorrow 12:00, office_hours 24, urgent_hours [2, 6]}.
 
