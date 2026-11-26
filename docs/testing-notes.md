@@ -680,8 +680,9 @@ prices (the price is typed by hand until then).
 ## Build 17: what to test (the quote maker; 26 Nov 2026)
 
 Requests R52 to R55; the solution is `docs/leads-visits-quotes.md`, sections 18 to 20; the contract is
-`docs/build-17.md`. Install the new "Latest test build", released 26 Nov at 7:41 pm; the app calls it "Build 18"
-(Arka offers it on opening; on the PC unzip it as before). Same logins as Build 16. On-grid and hybrid only; the
+`docs/build-17.md`. Install the new "Latest test build", released 26 Nov at 8:12 pm; the app calls it "Build 19" ("Build 18",
+7:41 pm, drew page 1 of the PDF without its kW line and chips) (Arka offers it on opening; on the PC unzip it as
+before). Same logins as Build 16. On-grid and hybrid only; the
 price is typed.
 
 | # | As | Check |
