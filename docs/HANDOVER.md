@@ -281,7 +281,7 @@ People, or the "Make or reset a login" workflow does.
 | --- | --- |
 | `CLAUDE.md` | The rules for working in the code |
 | `docs/HANDOVER.md`, `docs/PLAN.md` | This file; the plan and the request log |
-| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 75) and the Build 14, 15 and 16 test lists |
+| `docs/testing-notes.md` | Every requirement from Bharat's checks (notes 1 to 76) and the Build 14, 15 and 16 test lists |
 | `docs/leads-visits-quotes.md` | The solution for the lead rating, Progress, the visit, quotes and the technical survey (sections 1 to 17 approved and locked: 1 to 15 on 24 Nov, 16 and 17 on 25 Nov; section 18, Quote Maker inside Arka, proposed 26 Nov and waiting for his yes): the spec for Steps 1 and 2 |
 | `docs/build-15.md`, `docs/build-14.md` | The build contracts; their rules still hold |
 | `docs/build-15-status.md` | How Build 15 was built and released (history) |
@@ -301,10 +301,10 @@ People, or the "Make or reset a login" workflow does.
 - The first planning thread (22 Oct to 23 Nov): https://claude.ai/chat/6005bd86-96d3-4514-841b-f1b71ee129c7
 - Project docs: `claude/arka-handover.md` and `claude/arka-plan-and-requests.md` (copies of this file and
   `docs/PLAN.md`); `claude/arka-leads-visits-quotes.md` (a copy of the solution);
-  `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings and the
-  approved sketches still to draw);
-  `claude/arka-testing-notes.md` (as of 14 Nov, notes 1 to 49; notes 50 to 71 are in the repository
-  file), `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
+  `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings, the
+  approved sketches and the quote PDF);
+  `claude/arka-testing-notes.md` (a copy of `docs/testing-notes.md` as of 26 Nov, notes 1 to 76),
+  `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
   messages); `claude/savera-accounts-setup.md` (old, replaced by `docs/ACCOUNTS.md`).
