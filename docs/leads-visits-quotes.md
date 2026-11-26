@@ -12,8 +12,10 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
   (request R36): "yes to all".** They are built in Step 1. No code until he says so.
 - Master copy: `docs/leads-visits-quotes.md` in the repository `shravanships2/ark`. The claude.ai project
   holds the same text as `claude/arka-leads-visits-quotes.md`.
+- Section 18 (the requirement and the quote PDF: Quote Maker inside Arka) is **proposed, not approved**
+  (request R43, 26 Nov, 10:34 am). It waits for his yes. No code.
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
-  in their sections (R35 is notes 72 to 74).
+  in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
 
 ## 1. The problems and the answers in one view
@@ -563,3 +565,176 @@ The popup, as noted:
 - **Windows** works the same way.
 
 Built in Step 1, Part G. The count is kept on the device; nothing changes in the database.
+
+## 18. The requirement and the quote PDF: Quote Maker inside Arka (proposed 26 Nov, request R43; waits for his yes)
+
+Bharat, 26 Nov, 10:34 am: a quote is the quote PDF, sent to the customer straight from the app, as the
+standalone Quote Maker does; that app comes into Arka as a module. The executive fills an easy requirement
+form, then makes the quote himself or sends it to the office. Bharat reads the requirement and makes the
+quote, or gives the task to anyone, the one who asked included. Making the quote from a requirement fills
+the quote form. Or a better answer, easy to use and flexible. A solution first, no code.
+**Proposed. Nothing is built until his yes.** It says how Step 2, part B is built and what can come before
+the price list. Sections 6 and 7 stay as locked.
+
+**What Build 16 has, and what is missing.**
+
+| Piece | Today | Missing |
+| --- | --- | --- |
+| The requirement | One line for each option the customer wants, every save kept as a version; a must at the end of a meeting. The form is the office's: about 45 fields in nine sections | A form for a phone at the customer's house. Its product picks are seven fixed items, not Quote Maker's catalogue |
+| The quote | A record: number, size, kit, price, discount, validity. Its file is made outside Arka, in the standalone Quote Maker, and attached (a photo for now). Make the quote opens with the size and the kit from the requirement | Quote Maker itself: the catalogue and the kits, the calculations, the two PDF designs, Send on WhatsApp |
+| The quote request | Goes to the Quote desk with a note, the budget, Urgent and who sends. The desk owner makes it or gives it to anyone who makes quotes | It does not carry the requirement: the desk opens the lead to read it, and nothing says which option is asked for. The office choice on a quote task asks for no requirement at all |
+
+**The answer: one quote sheet, three parts, any hand.** A requirement and a quote are one record at two
+moments, so nothing is typed twice.
+
+| Part | What it holds | Who fills it |
+| --- | --- | --- |
+| 1. The requirement | What the customer wants: the connection, the size, the kit and what he asked to change, how he pays, anything special; one option or several | Whoever talked to the customer: the executive at the meeting, Anjali on a call |
+| 2. Price and terms | The price, the discount, the payment steps, the validity, which pages and which design | Whoever makes the quote: the executive, the Quote desk, or the person it was given to |
+| 3. The PDF | Made by Arka from parts 1 and 2, by the rules of Quote Maker v2.11; shown before it goes; sent on WhatsApp | Arka makes it, a person sends it |
+
+The sheet can change hands at any point, and the next person carries on from where it stands. "I make it"
+and "the office makes it" are not two forms: they say who holds the sheet.
+
+**Part 1, the easy requirement form.** For a phone at the customer's house: taps in place of typing, about
+a minute for a usual home.
+
+- **Not asked again.** Name, mobile, address and location, DISCOM, sanctioned load, phase, the bill or the
+  units, own funds or loan: all from the lead, the first call form and the bill photo, shown as one card
+  with Edit.
+- **Size.** Arka suggests it from the units or the bill, by Quote Maker's rule; one tap on a size from the
+  kit list, or typed. Where the inverter would be above the sanctioned load it says "Load enhancement
+  needed" by itself.
+- **Kit.** The kits of that size as cards ("3 kW on-grid: Waaree 545 W DCR x 6, Growatt 3 kW, standard
+  structure"). One tap fills the panels, the inverter, the structure and the wiring.
+- **Changes, only where the customer asked.** On-grid, hybrid or off-grid; the panel brand; the inverter
+  brand; the structure height; a battery; extras from a list; a note. For hybrid and off-grid: what must run
+  in a power cut (picks with counts), which feeds Quote Maker's off-grid calculator.
+- **Office decides.** Every product pick has it, beside the list and Not in our list. The executive is never
+  stopped by what he does not know.
+- **Options.** Add an option copies the line and he changes what differs (3 kW and 5 kW, or two brands).
+  Each option is its own quote (Q-0118, Q-0118 B), as today.
+- **Two levels of ready, shown live.** Enough for the office: who, the bill or the size, the type, how he
+  pays. Enough for the PDF: Quote Maker's must-fill check. What is missing is named ("Inverter brand").
+- **The long form stays** as All details, for the office and for unusual jobs. Both write the same record,
+  and every save is a version, as today.
+- The product picks read Quote Maker's catalogue from Settings, in place of the seven fixed items.
+
+**The fork: who makes the quote.** One sheet after Save, at the end of a meeting, on a lead and on a quote
+task.
+
+| Pick | Offered when | What follows |
+| --- | --- | --- |
+| I make it now | Enough for the PDF, and the price is known: from the kit prices, or typed | Part 2 opens filled; he checks, sees the PDF and sends |
+| I make it later | Always | His task, due by 7 pm, as today |
+| The office makes it | Enough for the office | A quote request to the Quote desk: the requirement as it stands, with the budget, Urgent, who sends and a note |
+
+Arka marks one pick as suggested: I make it now for a kit from the list; The office for anything with
+Office decides or Not in our list, for hybrid, off-grid and commercial, and above the size set in Settings.
+He can pick another.
+
+**The Quote desk.** A request is one page: who asked and when, its due time, Urgent, the lead's rating; the
+requirement in plain words, option by option, with what the office must decide marked; the bill, the site
+photos, the location, the notes of the meeting and the technical survey when there is one; the budget.
+
+| Action | What it does |
+| --- | --- |
+| Make the quote | Part 2 opens filled from the requirement. What the maker changes in part 1 is saved as a new version, and the executive sees what changed |
+| Give to | Anyone who makes quotes, the one who asked included, with a note ("use ₹2,05,000", "which structure height?") and a due time. It shows in that person's My Day; the desk keeps it under Being made, with the name, and can take it back |
+| Send | By the maker, or back to the executive as Ready to send (the default, as locked): he sees the PDF and sends it in two taps |
+
+The states stay as built: Asked, Being made, Ready, Sent. A late one shows in Needs attention, as built.
+
+**Part 2, price and terms.** Quote Maker's form with its own rules: the price, the discount, the GST note,
+the subsidy and the net cost; the payment steps (own funds 35 / 50 / 15; a loan as the token, the bank loan
+and the balance; the commercial split; custom lines); the validity; pages on or off; the design.
+
+The price comes in three stages, so nothing waits:
+
+| Stage | The price | Needs |
+| --- | --- | --- |
+| 1, now | The maker types it, as in Quote Maker | Nothing |
+| 2, kit prices | One price for each kit and size and one for each extra, typed by the CEO in Settings: a short table. A kit's quote then prices itself, and executives make the usual quotes alone | The kit prices from Bharat |
+| 3, the price list | Cost and margin for each item, the lowest price allowed (section 7, as locked) | The part prices from Bharat |
+
+Who may send without asking: a price from the kit prices, with a discount inside the role's limit (section
+7: ₹2,000 and ₹5,000), goes straight out. A bigger discount asks the CEO for his one tap OK, as locked. A
+price typed by an executive goes out as he said on 25 Nov (request R40) and shows on the Quote desk under
+Sent today; a switch in Settings makes it wait for the CEO's OK.
+
+**Part 3, the PDF and sending.**
+
+- Both designs, ST Green Signature and ST Green Classic, with every page of v2.11: residential, commercial
+  and off-grid; the bill before and after solar; the generation by month; "Estimates, not guarantees". The
+  figures are checked against v2.11's own test figures, so a quote from Arka matches it to the rupee.
+- The sales executive on the PDF is the lead's owner, whoever made the quote.
+- Preview first. Then Send on WhatsApp: the PDF and Quote Maker's caption go to WhatsApp through the phone's
+  share sheet (on Windows as Quote Maker does today), and back in Arka one tap says Sent. Nothing here waits
+  for the WhatsApp API; when it comes, Arka sends by itself.
+- The PDF is kept with the quote: Send again, Revise (R2, with what changed), Copy to a new option. A
+  requirement changed later marks the quote Revise, as today.
+- Sent starts the follow-ups by rating and the validity, as built. Booked opens with the quote's price and
+  payment plan filled.
+- A Not sent list on the Quote desk, as in Quote Maker: quotes made and not sent yet.
+- A file made outside can still be attached in place of Arka's PDF (a costing on paper, a special design),
+  as today.
+
+**Settings, Quote Maker** (the CEO): the catalogue and the kits, the kit prices, the PDF pages and designs,
+the calculations (tariffs, generation, subsidy, the off-grid calculator), the payment terms, the caption.
+Filled once from Quote Maker's own export file, so nothing is typed again.
+
+**The cases it covers.**
+
+| Case | What happens |
+| --- | --- |
+| A usual home, own funds | The size is suggested, one tap on the kit, I make it now, the PDF, WhatsApp. No typing once the kit prices are in |
+| Two sizes, or two brands | Add an option; two quotes go out, Q-0118 and Q-0118 B |
+| The executive does not know the product | Office decides, then The office makes it |
+| A loan | Known from the first call form; the payment block prints the token, the bank loan and the balance |
+| The load is below the inverter | "Load enhancement needed" by itself, with its line on the quote, by Quote Maker's rule |
+| Hybrid or off-grid | What must run in a power cut feeds the off-grid calculator; Arka suggests The office |
+| Commercial, or a large roof | The connection type, the load, the units and the photos; Arka suggests The office |
+| A far away customer, no visit | Anjali fills the same form on a call and sends it to an executive or to the office |
+| The office changes the kit | A new version of the requirement; the executive sees what changed before he sends |
+| The customer changes his mind after the quote | Change the requirement; the quote shows Revise; R2 goes out with what changed |
+| The quote ran out | Send again with a new last day, after a look at the price |
+| The CEO is away | He gives it on from the push, or the Quote desk owner is changed in Settings; a late one shows in Needs attention |
+| Weak network at the site | The requirement is saved on the phone and goes when the network is back; sending on WhatsApp waits for it |
+
+**The build, in four pieces.** After his yes: the boards first (the easy form, the fork, the desk's request
+page, price and terms, the PDF preview), then code, one piece at a time.
+
+| Piece | What | Needs |
+| --- | --- | --- |
+| Q1 | The requirement that travels: the easy form, Office decides, the two levels of ready, the fork, the request carrying the requirement, the desk's request page, Give to with a note and Take back | Nothing from outside |
+| Q2 | Quote Maker's engine: the catalogue, the kits and the calculations in Settings, filled from the export file and checked against v2.11's test figures | The v2.11 source and its export file |
+| Q3 | The PDF and sending: first a home on-grid quote in both designs, shown beside the same quote from v2.11; then the hybrid, off-grid and commercial pages; the preview, Send on WhatsApp, the Not sent list | The v2.11 source and three of its PDFs |
+| Q4 | The kit prices, the discount limits and the CEO's OK | The kit prices |
+
+**Needed from Bharat.**
+
+- The Quote Maker v2.11 source again, as a zip or on GitHub: the copy shared in the first thread cannot be
+  reached from the repository or from this thread.
+- Its settings export from the office PC, and three PDFs it made (a home on-grid quote with own funds, a
+  loan one, an off-grid or commercial one) to compare against.
+- The kit prices, whenever he is ready (stage 2 of the price).
+
+**The decisions, with their defaults.**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | One quote sheet in three parts that changes hands, with the easy form in front of the long one | Yes |
+| 2 | Office decides on every product pick | Yes |
+| 3 | Kit prices before the full price list of section 7 | Yes |
+| 4 | A price typed by an executive goes out without the CEO's OK and shows under Sent today; a Settings switch makes it wait | Yes, the switch off, as he said on 25 Nov |
+| 5 | Arka suggests The office for hybrid, off-grid, commercial, Not in our list, Office decides, and above 10 kW (Settings) | Yes |
+
+**Limits, said plainly.**
+
+- How the phone draws the PDF is settled in piece Q3, after reading the source: printing Quote Maker's own
+  page designs through the phone's and the PC's web view, or drawing both designs again in the app's PDF
+  engine. Either way the result is laid beside v2.11's PDF page by page before Bharat sees it.
+- Arka cannot know that the WhatsApp message went: the person says Sent, until the WhatsApp API.
+- The quote page link for the customer waits for the domain.
+- Quotes and settings saved in v2.11 on the office PC come over once, through its export file.
+- Jobs are on hold, so nothing changes there.
