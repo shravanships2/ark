@@ -38,6 +38,8 @@ dependencies:
   receive_sharing_intent: ^1.8.1   # Android: Arka in the Share list, for a location shared from Maps or WhatsApp
   firebase_core: ^3.13.0           # Android: push through Firebase (G1); started only on the phone
   firebase_messaging: ^15.2.5      # Android: the phone's push token and the taps on a push
+  # Build 17
+  printing: ^5.13.4                # the quote PDF drawn as pictures on screen (the live preview), on the phone and the PC
 
 dev_dependencies:
   flutter_test:
@@ -49,6 +51,8 @@ flutter:
   assets:
     - assets/art3d/   # the 3D pictures, 144 px PNG copies of design/new-look/art3d (approved 25 Nov 2026)
     - assets/brand/   # the WhatsApp icon Bharat gave on 25 Nov, as it is
+    - assets/quote/   # Build 17: the quote PDF's pictures and logo (design/new-look/quotemaker)
+    - assets/fonts/quote/   # Build 17: Poppins for the quote PDF only (SIL Open Font License, OFL.txt)
   fonts:
     - family: Inter
       fonts:

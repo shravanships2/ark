@@ -81,6 +81,13 @@ const liveTables = <String>[
   'job_people',
   'job_cancellations',
   'service_tickets',
+  // Build 17: the quote maker (its options, the quote desk's requests, the product list)
+  'requirement_lines',
+  'quote_requests',
+  'product_brands',
+  'products',
+  'quote_kits',
+  'product_aliases',
 ];
 
 /// One feed for the app. Opens on sign-in, closes on sign-out, and sends a resync when the app comes back

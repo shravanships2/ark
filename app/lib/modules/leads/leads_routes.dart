@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../quotes/quote_file_screen.dart';
 import 'lead_add_screen.dart';
 import 'lead_screen.dart';
 import 'leads_screen.dart';
@@ -31,6 +32,18 @@ final List<RouteBase> leadsRoutes = [
           leadId: state.pathParameters['id'] ?? '',
           callId: state.uri.queryParameters['call'],
         ),
+        routes: [
+          // Build 17: the customer's quote file, `?line=<option>` to open one, `?how=visit` from a meeting
+          GoRoute(
+            path: 'quotes',
+            builder: (context, state) => QuoteFileScreen(
+              leadId: state.pathParameters['id'] ?? '',
+              lineId: state.uri.queryParameters['line'],
+              how: state.uri.queryParameters['how'] ?? 'office',
+              startNew: state.uri.queryParameters['new'] == '1',
+            ),
+          ),
+        ],
       ),
     ],
   ),

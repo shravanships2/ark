@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/clock.dart';
 import '../../core/contact.dart';
 import '../../core/theme/tokens.dart';
-import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
+import '../../core/ui/arka_ui.dart' show ArkaButton, ArkaButtonKind, ArkaCaption, ArkaCell, ArkaChevron, ArkaFrame, ArkaGap, ArkaGroup, ArkaIcons, ArkaTile, ArkaTileColor, ArkaTextArea;
 import '../calls/call_tracker.dart';
 import '../calls/phone_calls.dart' show phoneHasCalls;
-import '../people/people_repository.dart' show myRightsProvider;
+import '../quotes/quote_screen.dart' show QuoteScreen;
 import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
@@ -26,9 +26,7 @@ import 'lead_whatsapp.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
-import 'quote_make_page.dart';
 import 'quote_task_sheet.dart';
-import 'requirement_page.dart';
 import 'site_check_page.dart';
 import 'survey_page.dart';
 import 'won_moment.dart';
@@ -297,29 +295,35 @@ Future<void> openBookVisit(BuildContext context, LeadPage page, {VisitBooking? b
 
 Future<void> openSiteCheck(BuildContext context, LeadPage page) => openPage<bool>(context, SiteCheckPage(page: page));
 
-/// A requirement line: a new one (line null) or a change.
-/// Save and quote goes on to Make the quote for whoever makes quotes (a changed line with a sent quote
-/// revises it, note 32), or to a quote task for someone who does not.
+/// A requirement line (Build 17, request R54): the requirement is the top half of the quote, so a line opens the
+/// quote screen for that option, a new option when [line] is null. Its price and terms wait under it, and Finish
+/// later hands it on to himself or to the office with a due time.
 Future<void> openRequirement(BuildContext context, LeadPage page, {RequirementLine? line, String how = 'office'}) async {
-  final quote = await openPage<bool>(context, RequirementPage(page: page, line: line, how: how));
-  if (quote != true || !context.mounted) return;
-  final rights = ProviderScope.containerOf(context, listen: false).read(myRightsProvider).valueOrNull ?? const <String>{};
-  if (!rights.contains('quotes.make') && !rights.contains('leads.all')) {
-    await openQuoteTask(context, page);
+  if (ArkaFrame.isWide(context)) {
+    await GoRouter.of(context).push('/leads/${page.lead.id}/quotes?how=$how${line == null ? '&new=1' : '&line=${line.id}'}');
     return;
   }
-  final task = firstOr(page.tasks, (t) => t.kind == 'quote');
-  await openMakeQuote(context, page, task: task, revise: line == null ? null : currentQuote(page, lineId: line.id));
+  final words = await openPage<String>(context, QuoteScreen(leadId: page.lead.id, lineId: line?.id, start: line == null ? 'kit' : null, how: how));
+  if (words != null && context.mounted) leadToast(context, words);
 }
 
 Future<void> openQuoteTask(BuildContext context, LeadPage page) => openSheet<bool>(context, QuoteTaskSheet(page: page));
 
-/// Make the quote (note 32): confirm the requirement, enter the quote with its file, send it. [task] is
-/// the quote task it answers; [revise] the sent quote it changes (Revise the quote: Arka numbers it R2).
+/// Make the quote (Build 17): the customer's quote file, or straight into the option to finish when there is one.
+/// [revise] is the sent quote to change: its option opens, and what goes out next is its next revision.
 Future<void> openMakeQuote(BuildContext context, LeadPage page, {LeadTask? task, QuoteRow? revise}) async {
-  final words = await openPage<String>(context, MakeQuotePage(page: page, task: task, revise: revise));
+  final lines = [for (final l in page.lines) if (l.active) l];
+  final open = revise?.lineId ?? (lines.length == 1 ? lines.first.id : null);
+  if (ArkaFrame.isWide(context) || (lines.length > 1 && revise == null)) {
+    await GoRouter.of(context).push('/leads/${page.lead.id}/quotes${open == null ? (lines.isEmpty ? '?new=1' : '') : '?line=$open'}');
+    return;
+  }
+  final words = await openPage<String>(context, QuoteScreen(leadId: page.lead.id, lineId: open, start: open == null ? 'kit' : null));
   if (words != null && context.mounted) leadToast(context, words);
 }
+
+/// The customer's quote file (Build 17): every option with its number and state.
+Future<void> openQuotes(BuildContext context, String leadId) => GoRouter.of(context).push('/leads/$leadId/quotes');
 
 /// Build 16 (F2): End the meeting, then what it says comes next: the close with a reason, the quote made
 /// now, the technical survey, the booking. Opened from the visit card and from the visit bar.

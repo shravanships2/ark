@@ -14,6 +14,7 @@ import 'package:arka/modules/leads/quote_make_page.dart';
 import 'package:arka/modules/leads/survey_page.dart';
 import 'package:arka/modules/leads/visits_board_screen.dart';
 import 'package:arka/modules/my_day/my_day_screen.dart';
+import 'package:arka/modules/quotes/quote_repository.dart' show quoteDueTimesProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -205,8 +206,23 @@ void main() {
   // ---------------------------------------------------------------- Build 16 (F2, Step 2 C): End the meeting, the quote desk
 
   testWidgets('end the meeting, phone (Aryan): the musts, how ready, what comes next', (tester) async {
+    // Build 17 (request R53): his own quote by today 7 pm or tomorrow 12 pm, the office's in 24, 6 or 2 hours
+    String at(int day, int hour, int minute) => ist(11, day, hour, minute).toUtc().toIso8601String();
     await shootApp(tester, 'b16_meeting_end_phone', const MeetingEndPage(leadId: rituId, bookingId: 'v-today'), height: 1900, now: rituCallNow,
-        overrides: [...demoOverrides(), ...appLeadOverrides(rituVisitPage('meeting'))]);
+        overrides: [
+          ...demoOverrides(),
+          ...appLeadOverrides(rituVisitPage('meeting')),
+          quoteDueTimesProvider.overrideWith((ref) async => {
+                'today': at(2, 19, 0),
+                'tomorrow': at(3, 12, 0),
+                'own_default': at(2, 19, 0),
+                'office': [
+                  {'hours': 24, 'at': at(3, 11, 46)},
+                  {'hours': 6, 'at': at(2, 17, 46)},
+                  {'hours': 2, 'at': at(2, 13, 46)},
+                ],
+              }),
+        ]);
   });
 
   testWidgets('quote desk, phone (Shravan): open requests by due time, one late, one being made, ready, sent', (tester) async {

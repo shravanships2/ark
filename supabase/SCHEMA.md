@@ -1637,6 +1637,124 @@ Migration `20261125200000_build16_tech_survey.sql`.
 
 The result is recorded as before with `site_check_record`.
 
+## Build 17 (Nov 2026): what is new
+
+The quote maker (request R54; `docs/build-17.md`; the solution `docs/leads-visits-quotes.md`, sections 18 to 20).
+
+### The product list (piece Q2a, solution sections 19 and 20)
+
+Migration `20261127100000_build17_products.sql`. One list for every phone and PC. Everyone reads it (row security:
+staff and `view.all`; live); nobody writes the tables: the functions below need the right `products.edit` ("Edit
+the product list", area leads, given to the CEO's role). Filled once from Quote Maker v2.11's list with Bharat's rules
+(25 makes, 125 models, 12 kits).
+
+Categories: `panel`, `inverter`, `battery`, `structure`, `cable`, `box` (ACDB and DCDB), `earthing`, `extra`.
+
+**product_brands** (the makes)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid | |
+| category | text | one of the categories |
+| name | text | unique in its category, whatever the case |
+| why | text | the line the full PDF prints ("India's largest panel maker") |
+| warranty_years, power_years | numeric | what its models take unless they say otherwise; power years for panels |
+| is_default | boolean | one a category (Deye for inverters) |
+| retired | boolean | not offered, kept on old quotes |
+| position | int | the order set by hand |
+| made_by, made_at, updated_by, updated_at | | |
+
+**products** (the models)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id, brand_id | uuid | |
+| category | text | the make's |
+| label | text | the words in the dropdown, unique in the make ("580 W TOPCon bifacial, DCR"; "3 kW on-grid, single phase") |
+| specs | jsonb | what the category asks (below) |
+| warranty_years, power_years | numeric | null: the make's |
+| is_default, retired, position | | one default model a category |
+| price | numeric | waits for Bharat's prices (stage 3) |
+| made_by, made_at, updated_by, updated_at | | |
+
+The specs by category (`private.product_spec`): panel `watt` (a must), `cell` (`mono_perc`, `topcon`, `hjt`, `poly`,
+`other`), `bifacial`, `dcr`, `almm`, `spec`; inverter `kw`, `type` (`on_grid`, `hybrid`, `off_grid`, `micro`), `phase`
+(`single`, `three`; the three a must), `max_kw`, `volt`, `monitoring`; battery `kwh`, `chem` (`lithium`, `lead_acid`; a
+must), `volt`, `ah`, `model`; structure `material` (`zam`, `hdg`, `pregi`, `alu`, `other`; a must), `size`, `width_mm`,
+`mounting` (`standard`, `elevated`), `psg_ok` (on the PM Surya Ghar list); cable `kind` (`ac`, `dc`; a must), `copper`,
+`sqmm`; box `box` (`acdb`, `dcdb`, `both`; a must), `surge`, `phase`; earthing `rod` (`gi`, `copper`) and `length_m` (both
+a must); extra `unit` (`nos`, `m`, `set`). Every category also takes `spec`, a free line.
+
+**quote_kits**: `id`, `name` (Arka writes "3 kW on-grid: Waaree 580 W x 6, Deye 3 kW" when none is typed),
+`system_type` (`on_grid`, `hybrid`, `off_grid`), `system_kw`, `phase` (null: any), `parts` jsonb (`panel` {product_id,
+count}, `inverter` {product_id}, `battery` {product_id, count}, `structure` {product_id}, `earthing` {product_id,
+pits}, `cable` {makes}, `box` {makes}), `price` (stage 2, later), `retired`, `position`, made and updated.
+
+**product_aliases**: what the office decided about a part typed in quotes: `category`, `typed` (lower case, single
+spaces; unique with the category), `product_id`, `state` (`same_as` a model, `left` out of the list, `added` as a
+model), `made_by`, `made_at`.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `product_brand_save(p_brand uuid, p_data jsonb)` | product_brands | `products.edit` | A make, new (p_brand null; `category` and `name`) or changed (`name`, `why`, `warranty_years`, `power_years`, `position`); `name_taken`, `name_required` |
+| `product_save(p_product uuid, p_data jsonb)` | products | `products.edit` | A model, new (p_product null; `brand_id`) or changed: `label` (Arka writes one from the specs when empty), `specs` (checked by category: `invalid_value`), `warranty_years`, `power_years`, `position`; `name_taken`, `label_required` |
+| `products_add(p_rows jsonb)` | jsonb `{added, brands, skipped}` | `products.edit` | Paste a list and Add to our list: rows `{category, brand, label, specs, warranty_years, power_years, typed}`; a new make is added, a model already there skipped, `typed` marked added |
+| `product_retire(p_kind text, p_id uuid, p_retired boolean = true)` | void | `products.edit` | Retires (or brings back) a `brand`, `product` or `kit`; a retired default stops being the default |
+| `product_default(p_kind text, p_id uuid)` | void | `products.edit` | The default `brand` or `product` of its category, one at a time |
+| `quote_kit_save(p_kit uuid, p_data jsonb)` | quote_kits | `products.edit` | A kit, new or changed: `name`, `system_type`, `system_kw`, `phase`, `parts` (each product of its part's category), `position` |
+| `product_alias_set(p_category text, p_typed text, p_state text, p_product uuid = null)` | product_aliases | `products.edit` | A typed part is `same_as` a model, or `left` |
+
+### The quote maker: options, numbers, who makes the quote by when (pieces Q1 and Q3, solution section 20)
+
+Migration `20261127110000_build17_quote_maker.sql`.
+
+- One option of the customer's quote file is one **requirement line**, holding both halves of the quote. New
+  columns: `letter` (null for the first option, A; then `B` to `Z`, given at the first save, never reused), `parts`
+  jsonb (what was picked, a copy, below), `kit_id`, `price` (typed, before the discount), `discount`, `terms` jsonb
+  (the subsidy, the payments, the warranty years as changed for this quote; read by the app's PDF), `pdf_kind`
+  (`short`, `full`; null: Settings), `asked` (what the customer asked to change). When `parts` is saved the old part
+  columns follow from it (`private.parts_columns`), unless they are sent too: `panel_brand`, `panel_watt`,
+  `panel_cell`, `panel_module`, `panel_dcr`, `panel_count`, `panel_in_list`, the inverter's, the structure's and, on
+  hybrid and off-grid, the battery's. `requirement_lines` joins the live feed.
+- `parts`: `panel` {product_id, brand, label, watt, cell, bifacial, dcr, count, typed, text, warranty_years,
+  power_years, auto}; `inverter` {product_id, brand, label, kw, type, phase, auto, typed, text, warranty_years};
+  `battery` {product_id, brand, label, kwh, chem, count, ...}; `structure` {product_id, label, material, width_mm,
+  height (`4x6`, `6x8`, `8x10`, `custom`), mounting, legs, warranty_years}; `cable` {makes, sqmm, sqmm_auto, scope
+  (`acdc`, `ac`, `dc`, `none`)}; `box` {makes}; `earthing` {product_id, rod, length_m, pits}; `extras` [{product_id,
+  label, count, unit, typed, text}]; `left_out` [part keys the customer brings himself]. A part typed as Not in our
+  list has `typed` true and its words in `text`.
+- `leads.quote_file_no`: the customer's quote file, STG/Q/26-27/0124, given at the first save on the lead
+  (`private.quote_file_for`) from `quote_counters` (one running number a financial year, April to March; read by
+  `settings.edit` and `view.all`), starting at Settings' next number in its year. `lead_list` carries it.
+- `quotes` gains `parts`, `terms` and `pdf_kind`: the copy of the line when the quote was made. A quote's number is
+  the file, the letter after a hyphen and Rev n for a changed sent quote: `STG/Q/26-27/0124-B Rev 2`
+  (`private.quote_no_for`). Quotes of Build 15 and 16 keep their Q- numbers. When one quote is booked, the lead's
+  other current quotes close as `lost` with the note "Not chosen" (trigger `quotes_booked_others`).
+- `quote_requests` gains `line_id` (the option to quote) and `due_hours`. The due times (request R53):
+  `private.quote_due` (his own quote; also every quote task's default) is today 7 pm until 5 pm, then 12 pm the
+  next working day; `private.quote_office_due(p_at, p_hours)` lands whole days at the same time on the next
+  working day and counts fewer hours in office hours only; `private.quote_request_due` is 24 hours.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `requirement_save(p_lead uuid, p_line uuid = null, p_data jsonb = '{}', p_how text = 'office')` | requirement_lines | works the lead | As before, with the keys `parts`, `kit_id`, `price`, `discount` (`discount_over_limit`), `terms`, `pdf_kind`, `asked`; `copy_of` starts a new option from another; gives the letter and the file number |
+| `quote_issue(p_line uuid, p_data jsonb = '{}')` | quotes | works the lead | The quote of an option, ready for its PDF: `quote_incomplete` with what is missing (`size`, `type`, `panels`, `inverter`, `battery` on hybrid, `price`) in its detail; a draft never sent is changed in place; a sent quote with nothing changed comes back as it is (Send again); a sent quote whose option changed goes out as the next revision, the old one `replaced`, with `changes` in words ("HDG to ZAM; ₹1,91,000 to ₹1,98,000"). Marked sent with `quote_mark_sent` |
+| `quote_finish_later(p_lead uuid, p_data jsonb)` | jsonb `{task, request, due_at}` | works the lead | `who` `me`: his quote task, due at `due_at` (`date_in_past`) or by the rule; `office`: a quote request with `due_hours` (24 by default; fewer is urgent), `note`, `budget`, `send_by`, `line_id` |
+| `quote_request_add(p_lead uuid, p_data jsonb = '{}', p_booking uuid = null)` | quote_requests | works the lead | As in Build 16, with `due_hours` and `line_id`; an old phone's `urgent` true alone is 2 office hours |
+| `meeting_end(p_booking uuid, p_data jsonb)` | jsonb | as before | As in Build 16, with `quote_due_at` for `me` and `now` and `due_hours`, `line_id` for `office` |
+| `quote_due_times()` | jsonb `{today, tomorrow, own_default, office: [{hours, at}]}` | staff | The due times each choice gives now, for the tiles; `today` is null after its time |
+| `product_typed_list(p_days int = 7)` | table (category, typed, words, times, leads, last_at, last_by) | `products.edit` | The parts typed as Not in our list in the last days, by what was typed, less what the office already decided |
+
+## Settings: Quote Maker (key `quote`, Build 17)
+
+`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
+pits}, `payments` {booking, dispatch, after; 100 in all}, `loan` {bank, own; 100 in all}, `subsidy` {central_1kw,
+central_2kw, central_3kw, state_1kw, state_2kw}, `generation` {per_kwp_year}, `office_above_kw` (Arka suggests the
+office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new (the first quote to the customer),
+revised (a changed quote, Rev 2), again (the same quote once more), option (another option after one went out): the WhatsApp texts with blanks `{name}`, `{size}`, `{type}`, `{quote_no}`, `{pay}`, `{subsidy}`,
+`{net}`, `{saves}`, `{valid_until}`, `{staff}`, `{staff_phone}`, `{company}`, `{changes}`}. In `crm` (Settings, Sales):
+`quote_due` {own_today 19:00, own_switch 17:00, own_tomorrow 12:00, office_hours 24, urgent_hours [2, 6]}.
+
 ## Error codes
 
 | Code | Means |
@@ -1771,3 +1889,7 @@ The result is recorded as before with `site_check_record`.
 | `outside_india` | the location is outside India (Build 16) |
 | `pin_confirmed` | the pin was confirmed at the site; replace it only with a clear yes (Build 16) |
 | `wait_not_over` | wait the minutes in Settings before leaving (Build 16) |
+| `name_taken` | a make or model of that name is in the list already (Build 17) |
+| `name_required` | a make needs its name (Build 17) |
+| `label_required` | a model needs its words (Build 17) |
+| `quote_incomplete` | the quote is not ready for its PDF; the detail names what is missing (Build 17) |

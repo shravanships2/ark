@@ -676,3 +676,30 @@ code at the visit (the meeting starts with a photo and shows Not verified until 
 would send itself (the reminder the evening before, running late, after no answer), the location arriving
 by itself, and on Jobs the customer updates and the tracking page. The quote's price list waits for Bharat's
 prices (the price is typed by hand until then).
+
+## Build 17: what to test (the quote maker; 26 Nov 2026)
+
+Requests R52 to R55; the solution is `docs/leads-visits-quotes.md`, sections 18 to 20; the contract is
+`docs/build-17.md`. Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as
+before). Same logins as Build 16. On-grid and hybrid only; the price is typed.
+
+| # | As | Check |
+| --- | --- | --- |
+| 1 | Shravan (PC) | Roles and Settings, Quote Maker, Products: the categories with their counts; Solar panels shows Waaree as the default make with its models (cells, DCR, warranty years) and the Offered switch; switch one model off and on. Add a make, Add a model. Paste a list with two lines ("Adani 545 W Mono PERC DCR", "Deye 6 kW hybrid single phase"): the table to check, then Add 2 |
+| 2 | Shravan (phone) | More, Roles and Settings, Quote Maker: the seven pages. Quote numbers: this year's files start at STG/Q/26-27/0101; set the next number above Quote Maker's last number of this year and Save: the next new customer's file starts there |
+| 3 | Shravan | Quote Maker, WhatsApp message: the four texts (the first quote, a changed quote Rev 2, another option, the same quote again) with Put in a blank; change one, Save |
+| 4 | Aryan (phone) | A lead with a bill, Make the quote: the size that fits the bill is picked and its kit fills every part, written as the PDF's table; tap Solar panels (makes, then models; how many is worked out); the inverter says Auto; Off-grid shows Being built |
+| 5 | Aryan | Type the price: he pays, the subsidy (₹78,000 and ₹30,000 from 3 kW, only with DCR panels), the net cost, the payment in 35, 50 and 15; the check line says Ready for the PDF. Leave and come back: the draft saved itself |
+| 6 | Aryan | Preview: Short (3 pages) and Full (5 pages); the file name ("ST Green Quote 0124, ..."); the message is the first quote's text with the name and your number; Send on WhatsApp opens WhatsApp Business with the PDF and the message; back in Arka, Yes, sent: the stage is Quote sent and the follow-ups start |
+| 7 | Aryan | The lead's Quotes: option A with the file's number, Sent; Add an option, Hybrid with a battery: option B (0124-B) with the battery; send B: the message is the "one more option" text |
+| 8 | Aryan | Change A after it went (the structure HDG to ZAM, the price): sending makes Rev 2 and its message says what changed. Send a quote again with nothing changed: the "here it is again" text. Short or Full alone does not make a new revision |
+| 9 | Aryan | Finish later: I finish it (by 7 pm today before 5 pm, else 12 pm tomorrow, or Pick a time) puts the task in My Day; The office makes it (24 hours, or 6 or 2 office hours as urgent, a note, who sends) lands on Shravan's Quote desk with its due time |
+| 10 | Aryan | End the meeting, The quote: I finish it later shows Today by 7 pm, Tomorrow by 12 pm and Pick a time; The office makes it shows 24, 6 and 2 hours with their times |
+| 11 | Shravan | The Quote desk: a request from 9 or 10 has Make the quote, which opens the customer's quote file. Booking amount received on option B: option A closes as Not chosen |
+| 12 | Gaurav (PC) | A lead's Quotes: the options as tabs, the builder, the PDF beside it changing as you change a part (a moment after). Send on WhatsApp: the PDF is saved in Documents, Arka Quotes and shown in its folder, the message is copied and the chat opens; drop the PDF, paste, Enter; then Yes, sent |
+| 13 | Aryan | A part not in the list: Not in our list, type it. Shravan sees it in Quote Maker, Products, Typed in quotes: Add to our list, Same as (a model), or Leave |
+| 14 | Aryan (phone) | No network while making a quote: the note says it is kept on the phone; with the network back it saves by itself (also after closing and opening the quote again) |
+
+Not in this build: prices by product and kit prices (the price is typed); sending by itself through the
+WhatsApp API; off-grid; on the PC, the builder's two-column layout, Compare A and B and the page pictures beside
+the live PDF (see `docs/build-17.md`).

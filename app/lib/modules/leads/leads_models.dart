@@ -159,6 +159,7 @@ class LeadRow {
     this.pinSetBy,
     this.pinSetAt,
     this.pinConfirmedAt,
+    this.quoteFileNo,
     this.worry,
     this.createdBy,
     this.nextTaskId,
@@ -279,6 +280,7 @@ class LeadRow {
       pinSetBy: readText(m['pin_set_by']),
       pinSetAt: readMoment(m['pin_set_at']),
       pinConfirmedAt: readMoment(m['pin_confirmed_at']),
+      quoteFileNo: readText(m['quote_file_no']),
       worry: readText(m['worry']),
       createdBy: readText(m['created_by']),
       nextTaskId: readText(m['next_task_id']),
@@ -412,6 +414,9 @@ class LeadRow {
   final String? pinSetBy;
   final DateTime? pinSetAt;
   final DateTime? pinConfirmedAt;
+
+  /// Build 17: the customer's quote file, STG/Q/26-27/0124, given at the first save of an option.
+  final String? quoteFileNo;
 
   /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
   final String? worry;
@@ -1038,6 +1043,9 @@ class QuoteRow {
     this.beforeCheck = false,
     this.filePath,
     this.linkUrl,
+    this.parts,
+    this.terms,
+    this.pdfKind,
   });
 
   factory QuoteRow.fromMap(Map<String, dynamic> m) => QuoteRow(
@@ -1069,6 +1077,9 @@ class QuoteRow {
         beforeCheck: m['before_check'] == true,
         filePath: readText(m['file_path']),
         linkUrl: readText(m['link_url']),
+        parts: m['parts'] is Map ? Map<String, dynamic>.from(m['parts'] as Map) : null,
+        terms: m['terms'] is Map ? Map<String, dynamic>.from(m['terms'] as Map) : null,
+        pdfKind: readText(m['pdf_kind']),
       );
 
   final String id;
@@ -1117,6 +1128,11 @@ class QuoteRow {
   /// The quote's PDF or photo in lead-files, and a Quote Maker link.
   final String? filePath;
   final String? linkUrl;
+
+  /// Build 17: the copy of the option when the quote was made (its parts and terms, Short or Full).
+  final Map<String, dynamic>? parts;
+  final Map<String, dynamic>? terms;
+  final String? pdfKind;
 
   /// "Q-0118", "Q-0118 A", "Q-0118 R2", an older "R-118", or "Quote 2".
   String get label => quoteNumber(no: quoteNo, option: option, revision: revision, version: version);
@@ -1863,6 +1879,8 @@ class QuoteRequest {
     this.sizeKw,
     this.systemType,
     this.payWay,
+    this.lineId,
+    this.dueHours,
   });
 
   factory QuoteRequest.fromMap(Map<String, dynamic> m) {
@@ -1890,6 +1908,8 @@ class QuoteRequest {
       sizeKw: readNum(lead['size_wanted_kw']),
       systemType: readText(lead['system_type']),
       payWay: readText(lead['pay_way']),
+      lineId: readText(m['line_id']),
+      dueHours: readInt(m['due_hours']),
     );
   }
 
@@ -1915,6 +1935,10 @@ class QuoteRequest {
   final double? sizeKw;
   final String? systemType;
   final String? payWay;
+
+  /// Build 17: the option the office is to quote, and the hours it was given (24, or 6 and 2 when urgent).
+  final String? lineId;
+  final int? dueHours;
 
   /// Still with its maker: asked or being made.
   bool get isOpen => state == 'asked' || state == 'making';
