@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 26 Nov 2026, 7:45 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 28 Nov 2026, 4:07 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: Build 17, the quote maker (requests R52 to R55), merged 26 Nov at 7:27 pm (commit 6663b29) for
   Bharat to test, on top of Build 16 with its finishing (request R41), with one fix merged at 7:56 pm (8aeb6c9:
