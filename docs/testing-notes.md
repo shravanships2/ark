@@ -654,6 +654,14 @@ Request R64, from his photo of Home on an Android phone in button mode. For the 
 | --- | --- | --- | --- | --- |
 | 91 | The tab bar | How the app looks on phones: on a button mode phone it looks like this; is there a problem, and how will it look in gesture mode? | The tab labels (Home, My Day, Leads, Jobs, More) are cut off at the bottom. Cause: `ArkaTabBar` is 42 px high and lets the label hang below it (`OverflowBox`), counting on the bottom inset of a gesture bar or an iPhone; a button mode phone gives an inset of 0, so the label runs past the screen, more so with a larger phone font. Fix: the bar grows to fit the picture and the label at the phone's text size, with at least 6 px under the label when the inset is 0. Gesture phones and iPhones stay as they look today: the label's own room is taken out of the inset (the gap under the label is the larger of the inset less the label's room, and 6 px), so the bar grows only where there is no inset (asked at 5:55 pm, R65). Checked in screenshots for button mode, gesture mode and a large font. Also seen: the Home late line reads a job step's name as if it were a status ("the oldest Approved by the manager or owner: STG_2026_006, Kamlesh Yadav"): it should name the customer first and the step as a waiting ("Kamlesh Yadav: waiting for the manager's approval"); the Jobs counts on Home come from the sample data while Jobs are on hold | Next build |
 
+## 28 Nov 2026, 5:58 pm: the app icon on the phone
+
+Request R66. Concepts in `design/new-look/art3d/icon-concepts/`; waits for his pick.
+
+| # | Where | What he said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 92 | The app icon | The app icon looks cheap on the phone, a white background with an icon on it, while WhatsApp, Instagram and the rest look good: research a new concept; the app icon should look good on the phone | Why it looks cheap: a white tile (the adaptive icon's background is white) with a small, detailed roof floating in it; the 12 panel cells, the thin edges and the gloss blur at 48 dp. What the good ones do: one bold colour fills the whole tile, one simple shape sits large in the middle, readable at real size and under any mask (circle on Realme and Oppo, rounded square elsewhere), plus a one-colour layer for Android's themed icons. Three concepts drawn and shown on dark and light home screens at real size: A, a green tile with the white roof, the panel (6 big cells) and the gold sun; B, a gold tile (the sun) with a green roof and the panel; C, a green tile with a bold white letter A shaped like a roof and a gold sun inside. C reads best at real size; A keeps the most of the logo | Shown; waits for his pick, then the icons are made by `tool/app_icons.py` at the next build |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
