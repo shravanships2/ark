@@ -31,6 +31,9 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 - The requirements as he gave them are notes 50 to 60 in `docs/testing-notes.md`; later ones are named
   in their sections (R35 is notes 72 to 74, R43 is note 75).
 - Jobs are on hold since 24 Nov and are not part of this (see `docs/PLAN.md`, section 4).
+- Sections 21 (follow-ups that cannot be gamed, request R58) and 22 (gaps found walking the workflow) are
+  **proposed, not approved** (written down 28 Nov, 4:39 pm, request R59; notes 85 and 86). No code until his word.
+  The project holds them as `claude/arka-follow-ups-and-gaps.md`.
 
 ## 1. The problems and the answers in one view
 
@@ -1349,3 +1352,171 @@ Jobs.
 the picker), then Q1 with the quote screen of this section (its two halves, Finish later, who makes the quote with
 the due times, and End the meeting's quote choice), then Q3 (the PDF, Short or Full, sending). The new numbers come
 with Q3. On-grid and hybrid only; off-grid stays switched off.
+
+## 21. Follow-ups that cannot be gamed (proposed 28 Nov, request R58; written down at request R59)
+
+The question (note 85): is the follow-up workflow right, can lazy staff exploit it, what should a follow-up hold,
+are two tasks (the quote, the technical survey) enough, and can today's app do it for everyone, Anjali included.
+
+**The verdict.** The shape is right and stays: a call, a WhatsApp or a meeting closes only with a logged outcome,
+never a Done tick (`task_done` refuses them); an open lead always keeps a next action (`next_step_required`); the
+cadences propose the dates; the office phone's call log counts the tries and catches a talk with no outcome; a
+quote or a technical survey closes only by its proof; Needs attention catches a late first call, a follow-up 2
+hours late and a Hot lead untouched for a working day. The leak is the date.
+
+**The gaps.**
+
+| Gap | How it gets used | In the code today |
+| --- | --- | --- |
+| Moving has no limit | "Customer asked" or "My schedule" picked without a call, as often and as far as one likes | `task_move` takes any time ahead with one of four reasons; `tasks.moved` counts the moves, and nothing adds them up per person |
+| Late counts from the moved date | Push it every morning and it is never late | `attempt_overdue` is 2 hours past `due_at`, and a move rewrites `due_at` |
+| Our silence cools the lead | No talk for 7 days turns Hot into Warm and 21 days into Cold, even when nobody tried; the lead sinks and leaves Needs attention, and neglect looks like "the customer went cold" | `hot_talk_within_days` and `cold_quiet_days` count days with no talk, with or without a try; `hot_quiet` covers Hot leads only |
+| A typed call counts like a real one | A typed No answer brings the next try like a real one, and it can be dated 7 days back | `p_details.at` goes up to 7 days back; `verified` false shows as Not verified on the lead and is counted nowhere |
+| Not now needs no conversation | Nurture, or a reason such as "Not interested any more", picked on a lead nobody spoke to | `lead_mark_later` and the close reasons check no conversation |
+
+**Five rules on the date.**
+
+1. **A follow-up keeps the day it was due.** The day set by the cadence, by the customer or by a try stays on the
+   follow-up, and late counts from it, whatever date the follow-up shows. Example: due Monday, moved by Aryan to
+   Tuesday; when Tuesday passes it shows "Late since Monday" in his name and on Anjali's list, and he cannot move
+   it again.
+2. **Four ways to move**, the same split the visits use (moved by the customer, moved by us):
+
+   | Move | Allowed when | What it does | Counted |
+   | --- | --- | --- | --- |
+   | The customer asked for a day | Right after a conversation: a Connected call in the call log, a visit, or a chat with the customer logged, in the last 24 hours | A new due day, up to 30 days; later than that is Nurture | Asked 3 times shows as a risk on the lead, not as a mark on the person |
+   | My day is full | Once for each follow-up | To the next working day; the due day stays | On the person's scorecard |
+   | Waiting on our side | An open quote request, quote task, technical survey or price approval on the lead | No date: the follow-up wakes up when that work is done; when the work is late, its owner is late | No |
+   | Not reachable | Never: it is a try, not a move | The person dials; the call log counts the try and the cadence sets the next one | |
+
+   These replace today's four reasons (Customer asked, Not reachable, My schedule, Waiting on a document). Leave
+   stays with the backup (leave cover).
+3. **A try counts only when Arka sees it:** a call in the office phone's call log, or a WhatsApp sent from Arka's
+   button. A typed No answer, Busy or Switched off is kept as a note and moves no date. A typed conversation (a
+   WhatsApp call or chat) still counts, marked Typed, dated at most 24 hours back.
+4. **Our silence never cools a lead.** The rating's quiet days count from the last try, so it cools only when we
+   tried and the customer did not answer. A lead with no try keeps its rating and shows Late in its owner's name.
+5. **Only the customer says Not now; only Arka says Not reachable.** Nurture and the close reasons that quote the
+   customer (the groups Price, Competitor, Timing, Interest and Finance) need a conversation in the last 7 days.
+   Not reachable comes only when the cadence runs out of tries, as today. Disqualified reasons need their fact, as
+   today.
+
+**The escalation ladder.**
+
+| When | What happens |
+| --- | --- |
+| The due day passes | Late on the owner's My Day and in Needs attention, for the owner, Anjali (who watches the sales team) and the CEO |
+| 2 working days late | Anjali gets a rescue call (a help request, as built) and the owner is told; Anjali's own late leads go to the CEO |
+| Still nothing | The CEO takes the lead back or gives it to someone, with a reason picked |
+| Every week | Spot checks: Arka picks 2 Connected calls or visits of each executive at random; Anjali calls those customers ("Aryan came on Saturday, was everything clear?") and picks Confirmed, Nobody came or called, or Not happy. Anything but Confirmed goes to the CEO. Any log may be checked, so faking stops being safe, and customers feel looked after |
+| Every Monday | A scorecard per person: follow-ups done by their due day, moved by us, late, the share of typed logs, first call speed, visits verified, leads closed and why. 15 minutes with the team |
+
+**What a follow-up records:** the outcome (what happened) and the next action (what is next), in picks wherever
+possible, because a pick can be counted and checked and a sentence cannot.
+
+- How: call, WhatsApp, visit or office, filled by Arka from the call log or its own buttons.
+- Result: Connected, No answer, Busy, Switched off or Wrong number.
+- Where the customer stands: a must on a Connected call, and it sets the next action.
+
+  | Pick | Next action Arka sets |
+  | --- | --- |
+  | Ready to book | Collect the booking (new, below) |
+  | Wants a visit | Book the visit |
+  | Wants a quote or a new price | The quote, or Revise |
+  | Thinking it over | A call on the day they will decide (the day is a must; past 30 days, Nurture) |
+  | Waiting on family or money | A call in 2 days, with the risk shown |
+  | Comparing other installers | A call the next day, with the risk shown |
+  | Call me on a day | That day (moved by the customer) |
+  | Not interested | Close with a reason |
+
+  Today's four picks (Wants a visit, Thinking about it, Call me later, Not interested) become these eight.
+- Main worry (pick): price, subsidy, loan, roof, trust or timing.
+- What we did or promised (pick): sent the quote or the brochure, explained the subsidy, shared a happy customer's
+  number, promised a new price.
+- One line, optional; a voice note later.
+
+**Tasks: two families.** The leads side already has 14 kinds and the cadences make most of them by themselves; the
+quote and the technical survey are the two given by hand.
+
+| Family | Examples | Closes only with |
+| --- | --- | --- |
+| Conversations | Call, WhatsApp, office meeting, site visit | The outcome, logged |
+| Work | Quote, technical survey, visit to assign, price approval | Its proof: the quote sent, the survey filled, the executive set, the approval |
+
+- **One new kind: Collect the booking.** The customer said yes but pays later. A day and a place, due within 3
+  days, closed only by the booking amount with its receipt; it also takes photos of the papers the quote's last page
+  names, which go into the job's documents (section 22).
+- **No free tasks.** A "do this by Friday" task with a tick is a free follow-up with another name.
+
+**The numbers** (Settings, Sales; starting points):
+
+| What | Default |
+| --- | --- |
+| A conversation before "the customer asked" | 24 hours |
+| The furthest day the customer can set | 30 days, then Nurture |
+| My day is full | The next working day, once for each follow-up |
+| A typed log dated back | 24 hours at most (today 7 days) |
+| A conversation before Not now or a customer reason | 7 days |
+| A rescue call | 2 working days late |
+| Spot checks | 2 a week for each executive (a switch) |
+| Collect the booking | Due within 3 days |
+| Customer asks before a risk shows | 3 |
+
+**Can today's app do it?** About 70 percent: one log with an outcome, a next action always, the cadences, proof
+from the call log, tasks closed by their proof, Needs attention. Missing: the rules on the date and the view of
+each person. One build, mostly database rules, plus the move sheet, the eight picks, Collect the booking, spot
+checks and the scorecard. Jobs untouched; old phones keep working. The same rules hold for everyone, Anjali
+included: her calls are in her own phone's call log, so her tries count while she types on the tablet; new for her
+are the rescue calls and the spot checks.
+
+**For the thread that builds it.**
+
+- Tasks gain the day it was due (set by the cadence, the customer or a try, never by a move) and the kind of each
+  move; `task_move` takes the move kind as a new last parameter with a default, so old phones keep working.
+- `lead_log`: a typed try moves no date; a typed line is dated at most 24 hours back; the customer's day needs a
+  conversation in the last 24 hours; Nurture and the customer reasons need one in the last 7 days.
+- `private.lead_refresh`: the quiet days count from the last try.
+- Needs attention gains late from the due day, moved and still not done, and the rescue; a spot checks table; a
+  scorecard function for the CEO and the watchers; the eight picks in `lead_next_proposal`; Collect the booking as
+  a lead task kind that only `lead_mark_won` closes.
+- It depends on the device health of section 22 (row 2): late waits while a phone is out of sync.
+
+**Where a person cannot be checked, Arka counts instead of blocking.** If logging gets painful, people stop logging
+and Arka goes blind; so the rules are hard only where Arka sees proof (the call log, the visit's place and code)
+and are only counted where it cannot (WhatsApp, typed logs).
+
+## 22. Gaps found walking the workflow (proposed 28 Nov, request R59)
+
+The question (note 86): what else this workflow needs, seen as a user of Arka, from the likely situations of using
+it. Walked role by role (Anjali, an executive, the CEO, the technician) against the code on `main` at 5170eda.
+
+| # | Situation (how often) | What Arka does today | The fix | When |
+| --- | --- | --- | --- | --- |
+| 1 | A customer replies on WhatsApp at 9 pm (daily) | Arka cannot see WhatsApp; the reply waits until someone opens that chat, and the follow-up stays due days later | Share to Arka for chats: a message shared from WhatsApp lands on the lead as a chat from the customer and asks for the next action (Share to Arka takes only a location today). Later the WhatsApp Business API with one shared inbox | With section 21 |
+| 2 | A phone stops sending its call log after a battery saver, a permission change or an update (weekly, on some phones) | Nothing shows it; its tries and talks go missing, and under section 21 an honest person would look late | Device health: each phone's last call log sync and its permissions, on People for the CEO, and a strip on the phone when it is behind; late waits while a phone is out of sync | With section 21 |
+| 3 | The CEO is away for a day or more (monthly) | Every office quote request still goes to him (the desk is the first active holder, the CEO first); leave cover takes only calls and WhatsApps; quotes stall, and every follow-up waiting on a quote stalls with them | A backup for the Quote desk in Settings; a request not picked up in half its due time goes to the backup; leave cover takes quote requests too | With section 21 |
+| 4 | A quote goes out at a typed price far below what works (any day, unnoticed) | No floor: until the kit prices come, any price can be typed and sent | A floor per kW by type (on-grid, hybrid) and size band in Settings; below it, the CEO's OK in one tap before Send; the CEO sees every quote under the floor | Next |
+| 5 | A commercial lead, like the 10 kW quote of 27 Nov (weekly) | The PDF's steps page speaks of the PM Surya Ghar registration and the subsidy claim, the savings use the home tariff (₹7.5 a unit), and the customer's GSTIN has no place; the first call asks about the house and the home bill | A segment on the lead (Home, Commercial; later Industrial and Institution): commercial questions at the first call (the connection category, the sanctioned load, the GSTIN), the rating reading them, the commercial tariff, no subsidy, a steps page of its own and the customer's GSTIN on the quote | Next |
+| 6 | A Meta campaign brings 40 leads in a morning (weekly, once ads run) | Each late first call is its own row in Needs attention, and leads are given one at a time | An overflow line ("23 new leads waiting, the oldest 2 hours") for Anjali and the CEO, and Give many: pick leads and give their first calls to an executive in one go. The instant WhatsApp greeting (Make.com, waiting on him) buys time | Next |
+| 7 | Husband and son enquire from two numbers (monthly) | The duplicate check matches the phone only, so one house gets two leads, and maybe two executives | A duplicate hint by address and pin (the same house within about 50 m, or the same address words) at Add a lead and at the first call | Next |
+| 8 | The customer is thinking it over after the quote (daily) | The follow-ups come on the right days, but nothing says what to say or send, so most become "just checking" calls | A playbook: each cadence step carries what to say and a saved WhatsApp message (day 1, walk through the quote; day 3, a happy customer near them; day 7, the subsidy or the loan worked out for him; day 15, the last days of the price) | Next |
+| 9 | The customer wants to see a running plant first (weekly) | Nothing; it is arranged outside Arka | Nearby installs on the lead page (ST Green's installed sites near the lead's pin, once Jobs hold real ones) and Visit a running plant as a next action | Later |
+| 10 | A lead is lost on price, or the plan is postponed (weekly) | Lost stays lost unless the customer comes back | A win-back call 60 to 90 days later for those reasons | Later |
+| 11 | Meta keeps sending leads that never answer (daily, once ads run) | Lead quality by source waits for the dashboards | Each Meta lead's outcome (junk, Connected, visit, booked) sent back to Meta, so the ads learn who books | Later |
+
+- **Collect the booking takes the papers** (section 21): when the customer says yes, the executive photographs the
+  papers the quote's last page names, with the booking amount and its receipt; they go into the job's documents,
+  so the registration does not wait on papers chased after the booking.
+- **Already covered, checked in the code:** someone who leaves (archiving hands every open lead, task, visit and
+  check to one person, `staff_archive`); leave (the backup covers calls and WhatsApps due today); a faked visit (the
+  code, the place, the photo; a meeting left open closes at 8:30 pm); no network at a site (the quote draft is kept
+  on the phone).
+- **A decision to revisit, only with his yes:** a lead an executive brings himself (a neighbour, a referral) goes to
+  Anjali, and he cannot see it until she gives it back (new leads land with Anjali only, decided 2 to 11 Nov). The
+  risk: such leads are kept off Arka, on the executive's own WhatsApp. The option: a lead added by an executive stays
+  his, marked as his own, and Anjali sees it.
+- **On his side:** the WhatsApp Business number with Meta's verification (waiting since 22 Oct) unlocks the
+  customer's code at a visit, the instant greeting, quotes sent by themselves with delivered and read, and one shared
+  inbox, which closes row 1 for good.
+- **The order, if he says yes:** rows 1 to 3 and Collect the booking with the papers go into the build of section 21,
+  because its rules depend on them; rows 4 to 8 next; rows 9 to 11 later.
