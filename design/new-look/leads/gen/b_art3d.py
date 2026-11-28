@@ -148,6 +148,16 @@ ICONS = {
                + '<rect x="12" y="28" width="72" height="48" rx="11" fill="url(#a3-ink)"/>'
                + '<circle cx="48" cy="52" r="18" fill="url(#a3-silver)"/><circle cx="48" cy="52" r="13" fill="url(#a3-blue)"/>'
                + '<circle cx="43" cy="47" r="4" fill="#fff" opacity="0.6"/><rect x="66" y="34" width="10" height="6" rx="2" fill="url(#a3-goldL)"/>'),
+    'folder': ('Job file', sh(48, 86, 30, 4.5)
+               + '<path d="M12 28A7 7 0 0 1 19 21H37A5 5 0 0 1 40.6 22.6L46 28H77A7 7 0 0 1 84 35V73A7 7 0 0 1 77 80H19A7 7 0 0 1 12 73Z" fill="url(#a3-greenD)"/>'
+               + '<rect x="22" y="22" width="48" height="36" rx="4" fill="url(#a3-cream)" transform="rotate(-6 46 40)"/>'
+               + '<rect x="26" y="26" width="48" height="34" rx="4" fill="url(#a3-silver)" stroke="#D5DDE8"/>'
+               + '<path d="M33 35H58M33 43H50" stroke="#B9C4D2" stroke-width="3" stroke-linecap="round"/>'
+               + '<path d="M10 45A7 7 0 0 1 17 38H79A7 7 0 0 1 86 45.6L83.5 73.6A7 7 0 0 1 76.5 80H19.5A7 7 0 0 1 12.5 73.6Z" fill="url(#a3-green)"/>'
+               + gl(30, 47, 13, 3.6, -8, 0.5)
+               + '<rect x="22" y="58" width="26" height="6" rx="3" fill="#E9F6EA" opacity="0.85"/>'
+               + '<circle cx="71" cy="66" r="19" fill="url(#a3-glow)"/><circle cx="71" cy="66" r="13" fill="#fff"/>'
+               + '<circle cx="71" cy="66" r="10.5" fill="url(#a3-gold)"/>' + gl(67.5, 62, 4, 2.4)),
     'clipboard': ('Requirement', sh() + '<rect x="20" y="16" width="56" height="68" rx="9" fill="url(#a3-blue)"/>'
                   + '<rect x="26" y="24" width="44" height="54" rx="4" fill="url(#a3-silver)"/><rect x="36" y="10" width="24" height="14" rx="5" fill="url(#a3-steel)"/>'
                   + '<path d="M42 41H63M42 53H63M42 65H55" stroke="#B9C4D2" stroke-width="3.4" stroke-linecap="round"/>'
@@ -189,7 +199,7 @@ USE = {
     'roof': 'App icon, login', 'sun': 'Home greeting, Warm', 'house': 'All done, a job is ready', 'flame': 'Hot', 'snow': 'Cold',
     'phone': 'Call', 'chat': 'WhatsApp message', 'calendar': 'Visit booked', 'navigate': 'On the way', 'pin': 'Reached, the site',
     'door': 'The wait at the door', 'code': "The customer's code", 'shield': 'Verified', 'camera': 'Photos',
-    'clipboard': 'Requirement, empty list', 'quote': 'Quote', 'coin': 'Booking amount', 'bank': 'Loan', 'helmet': 'Technical survey',
+    'folder': 'Jobs tab, a job file', 'clipboard': 'Requirement, empty list', 'quote': 'Quote', 'coin': 'Booking amount', 'bank': 'Loan', 'helmet': 'Technical survey',
     'trophy': 'Won', 'clock': 'Waiting, Nurture', 'bell': 'Notifications', 'done': 'Fine', 'note': 'With a note', 'no': 'Will not work',
 }
 
