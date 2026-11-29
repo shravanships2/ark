@@ -673,6 +673,16 @@ solution is section 23 of `docs/leads-visits-quotes.md`, proposed; no code until
 | 94 | The next action | They can put any action by themselves, right? Can they exploit it? | Yes they pick the type, the time and (with Give leads) the person. Five ways round the Build 18 rules remain: a type swap resets the clock, a WhatsApp loop, typed visits counted as talks, typed WhatsApp talks, 3 second Connected calls; each with its fix (section 23, Part B) | Proposed |
 | 95 | Anjali's My Day | (seen in his photo) 8 rescue calls at 2:53 pm | A bug of Build 20: the first rescue run caught up on 30 days of late follow-ups of the demo data. Fix: only those turned late in the last 2 days, at most 3 a day for each owner, from Arka | To fix |
 
+## 29 Nov 2026, 3:18 pm: the next action, Hand back, and Arka 2
+
+Request R70. Proposed; built after his yes.
+
+| # | Where | What he said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 96 | The next action | Make the guardrails for the next action and fix the UI and UX; even better UX; work more on a better solution for the next actions | Arka plans, people report: no free next action; no answer logs itself; Connected is the eight picks and the step is set; "Can't today" has three honest choices; the rules in the database (section 24) | Proposed |
+| 97 | Help | Instead of help like a call, maybe a request to take back the lead or transfer it back to Anjali; simple to do and understand | Hand back to Anjali (Take it, or Try once), Take back for Anjali on leads late 2 working days, Give as today; the word Help goes (section 24) | Proposed |
+| 98 | The whole app | A concept for leads, the CRM, quotes, attendance, everything but Jobs, redesigned from scratch with what we learned, if it would be better | Restart the experience, not the code: eight ideas (one Today list, Arka plans, one customer record, the phone does the typing, a home for each role, four tabs, attendance in Today, labels not sentences), in three builds on the same engine (`docs/arka-2-concept.md`) | Proposed |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:

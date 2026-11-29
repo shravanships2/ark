@@ -1571,3 +1571,36 @@ and anything else is a move, and counted.
 **His decisions:** list rows without the pay way and the last note (decision 81); the rating as a picture only on
 lists; job tasks off My Day while Jobs are on hold; reload the demo data; typed talks unlock the customer's day but
 not Not now. With his yes it goes into the next build with rows 1 to 3 of section 22.
+
+## 24. The next action, redesigned: Arka plans, people report (proposed 29 Nov, request R70)
+
+He said yes to section 23 and asked for a better solution for the next action, more UX work, and a simpler way than
+Help for an executive to pass a lead to Anjali (note 96). This takes the place of section 23, Part B.
+
+**The idea.** The person never designs the next action; they report what happened, and Arka puts the next step in
+place. Their only levers are the honest ones: the customer's own day after a talk, "my day is full" once, handing the
+lead back, or closing it with a reason. With nothing to pick, there is nothing to game, and less to tap.
+
+| Moment | Today | Proposed |
+| --- | --- | --- |
+| A call from Arka, no answer | The outcome sheet: No answer, a next action, Save | No sheet: Arka logs the try from the call log and sets the next try; a strip says "No answer. Next try 3 pm", with Undo |
+| A call from Arka, Connected | The outcome sheet with the eight picks and a Next follow-up to change | One sheet: where the customer stands (the eight picks, a must); the next step appears under it, already set; a day is asked only when the customer gave one (the day they decide, Call me on a day, the visit, Collect the booking). Talked about and a note stay optional |
+| WhatsApp | A next action type of its own | Never a next action. Each step carries its messages (the playbook, section 22 row 8: send the quote again, a happy customer near them); a WhatsApp sent from Arka's button is a touch, and never stands in for a call |
+| The lead card | Call now and Change (any type, any time, reasons) | The step's own button (Call now, Book the visit, Make the quote, Collect the booking) and "Can't today" |
+| Can't today | (the Next action sheet) | Three choices: "The customer asked for another day" (only after a talk Arka saw in the last 24 hours, else the button says Call first and dials); "My day is full" (tomorrow, once); "Hand back to Anjali". Not reachable is not here: Call now is the try |
+| The type of step | Picked by the person | Set by the plan from the stage and where the customer stands; another type only for the CEO (leads.all), counted |
+
+**The rules in the database** (so no phone or old app gets round them): lead_log takes as the next action only the
+plan's step, or the customer's day after a talk; a call under the minimum talk time (Settings, 20 seconds) is a try,
+never Connected; a site visit is a talk only through the visit flow (I have reached, the place, the code); an office
+visit only when the person was checked in at the office that day; a typed talk (a WhatsApp call, the customer's
+WhatsApp) sets the customer's day but cannot close the lead (Not now, Lost), and is spot checked first. Late clears
+only by doing the step, the customer's day, "my day is full" once, or handing back.
+
+**Hand back, in place of Help.** The word Help goes; three plain actions:
+
+| Who | Action | What happens |
+| --- | --- | --- |
+| The executive | Hand back to Anjali, with why (can't reach them, the customer wants someone else, language, too far, too busy) and how: "Take it" or "Try once" | Take it: the lead is Anjali's at once, at the top of her Handed back list with the reason; his follow-ups on it close. Try once: she makes one round of calls and the lead stays his; what she gets comes back to him as his next step. Counted on the scorecard |
+| Anjali | Take back, on a team lead 2 working days late | Her list "Late with the team" shows them with Take back and Remind; this replaces the rescue help requests (and the 8 at once of note 95) |
+| Anjali and the CEO | Give | As today |
