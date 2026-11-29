@@ -5,6 +5,7 @@ import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart';
 import '../calls/call_tracker.dart';
+import '../people/people_repository.dart' show myRightsProvider;
 import 'book_visit_page.dart';
 import 'close_lead.dart';
 import 'lead_first_call.dart';
@@ -366,6 +367,10 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final staff = ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []);
     final settings = ref.watch(crmSettingsProvider).valueOrNull ?? const CrmSettings();
     final call = widget.call;
+    // Build 19 (solution, section 24): the plan sets the next step; only leads.all changes it
+    final canChange = LeadRights(ref.watch(myRightsProvider).valueOrNull ?? const <String>{}).seesAll;
+    // a call from the call log shorter than the minimum talk time is a try, never Connected (too_short)
+    final short = call.verified && (call.seconds ?? 0) < settings.minTalkSeconds;
     final proposal = _proposal();
     final picked = _result == 'talked' ? _said : null;
     final loading = _result != null && _wantsNext && _result != 'call_back' && picked == null && proposal == null && _choice == null;
@@ -397,7 +402,8 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       ),
       const ArkaGap(14),
       ArkaChips(children: [
-        for (final r in LeadWords.pickableResults) pickChip(LeadWords.callResults[r]!, on: _result == r, onTap: () => _setResult(r)),
+        for (final r in LeadWords.pickableResults)
+          if (!(short && r == 'talked')) pickChip(LeadWords.callResults[r]!, on: _result == r, onTap: () => _setResult(r)),
       ]),
       if (first != null)
         FirstCallForm(
@@ -460,7 +466,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
                   },
             onTap: _pickLater,
           ),
-          Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
+          if (canChange) Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
         ] else if (picked == 'not_interested' && _choice == null) ...[
           ArkaChips(children: [
             pickChip('Nurture for later', on: _notClose == 'nurture', onTap: () => setState(() => _notClose = 'nurture')),
@@ -491,7 +497,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
             pickChip('Pick a time', on: false, onTap: _pickCallBack),
           ]),
           DueField(text: _callBackAt == null ? 'When ${lead.firstName} asked to be called' : OfficeTime.dayAndTime(_callBackAt!, now: now), onTap: _pickCallBack),
-          Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
+          if (canChange) Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
         ] else if (talked && picked == null && _choice == null)
           // the pick comes first: a Connected call no longer jumps to a visit by itself (note 24)
           ArkaGroup(children: [
@@ -500,7 +506,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
               title: 'Pick what ${lead.firstName} said first',
               titleStyle: ArkaType.titleSmall,
               subtitle: 'The next follow-up follows from it',
-              trailing: LeadLink('Change', onTap: () => _change(proposal)),
+              trailing: canChange ? LeadLink('Change', onTap: () => _change(proposal)) : null,
             ),
           ])
         else
@@ -510,7 +516,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
               title: loading ? 'Working out the next action' : (choice == null ? 'Pick the next action' : _choiceTitle(choice, now)),
               titleStyle: ArkaType.titleBold,
               subtitle: loading || choice == null ? null : _choiceLine(choice, proposal, staff),
-              trailing: LeadLink('Change', onTap: () => _change(proposal)),
+              trailing: canChange ? LeadLink('Change', onTap: () => _change(proposal)) : null,
             ),
           ]),
         ArkaCaption(_choice != null
@@ -518,19 +524,17 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
             : switch (picked) {
                 'wants_visit' => 'Save opens the booking: the day, the slot and who goes.',
                 'ready_to_book' => 'Closed only by Won, with the booking amount and its receipt. Note the place in the words above.',
-                'wants_quote' => 'The quote is next. Change picks another time or type.',
+                'wants_quote' => 'The quote is next.',
                 'thinking' => proposal != null && proposalFitsSaid('thinking', proposal) && _laterAt == null
-                    ? 'The call on the day ${lead.firstName} decides. Change picks another time or type.'
+                    ? 'The call on the day ${lead.firstName} decides.'
                     : 'Ask the day ${lead.firstName} will decide, and call that day. More than 30 days away goes to Nurture.',
-                'family_money' => 'Waiting on family or money shows as a risk on the lead. Change picks another time or type.',
-                'comparing' => 'Comparing other installers shows as a risk on the lead. Change picks another time or type.',
+                'family_money' => 'Waiting on family or money shows as a risk on the lead.',
+                'comparing' => 'Comparing other installers shows as a risk on the lead.',
                 'call_later' => 'The day ${lead.firstName} asked for. Nothing goes to ${lead.firstName} by itself.',
                 'not_interested' => 'Nurture brings the lead back that day with one call. Lost keeps the history, and the lead can open again.',
                 null when talked => 'Where ${lead.firstName} stands decides the next follow-up.',
-                _ => [
-                    if ((proposal?.why ?? '').isNotEmpty && !talked) '${proposal!.why}.',
-                    'Proposed by the follow-up plan. Change picks another type and time: WhatsApp, site visit, office meeting or quote; or Nurture or Lost, with a reason.',
-                  ].join(' '),
+                _ when short => 'Shorter than ${settings.minTalkSeconds} seconds: a try, not a talk. Arka plans the next one.',
+                _ => (proposal?.why ?? '').isNotEmpty && !talked ? '${proposal!.why}.' : 'Arka plans the next step from how the call went.',
               }),
       ],
       if (_typedTry && _needsNext)

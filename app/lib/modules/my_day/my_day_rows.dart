@@ -202,11 +202,13 @@ class DayTaskRow extends StatelessWidget {
     final done = t.isDone || section == DaySection.done;
     final late = !done && t.isOpen && t.dueAt.isBefore(now) && t.waitsOn == null;
     final jobNo = t.jobNo ?? job?.jobNo;
-    final title = rowTitle(t, jobNo: jobNo);
+    // Build 19 (solution, section 23): a lead task is titled with the customer, the action under it
+    final byLead = leadTitled(t);
+    final title = byLead ? t.leadName!.trim() : rowTitle(t, jobNo: jobNo);
     final (icon, tile) = taskLook(t, late: late, done: done);
     final details = done
-        ? [t.outcome ?? 'Done']
-        : rowDetails(t, title: title, area: job?.area, stage: job?.stageLabel);
+        ? [if (byLead) rowTitle(t), t.outcome ?? 'Done']
+        : (byLead ? leadRowDetails(t) : rowDetails(t, title: title, area: job?.area, stage: job?.stageLabel));
     final status = _status(t, late: late, done: done);
     final helping = t.isHelper && ownerName != null && !done;
     return Material(
@@ -228,10 +230,10 @@ class DayTaskRow extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: metaLine(
-                      tag: sourceTag(t, jobNo: jobNo),
+                      tag: byLead ? null : sourceTag(t, jobNo: jobNo),
                       jobTag: t.isJob,
-                      dots: done ? null : t.dots,
-                      payWay: done ? null : t.payWay,
+                      dots: done || byLead ? null : t.dots,
+                      payWay: done || byLead ? null : t.payWay,
                       details: details,
                     ),
                   ),
@@ -255,9 +257,9 @@ class DayTaskRow extends StatelessWidget {
     if (done) return null;
     if (savedOnPhone) return ('Done on this phone, waiting to send', ArkaType.subOrange);
     if (t.waitsOn != null) return ('Waiting on our side: back when the quote or the check is done', ArkaType.sub);
-    // Build 18: late counts from the day it was due, whatever day it was moved to
-    if (late && t.dueDay.isBefore(t.dueAt)) return ('Late since ${OfficeTime.when(t.dueDay, now)}, ${OfficeTime.lateBy(t.dueDay, now)}', ArkaType.subRed);
-    if (late) return ('Was due ${OfficeTime.when(t.dueAt, now)}, ${OfficeTime.lateBy(t.dueAt, now)}', ArkaType.subRed);
+    // Build 18: late counts from the day it was due, whatever day it was moved to; Build 19: in a word (the
+    // date is on the task when it opens)
+    if (late) return (OfficeTime.lateShort(t.dueDay.isBefore(t.dueAt) ? t.dueDay : t.dueAt, now), ArkaType.subRed);
     // due in the next few minutes: the Now of the boards, whichever group the task is in
     if (t.dueAt.difference(now) <= soonWindow) {
       final soon = OfficeTime.dueIn(t.dueAt, now);

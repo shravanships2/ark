@@ -280,7 +280,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         onBack: _back,
         title: _showTitle ? lead.name : null,
         actions: [
-          if (!siteOnly) ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works)),
+          if (!siteOnly) ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works, meId: v.meId)),
         ],
       ),
       body: LayoutBuilder(builder: (context, box) {
@@ -333,7 +333,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         if (lead.isOpen && !v.viewOnly) ArkaButton('Remind', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: true, onPressed: () => remindLead(context, page, owner: v.ownerName)),
         if (v.rights.canAssign && lead.status != 'won') ArkaButton('Give to someone else', icon: ArkaIcons.addPerson, kind: ArkaButtonKind.tint, small: true, onPressed: () => openAssign(context, page)),
       ],
-      ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works)),
+      ArkaIconButton(icon: ArkaIcons.menu, label: 'More', onPressed: () => openLeadMenu(context, page, rights: v.rights, works: v.works, meId: v.meId)),
     ];
     final top = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (lead.hasProgress)

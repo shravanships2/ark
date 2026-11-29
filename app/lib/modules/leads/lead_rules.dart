@@ -60,6 +60,33 @@ String nextActionTitle(LeadTask task, LeadRow lead) {
   return label == null ? actionWithName(action, lead.firstName) : '${actionWithName(action, lead.firstName)}: $label';
 }
 
+/// Build 19 (solution, section 23): the next action in a few words with the customer's first name: "Call Pooja".
+String nextActionShort(LeadTask task, LeadRow lead) {
+  if (task.isRevise) return 'Revise the quote';
+  final action = task.actionKey;
+  if (action == 'other') return shortStep(task.title, lead.name);
+  if (task.kind == 'collect_booking') return 'Collect the booking';
+  return actionWithName(action, lead.firstName);
+}
+
+/// The step under it, as a label: "Follow-up 2 of 4 after the quote", "First call"; null when there is none.
+String? nextPurpose(LeadTask task) {
+  if (task.kind == 'collect_booking') return 'The booking amount with its receipt';
+  final label = cadenceLabel(task.cadence, task.cadenceStep, task.cadenceOf) ?? kindLabel(task.kind);
+  return label == null || label.isEmpty ? null : capital(label);
+}
+
+/// Whose it is, only when it is not yours ("Aryan's", "Office queue"), the tries today and the cover; null when
+/// there is nothing to say. How it came (given by, the plan's step) is on Activity.
+String? nextWhoseShort(LeadTask task, {required String owner, String? cover, required bool mine}) {
+  final parts = [
+    if (!mine) task.ownerId == null ? 'Office queue' : "$owner's",
+    if (task.tries > 0) '${task.tries} ${task.tries == 1 ? 'try' : 'tries'} today',
+    if (cover != null) '$cover covers it today',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
 /// The tag beside the next action: how late, or how soon.
 ({String text, String status}) dueTag(DateTime due, {required DateTime now}) {
   final late = OfficeTime.late(due, now: now);

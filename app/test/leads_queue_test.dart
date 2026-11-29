@@ -341,6 +341,17 @@ void main() {
       expect(actionLine(lead('X')), 'No next action yet');
     });
 
+    test('Build 19: a row says the next step in a few words, and the due in a word or two', () {
+      expect(actionShort(lead('Vikas Jain', stage: 'new', kind: 'first_call', title: 'First call: Vikas Jain', tries: 4, next: ist(10, 30, 9, 0)), now), 'First call');
+      expect(actionShort(lead('Ritu Agrawal', kind: 'follow_up', title: 'Follow-up: Ritu Agrawal', step: 2, of: 4, reason: 'decides by Friday', next: ist(10, 30, 11, 0)), now),
+          'Follow-up 2 of 4');
+      expect(actionShort(lead('Sunita Gupta', kind: 'quote', title: 'Make the quote: Sunita Gupta', reason: '3 kW, SBI loan', next: ist(10, 30, 10, 45)), now), 'Make the quote');
+      expect(actionShort(lead('X'), now), 'No next action');
+      expect(lateShort(45), '45m late');
+      expect(lateShort(3 * 60 + 5), '3h late');
+      expect(lateShort(2 * 24 * 60 + 30), '2d late');
+    });
+
     test('where a new lead is from, with how long ago it came in', () {
       expect(placeLine(lead('K', stage: 'new', area: 'Dayal Bagh', source: 'meta_form', created: ist(10, 30, 10, 3)), now), 'Dayal Bagh · Meta ad, 2 min ago');
       expect(placeLine(lead('V', stage: 'new', area: 'Sikandra', source: 'justdial', created: ist(10, 29, 9, 0)), now), 'Sikandra · JustDial');

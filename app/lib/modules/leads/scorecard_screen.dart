@@ -28,6 +28,7 @@ class ScoreRow {
     this.closedLater = 0,
     this.spotChecked = 0,
     this.spotFlagged = 0,
+    this.handedBack = 0,
   });
 
   factory ScoreRow.fromMap(Map<String, dynamic> m) {
@@ -48,6 +49,7 @@ class ScoreRow {
       closedLater: n('closed_later'),
       spotChecked: n('spot_checked'),
       spotFlagged: n('spot_flagged'),
+      handedBack: n('handed_back'),
     );
   }
 
@@ -66,6 +68,9 @@ class ScoreRow {
   final int closedLater;
   final int spotChecked;
   final int spotFlagged;
+
+  /// Build 19: leads handed back to Anjali (Take it, or Try once).
+  final int handedBack;
 
   /// "8 of 10", or "None due".
   String get onTimeWords => due == 0 ? 'None due' : '$onTime of $due';
@@ -113,7 +118,7 @@ class ScorecardScreen extends ConsumerWidget {
       pickChip('The week before', on: back == 1, onTap: () => ref.read(scorecardWeekProvider.notifier).state = 1),
     ]);
     const caption = 'Follow-ups done by their due day, moved because "my day is full", late now, calls typed by hand '
-        '(Arka did not see them in the call log), the first call\'s speed, visits met, leads closed, and the spot checks.';
+        '(Arka did not see them in the call log), the first call\'s speed, visits met, leads closed, handed back, and the spot checks.';
     Future<void> refresh() => ref.refresh(scorecardProvider.future);
 
     if (ArkaFrame.isWide(context)) {
@@ -134,6 +139,7 @@ class ScorecardScreen extends ConsumerWidget {
               ArkaTableColumn('First call', right: true),
               ArkaTableColumn('Visits met', right: true),
               ArkaTableColumn('Closed', right: true),
+              ArkaTableColumn('Handed back', right: true),
               ArkaTableColumn('Spot checks', flex: 1.4, right: true),
             ],
             rows: [
@@ -147,6 +153,7 @@ class ScorecardScreen extends ConsumerWidget {
                   ArkaTableText(r.firstCallWords, tabular: true),
                   ArkaTableText('${r.visits}', tabular: true),
                   ArkaTableText('${r.closedLost} lost, ${r.closedLater} later', tiny: true),
+                  ArkaTableText('${r.handedBack}', tabular: true),
                   ArkaTableText(r.spotWords, tiny: r.spotChecked == 0, bold: r.spotFlagged > 0),
                 ]),
             ],
@@ -180,6 +187,7 @@ class ScorecardScreen extends ConsumerWidget {
                   'first call ${r.firstCallWords}',
                   'visits ${r.visits}',
                   'closed ${r.closedLost} lost, ${r.closedLater} later',
+                  'handed back ${r.handedBack}',
                   'spot checks ${r.spotWords}',
                 ].join(' · '),
               ),

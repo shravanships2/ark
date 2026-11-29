@@ -535,6 +535,12 @@ class LeadsRepository {
     return LeadTask.fromMap(row);
   }
 
+  /// Build 19 (solution section 24): Hand back to Anjali. [how] `take` (the lead is hers at once) or `try` (she
+  /// makes one round of calls; it stays yours). [reason] `cant_reach` `wants_other` `language` `too_far`
+  /// `too_busy` `other` (with a [note]).
+  Future<void> handBack(String lead, String reason, {String how = 'take', String? note}) =>
+      _call('lead_hand_back', {'p_lead': lead, 'p_reason': reason, 'p_how': how, 'p_note': note});
+
   /// A reminder to whoever owns the next action (once an hour per person and lead).
   Future<void> remind(String lead, {String? note}) => _call('lead_remind', {'p_lead': lead, 'p_note': note});
 
@@ -688,12 +694,15 @@ class LeadsRepository {
     // Build 18 (solution, section 21): follow-ups that cannot be gamed
     'talk_first': 'Only the customer can set a later day or say not now. Log the talk with them first: a Connected call, a visit or their WhatsApp.',
     'nurture_instead': 'That is more than 30 days away. Put the lead in Nurture until then instead.',
-    'moved_already': '"My day is full" moves a follow-up once. It stays late from its first day; call, or ask Anjali to help.',
+    'moved_already': '"My day is full" moves a follow-up once. It stays late from its first day: call, or hand it back.',
     'too_far': 'That is too far: "my day is full" goes to the next working day, and Collect the booking to the next 3 days.',
     'try_instead': 'Not reachable is a try, not a move. Call from Arka on the phone so the call log counts it; the plan sets the next try.',
     'nothing_to_wait_on': 'There is no open quote or technical check on this lead to wait on.',
     'too_far_back': 'A line logged later can go back 24 hours at most.',
     'check_done': 'That spot check is already recorded.',
+    // Build 19 (solution, sections 23 and 24): Arka plans, people report
+    'too_short': 'That call was too short to be a talk. Log it as No answer or Busy; the plan sets the next try.',
+    'plan_decides': 'Arka plans the next step from what the customer said. Use Can\'t today for another day, or hand the lead back.',
   };
 
   /// The database answers with short codes (SCHEMA.md, Error codes); these are the words people see.

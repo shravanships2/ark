@@ -258,6 +258,18 @@ void main() {
       expect(nextWhose(office, owner: 'Nobody yet'), 'Office queue');
     });
 
+    test('Build 19: the card in a few words: what, the step, whose only when not yours', () {
+      final page = rituPage();
+      final task = page.nextTask!;
+      expect(nextActionShort(task, page.lead), 'Call Ritu');
+      expect(nextPurpose(task), 'Follow-up 2 of 4 after the quote');
+      expect(nextWhoseShort(task, owner: 'Aryan', mine: true), isNull);
+      expect(nextWhoseShort(task, owner: 'Aryan', mine: false), "Aryan's");
+      final back = LeadTask(id: 't', kind: 'call_back', title: 'Call back Ritu Agrawal', dueAt: ist(11, 2, 16, 0), status: 'open', ownerId: 'aryan', tries: 2);
+      expect(nextWhoseShort(back, owner: 'Aryan', mine: true), '2 tries today');
+      expect(nextPurpose(back), 'Call back requested');
+    });
+
     test('the quick times on working days, at the follow-up time', () {
       final times = quickTimes(now: rituNextNow, time: (hour: 11, minute: 0));
       expect([for (final t in times) t.label], ['Tomorrow, 11 am', 'Thu, 11 am', 'Next week']);

@@ -7,10 +7,12 @@ import 'package:intl/intl.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../attendance/attendance_repository.dart' show meProvider;
 import 'leads_queue_models.dart';
 import 'leads_queue_repository.dart';
 import 'leads_queue_widgets.dart';
 import 'leads_queue_words.dart';
+import 'leads_repository.dart';
 
 /// The two sides of Needs attention (note 43).
 enum AttentionSide { leads, jobs }
@@ -69,6 +71,21 @@ int attentionLate(AttentionItem i, DateTime now) {
   final m = now.toUtc().difference(due.toUtc()).inMinutes;
   return m > i.lateMinutes ? m : i.lateMinutes;
 }
+
+/// Build 19 (solution, section 24): Late with the team, for the one who watches the sales team: the team's
+/// follow-ups 2 working days late (take_back), not her own, the most late first.
+List<AttentionItem> teamLate(List<AttentionItem>? items, String? me) =>
+    [for (final i in items ?? const <AttentionItem>[]) if (i.takeBack && i.ownerId != null && i.ownerId != me) i]
+      ..sort((a, b) => b.lateMinutes.compareTo(a.lateMinutes));
+
+/// "Aryan · late since Mon 7 Dec".
+String teamLateLine(AttentionItem i, DateTime now) => [
+      if (i.ownerName != null) i.ownerName!,
+      if (i.dueAt != null) 'late since ${shortDayWords(i.dueAt)}',
+    ].join(' · ');
+
+/// "Mon 7 Dec", or "the due day".
+String shortDayWords(DateTime? at) => at == null ? 'the due day' : DateFormat('EEE d MMM').format(officeWall(at));
 
 /// The sides a person reads, Leads first.
 List<AttentionSide> attentionSides(QueueRights r) => [
@@ -158,7 +175,11 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
     final leads = sides.contains(AttentionSide.leads) ? ref.watch(needsAttentionProvider) : null;
     final jobs = sides.contains(AttentionSide.jobs) ? ref.watch(jobAttentionProvider) : null;
     final async = side == AttentionSide.jobs ? jobs : leads;
-    final rows = side == AttentionSide.jobs ? _jobGroups(jobs?.valueOrNull) : _leadGroups(leads?.valueOrNull, now);
+    final me = ref.watch(meProvider).valueOrNull?.id;
+    final team = side == AttentionSide.jobs ? const <AttentionItem>[] : teamLate(leads?.valueOrNull, me);
+    final rows = side == AttentionSide.jobs
+        ? _jobGroups(jobs?.valueOrNull)
+        : _leadGroups(leads?.valueOrNull?.where((i) => !team.contains(i)).toList(), now);
     final segments = sides.length < 2
         ? null
         : [
@@ -166,7 +187,7 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
             ArkaSegment(AttentionSide.jobs, 'Jobs', count: jobs?.valueOrNull?.length),
           ];
     final view = (async: async, rows: rows, side: side, segments: segments);
-    return ArkaFrame.isWide(context) ? _windows(view, now) : _phone(view, now);
+    return ArkaFrame.isWide(context) ? _windows(view, now, team) : _phone(view, now, team);
   }
 
   // ---------------------------------------------------------------- the rows of each side
@@ -219,6 +240,34 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
       ? 'A step past its due day, a wait past its expected days, an issue still open, each in its owner\'s name. Each row opens its job.'
       : 'The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome, a quote, a technical check and a Hot lead nobody touched. Each row opens its lead.';
 
+  /// Take back: the lead is hers, with a call to understand what the customer wants (lead_assign).
+  Future<void> _takeBack(AttentionItem i) async {
+    final me = ref.read(meProvider).valueOrNull?.id;
+    final lead = i.leadId;
+    if (me == null || lead == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(leadsRepositoryProvider).assign(lead, me, firstTask: 'understand_call', note: 'Taken back: late since ${shortDayWords(i.dueAt)}');
+      ref.invalidate(needsAttentionProvider);
+      messenger.showSnackBar(SnackBar(content: Text('${i.leadName ?? 'The lead'} is yours now, with a call within the hour.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(LeadsRepository.explain(e))));
+    }
+  }
+
+  /// Remind: a reminder on the owner's My Day (once an hour at most).
+  Future<void> _remind(AttentionItem i) async {
+    final lead = i.leadId;
+    if (lead == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(leadsRepositoryProvider).remind(lead, note: 'Late since ${shortDayWords(i.dueAt)}');
+      messenger.showSnackBar(SnackBar(content: Text('Reminder sent to ${i.ownerName ?? 'the owner'}.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(LeadsRepository.explain(e))));
+    }
+  }
+
   void _go(_Row r) {
     final path = r.path;
     if (path != null) context.push(path);
@@ -229,11 +278,29 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
   Widget _phone(
     ({AsyncValue<Object?>? async, List<MapEntry<String, List<_Row>>>? rows, AttentionSide side, List<ArkaSegment<AttentionSide>>? segments}) view,
     DateTime now,
+    List<AttentionItem> team,
   ) {
     final children = <Widget>[];
     final segments = view.segments;
     if (segments != null) {
       children.addAll([const ArkaGap(4), ArkaSegmented<AttentionSide>(items: segments, selected: view.side, onSelect: _pick)]);
+    }
+    if (team.isNotEmpty) {
+      children.add(ArkaLabel('Late with the team', first: segments == null, trailing: LabelHint('${team.length}')));
+      children.add(ArkaGroup(children: [
+        for (final i in team)
+          ArkaCell(
+            leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.red),
+            title: i.leadName ?? 'A lead',
+            subtitle: teamLateLine(i, now),
+            onTap: i.path == null ? null : () => context.push(i.path!),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
+              const SizedBox(width: 6),
+              ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
+            ]),
+          ),
+      ]));
     }
     final groups = view.rows;
     if (groups == null) {
@@ -289,6 +356,7 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
   Widget _windows(
     ({AsyncValue<Object?>? async, List<MapEntry<String, List<_Row>>>? rows, AttentionSide side, List<ArkaSegment<AttentionSide>>? segments}) view,
     DateTime now,
+    List<AttentionItem> team,
   ) {
     final groups = view.rows;
     final all = [for (final g in groups ?? const <MapEntry<String, List<_Row>>>[]) ...g.value];
@@ -349,6 +417,27 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
             QueueChip('Everyone', count: all.length, on: _owner.isEmpty, onTap: () => setState(() => _owner = '')),
             for (final e in sorted) QueueChip(e.value.name, count: e.value.count, on: _owner == e.key, onTap: () => setState(() => _owner = _owner == e.key ? '' : e.key)),
           ]),
+        if (team.isNotEmpty)
+          ArkaWinCard(
+            title: 'Late with the team',
+            trailing: Text('${team.length}', style: ArkaType.winCardTitle.copyWith(color: ArkaColors.ink2)),
+            children: [
+              ArkaRows(children: [
+                for (final i in team)
+                  ArkaRow(
+                    leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.red),
+                    title: i.leadName ?? 'A lead',
+                    subtitle: teamLateLine(i, now),
+                    onTap: i.path == null ? null : () => context.push(i.path!),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
+                      const SizedBox(width: 8),
+                      ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
+                    ]),
+                  ),
+              ]),
+            ],
+          ),
         if (groups == null)
           ArkaWinCard(children: [
             Row(children: [

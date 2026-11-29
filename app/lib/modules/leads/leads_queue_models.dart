@@ -734,6 +734,9 @@ class AttentionItem {
   DateTime? get touchedAt => _moment(detail['touched_at']);
 
   /// The lead page, with the call's outcome sheet open for a call that waits for one.
+  /// Build 19 (solution, section 24): 2 working days late, on the watcher's list Late with the team.
+  bool get takeBack => kind == 'attempt_overdue' && detail['take_back'] == true;
+
   String? get path {
     final id = leadId;
     if (id == null) return null;

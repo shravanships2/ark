@@ -73,6 +73,15 @@ class OfficeTime {
   }
 
   /// How late: "25 min late", "3 hours late", "1 day late" (a day counts from the office date).
+  /// Build 19 (solution, section 23): how late in a word on a row: "32d late", "3h late", "40m late".
+  static String lateShort(DateTime due, DateTime now) {
+    final days = dayDiff(due, now);
+    if (days >= 1) return '${days}d late';
+    final mins = now.difference(due).inMinutes;
+    if (mins < 60) return '${mins < 1 ? 1 : mins}m late';
+    return '${mins ~/ 60}h late';
+  }
+
   static String lateBy(DateTime due, DateTime now) {
     final days = dayDiff(due, now);
     if (days >= 1) return days == 1 ? '1 day late' : '$days days late';

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
+import 'lead_cant_today.dart';
 import 'lead_icons.dart';
 import 'lead_progress.dart';
 import 'lead_rating.dart';
@@ -329,11 +330,12 @@ class StandLines extends StatelessWidget {
   }
 }
 
-/// The words under Change on the next action card (note 25).
-const String changeHint = 'Set another time or type';
+/// The second button on the next action card (Build 19, solution section 24).
+const String cantTodayWords = "Can't today";
 
-/// The next action card, first on the page: the type's tile, when and what, why and whose, Call now and
-/// Change, then where it stands. A closed lead shows how it closed instead.
+/// The next action card, first on the page: the type's tile, when and what, the step in a few words, whose
+/// (only when not yours), the step's button and Can't today, then where it stands. A closed lead shows how it
+/// closed instead.
 class NextActionCard extends StatelessWidget {
   const NextActionCard(this.v, {super.key, this.wide = false});
 
@@ -364,14 +366,12 @@ class NextActionCard extends StatelessWidget {
         'quote' => ArkaButton(quoteButtonWords(page, task), icon: ArkaIcons.quotes, small: wide, onPressed: () => openMakeQuote(context, page, task: task, revise: task.isRevise ? currentQuote(page) : null)),
         _ => ArkaButton('Call now', icon: ArkaIcons.call, small: wide, onPressed: lead.mainPhone == null ? null : () => callLead(context, page, task: task.isCall ? task : null)),
       };
+      // Build 19 (solution, section 24): the step's own button and Can't today; nothing else to pick
       final buttons = v.works
-          ? [primary, ArkaButton('Change', icon: ArkaIcons.visits, kind: ArkaButtonKind.tint, small: wide, onPressed: () => changeNextAction(context, page))]
+          ? [primary, ArkaButton(cantTodayWords, icon: ArkaIcons.clock, kind: ArkaButtonKind.tint, small: wide, onPressed: () => openCantToday(context, page, task))]
           : [if (lead.isOpen && !v.viewOnly) ArkaButton('Remind $owner', icon: LeadIcons.remind, kind: ArkaButtonKind.tint, small: wide, onPressed: () => remindLead(context, page, owner: owner))];
-      // what Change does, in a few words under it (note 25)
-      final hint = SizedBox(
-        width: wide ? null : double.infinity,
-        child: Text(wide || quote ? 'Change sets another time or type.' : changeHint, style: leadTiny, textAlign: wide ? TextAlign.left : TextAlign.center),
-      );
+      final mine = task.ownerId != null && task.ownerId == v.meId;
+      final whose = nextWhoseShort(task, owner: owner, cover: cover, mine: mine);
       top = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: ArkaEyebrow('Next action', color: ArkaColors.tint)),
@@ -384,21 +384,25 @@ class NextActionCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(nextWhen(task.dueAt, now: v.now), style: whenStyle),
-              Text(nextActionTitle(task, lead), style: wide ? ArkaType.rowName : ArkaType.titleBold.copyWith(fontSize: 15, height: 20 / 15)),
+              // "Call Pooja", and under it the step in a few words ("Follow-up 2 of 4 after the quote")
+              Text(nextActionShort(task, lead), style: wide ? ArkaType.rowName : ArkaType.titleBold.copyWith(fontSize: 15, height: 20 / 15)),
               // where the quote stands (note 32): "Requirement saved, quote to send"
-              if (quote) Text(quoteProgressWords(page, task), style: leadSub.copyWith(color: ArkaColors.tintDark, fontWeight: FontWeight.w600)),
-              if (wide) Text(nextWhose(task, owner: owner, cover: cover), style: ArkaType.tiny),
+              if (quote)
+                Text(quoteProgressWords(page, task), style: leadSub.copyWith(color: ArkaColors.tintDark, fontWeight: FontWeight.w600))
+              else if (nextPurpose(task) != null)
+                Text(nextPurpose(task)!, style: leadSub),
+              if (wide && whose != null) Text(whose, style: ArkaType.tiny),
             ]),
           ),
         ]),
-        if (!wide) ...[
+        if (!wide && whose != null) ...[
           const SizedBox(height: 8),
           Row(children: [
-            if (task.ownerId != null) ...[
-              ArkaAvatar(owner, size: ArkaAvatarSize.xs, color: task.ownerId == v.meId ? ArkaAvatarColor.dark : null),
+            if (task.ownerId != null && !mine) ...[
+              ArkaAvatar(owner, size: ArkaAvatarSize.xs),
               const SizedBox(width: 6),
             ],
-            Expanded(child: Text(nextWhose(task, owner: owner, cover: cover), style: ArkaType.sub)),
+            Expanded(child: Text(whose, style: ArkaType.sub)),
           ]),
         ],
         if (buttons.isNotEmpty) ...[
@@ -408,10 +412,6 @@ class NextActionCard extends StatelessWidget {
           else
             // the quote's words are long: one button over the other, so neither is cut
             ArkaActions(columns: buttons.length == 1 || quote ? 1 : 2, children: buttons),
-          if (v.works) ...[
-            const SizedBox(height: 6),
-            if (wide || quote) hint else Row(children: [const Expanded(child: SizedBox.shrink()), const SizedBox(width: 10), Expanded(child: hint)]),
-          ],
         ],
       ]);
     } else if (lead.isOpen) {
