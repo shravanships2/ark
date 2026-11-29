@@ -47,7 +47,7 @@ declare
   akansha uuid := (select id from public.staff where name = 'Akansha' and active);
   pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
   saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
-  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  ceo     uuid := (select id from public.staff where name in ('Shravan', 'Shravan (CEO)') and active order by name limit 1);
   -- the Operations manager (the "Shravan (Manager)" login is archived in Build 15), else the CEO
   mgr     uuid := coalesce((select s.id from public.staff s join public.staff_roles sr on sr.staff_id = s.id
                              join public.roles r on r.id = sr.role_id
@@ -78,7 +78,7 @@ declare
   k       text;
 begin
   if anjali is null or aryan is null or gaurav is null or akansha is null or pankaj is null or saurav is null or ceo is null or mgr is null then
-    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav and Shravan (CEO))';
+    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav and Shravan)';
   end if;
 
   for r in select * from (values
@@ -424,7 +424,7 @@ declare
   aryan   uuid := (select id from public.staff where name = 'Aryan' and active);
   gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
   akansha uuid := (select id from public.staff where name = 'Akansha' and active);
-  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  ceo     uuid := (select id from public.staff where name in ('Shravan', 'Shravan (CEO)') and active order by name limit 1);
   d0      date := private.local_day(now());
   j       public.jobs%rowtype;
   s       public.job_steps%rowtype;
@@ -529,7 +529,7 @@ declare
   gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
   akansha uuid := (select id from public.staff where name = 'Akansha' and active);
   saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
-  ceo     uuid := (select id from public.staff where name = 'Shravan (CEO)' and active);
+  ceo     uuid := (select id from public.staff where name in ('Shravan', 'Shravan (CEO)') and active order by name limit 1);
   j       public.jobs%rowtype;
   s       public.job_steps%rowtype;
   t       uuid;
