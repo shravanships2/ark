@@ -189,8 +189,9 @@ class UpdateController {
 
   /// Installs the latest build.
   Future<void> install({bool installerScreen = false}) async {
-    var r = state.value.release;
-    if (r == null || !_device) return;
+    final last = state.value.release;
+    if (last == null || !_device) return;
+    var r = last;
     // the download links are signed for a few minutes only: read the release again just before
     final client = _client ?? http.Client();
     try {

@@ -669,9 +669,9 @@ solution is section 23 of `docs/leads-visits-quotes.md`, proposed; no code until
 
 | # | Where | What he said | Solution | Status |
 | --- | --- | --- | --- | --- |
-| 93 | Lead card, Leads list, My Day, help requests | Do we need "Anjali's lead, given by Shravan"? I want the information but no clutter; the Leads list cuts off the customer name; the tabs on Aryan's day are cut; the follow-up descriptions do not need to show everywhere, no "military grade" descriptions on the list; a free hand | A row says who and what in one line and when in a word; the name first and whole; the rating as a picture; the due as "2d late"; the next action in a few words; whose only when not yours; how it came goes to Activity; the filters as chips that scroll; Arka's reasons as short labels (section 23, Part A) | Proposed |
-| 94 | The next action | They can put any action by themselves, right? Can they exploit it? | Yes they pick the type, the time and (with Give leads) the person. Five ways round the Build 18 rules remain: a type swap resets the clock, a WhatsApp loop, typed visits counted as talks, typed WhatsApp talks, 3 second Connected calls; each with its fix (section 23, Part B) | Proposed |
-| 95 | Anjali's My Day | (seen in his photo) 8 rescue calls at 2:53 pm | A bug of Build 20: the first rescue run caught up on 30 days of late follow-ups of the demo data. Fix: only those turned late in the last 2 days, at most 3 a day for each owner, from Arka | To fix |
+| 93 | Lead card, Leads list, My Day, help requests | Do we need "Anjali's lead, given by Shravan"? I want the information but no clutter; the Leads list cuts off the customer name; the tabs on Aryan's day are cut; the follow-up descriptions do not need to show everywhere, no "military grade" descriptions on the list; a free hand | A row says who and what in one line and when in a word; the name first and whole; the rating as a picture; the due as "2d late"; the next action in a few words; whose only when not yours; how it came goes to Activity; the filters as chips that scroll; Arka's reasons as short labels (section 23, Part A) | Built in Build 19 |
+| 94 | The next action | They can put any action by themselves, right? Can they exploit it? | Yes they pick the type, the time and (with Give leads) the person. Five ways round the Build 18 rules remain: a type swap resets the clock, a WhatsApp loop, typed visits counted as talks, typed WhatsApp talks, 3 second Connected calls; each with its fix (section 23, Part B) | Built in Build 19 (as section 24) |
+| 95 | Anjali's My Day | (seen in his photo) 8 rescue calls at 2:53 pm | A bug of Build 20: the first rescue run caught up on 30 days of late follow-ups of the demo data. Fix: only those turned late in the last 2 days, at most 3 a day for each owner, from Arka | Fixed in Build 19: no help requests; one notice a day and Late with the team |
 
 ## 29 Nov 2026, 3:18 pm: the next action, Hand back, and Arka 2
 
@@ -679,10 +679,16 @@ Request R70. Proposed; built after his yes.
 
 | # | Where | What he said | Solution | Status |
 | --- | --- | --- | --- | --- |
-| 96 | The next action | Make the guardrails for the next action and fix the UI and UX; even better UX; work more on a better solution for the next actions | Arka plans, people report: no free next action; no answer logs itself; Connected is the eight picks and the step is set; "Can't today" has three honest choices; the rules in the database (section 24) | Proposed |
-| 97 | Help | Instead of help like a call, maybe a request to take back the lead or transfer it back to Anjali; simple to do and understand | Hand back to Anjali (Take it, or Try once), Take back for Anjali on leads late 2 working days, Give as today; the word Help goes (section 24) | Proposed |
+| 96 | The next action | Make the guardrails for the next action and fix the UI and UX; even better UX; work more on a better solution for the next actions | Arka plans, people report: no free next action; no answer logs itself; Connected is the eight picks and the step is set; "Can't today" has three honest choices; the rules in the database (section 24) | Built in Build 19 (the no-answer strip with Undo waits) |
+| 97 | Help | Instead of help like a call, maybe a request to take back the lead or transfer it back to Anjali; simple to do and understand | Hand back to Anjali (Take it, or Try once), Take back for Anjali on leads late 2 working days, Give as today; the word Help goes (section 24) | Built in Build 19 |
 | 98 | The whole app | A concept for leads, the CRM, quotes, attendance, everything but Jobs, redesigned from scratch with what we learned, if it would be better | Restart the experience, not the code: eight ideas (one Today list, Arka plans, one customer record, the phone does the typing, a home for each role, four tabs, attendance in Today, labels not sentences), in three builds on the same engine (`docs/arka-2-concept.md`) | Proposed |
 | 99 | Arka 2 | It is not about the UI as presented; it is about making the workflow smart; the design stays Sunlit only; smart and efficient in terms of process and workflow | A smarter workflow on the same engine: estimate first from the bill, the visit only to close, the customer acting on WhatsApp, follow-ups by signals, papers checked at the booking, attendance by the day's plan, in five builds (`docs/arka-2-concept.md`, rewritten) | Proposed |
+
+## 29 Nov 2026, 4:02 pm: fix Arka first
+
+| # | Where | What he said | What was done | State |
+| --- | --- | --- | --- | --- |
+| 100 | The whole app | No Arka 2 for now: fix our Arka, analyze and fix the bugs, make new demo data for the updated app, work on the leads workflow and whatever I asked, and the update from the app is not working | Build 19 (`docs/build-19.md`): the update read through the server function `release` (the repository is private); the next action of sections 23 and 24 with the rules in the database; Hand back; Late with the team in place of the rescue flood (note 95); less on the screens (note 93); a new demo story | Built; his two steps for the update wait |
 
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
@@ -794,3 +800,32 @@ check that Arka offers the update by itself (the check he asked for). Same login
 Not in this build: Share to Arka for WhatsApp chats, the phones' call log health, a backup for the Quote desk
 (Build 19); the photos of the papers with Collect the booking (they go into the job's documents; Jobs are on hold);
 the new logo on the quote PDF (waits for which logo); prices by product.
+
+## Build 19: what to test (the next action, Hand back, less on the screens, the update; 29 Nov 2026)
+
+Request R72; the solution is `docs/leads-visits-quotes.md`, sections 23 and 24; the contract is `docs/build-19.md`.
+Install "Latest test build" (the app calls it "Build 21"). The demo data is new: reload it first with the workflow
+"Load demo data (test database only)", so the dates are fresh. Same logins as Build 18.
+
+| # | As | Check |
+| --- | --- | --- |
+| 1 | Anyone | The update: once his steps A (the signing key) and B (the update token) are done, an older Arka offers Build 21 by itself and installs over the old one. Until then, uninstall and install by hand once |
+| 2 | Aryan (phone) | Leads: every name whole, the rating as its picture only, on the right "11:00", "Tomorrow" or "2d late"; under it the next step in a few words ("First call", "Follow-up 2 of 4"); no pay way, no last note |
+| 3 | Aryan | My Day: chips that scroll sideways ("All 14", "Calls 9"); the card says "14 to do · 3 late"; rows titled with the customer, late in a word ("3d late") |
+| 4 | Aryan | A lead page: the card says "Call Geeta", the step under it, no "Aryan's", no "given by"; two buttons, Call now and Can't today |
+| 5 | Aryan | Can't today on a lead with no talk today: The customer asked shows Call first (it dials); My day is full moves to tomorrow once (again: "used once"); Waiting on our side only with a quote or a check open; Hand back to Anjali |
+| 6 | Aryan | After a Connected call (over 20 seconds), Can't today, The customer asked: pick a day up to 30 days: saved, the customer's day |
+| 7 | Aryan | A call from Arka shorter than 20 seconds: the outcome sheet has no Connected; it says it is a try |
+| 8 | Aryan | The outcome sheet after a Connected call: the eight picks set the next step; no Change link (Shravan still has it) |
+| 9 | Aryan | Log a site visit by hand with a later day: refused ("log the talk first"); an office visit by hand when not checked in at the office: refused; checked in at the office: saved |
+| 10 | Aryan | A typed WhatsApp call, Connected: the customer's day is saved; then Nurture or Lost with the price reason: refused until a call from the call log or a met visit |
+| 11 | Aryan | Hand back (Can't today, or the lead's More): pick Can't reach them, Take it: the lead leaves your list and is on Anjali's day with the reason. Another lead, Try once: it stays yours; Anjali gets one round of calls |
+| 12 | Anjali | My Day: the Try once on top (Kavita Verma), Prakash Chandra Sharma handed back by Gaurav with the reason |
+| 13 | Anjali | Needs attention: Late with the team on top (Geeta Devi Sharma, Dinesh Yadav), each with Take back and Remind. Take back: the lead is hers with a call within the hour. Remind: the owner gets it |
+| 14 | Anjali | No rescue help requests any more; the 8 of Build 20 are closed. From tomorrow 10:13 am, one notice a day when follow-ups turn 2 working days late |
+| 15 | Gaurav | Ashok Kumar Rathore: Collect the booking tomorrow 5 pm, no Done tick; Harish Chandra Pandey shows Waiting on family or money |
+| 16 | Shravan | Scorecard: the Handed back column; the CEO's name reads Shravan everywhere |
+
+Not in this build: Share to Arka for WhatsApp chats, the phones' call log health, a backup for the Quote desk; the
+WhatsApp playbook on each step; the no-answer strip with Undo; hiding the Jobs sample tasks from My Day (his
+answer); the new logo on the quote PDF (which logo).
