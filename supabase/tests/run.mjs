@@ -71,6 +71,10 @@ for (const f of readdirSync(join(root, 'migrations')).sort()) {
   console.log('migration applied: ' + f);
 }
 
+// Build 18's follow-up rules (crm.follow_ups.on) are off for the tests of the builds before it, which log typed
+// calls and move follow-ups freely; the Build 18 block at the end turns them on.
+await db.exec(`update public.settings set value = jsonb_set(value, '{follow_ups,on}', 'false') where key = 'crm'`);
+
 // Build 15 (db-platform): the Operations manager and the Founder join the team the way the starting data adds
 // people (a staff row and its role; the login comes with everyone's below). Neither checks in. The "Shravan
 // (Manager)" login is archived by 20261114090000_roles_and_reach.sql, so no test signs in as him: his old checks
@@ -3917,6 +3921,180 @@ console.log('\nBuild 17: the quote maker, its numbers and who makes it by when (
   ok('the next number in Settings starts Arka above Quote Maker\'s last one', (await one(`select quote_file_no from public.leads where id = $1`, [P.id])).quote_file_no === 'STG/Q/26-27/0300');
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_file_for($1, now())`, [P.id]))
     && /permission denied/.test(await err('Aryan', `select private.quote_office_due(now(), 6)`)));
+}
+
+console.log('\nBuild 18: follow-ups that cannot be gamed (part F, solution section 21)');
+{
+  await db.exec(`update public.settings set value = jsonb_set(value, '{follow_ups,on}', 'true') where key = 'crm'`);
+  const D = (d, t) => IST(d, t);                       // Mon 7 Dec 2026 and the days after
+  const M = (t) => D('2026-12-07', t);
+  const fu = async (lead, due, owner = 'Aryan') => (await one(
+    `select private.task_new($1, $2::timestamptz, 'follow_up', 'Call ' || $3, $4::timestamptz, $5, p_lead => $6) as id`,
+    [CEO, M('09:00'), lead.name, due, who[owner].staff, lead.id])).id;
+  const task = (id) => one(`select * from public.tasks where id = $1`, [id]);
+  const moveAt = (name, id, at, to, reason, kind = null, owner = null) => one(
+    `select * from private.task_move($1, $2::timestamptz, $3, $4::timestamptz, $5, $6, $7)`, [who[name].staff, at, id, to, reason, owner, kind]);
+  const moveErr = (name, id, at, to, reason, kind = null) => fails(
+    `select private.task_move($1, $2::timestamptz, $3, $4::timestamptz, $5, null, $6)`, [who[name].staff, at, id, to, reason, kind]);
+  const talkOn = (name, lead, at, secs = 90) => one(
+    `insert into public.call_records (staff_id, lead_id, phone, direction, started_at, seconds, source, device_id, status)
+     values ($1, $2, $3, 'outgoing', $4::timestamptz, $5, 'dialpad', $6, 'to_log') returning id`,
+    [who[name].staff, lead.id, lead.phones[0], at, secs, 'fu-' + randomUUID()]);
+
+  const clear = (lead) => one(`update public.tasks set status = 'cancelled', outcome = 'Test' where lead_id = $1 and status = 'open'`, [lead.id]);
+  const F1 = await Lx('Rules One', '9811988801', 'Aryan', M('09:00'));
+  await clear(F1);
+  const t1 = await fu(F1, M('11:00'));
+  ok('a follow-up keeps the day it was due from the start', String((await task(t1)).due_first) === String((await task(t1)).due_at));
+
+  // rule 2: my day is full, once, to the next working day
+  const m1 = await moveAt('Aryan', t1, M('10:00'), D('2026-12-08', '11:00'), 'My day is full', 'mine');
+  ok('my day is full: moved to the next working day, the due day stays', m1.moved_by_us === 1
+    && (await istOf(m1.due_first)) === '2026-12-07 11:00:00' && (await istOf(m1.due_at)) === '2026-12-08 11:00:00');
+  ok('my day is full only once for each follow-up', /moved_already/.test(await moveErr('Aryan', t1, M('10:05'), D('2026-12-08', '12:00'), 'My day is full', 'mine')));
+  const t2 = await fu(F1, M('12:00'));
+  ok('my day is full goes to the next working day at most', /too_far/.test(await moveErr('Aryan', t2, M('10:00'), D('2026-12-09', '11:00'), 'My day is full', 'mine')));
+  ok('an old phone\'s My schedule is my day is full', /too_far/.test(await moveErr('Aryan', t2, M('10:00'), D('2026-12-10', '11:00'), 'My schedule')));
+  ok('not reachable is a try, never a move', /try_instead/.test(await moveErr('Aryan', t2, M('10:00'), D('2026-12-08', '11:00'), 'Not reachable'))
+    && /try_instead/.test(await moveErr('Aryan', t2, M('10:00'), D('2026-12-08', '11:00'), 'x', 'not_reachable')));
+
+  // the customer asked: after a conversation, up to 30 days, and that day is the new due day
+  ok('the customer asked needs a conversation in the last 24 hours', /talk_first/.test(await moveErr('Aryan', t2, M('10:00'), D('2026-12-11', '11:00'), 'Customer asked')));
+  await talkOn('Aryan', F1, M('10:20'));
+  const c1 = await moveAt('Aryan', t2, M('10:30'), D('2026-12-11', '11:00'), 'Customer asked', 'customer');
+  ok('after a Connected call the customer sets the day: the new due day, counted as theirs', c1.moved_by_customer === 1
+    && (await istOf(c1.due_first)) === '2026-12-11 11:00:00' && c1.moved_by_us === 0);
+  ok('the customer\'s day is 30 days away at most, then Nurture', /nurture_instead/.test(await moveErr('Aryan', t2, M('10:40'), D('2027-01-20', '11:00'), 'x', 'customer')));
+
+  // waiting on our side: the open quote; the follow-up wakes when it is done
+  const t3 = await fu(F1, M('15:00'));
+  ok('waiting on our side needs open work on the lead', /nothing_to_wait_on/.test(await moveErr('Aryan', t3, M('10:00'), M('18:00'), 'x', 'waiting')));
+  const q1 = (await one(`select private.quote_task($1, $2::timestamptz, $3, $4, $5::timestamptz) as id`, [CEO, M('10:00'), F1.id, CEO, M('19:00')])).id;
+  const w1 = await moveAt('Aryan', t3, M('10:10'), M('18:00'), 'Waiting on the quote', 'waiting');
+  ok('waiting on the quote: it waits on that work', w1.waits_on === q1);
+  await one(`update public.tasks set status = 'done', done_at = now() where id = $1`, [q1]);
+  const w2 = await task(t3);
+  ok('the quote done: the follow-up wakes, due now, with that as its due day', w2.waits_on === null && String(w2.due_first) === String(w2.due_at)
+    && w2.reason === 'The quote is ready');
+  await one(`update public.tasks set status = 'cancelled' where id = $1`, [t3]);   // woken on the real clock; out of the way
+
+  // passing it on is not a move
+  const g1 = await moveAt('Shravan', t2, M('11:00'), c1.due_at, 'Aryan is away', 'give', who.Gaurav.staff);
+  ok('given to someone else: the same due day, not counted as a move', g1.owner_id === who.Gaurav.staff && g1.moved === c1.moved
+    && String(g1.due_first) === String(c1.due_first));
+
+  // rule 1: late counts from the day it was due
+  const na = async (at) => (await all(`select * from private.needs_attention($1, null, $2::timestamptz)`, [CEO, at])).find((r) => r.task_id === t1);
+  ok('moved to Tuesday, it is not late on Monday', !(await na(M('16:00'))));
+  const late = await na(D('2026-12-08', '14:00'));
+  ok('when Tuesday passes it is late since Monday', late && late.kind === 'attempt_overdue' && (await istOf(late.due_at)) === '2026-12-07 11:00:00'
+    && late.late_minutes === 27 * 60, JSON.stringify(late));
+
+  // the rescue call after 2 working days
+  await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-08', '15:00')]);
+  ok('no rescue call a day late', !(await task(t1)).rescued_at);
+  await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-09', '12:00')]);
+  const h1 = await one(`select * from public.help_requests where lead_id = $1 and status = 'open'`, [F1.id]);
+  ok('2 working days late: a rescue call for Anjali, and the follow-up is marked', h1 && h1.to_staff === who.Anjali.staff
+    && (await task(t1)).rescued_at !== null && h1.message.startsWith('Rescue call: Call Rules One, late since Mon 7 Dec'), JSON.stringify(h1));
+  await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-09', '13:00')]);
+  ok('the rescue is asked once', (await one(`select count(*)::int as n from public.help_requests where lead_id = $1`, [F1.id])).n === 1);
+
+  // rule 3: a try counts only when Arka sees it
+  const F2 = await Lx('Rules Two', '9811988802', 'Aryan', M('09:00'));
+  await clear(F2);
+  const t4 = await fu(F2, M('11:00'));
+  const ty = await logAt('Aryan', F2, M('11:05'), 'call', 'no_answer', { task: t4, next: { type: 'call', at: M('15:00'), proposed: true } });
+  ok('a typed No answer is kept as a note and moves no date', ty.kind === 'note' && ty.summary === 'Typed call by Aryan: No answer, not counted as a try'
+    && (await task(t4)).status === 'open' && (await istOf((await task(t4)).due_at)) === '2026-12-07 11:00:00', ty.summary);
+  ok('a typed line goes back 24 hours at most', /too_far_back/.test(await fails(
+    `select private.lead_log($1, $2::timestamptz, $3, 'note', null, 'Met at the shop', '{}', $4::jsonb)`,
+    [who.Aryan.staff, M('12:00'), F2.id, JSON.stringify({ at: D('2026-12-05', '12:00') })])));
+  ok('past the next working day only the customer sets the day', /talk_first/.test(await fails(
+    `select private.lead_log($1, $2::timestamptz, $3, 'whatsapp', null, null, '{}', '{"sent": ["brochure"]}'::jsonb, $4::jsonb, $5)`,
+    [who.Aryan.staff, M('12:10'), F2.id, JSON.stringify({ type: 'call', at: D('2026-12-11', '11:00'), reason: 'Friday' }), t4])));
+  const wa = await logAt('Aryan', F2, M('12:15'), 'whatsapp', null, { details: { sent: ['brochure'] }, task: t4,
+    next: { type: 'call', at: D('2026-12-08', '11:00'), reason: 'Tomorrow' } });
+  ok('the next working day needs no conversation', wa.kind === 'whatsapp');
+
+  // rule 5: only the customer says Not now
+  ok('Nurture with no conversation is refused', /talk_first/.test(await fails(
+    `select private.lead_log($1, $2::timestamptz, $3, 'note', null, 'Not now', '{}', '{}'::jsonb, $4::jsonb)`,
+    [who.Aryan.staff, M('12:30'), F2.id, JSON.stringify({ close: 'nurture', until: '2027-01-15', reason: 'Not now' })])));
+  ok('an old phone\'s Nurture and Lost need one too', /talk_first/.test(await err('Aryan', `select public.lead_mark_later($1, '2027-01-15', 'Later')`, [F2.id]))
+    && /talk_first/.test(await err('Aryan', `select public.lead_mark_lost($1, 'Not interested')`, [F2.id])));
+  ok('a reason that quotes the customer needs a conversation in the last 7 days', /talk_first/.test(await fails(
+    `select private.lead_close($1, $2::timestamptz, $3, 'price_over_budget', '{"budget": 150000}'::jsonb)`, [who.Aryan.staff, M('12:40'), F2.id])));
+  await talkOn('Aryan', F2, M('12:45'));
+  const cl = await one(`select * from private.lead_close($1, $2::timestamptz, $3, 'price_over_budget', '{"budget": 150000}'::jsonb)`,
+    [who.Aryan.staff, M('12:50'), F2.id]);
+  ok('after a conversation it closes', cl.status === 'lost' && cl.close_reason_key === 'price_over_budget');
+
+  // the eight picks
+  const F3 = await Lx('Rules Three', '9811988803', 'Aryan', M('09:00'));
+  await clear(F3);
+  const pick = async (said) => (await one(`select private.lead_next_proposal($1, $2::timestamptz, $3, 'talked', null, $4) as p`,
+    [who.Aryan.staff, M('13:00'), F3.id, said])).p;
+  const pc = await pick('comparing'), pf = await pick('family_money'), pr = await pick('ready_to_book'), pq = await pick('wants_quote'), pt = await pick('thinking');
+  ok('comparing: a call the next day', pc.type === 'call' && (await istOf(pc.at)).startsWith('2026-12-08'), JSON.stringify(pc));
+  ok('waiting on family or money: a call in 2 days', pf.type === 'call' && (await istOf(pf.at)).startsWith('2026-12-09'), JSON.stringify(pf));
+  ok('ready to book: Collect the booking', pr.type === 'collect_booking' && pr.label === 'Collect the booking');
+  ok('wants a quote: the quote', pq.type === 'quote');
+  ok('thinking it over: the day they decide is asked', pt.type === 'call' && pt.at === null && pt.label === 'Call on the day they decide');
+  await logAt('Aryan', F3, M('13:05'), 'call', 'talked', { details: { said: 'family_money' }, next: { type: 'call', at: pf.at, proposed: true } });
+  ok('waiting on family or money shows as a risk', (await one(`select rating_why from public.leads where id = $1`, [F3.id])).rating_why.risks.includes('Waiting on family or money'));
+
+  // Collect the booking: a day within 3 days, closed only by Won
+  ok('Collect the booking is due within 3 days', /too_far/.test(await fails(
+    `select private.lead_log($1, $2::timestamptz, $3, 'call', 'talked', null, '{}', '{"said": "ready_to_book"}'::jsonb, $4::jsonb)`,
+    [who.Aryan.staff, M('13:10'), F3.id, JSON.stringify({ type: 'collect_booking', at: D('2026-12-14', '11:00') })])));
+  await logAt('Aryan', F3, M('13:15'), 'call', 'talked', { details: { said: 'ready_to_book' }, next: { type: 'collect_booking', at: D('2026-12-09', '17:00') } });
+  const cb = await openTask(F3, 'collect_booking');
+  ok('ready to book: Collect the booking for the executive, the day he picked', cb && cb.owner_id === who.Aryan.staff
+    && (await istOf(cb.due_at)) === '2026-12-09 17:00:00' && cb.title === 'Collect the booking: Rules Three');
+  ok('the Done tick does not close it', /use_its_action/.test(await err('Aryan', `select public.task_done($1, 'Paid')`, [cb.id])));
+  await one(`update public.leads set status = 'won' where id = $1`, [F3.id]);
+  ok('Won closes it as Booked', (await task(cb.id)).status === 'done' && (await task(cb.id)).outcome === 'Booked');
+
+  // rule 4: our silence never cools a lead
+  const F4 = await Lx('Rules Four', '9811988804', 'Aryan', M('09:00'));
+  await clear(F4);
+  await one(`insert into public.timeline (at, by_staff, lead_id, kind, summary, result, verified) values (now() - interval '25 days', $1, $2, 'call', 'Call', 'talked', true)`,
+    [who.Aryan.staff, F4.id]);
+  await one(`select private.lead_refresh($1)`, [F4.id]);
+  ok('no talk for 25 days and nobody tried: it keeps its rating', (await one(`select rating from public.leads where id = $1`, [F4.id])).rating === 'warm');
+  await one(`insert into public.timeline (at, by_staff, lead_id, kind, summary, result, verified) values (now() - interval '1 day', $1, $2, 'call', 'Call', 'no_answer', true)`,
+    [who.Aryan.staff, F4.id]);
+  await one(`select private.lead_refresh($1)`, [F4.id]);
+  const r4 = await one(`select rating, rating_why from public.leads where id = $1`, [F4.id]);
+  ok('a try with no answer after the quiet days: Cold', r4.rating === 'cold' && r4.rating_why.why.includes('No talk for 21 days'), JSON.stringify(r4));
+
+  // spot checks and the scorecard
+  const picked = (await one(`select private.spot_checks_pick($1::timestamptz) as n`, [D('2026-12-09', '10:07')])).n;
+  const open = await asAll('Anjali', `select * from public.spot_checks_open()`);
+  ok('every Monday Arka picks Connected calls to check, for Anjali', picked >= 1 && open.some((c) => c.staff_name === 'Aryan' && c.what === 'call'), JSON.stringify(open));
+  ok('the one checked does not see them', (await asAll('Aryan', `select * from public.spot_checks`)).length === 0);
+  const sc = open.find((c) => c.staff_name === 'Aryan');
+  ok('Nobody came needs a word', /note_required/.test(await err('Anjali', `select public.spot_check_done($1, 'nobody_came')`, [sc.id])));
+  const done = await one(`select * from private.spot_check_done($1, $2::timestamptz, $3, 'not_happy', 'Says nobody explained the subsidy')`,
+    [who.Anjali.staff, D('2026-12-09', '12:00'), sc.id]);
+  ok('anything but Confirmed goes to the CEO', done.result === 'not_happy'
+    && (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and title like 'Spot check:%'`, [CEO])).n >= 1);
+  const card = await asAll('Shravan', `select * from public.scorecard('2026-12-07', '2026-12-13')`);
+  const aryan = card.find((r) => r.name === 'Aryan');
+  ok('the scorecard: moved by us, typed logs, spot checks flagged', aryan && aryan.moved_by_us >= 1 && aryan.typed >= 1 && aryan.spot_flagged === 1, JSON.stringify(aryan));
+  ok('each person sees only their own row', (await asAll('Aryan', `select * from public.scorecard('2026-12-07', '2026-12-13')`)).every((r) => r.name === 'Aryan'));
+
+  // the switch and the numbers in Settings, Sales
+  const fs = await asOne('Shravan', `select public.settings_update('crm', '{"follow_ups": {"on": false, "customer_window_hours": 24, "customer_max_days": 30, "typed_back_hours": 24, "conversation_days": 7, "rescue_after_days": 2, "spot_checks_per_week": 2, "collect_booking_days": 3, "customer_asks_risk": 3}}'::jsonb) as v`);
+  const t5 = await fu(F1, M('17:00'));
+  await moveAt('Aryan', t5, M('10:00'), D('2026-12-08', '11:00'), 'My schedule');
+  const off = await moveAt('Aryan', t5, M('10:05'), D('2026-12-15', '11:00'), 'My schedule');
+  ok('with the rules off a follow-up moves as before', fs.v.follow_ups.on === false && off.moved === 2);
+  await asOne('Shravan', `select public.settings_update('crm', '{"follow_ups": {"on": true, "customer_window_hours": 24, "customer_max_days": 30, "typed_back_hours": 24, "conversation_days": 7, "rescue_after_days": 2, "spot_checks_per_week": 2, "collect_booking_days": 3, "customer_asks_risk": 3}}'::jsonb)`);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.fu()`))
+    && /permission denied/.test(await err('Aryan', `select private.follow_ups_rescue()`))
+    && /permission denied/.test(await err('Aryan', `select private.lead_log_b15($1, now(), $1, 'note')`, [F1.id])));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
