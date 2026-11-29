@@ -637,5 +637,11 @@ update public.settings set value = jsonb_set(value, '{follow_ups,on}', to_jsonb(
  where key = 'crm' and value ? 'follow_ups';
 
 -- Build 18: the week's spot checks for Anjali (Connected calls and met visits of the last 7 days, picked at random),
--- once the rules are on again; with the rules off it picks none.
+-- once the rules are on again; with the rules off it picks none. The counts last: the workflow prints them.
 select private.spot_checks_pick(now()) as spot_checks;
+select (select count(*) from public.leads where form_answers->>'demo' = 'true') as leads,
+       (select count(*) from public.jobs j join public.leads l on l.id = j.lead_id where l.form_answers->>'demo' = 'true') as jobs,
+       (select count(*) from public.tasks t join public.leads l on l.id = t.lead_id where l.form_answers->>'demo' = 'true' and t.status = 'open') as open_lead_tasks,
+       (select count(*) from public.service_tickets k join public.jobs j on j.id = k.job_id join public.leads l on l.id = j.lead_id
+         where l.form_answers->>'demo' = 'true') as service_tickets,
+       (select count(*) from public.spot_checks c join public.leads l on l.id = c.lead_id where l.form_answers->>'demo' = 'true' and c.done_at is null) as spot_checks;
