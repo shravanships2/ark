@@ -12,6 +12,7 @@ import 'leads_models.dart';
 import 'leads_repository.dart';
 import 'leads_time.dart';
 import 'leads_words.dart';
+import 'quote_new.dart';
 
 /// The quote desk's list, live: open requests by due time, then those done in the last day.
 final quoteRequestsProvider = FutureProvider.autoDispose<List<QuoteRequest>>((ref) async {
@@ -71,13 +72,17 @@ class QuoteDeskScreen extends ConsumerWidget {
     final late = open.where((r) => r.isLate(now)).length;
     final summary = '${open.length} open${late > 0 ? ', $late late' : ''}${ready.isEmpty ? '' : ' · ${ready.length} ready to send'}';
 
+    // New quote (request R68): whoever makes quotes starts one here, for a lead or a new customer
+    final makes = (rights.contains('quotes.make') || rights.contains('quotes.desk') || rights.contains('leads.all')) && !rights.contains('view.all');
+    final newQuote = ArkaButton('New quote', icon: ArkaIcons.add, block: !wide, onPressed: () => startNewQuote(context, ref));
+
     Widget row(QuoteRequest r) => _DeskRow(request: r, now: now, names: names, desk: desk && !rights.contains('view.all') || rights.contains('quotes.desk'), meId: me?.id);
 
     final body = <Widget>[
       if (all.isLoading && all.valueOrNull == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
       if (all.hasError) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: LeadsRepository.explain(all.error!)),
       if (all.valueOrNull != null && rows.isEmpty)
-        const ArkaMoment(picture: 'quote', title: 'No quote requests', line: 'When an executive asks the office for a quote, it lands here with its due time.'),
+        const ArkaMoment(picture: 'quote', title: 'No quote requests', line: 'When an executive asks the office for a quote, it lands here with its due time. New quote starts one for any customer.'),
       if (open.isNotEmpty) ...[ArkaLabel('Open', trailing: Text('${open.length}', style: ArkaType.caption)), ArkaGroup(children: [for (final r in open) row(r)])],
       if (ready.isNotEmpty) ...[ArkaLabel('Ready to send', trailing: Text('${ready.length}', style: ArkaType.caption)), ArkaGroup(children: [for (final r in ready) row(r)])],
       if (done.isNotEmpty) ...[const ArkaLabel('Done in the last day'), ArkaGroup(children: [for (final r in done) row(r)])],
@@ -86,7 +91,7 @@ class QuoteDeskScreen extends ConsumerWidget {
     if (wide) {
       return ArkaWinPage(
         children: [
-          ArkaTop(title: 'Quotes', sub: 'The quote desk: $summary'),
+          ArkaTop(title: 'Quotes', sub: 'The quote desk: $summary', actions: [if (makes) newQuote]),
           ArkaWinCard(children: body),
         ],
       );
@@ -95,6 +100,7 @@ class QuoteDeskScreen extends ConsumerWidget {
       navBar: ArkaNavBar(back: 'More', title: 'Quote desk', onBack: () => context.canPop() ? context.pop() : context.go('/more')),
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 4), child: Text(summary, style: ArkaType.sub)),
+        if (makes) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 4), child: newQuote),
         ...body,
       ],
     );

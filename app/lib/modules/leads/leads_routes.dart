@@ -23,7 +23,8 @@ final List<RouteBase> leadsRoutes = [
     path: '/leads',
     builder: (context, state) => const LeadsScreen(),
     routes: [
-      GoRoute(path: 'new', builder: (context, state) => const AddLeadScreen()),
+      // `?then=quote` from New quote on the Quotes page: the saved lead opens on its quote file
+      GoRoute(path: 'new', builder: (context, state) => AddLeadScreen(then: state.uri.queryParameters['then'])),
       // `?side=jobs` opens the Jobs side (note 43)
       GoRoute(path: 'attention', builder: (context, state) => NeedsAttentionScreen(side: state.uri.queryParameters['side'])),
       GoRoute(

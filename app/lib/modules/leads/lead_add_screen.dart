@@ -23,10 +23,13 @@ import 'leads_queue_words.dart';
 /// leads). Then the name, the area and where it came from (Referral asks who referred). Every new lead
 /// lands with the telecaller (note 21): someone who cannot open it is told so and stays here.
 class AddLeadScreen extends ConsumerStatefulWidget {
-  const AddLeadScreen({super.key, this.phone});
+  const AddLeadScreen({super.key, this.phone, this.then});
 
   /// A number to start with (a call from a number Arka does not know); else the route's ?phone=.
   final String? phone;
+
+  /// `quote` when Add a lead was opened by New quote: the saved lead opens on its quote file (request R68).
+  final String? then;
 
   @override
   ConsumerState<AddLeadScreen> createState() => _AddLeadScreenState();
@@ -166,7 +169,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
       }
       if (!mounted) return;
       if (canOpenNewLead(rights: rights, meId: meId, ownerId: lead.ownerId, telecallerId: lead.telecallerId)) {
-        context.go('/leads/${lead.id}');
+        context.go(_where(lead.id));
         return;
       }
       setState(() {
@@ -226,16 +229,19 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
     });
   }
 
+  /// Where a lead opens once it is saved or found: its page, or its quote file for New quote.
+  String _where(String id) => widget.then == 'quote' ? '/leads/$id/quotes?new=1' : '/leads/$id';
+
   Future<void> _choose(DuplicateChoice c, PhoneMatch m, QueueRights rights, List<QueueStaff> staff) async {
     switch (c) {
       case DuplicateChoice.openLead:
-        context.go('/leads/${m.leadId}');
+        context.go(_where(m.leadId));
       case DuplicateChoice.addEnquiry:
         final choice = await showEnquirySheet(context, match: m, source: _source, referrer: _referrer.text.trim().isEmpty ? null : _referrer.text.trim());
         if (choice == null || !mounted) return;
         await _run(() => ref.read(leadsQueueRepositoryProvider).addEnquiry(m.leadId, source: choice.source, details: choice.details, note: choice.note), () {
           if (m.canOpen) {
-            context.go('/leads/${m.leadId}');
+            context.go(_where(m.leadId));
             return null;
           }
           final who = m.workerName;
@@ -248,7 +254,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         await _run(() => ref.read(leadsQueueRepositoryProvider).reopen(m.leadId, reason: reason, source: _source), () {
           // a reopened lead has no owner: its telecaller and those who see every lead work it
           if (rights.takesNew || rights.seesAll) {
-            context.go('/leads/${m.leadId}');
+            context.go(_where(m.leadId));
             return null;
           }
           return _Done('Reopened.', '${m.name} goes to $telecaller for a first call.');

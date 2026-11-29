@@ -648,7 +648,10 @@ class _Builder {
     final blueInk = PdfColor.fromHex('#1D4A86'), blueBg = PdfColor.fromHex('#E3ECF8');
     final steps = [
       (1, 'You', 'you', 'icon-coin', 'You book', 'Pay the token. It counts in your first payment.'),
-      (2, 'ST Green', 'us', 'icon-clipboard', 'Registration', 'We register your home on the PM Surya Ghar portal.'),
+      // with no subsidy (non-DCR panels, or switched off) the job does not go through the PM Surya Ghar portal (note 87)
+      subsidy
+          ? (2, 'ST Green', 'us', 'icon-clipboard', 'Registration', 'We register your home on the PM Surya Ghar portal.')
+          : (2, 'ST Green', 'us', 'icon-clipboard', 'Paperwork', 'We prepare your net meter application and its papers.'),
       (3, discom, 'out', 'icon-bolt', 'Approval', 'We apply for you. Load or name changes happen here.'),
       (4, 'ST Green', 'us', 'icon-helmet', 'Installation', 'The material reaches your home and our team fits it.'),
       (5, discom, 'out', 'icon-swap', 'Net meter', 'The net meter is fitted and your system is switched on.'),
@@ -890,7 +893,7 @@ class _Builder {
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             text('The paperwork is ours', 16, w: 600),
             gap(4),
-            pw.Row(children: [pw.Expanded(child: tick('PM Surya Ghar registration')), pw.Expanded(child: tick('$discom approval, net meter'))]),
+            pw.Row(children: [pw.Expanded(child: tick(subsidy ? 'PM Surya Ghar registration' : 'Net meter application')), pw.Expanded(child: tick('$discom approval, net meter'))]),
             gap(2),
             pw.Row(children: [pw.Expanded(child: tick(subsidy ? 'Subsidy claim, central and UP' : 'The load change, if needed')), pw.Expanded(child: tick('Warranty cards at handover'))]),
           ]),
