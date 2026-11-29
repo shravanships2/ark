@@ -1,37 +1,67 @@
-# Arka 2: the same engine, a new experience (proposed 29 Nov, request R70)
+# Arka 2: a smarter workflow on the same engine (proposed 29 Nov, requests R70 and R71)
 
-He asked: if we started again with everything learned, could leads, the CRM, quotes and attendance (all but Jobs)
-be redesigned to be much better and more efficient? A short proposal.
+He asked (R70, made clear at R71): if we started again with everything learned, how would the process itself be
+smarter and more efficient, for leads, the CRM, quotes and attendance (Jobs on hold)? The look stays Sunlit. This is
+about the workflow, not the screens.
 
-## The answer: restart the experience, not the code
+## Where today's flow loses time
 
-- **Keep the engine.** Every rule lives in the database and works: 1,083 database tests, the call log matching, the
-  cadences, offline work with its outbox, the quote maker, the follow-up rules of Build 18. Rewriting it would cost
-  months and bring back bugs that are fixed.
-- **Redo the screens.** They grew feature by feature over 18 builds, and each feature added a card, a sheet or a line:
-  three lists that overlap (Home, My Day, Needs attention), many sheets, long sentences, a free next action. That is
-  where the time and the clutter are.
+1. **The visit comes first.** An executive travels to find out what a bill photo already says: the size, the load,
+   the name, the DISCOM, home or business. Many visits go to leads who were never going to buy: rented, a low bill,
+   only asking, the decider away.
+2. **The quote comes late.** It waits for the visit, and often for the office queue; meanwhile the customer collects
+   other quotes.
+3. **People chase, the customer waits.** Every step is a call: confirm the visit, ask for the bill, the documents,
+   "just checking". The customer cannot move on their own.
+4. **Follow-ups go by the calendar** (day 1, 3, 7), not by what the customer does.
+5. **Problems surface after the booking:** a name on the bill that differs from Aadhaar, a load enhancement, a loan
+   the bank refuses. The job then stalls.
+6. **Attendance measures the office, not the work.** A field day is judged by a 10 am selfie.
 
-## Eight ideas
+## The new flow: estimate first, visit to close, the customer acts on WhatsApp, Arka chases
 
-| # | Idea | What it replaces |
+| Stage | Today | Arka 2 |
 | --- | --- | --- |
-| 1 | One Today list for each person: what to do next, in order, one button on each row | Home, My Day, Needs attention, Calls to log, help requests and spot checks as separate places |
-| 2 | Arka plans, people report (solution, section 24): no free next action; no answer costs no tap; Connected costs two | The Next action sheet, types, reasons |
-| 3 | One customer record from the first call to service: the lead, its quotes and later its job, with Progress and one timeline | Lead page, customer page and job page as separate worlds |
-| 4 | The phone does the typing: the call log logs calls, the location checks visits, Share to Arka brings WhatsApp in, voice notes later | Typed logs and typed visits |
-| 5 | A home for each role: the executive (Today and the day's visits on a map), Anjali (the queue: new, handed back, late with the team, spot checks), the CEO (the scorecard, quotes to approve, money); the Founder reads | One set of screens for everyone, filtered by rights |
-| 6 | Four tabs: Today, Customers (one search for everything), Quotes, More; Windows the same with wide tables | Home, My Day, Leads, Jobs, More |
-| 7 | Attendance inside Today: checking in is the first row of the day; leave and cover set themselves | A separate check-in flow |
-| 8 | Labels, not sentences; a word appears once on a screen | Descriptions on every row |
+| 1. Enquiry | Lands with Anjali; she calls and types the first call form | At once a WhatsApp: the greeting, "send your latest bill", three quick questions (own house, who decides, when). Anjali calls within 5 minutes with the answers already in |
+| 2. Qualify | From what the customer says on the call | From the bill: Arka reads the consumer number, name, sanctioned load, category, units and DISCOM; works out the size; flags early a rented house, a low bill, a name mismatch, a load enhancement, a business connection |
+| 3. Estimate | After the visit, or "estimate, roof not seen" | Within the hour, before any visit: the size, the price band, the subsidy, the net cost, the EMI and the savings, sent on WhatsApp; the roof looked at on the satellite map from the shared location, or in three photos the customer sends |
+| 4. Visit | Booked early; many wasted; confirmed by a call | Only for a customer who accepts the estimate in principle, with the decider there. Slots offered by area, so each executive's day is one route; the customer confirms on WhatsApp. The visit closes: the final quote at the site, the booking amount by a UPI link |
+| 5. Follow-up | Fixed days | By signals: the quote opened again, the decision day, salary day for "family or money", the price about to expire, a neighbour installed nearby. Each worry gets its own message: the subsidy explained, the EMI, a happy customer near them, what to check when comparing quotes |
+| 6. Booking | The token and its receipt; the papers chased after | One booking link: the amount by UPI (the receipt by itself), the documents sent on WhatsApp, the name and the load checked against Aadhaar and the bill, the loan pre-checked, the portal registration the same day. The job starts with complete papers |
 
-## How, without a big bang
+**The people.** Anjali becomes inside sales: she qualifies, sends the estimate, books the visits that can close, and
+nurtures. The executives close: they visit only qualified customers who have the estimate. The CEO handles the
+exceptions (a non-standard quote, a discount above the limit). Akansha takes over at the booking. Fewer hand-offs,
+each with a clear end.
 
-Three builds on the same engine, each one release, each usable on its own:
+**Attendance by the day's plan.** A field day starts at the first visit (its location checked); an office day at the
+office. Late is against the plan, not 10 am. Leave moves the day's calls and visits to the backup by itself, and the
+kilometres come from the trail.
 
-1. **Today and the next action:** the Today list, section 24 (Arka plans, Can't today, Hand back), section 23's clean
-   rows and lead card, the guardrails.
-2. **The customer record and the roles:** one search, the customer page, Anjali's queue, the CEO's home.
-3. **Attendance and the rest:** check-in inside Today, the quote screens tidied, the Windows pages.
+## What it needs
 
-Jobs stay as they are (on hold) and join the customer record when they come back.
+| What | From whom |
+| --- | --- |
+| A price per kW by type and size band, in Settings (the floor of section 22, row 4, does the same job) | Him: about ten numbers |
+| A bill reading service, called from a server function (well under a rupee a bill) | A key in the repository secrets |
+| The quote as a page on the web (the customer page planned since 1 Nov) | Built |
+| A UPI payment link with the lead's reference | A payment account |
+| The WhatsApp Business API with Meta's verification (waiting since 22 Oct) | Him: for the steps the customer does alone; until then Anjali sends from Arka and shares replies back |
+
+## The order
+
+Each step is one build, released on its own, on the same engine:
+
+1. **Bill first and the instant estimate** (works with today's WhatsApp, by hand).
+2. **The visit to close:** slots by area, the decider rule, confirmation on WhatsApp, the booking link with UPI and
+   the papers.
+3. **Signals and the worry playbook:** the quote as a page that says when it is opened.
+4. **The customer acts alone on WhatsApp** (after Meta's verification).
+5. **Attendance by the plan.**
+
+Build 18's rules and section 24 (Arka plans, people report) stay: they are the people's side of the same idea.
+
+## What Arka measures
+
+The time from enquiry to estimate, estimate to visit and visit to booking; visits that end in nothing; days from the
+booking to complete papers; each by source (Meta, referral, walk-in).
