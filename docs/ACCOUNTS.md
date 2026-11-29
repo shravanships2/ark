@@ -118,7 +118,9 @@ The repository is private, so the app cannot read its releases on GitHub by itse
    read-only comes with it). Nothing else.
 3. **Generate token** and copy it.
 4. In the repository: **Settings**, **Secrets and variables**, **Actions**, **New repository secret**: name
-   `RELEASES_TOKEN`, the token as the value. The next database run passes it to the server.
+   `RELEASES_TOKEN`, the token as the value.
+5. **Actions**, **Database**, **Run workflow** (on `main`): this run passes the token to the server. Until it
+   runs, the app cannot see new builds.
 
 With 6 and 6b done, Arka offers each new build on the phone and the PC and installs it over the old one.
 

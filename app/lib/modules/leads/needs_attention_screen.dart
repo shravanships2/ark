@@ -289,16 +289,20 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
       children.add(ArkaLabel('Late with the team', first: segments == null, trailing: LabelHint('${team.length}')));
       children.add(ArkaGroup(children: [
         for (final i in team)
+          // the name and the line whole, the two buttons under them
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.red),
             title: i.leadName ?? 'A lead',
-            subtitle: teamLateLine(i, now),
-            onTap: i.path == null ? null : () => context.push(i.path!),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
-              const SizedBox(width: 6),
-              ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
+            subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(teamLateLine(i, now), style: ArkaType.sub),
+              const SizedBox(height: 8),
+              Row(children: [
+                ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
+                const SizedBox(width: 8),
+                ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
+              ]),
             ]),
+            onTap: i.path == null ? null : () => context.push(i.path!),
           ),
       ]));
     }
