@@ -1524,3 +1524,50 @@ it. Walked role by role (Anjali, an executive, the CEO, the technician) against 
   inbox, which closes row 1 for good.
 - **The order, if he says yes:** rows 1 to 3 and Collect the booking with the papers go into the build of section 21,
   because its rules depend on them; rows 4 to 8 next; rows 9 to 11 later.
+
+## 23. Less on the screens, and a next action that cannot be gamed (proposed 29 Nov, request R69)
+
+His photos of Build 20 (notes 93 to 95): the lead card says "Anjali's · Lead given by Shravan (CEO)"; the Leads list
+cuts the customer's name, sometimes to nothing; the filters on Aryan's day run into each other; the descriptions on
+lists read like reports. And: the person picks the next action, so can it be gamed?
+
+**Part A. Less clutter.** The rule: a row says who and what in one line and when in a word; everything else is on the
+lead page. What Arka writes on a list is a short label, never a sentence.
+
+| Where | Today | Proposed |
+| --- | --- | --- |
+| Leads list, line 1 | The name, the rating word and "Aryan, 27 days late" share the line; the name is cut | The name first and whole (cut only past about 22 letters); the rating as its small picture only; on the right the due in a word or two: "11:00", "Tomorrow", "2d late" |
+| Leads list, line 2 | "with Aryan · Call · Spoke about the bill ...", the pay way | The next action in 2 to 4 words ("First call", "Make the quote", "Visit Sat 11:00"); the owner's initials only when the list shows several people's leads. The last note and the pay way move to the lead page (changes decision 81) |
+| Lead page, next action card | "Call Pooja: understand what they want", "Anjali's · Lead given by Shravan (CEO)", "Set another time or type" | "Call Pooja", one short purpose line, the due chip; whose only when it is not yours; how it came (given by, the plan's step) goes to Activity; no caption under Change |
+| My Day filters | Six filters in one bar; the counts run into the words | Chips that scroll sideways ("Calls 2"), only the kinds with something in them; the summary card says "14 to do · 14 late" (the counts are on the chips) |
+| My Day rows | The task title as a sentence; "Was due Wed 28 Oct, 3:00 pm, 32 days late" | The customer's name as the title; the action in words under it; "32d late" (the date on tap) |
+| Help requests | "From Aryan", the old 5 dots, the area, the pay way, the message as a quote | The name whole; Arka's rescue calls as a tag, "Rescue · 2d late", from Arka and not from the owner; a person's own message in two lines at most |
+| Reasons Arka writes on tasks | Sentences ("Thinking it over: the next call Tue, in office hours") | Labels from a fixed list: "Customer asked", "Try 2 of 6", "After the quote, 2 of 4", "Decides today", "Rescue"; the sentence shows only in the sheet where the person picks |
+| Names | "Shravan (CEO)" | "Shravan"; the role stays on People |
+
+While testing: the demo story was loaded a month ago, so most leads are about 27 days late; the workflow "Load demo
+data" makes the dates fresh but deletes the demo leads with what was tried on them. The Jobs sample tasks fill My Day
+while Jobs are on hold: hide job tasks from My Day until Jobs go live, or keep them.
+
+A bug of Build 20 (note 95): the first rescue run caught up on every follow-up late in the last 30 days and put 8
+rescue calls on Anjali's day at once, each "from" the owner. Fix: only follow-ups that turned 2 working days late
+in the last 2 days, at most 3 rescue calls a day for each owner (the rest stay in Needs attention), sent from Arka.
+
+**Part B. The next action.** After every log, and with Change on the card, the person picks the next action's type,
+its time and, with Give leads, the person. Build 18 guards the date. Read against the code, five ways round it
+remain:
+
+| # | How it gets used | Fix |
+| --- | --- | --- |
+| 1 | Change swaps the type (a call to a WhatsApp tomorrow, back to a call the next day): each swap closes the old follow-up and starts a fresh one, so it is never late and nobody calls | A replacement keeps the day the old one was due and counts as a move by us (once, to the next working day). A fresh day comes only from an outcome Arka saw or a day the customer gave |
+| 2 | "WhatsApp sent" logged by hand, the next WhatsApp tomorrow, every day | A WhatsApp counts only when sent from Arka's button; after 2 WhatsApps in a row with no call try, the next action is a call (anything else needs a talk) |
+| 3 | A typed site visit or office visit counts as a talk with the customer, which unlocks the customer's day (up to 30 days) and Not now | A site visit counts only through the visit flow (I have reached, the place, the code); an office visit only when the person was checked in at the office that day; typed ones are notes |
+| 4 | A WhatsApp call, or the customer's WhatsApp, typed in counts as a talk: Arka cannot see WhatsApp | Still counted, marked Typed: it unlocks the customer's day but not Not now or Lost; typed talks are spot checked first and show as the typed share on the scorecard. The WhatsApp Business API closes it for good |
+| 5 | A 3 second call from the call log logged as Connected | Shorter than the minimum talk time in Settings (20 seconds), a call is a try, never Connected |
+
+The rule behind them: the plan decides what kind of action comes next, the person decides when within the limits,
+and anything else is a move, and counted.
+
+**His decisions:** list rows without the pay way and the last note (decision 81); the rating as a picture only on
+lists; job tasks off My Day while Jobs are on hold; reload the demo data; typed talks unlock the customer's day but
+not Not now. With his yes it goes into the next build with rows 1 to 3 of section 22.

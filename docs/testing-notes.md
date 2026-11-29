@@ -662,6 +662,17 @@ Request R66. Concepts in `design/new-look/art3d/icon-concepts/`; waits for his p
 | --- | --- | --- | --- | --- |
 | 92 | The app icon | The app icon looks cheap on the phone, a white background with an icon on it, while WhatsApp, Instagram and the rest look good: research a new concept; the app icon should look good on the phone | Why it looks cheap: a white tile (the adaptive icon's background is white) with a small, detailed roof floating in it; the 12 panel cells, the thin edges and the gloss blur at 48 dp. What the good ones do: one bold colour fills the whole tile, one simple shape sits large in the middle, readable at real size and under any mask (circle on Realme and Oppo, rounded square elsewhere), plus a one-colour layer for Android's themed icons. Three concepts drawn and shown on dark and light home screens at real size: A, a green tile with the white roof, the panel (6 big cells) and the gold sun; B, a gold tile (the sun) with a green roof and the panel; C, a green tile with a bold white letter A shaped like a roof and a gold sun inside. C reads best at real size; A keeps the most of the logo. At 6:01 pm (request R67) he liked C and asked for two more like it: C2, the sun rising behind the A on a deep green tile; C3, the A with a small solar panel as its crossbar and a small sun in the corner (`concept-C2.svg`, `concept-C3.svg`) | Shown; waits for his pick among C, C2 and C3, then the icons are made by `tool/app_icons.py` at the next build |
 
+## 29 Nov 2026, 3:01 pm: Build 20 on the phone: less clutter, and the next action
+
+Request R69, from his photos of Build 20 (Aryan's day, Anjali's My Day, the Leads list, Pooja Mittal's lead page). The
+solution is section 23 of `docs/leads-visits-quotes.md`, proposed; no code until his yes.
+
+| # | Where | What he said | Solution | Status |
+| --- | --- | --- | --- | --- |
+| 93 | Lead card, Leads list, My Day, help requests | Do we need "Anjali's lead, given by Shravan"? I want the information but no clutter; the Leads list cuts off the customer name; the tabs on Aryan's day are cut; the follow-up descriptions do not need to show everywhere, no "military grade" descriptions on the list; a free hand | A row says who and what in one line and when in a word; the name first and whole; the rating as a picture; the due as "2d late"; the next action in a few words; whose only when not yours; how it came goes to Activity; the filters as chips that scroll; Arka's reasons as short labels (section 23, Part A) | Proposed |
+| 94 | The next action | They can put any action by themselves, right? Can they exploit it? | Yes they pick the type, the time and (with Give leads) the person. Five ways round the Build 18 rules remain: a type swap resets the clock, a WhatsApp loop, typed visits counted as talks, typed WhatsApp talks, 3 second Connected calls; each with its fix (section 23, Part B) | Proposed |
+| 95 | Anjali's My Day | (seen in his photo) 8 rescue calls at 2:53 pm | A bug of Build 20: the first rescue run caught up on 30 days of late follow-ups of the demo data. Fix: only those turned late in the last 2 days, at most 3 a day for each owner, from Arka | To fix |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
