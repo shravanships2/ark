@@ -747,7 +747,7 @@ the live PDF (see `docs/build-17.md`).
 ## Build 18: what to test (the follow-up rules, the look, the quote list; 29 Nov 2026)
 
 Request R68; the solution is `docs/leads-visits-quotes.md`, sections 21 and 22; the contract is `docs/build-18.md`.
-Install the new "Latest test build" (released 29 Nov; the app calls it "Build @@RUN@@"): open the old app first and
+Install the new "Latest test build" (released 29 Nov; the app calls it "Build 20"): open the old app first and
 check that Arka offers the update by itself (the check he asked for). Same logins as Build 17.
 
 | # | As | Check |
