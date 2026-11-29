@@ -93,7 +93,7 @@ for (const r of await all(`select id, name from public.staff`)) {
   await db.query(`update public.staff set auth_user_id = $1 where id = $2`, [uid, r.id]);
   who[r.name] = { staff: r.id, uid };
 }
-who.Shravan = who['Shravan (CEO)'];   // the owner login; the tests call him Shravan
+who['Shravan (CEO)'] = who.Shravan;   // the owner login: "Shravan (CEO)" until Build 19, "Shravan" since (section 23)
 const as = async (name, fn) => {
   await db.exec(`set role authenticated`);
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [who[name].uid]);
@@ -128,7 +128,7 @@ const decide = (req, approve) => one(`select * from private.decide_request($1, $
 console.log('\nShravan: two logins');
 const roleKeys = async (name) => (await all(`select r.key from public.staff_roles sr join public.roles r on r.id = sr.role_id
   join public.staff s on s.id = sr.staff_id where s.name = $1 order by r.key`, [name])).map(r => r.key).join(',');
-ok('Shravan (CEO) holds the owner role only', await roleKeys('Shravan (CEO)') === 'owner');
+ok('Shravan (CEO) holds the owner role only', await roleKeys('Shravan') === 'owner');
 ok('Shravan (Manager) holds the manager role only', await roleKeys('Shravan (Manager)') === 'manager');
 ok('neither is tracked', (await one(`select count(*)::int as n from public.staff where name like 'Shravan%' and not tracked`)).n === 2);
 // Build 15 (4.1): the Operations manager approves attendance requests (the old manager login could not)
@@ -966,7 +966,7 @@ await db.query(`update public.job_step_recipe set role_key = 'inventory' where k
 await asOne('Shravan', `select public.role_remove($1)`, [spare.id]);
 ok('someone always holds the owner role', /owner_needed/.test(await asFails('Shravan',
   `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])) &&
-  await roleKeys('Shravan (CEO)') === 'owner');
+  await roleKeys('Shravan') === 'owner');
 await asOne('Shravan', `select public.staff_set_roles($1, array[$2, $3]::uuid[])`, [who.Mukesh.staff, await roleOf('manager'), await roleOf('owner')]);
 ok('nobody takes People away from themselves', /keep_your_own/.test(await asFails('Shravan',
   `select public.staff_set_roles($1, array[$2]::uuid[])`, [who.Shravan.staff, await roleOf('manager')])));
@@ -975,7 +975,7 @@ ok('a person keeps at least one role', /role_required/.test(await asFails('Shrav
 ok('roles are given only through the functions', /row-level security|permission denied/.test(await asFails('Shravan',
   `insert into public.staff_roles (staff_id, role_id) values ($1, $2)`, [who.Saurav.staff, await roleOf('installer')])) &&
   /row-level security|permission denied|0 rows/.test((await asFails('Shravan', `update public.roles set rights = '{}' where key = 'telecaller' returning 1`)) ?? '0 rows'));
-ok('the starting team keeps its roles after all that', await roleKeys('Shravan (CEO)') === 'owner' && await roleKeys('Mukesh') === 'manager'
+ok('the starting team keeps its roles after all that', await roleKeys('Shravan') === 'owner' && await roleKeys('Mukesh') === 'manager'
   && await roleKeys('Gaurav') === 'sales_exec' && (await rightsOf('telecaller')).includes('leads.new'));   // Build 14: leads.new took the place of leads.sales_team
 const ravi = await asOne('Shravan', `select * from public.staff_add('  Ravi Kumar ', '+91 98765 43210', array[$1]::uuid[])`, [await roleOf('installer')]);
 ok('a new person: the name, the phone as 10 digits, checks in, their role', ravi.name === 'Ravi Kumar' && ravi.phone === '9876543210'
@@ -1591,7 +1591,7 @@ const tmpRole = await roleOf('sales_exec');
 const temp = await asOne('Shravan', `select * from public.staff_add('Temp Exec', null, array[$1]::uuid[])`, [tmpRole]);
 const TL = await one(`select * from private.lead_create($1, now(), 'Temp Lead', '9811159901', 'Bodla', 'call', '{}', $2)`, [CEO, temp.id]);
 ok('the name typed must match', /name_mismatch/.test(await err('Shravan', `select public.staff_archive($1, 'Temp')`, [temp.id])));
-ok('not yourself', /keep_your_own/.test(await err('Shravan', `select public.staff_archive($1, 'Shravan (CEO)')`, [CEO])));
+ok('not yourself', /keep_your_own/.test(await err('Shravan', `select public.staff_archive($1, 'Shravan')`, [CEO])));
 ok('only People archive', /not_allowed/.test(await err('Aryan', `select public.staff_archive($1, 'Temp Exec', $2)`, [temp.id, who.Gaurav.staff])));
 ok('open work needs someone to take it: handover_required', /handover_required/.test(await err('Shravan', `select public.staff_archive($1, 'temp exec')`, [temp.id])));
 const arch = await asOne('Shravan', `select * from public.staff_archive($1, ' Temp Exec ', $2)`, [temp.id, who.Gaurav.staff]);
@@ -1609,7 +1609,7 @@ const noWork = await asOne('Shravan', `select * from public.staff_archive($1, 'T
 ok('with no open work left, no one needs to take over', noWork.active === false);
 await db.query(`insert into public.roles (key, name, rights) values ('test_people', 'Test people', array['people.manage'])`);
 await db.query(`insert into public.staff_roles (staff_id, role_id) select $1, id from public.roles where key = 'test_people'`, [who.Akansha.staff]);
-ok('never the last owner: owner_needed', /owner_needed/.test(await err('Akansha', `select public.staff_archive($1, 'Shravan (CEO)', $2)`, [CEO, who.Mukesh.staff])));
+ok('never the last owner: owner_needed', /owner_needed/.test(await err('Akansha', `select public.staff_archive($1, 'Shravan', $2)`, [CEO, who.Mukesh.staff])));
 await db.query(`delete from public.staff_roles where role_id = (select id from public.roles where key = 'test_people')`);
 await db.query(`delete from public.roles where key = 'test_people'`);
 const blank = await asOne('Shravan', `select * from public.staff_add('Added By Mistake', '9811159902', array[$1]::uuid[])`, [tmpRole]);
@@ -1703,7 +1703,7 @@ ok('the owner keeps five rights', rightRows.filter(r => r.owner_locked).map(r =>
 const personRights = async (name) => (await all(`select right_key from public.staff_rights where staff_id = $1 order by right_key`, [who[name].staff])).map(r => r.right_key).join(',');
 ok('the holders moved: Anjali has New leads from her role and both watch switches; both Shravans watch the tasks',
   (await rightsOf('telecaller')).includes('leads.new') && await personRights('Anjali') === 'leads.watch,tasks.watch'
-  && await personRights('Shravan (Manager)') === 'tasks.watch' && await personRights('Shravan (CEO)') === 'tasks.watch');
+  && await personRights('Shravan (Manager)') === 'tasks.watch' && await personRights('Shravan') === 'tasks.watch');
 ok('every staff member reads the person rights', (await asAll('Saurav', `select 1 from public.staff_rights`)).length >= 4);
 ok('only People switch them', /not_allowed/.test(await err('Anjali', `select public.staff_set_right($1, 'leads.watch', false)`, [who.Anjali.staff])));
 ok('a role right is not switched for one person: unknown_right', /unknown_right/.test(await err('Shravan', `select public.staff_set_right($1, 'leads.all', true)`, [who.Aryan.staff])));
@@ -2104,7 +2104,7 @@ ok('Lost, opened again: no owner, back with the telecaller and a first call for 
   L4again.status === 'open' && L4again.owner_id === null && L4again.telecaller_id === who.Anjali.staff
   && (await openTask(L4again, 'first_call'))?.owner_id === who.Anjali.staff && (await openTask(L4again, 'first_call')).cadence === 'speed_to_lead'
   && (await all(`select 1 from public.notifications where to_staff = $1 and kind = 'new_lead' and ref_table = 'leads' and ref_id = $2`, [who.Anjali.staff, L4.id])).length === 1
-  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'status' order by id desc limit 1`, [L4.id])).summary === 'Opened again by Shravan (CEO): Called back, ready now'
+  && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'status' order by id desc limit 1`, [L4.id])).summary === 'Opened again by Shravan: Called back, ready now'
   && (await one(`select source from public.enquiries where lead_id = $1 order by created_at desc limit 1`, [L4.id])).source === 'call'
   && !(await seen('Gaurav', 'leads', L4.id)));
 
@@ -2275,7 +2275,7 @@ ok('its open lead, its tasks and its job step go to the CEO, with a line on the 
   && (await one(`select owner_id from public.tasks where id = $1`, [slTask.id])).owner_id === CEO
   && (await one(`select count(*)::int as n from public.tasks where owner_id = $1 and status = 'open'`, [who['Second Login'].staff])).n === 0
   && (await one(`select summary from public.timeline where lead_id = $1 and kind = 'assigned' order by id desc limit 1`, [SLL.id])).summary
-    === 'Given to Shravan (CEO) by Shravan (CEO): Second Login was archived');
+    === 'Given to Shravan by Shravan: Second Login was archived');
 ok('retiring it again returns it as it is', (await one(`select * from private.staff_retire_to_ceo($1, now())`, [who['Second Login'].staff])).archived_at
   .getTime() === retired.archived_at.getTime());
 
@@ -3990,15 +3990,20 @@ console.log('\nBuild 18: follow-ups that cannot be gamed (part F, solution secti
   ok('when Tuesday passes it is late since Monday', late && late.kind === 'attempt_overdue' && (await istOf(late.due_at)) === '2026-12-07 11:00:00'
     && late.late_minutes === 27 * 60, JSON.stringify(late));
 
-  // the rescue call after 2 working days
+  // 2 working days late: Late with the team (Build 19: a notice once, no help request; note 95)
+  const lateNotices = async () => (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and title = 'Late with the team'`,
+    [who.Anjali.staff])).n;
   await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-08', '15:00')]);
-  ok('no rescue call a day late', !(await task(t1)).rescued_at);
+  ok('nothing a day late', !(await task(t1)).rescued_at);
+  const n0 = await lateNotices();
   await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-09', '12:00')]);
-  const h1 = await one(`select * from public.help_requests where lead_id = $1 and status = 'open'`, [F1.id]);
-  ok('2 working days late: a rescue call for Anjali, and the follow-up is marked', h1 && h1.to_staff === who.Anjali.staff
-    && (await task(t1)).rescued_at !== null && h1.message.startsWith('Rescue call: Call Rules One, late since Mon 7 Dec'), JSON.stringify(h1));
+  ok('2 working days late: the follow-up is marked and Anjali gets one notice, no help request (Build 19)', (await task(t1)).rescued_at !== null
+    && (await lateNotices()) === n0 + 1 && (await one(`select count(*)::int as n from public.help_requests where lead_id = $1`, [F1.id])).n === 0);
+  const tb = (await all(`select * from private.needs_attention($1, null, $2::timestamptz)`, [who.Anjali.staff, D('2026-12-09', '12:00')]))
+    .find((r) => r.task_id === t1);
+  ok('it shows on her list Late with the team (take_back)', tb && tb.detail.take_back === true, JSON.stringify(tb));
   await one(`select private.follow_ups_rescue($1::timestamptz)`, [D('2026-12-09', '13:00')]);
-  ok('the rescue is asked once', (await one(`select count(*)::int as n from public.help_requests where lead_id = $1`, [F1.id])).n === 1);
+  ok('marked once', (await lateNotices()) === n0 + 1);
 
   // rule 3: a try counts only when Arka sees it
   const F2 = await Lx('Rules Two', '9811988802', 'Aryan', M('09:00'));
@@ -4095,6 +4100,116 @@ console.log('\nBuild 18: follow-ups that cannot be gamed (part F, solution secti
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.fu()`))
     && /permission denied/.test(await err('Aryan', `select private.follow_ups_rescue()`))
     && /permission denied/.test(await err('Aryan', `select private.lead_log_b15($1, now(), $1, 'note')`, [F1.id])));
+}
+
+console.log('\nBuild 19: the next action, Arka plans, people report (request R72, solution sections 23 and 24)');
+{
+  const D = (d, t) => IST(d, t);
+  const M = (t) => D('2026-12-14', t);                 // Mon 14 Dec 2026
+  const task = (id) => one(`select * from public.tasks where id = $1`, [id]);
+  const clear = (lead) => one(`update public.tasks set status = 'cancelled', outcome = 'Test' where lead_id = $1 and status = 'open'`, [lead.id]);
+  const fu = async (lead, due, owner = 'Aryan') => (await one(
+    `select private.task_new($1, $2::timestamptz, 'follow_up', 'Call ' || $3, $4::timestamptz, $5, p_lead => $6) as id`,
+    [CEO, M('09:00'), lead.name, due, who[owner].staff, lead.id])).id;
+  const callRec = async (name, lead, at, secs) => (await one(
+    `insert into public.call_records (staff_id, lead_id, phone, direction, started_at, seconds, source, device_id, status)
+     values ($1, $2, $3, 'outgoing', $4::timestamptz, $5, 'dialpad', $6, 'to_log') returning id`,
+    [who[name].staff, lead.id, lead.phones[0], at, secs, 'b19-' + randomUUID()])).id;
+  const logErr = (name, lead, at, kind, result, o = {}) => fails(
+    `select private.lead_log($1, $2::timestamptz, $3, $4, $5, $6, $7::text[], $8::jsonb, $9::jsonb, $10, $11)`,
+    [who[name].staff, at, lead.id, kind, result, o.note ?? null, o.tags ?? [], JSON.stringify(o.details ?? {}),
+     o.next ? JSON.stringify(o.next) : null, o.task ?? null, o.call ?? null]);
+  const openOf = async (lead, name) => (await one(`select count(*)::int as n from public.tasks where lead_id = $1 and status = 'open' and owner_id = $2`,
+    [lead.id, who[name].staff])).n;
+
+  ok('the minimum talk time sits in Settings, Sales: 20 seconds', (await one(`select value from public.settings where key = 'crm'`)).value.calls.min_talk_seconds === 20);
+  ok('the CEO is named Shravan; the role stays on People', (await one(`select name from public.staff where id = $1`, [CEO])).name === 'Shravan');
+
+  // a call shorter than the minimum talk time is a try, never Connected
+  const N1 = await Lx('Next One', '9811999901', 'Aryan', M('09:00'));
+  await clear(N1);
+  const n1 = await fu(N1, M('11:00'));
+  const short = await callRec('Aryan', N1, M('11:00'), 3);
+  ok('a 3 second call cannot be logged Connected (too_short)', /too_short/.test(await logErr('Aryan', N1, M('11:01'), 'call', 'talked',
+    { call: short, task: n1, details: { said: 'comparing' }, next: { type: 'call', at: D('2026-12-15', '11:00'), reason: 'Tomorrow' } })));
+  ok('a call back asked in a few seconds is kept, but it is not a talk: a day past tomorrow is refused', /talk_first/.test(await logErr('Aryan', N1,
+    M('11:02'), 'call', 'call_back', { call: short, task: n1, next: { type: 'call', at: D('2026-12-17', '11:00'), reason: 'Thursday' } })));
+  const long = await callRec('Aryan', N1, M('11:10'), 95);
+  ok('the plan decides the type: after the talk a WhatsApp in place of the call is refused (plan_decides)', /plan_decides/.test(await logErr('Aryan', N1,
+    M('11:12'), 'call', 'talked', { call: long, task: n1, details: { said: 'comparing' }, next: { type: 'whatsapp', at: D('2026-12-15', '11:00'), reason: 'WhatsApp' } })));
+  const l1 = await logAt('Aryan', N1, M('11:12'), 'call', 'talked', { call: long, task: n1, details: { said: 'comparing' },
+    next: { type: 'call', at: D('2026-12-15', '11:00'), reason: 'Tomorrow' } });
+  ok('a call over the minimum is Connected', l1.result === 'talked' && l1.verified === true);
+
+  // with no talk the step stays the plan's; the CEO may change it, counted; a replacement keeps the old day
+  const N2 = await Lx('Next Two', '9811999902', 'Aryan', M('09:00'));
+  await clear(N2);
+  const n2 = await fu(N2, M('11:00'));
+  ok('with no talk another type is refused', /plan_decides/.test(await logErr('Aryan', N2, M('10:00'), 'note', null,
+    { note: 'Will WhatsApp', task: n2, next: { type: 'whatsapp', at: M('15:00'), reason: 'WhatsApp instead' } })));
+  await logAt('Shravan', N2, M('10:05'), 'note', null, { note: 'He reads WhatsApp', task: n2,
+    next: { type: 'whatsapp', at: M('15:00'), reason: 'He reads WhatsApp', owner: who.Aryan.staff } });
+  const w2 = await openTask(N2, 'whatsapp');
+  ok('the CEO may pick another type; without an outcome it keeps the day the old one was due, a move by us', w2 && w2.moved_by_us === 1
+    && (await istOf(w2.due_first)) === '2026-12-14 11:00:00' && (await istOf(w2.due_at)) === '2026-12-14 15:00:00', JSON.stringify(w2));
+  ok('a second replacement without an outcome is refused (moved_already)', /moved_already/.test(await logErr('Shravan', N2, M('10:10'), 'note', null,
+    { note: 'Evening', task: w2.id, next: { type: 'whatsapp', at: M('18:00'), reason: 'Evening', owner: who.Aryan.staff } })));
+  ok('the replacement is on the scorecard as moved by us', (await one(`select count(*)::int as n from public.timeline where lead_id = $1 and kind = 'next_action'
+    and detail->>'kind' = 'mine' and detail->>'reason' = 'Replaced'`, [N2.id])).n === 1);
+
+  // a typed site visit is a note; an office visit is a talk only when checked in at the office that day
+  const N3 = await Lx('Next Three', '9811999903', 'Aryan', M('09:00'));
+  await clear(N3);
+  const n3 = await fu(N3, M('11:00'));
+  ok('a typed site visit does not let the customer set a day', /talk_first/.test(await logErr('Aryan', N3, M('12:00'), 'site_visit', null,
+    { details: { met: 'Mr Rao' }, task: n3, next: { type: 'call', at: D('2026-12-21', '11:00'), reason: 'He decides Monday' } })));
+  ok('nor close the lead', /talk_first/.test(await logErr('Aryan', N3, M('12:01'), 'site_visit', null,
+    { details: { met: 'Mr Rao' }, task: n3, next: { close: 'nurture', until: '2027-01-20', reason: 'Not now' } })));
+  ok('an office visit typed while not checked in at the office is not a talk', /talk_first/.test(await logErr('Aryan', N3, M('12:10'), 'office_visit', null,
+    { details: { met: 'Mr Rao' }, task: n3, next: { type: 'call', at: D('2026-12-21', '11:00'), reason: 'He decides Monday' } })));
+  await one(`insert into public.attendance_days (staff_id, day, check_in_at, check_in_lat, check_in_lng, away) values ($1, '2026-12-14', $2::timestamptz, 27.2, 78.0, false)
+             on conflict (staff_id, day) do update set check_in_at = excluded.check_in_at, away = false`, [who.Aryan.staff, M('09:30')]);
+  const ov = await logAt('Aryan', N3, M('12:20'), 'office_visit', null, { details: { met: 'Mr Rao' }, task: n3,
+    next: { type: 'call', at: D('2026-12-21', '11:00'), reason: 'He decides Monday' } });
+  ok('checked in at the office that day, the office visit is a talk: the customer sets the day', ov.detail.checked_in === true
+    && (await istOf((await openTask(N3, 'follow_up')).due_at)) === '2026-12-21 11:00:00', JSON.stringify(ov.detail));
+
+  // a typed talk sets the customer's day, and does not close the lead
+  const N4 = await Lx('Next Four', '9811999904', 'Aryan', M('09:00'));
+  await clear(N4);
+  const n4 = await fu(N4, M('11:00'));
+  const tt = await logAt('Aryan', N4, M('11:05'), 'whatsapp_call', 'talked', { details: { said: 'thinking' }, task: n4,
+    next: { type: 'call', at: D('2026-12-18', '11:00'), reason: 'Decides Friday' } });
+  ok('a typed WhatsApp call sets the customer\'s day', tt.verified === false && (await istOf((await openTask(N4, 'follow_up')).due_at)) === '2026-12-18 11:00:00');
+  ok('but a typed talk does not close the lead: Not now and the customer\'s reasons need a talk Arka saw',
+    /talk_first/.test(await err('Aryan', `select public.lead_mark_later($1, '2027-01-20', 'Later')`, [N4.id]))
+    && /talk_first/.test(await fails(`select private.lead_close($1, $2::timestamptz, $3, 'price_over_budget', '{"budget": 150000}'::jsonb)`,
+      [who.Aryan.staff, M('11:20'), N4.id])));
+
+  // Hand back: Take it, Try once
+  const today = (await one(`select private.local_day(now())::text as d`)).d;
+  const handedBack = async () => ((await asAll('Shravan', `select * from public.scorecard($1::date, $1::date)`, [today])).find((r) => r.name === 'Aryan') || {}).handed_back;
+  const hb0 = await handedBack();
+  const H1 = await Lx('Hand One', '9811999905', 'Aryan', M('09:00'));
+  ok('hand back takes a reason from the list', /invalid_value/.test(await err('Aryan', `select public.lead_hand_back($1, 'bored')`, [H1.id])));
+  ok('other needs a few words', /reason_required/.test(await err('Aryan', `select public.lead_hand_back($1, 'other')`, [H1.id])));
+  ok('only the one who works the lead hands it back', /not_allowed/.test(await err('Gaurav', `select public.lead_hand_back($1, 'too_busy')`, [H1.id])));
+  const hb = await asOne('Aryan', `select * from public.lead_hand_back($1, 'cant_reach', 'take', 'Tried 4 times')`, [H1.id]);
+  const ht = await openTask(H1, 'follow_up');
+  ok('Take it: the lead is Anjali\'s at once, with a call on her day and the reason; his tasks on it close', hb.owner_id === who.Anjali.staff
+    && ht && ht.owner_id === who.Anjali.staff && ht.reason === 'Handed back by Aryan: can\'t reach them: Tried 4 times' && (await openOf(H1, 'Aryan')) === 0,
+    JSON.stringify(ht));
+  const H2 = await Lx('Hand Two', '9811999906', 'Aryan', M('09:00'));
+  const h2 = await asOne('Aryan', `select * from public.lead_hand_back($1, 'language', 'try')`, [H2.id]);
+  const rq = await one(`select * from public.help_requests where lead_id = $1 and status = 'open'`, [H2.id]);
+  ok('Try once: the lead stays his; Anjali gets one round of calls, and his follow-ups wait on her', h2.owner_id === who.Aryan.staff
+    && rq && rq.to_staff === who.Anjali.staff && rq.asks.includes('try_once') && rq.message.startsWith('Try once: language.')
+    && (await openOf(H2, 'Aryan')) === 0 && (await openOf(H2, 'Anjali')) === 1, JSON.stringify(rq));
+  ok('one at a time', /help_already_open/.test(await err('Aryan', `select public.lead_hand_back($1, 'language', 'try')`, [H2.id])));
+  const hb1 = await handedBack();
+  ok('the scorecard counts the hand backs', hb1 === hb0 + 2, JSON.stringify([hb0, hb1]));
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_hand_back($1, now(), $2, 'too_busy')`,
+    [who.Aryan.staff, H1.id])) && /permission denied/.test(await err('Aryan', `select private.spoke_proven_since($1, now())`, [H1.id])));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

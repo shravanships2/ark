@@ -1810,6 +1810,44 @@ Settings, Sales: `follow_ups` {on true, customer_window_hours 24, customer_max_d
 conversation_days 7, rescue_after_days 2, spot_checks_per_week 2 (0: off), collect_booking_days 3,
 customer_asks_risk 3}.
 
+## Build 19 (Nov 2026): what is new
+
+### The next action: Arka plans, people report (request R72, solution sections 23 and 24)
+
+Migration `20261129120000_build19_next_action.sql`. With `crm.follow_ups.on` off everything is as in Build 18.
+
+- `lead_log` (Build 18's is `private.lead_log_b18`, wrapped): a call from the call log shorter than
+  `crm.calls.min_talk_seconds` (20) cannot be `talked` (`too_short`; a short `call_back` is kept but is not a talk);
+  an office visit is a talk only when the person was checked in at the office that day (`private.at_office`; the line
+  gets `detail.checked_in`); a typed site visit is not a talk (`detail.typed`); Not now and Lost need a talk Arka saw
+  in the last 7 days (`private.spoke_proven_since`: a call-log call long enough, a met visit, an office visit while
+  checked in) unless the plan proposes the close without what was typed (`talk_first`); the next action's type is the
+  plan's (`lead_next_proposal`), or after a talk a call, an office meeting, the quote or Collect the booking; anything
+  else needs `leads.all` (`plan_decides`); a next action replacing an open follow-up without an outcome Arka saw (a
+  note, our WhatsApp) keeps the old due day (`due_first`), counts as a move by us (a `next_action` line, kind `mine`,
+  reason Replaced), once (`moved_already`), to the next working day at most (`too_far`).
+- `private.spoke_since` (the customer's day): a Connected or call-back call (typed too), a visit or survey line with
+  result `met` (the visit flow), an office visit with `checked_in`, the customer's WhatsApp, a call record of at
+  least the minimum talk time. `lead_close`, `lead_mark_later` and `lead_mark_lost` use `spoke_proven_since`.
+- `lead_hand_back`: Take it (the lead is given to the telecaller, else the first watcher of the sales team, else the
+  CEO, never the caller; the caller's follow-ups, Collect the booking and office meetings on it close; a call for her
+  due in 10 minutes of office time with the reason) or Try once (his follow-ups close; a help request asking
+  `try_once`; her `help_close` gives him his next step). A `help` line with `detail.hand_back`. `help_requests.asks`
+  takes `try_once`.
+- The rescue help requests of Build 18 close (`Replaced by Late with the team`). `private.follow_ups_rescue()` runs
+  once a day (10:13 am IST, Monday to Saturday, `arka-follow-ups-rescue`): the follow-ups that turned 2 working days
+  late in the last 2 days get `rescued_at`; one notice to each owner and one to each watcher ("Late with the team");
+  no help requests. Needs attention: `attempt_overdue` carries `detail.take_back` once a follow-up is 2 working days
+  late.
+- `scorecard` gains `handed_back` at the end; `visits` counts the visit flow only (result `met`); `typed` counts typed
+  site visits and office visits without a check-in too.
+- The CEO's staff name is `Shravan` (was `Shravan (CEO)`); the role stays on People.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `lead_hand_back(p_lead uuid, p_reason text, p_how text = 'take', p_note text = null)` | leads | the lead's owner, or who holds its open follow-up | `p_reason`: `cant_reach`, `wants_other`, `language`, `too_far`, `too_busy`, `other` (a note is a must: `reason_required`); `p_how`: `take` or `try` (`help_already_open`) |
+| `scorecard(p_from date = null, p_to date = null)` | table (as Build 18, then handed_back) | as before | Above |
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
@@ -1966,3 +2004,5 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `nothing_to_wait_on` | no open quote or technical check on the lead (Build 18) |
 | `too_far_back` | a line logged later goes back 24 hours at most (Build 18) |
 | `check_done` | the spot check is already recorded (Build 18) |
+| `too_short` | a call shorter than the minimum talk time is a try, never Connected (Build 19) |
+| `plan_decides` | the plan decides the type of the next step; another type needs `leads.all` (Build 19) |

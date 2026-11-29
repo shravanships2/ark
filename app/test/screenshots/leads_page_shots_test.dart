@@ -128,21 +128,38 @@ void main() {
     );
   });
 
-  testWidgets('next action, phone (Aryan): design/boards/NextAction.png, moved to Thursday at her asking', (tester) async {
+  testWidgets("Can't today, phone (Aryan): Build 19, solution section 24: the honest levers only", (tester) async {
     await shootLead(
       tester,
-      'lead_next_action_phone',
+      'lead_cant_today_phone',
       _ritu,
       height: 1120,
       now: rituNextNow,
       overrides: [...demoOverrides(), ...rituOverrides()],
       act: (tester) async {
-        await tester.tap(find.text('Change').first);
+        await tester.tap(find.text("Can't today").first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.text('Thu, 11 am'));
+      },
+    );
+  });
+
+  testWidgets('Hand back, phone (Aryan): Build 19, why and how (Take it, Try once)', (tester) async {
+    await shootLead(
+      tester,
+      'lead_hand_back_phone',
+      _ritu,
+      height: 1240,
+      now: rituNextNow,
+      overrides: [...demoOverrides(), ...rituOverrides()],
+      act: (tester) async {
+        await tester.tap(find.text("Can't today").first);
         await tester.pump();
-        await tester.tap(find.text('The customer asked'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.textContaining('Hand back to').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text("Can't reach them"));
         await tester.pump();
       },
     );

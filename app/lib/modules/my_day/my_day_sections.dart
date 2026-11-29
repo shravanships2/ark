@@ -344,6 +344,22 @@ List<String> rowDetails(DayTask t, {String? title, String? area, String? stage})
   return parts;
 }
 
+/// Build 19 (solution, section 23): a lead task's row says the customer as its title; under it the action in a
+/// few words ("Call", "Quote follow-up", "First call"), its step and the tries; the place for a visit; a help
+/// request's message. No reasons written as sentences, no pay way: those are on the lead page.
+bool leadTitled(DayTask t) => !t.isJob && t.leadId != null && (t.leadName ?? '').trim().isNotEmpty;
+
+List<String> leadRowDetails(DayTask t, {String? area}) {
+  final parts = <String>[rowTitle(t)];
+  final step = attemptWords(t);
+  if (step != null) parts.add(step);
+  if (t.tries > 0) parts.add(t.tries == 1 ? '1 try' : '${t.tries} tries');
+  final where = area ?? t.leadArea;
+  if ((t.doing == 'site_visit' || t.kind == 'visit') && where != null && where.isNotEmpty) parts.add(where);
+  if (t.kind == 'help_request' && (t.reason ?? '').isNotEmpty) parts.add(t.reason!);
+  return parts;
+}
+
 /// A job task the person cannot open, as one line: what, whose and which job ("Register on PM Surya
 /// Ghar · Akansha · Job · STG_2026_045"); the time is in its own column.
 String oneLine(DayTask t, {String? ownerName, String? jobNo}) {

@@ -247,6 +247,8 @@ final List<QueueLead> demoPipelineLeads = [
 final List<AttentionItem> demoAttention = [
   AttentionItem(kind: 'first_call_late', leadId: 'l-vikas', leadName: 'Vikas Jain', ownerId: 'anjali', ownerName: 'Anjali', dueAt: ist(10, 30, 9, 0), lateMinutes: 65),
   AttentionItem(kind: 'attempt_overdue', leadId: 'l-kamlesh', leadName: 'Kamlesh Tomar', ownerId: 'gaurav', ownerName: 'Gaurav', dueAt: ist(10, 29, 16, 0), lateMinutes: 1145),
+  // Build 19: 2 working days late, on the watcher's list Late with the team (Take back, Remind)
+  AttentionItem(kind: 'attempt_overdue', leadId: 'l-geeta', leadName: 'Geeta Devi Sharma', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 27, 11, 0), lateMinutes: 3 * 24 * 60, detail: const {'take_back': true}),
   AttentionItem(kind: 'attempt_overdue', leadId: 'l-sunita', leadName: 'Sunita Gupta', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 30, 7, 50), lateMinutes: 135),
   AttentionItem(kind: 'outcome_missing', leadId: 'l-ritu', leadName: 'Ritu Agrawal', callId: 'c1', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 30, 9, 20), lateMinutes: 45),
   AttentionItem(kind: 'survey_unassigned', leadId: 'l-sanjay', leadName: 'Sanjay Mittal', ownerId: 'anjali', ownerName: 'Anjali', dueAt: ist(10, 29, 19, 0), lateMinutes: 905),

@@ -42,13 +42,16 @@ String askWords(String key) => switch (key) {
 /// nobody has talked to shows [emptyWords] (nothing by default). On a database from before Build 16
 /// ([hasRating] false) it falls back to the score's dots.
 class LeadScoreMark extends StatelessWidget {
-  const LeadScoreMark({super.key, required this.hasRating, required this.rating, required this.dots, this.size = 18, this.emptyWords});
+  const LeadScoreMark({super.key, required this.hasRating, required this.rating, required this.dots, this.size = 18, this.emptyWords, this.compact = false});
 
   final bool hasRating;
   final String? rating;
   final int dots;
   final double size;
   final String? emptyWords;
+
+  /// Build 19 (solution, section 23): on a list row, the picture only; the word is on the lead page.
+  final bool compact;
 
   /// Whether the mark draws anything without [emptyWords]: the dots before Build 16, or a rating.
   static bool shows({required bool hasRating, required String? rating}) => !hasRating || ratingWord(rating) != null;
@@ -64,11 +67,13 @@ class LeadScoreMark extends StatelessWidget {
     return Semantics(
       label: 'Rated $word',
       excludeSemantics: true,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        ArkaPicture(ratingPicture(rating)!, size: size),
-        const SizedBox(width: 3),
-        Text(word, style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600, color: ArkaColors.ink2)),
-      ]),
+      child: compact
+          ? ArkaPicture(ratingPicture(rating)!, size: size)
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              ArkaPicture(ratingPicture(rating)!, size: size),
+              const SizedBox(width: 3),
+              Text(word, style: ArkaType.sub.copyWith(fontWeight: FontWeight.w600, color: ArkaColors.ink2)),
+            ]),
     );
   }
 }

@@ -235,9 +235,10 @@ Color dueToneColor(DueTone tone) => switch (tone) {
   return i < 0 ? (line, null) : (line.substring(0, i), line.substring(i + 3));
 }
 
-/// One lead on a phone queue, in two lines as the LeadsQueue board draws it: the ring, the name with its
-/// rating and when on the right; then the next action in bold with its context, and how they pay on the
-/// right where it is known.
+/// One lead on a phone queue, in two lines (Build 19, solution section 23): the ring, the name first and whole
+/// with the rating's small picture, and the due in a word or two on the right; then the next action in 2 to 4
+/// words, with whose it is when the list shows several people's leads. The pay way, the reason and the last
+/// note are on the lead page.
 class QueueRow extends StatelessWidget {
   const QueueRow({super.key, required this.lead, required this.now, this.owner, this.onTap});
 
@@ -251,8 +252,8 @@ class QueueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final due = dueWords(lead, now);
-    final (action, context_) = actionParts(actionLine(lead, owner: owner));
-    final pay = lead.payWay == 'not_asked' || lead.isClosed ? null : payWords(lead.payWay);
+    final first = (owner ?? '').trim().split(RegExp(r'\s+')).first;
+    final action = actionShort(lead, now);
     return Material(
       color: ArkaColors.card,
       child: InkWell(
@@ -266,39 +267,31 @@ class QueueRow extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                     Expanded(
                       child: Row(children: [
                         Flexible(child: Text(lead.name, style: ArkaType.titleSmall.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                        // Build 16: the rating beside the name; nothing for a lead nobody has talked to yet
+                        // the rating as its small picture only; nothing for a lead nobody has talked to yet
                         if (lead.hasRating && LeadScoreMark.shows(hasRating: true, rating: lead.rating)) ...[
-                          const SizedBox(width: 8),
-                          LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16),
+                          const SizedBox(width: 6),
+                          LeadScoreMark(hasRating: true, rating: lead.rating, dots: lead.score, size: 16, compact: true),
                         ],
                       ]),
                     ),
                     const SizedBox(width: 8),
-                    Text(due.tag ?? due.strong ?? '',
+                    Text(dueShort(lead, now),
                         style: ArkaType.sub.copyWith(color: dueToneColor(due.tone), fontWeight: FontWeight.w600, height: 20 / 13), textAlign: TextAlign.right),
                   ]),
                   const SizedBox(height: 2),
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: action, style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w600)),
-                          if (context_ != null) TextSpan(text: ' · $context_'),
-                        ]),
-                        style: ArkaType.sub,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (pay != null) ...[
-                      const SizedBox(width: 8),
-                      Text(pay, style: ArkaType.sub.copyWith(color: lead.payWay == 'not_decided' ? ArkaColors.cust : ArkaColors.ink3)),
-                    ],
-                  ]),
+                  Text.rich(
+                    TextSpan(children: [
+                      if (first.isNotEmpty) TextSpan(text: '$first · '),
+                      TextSpan(text: action, style: ArkaType.sub.copyWith(color: ArkaColors.ink, fontWeight: FontWeight.w600)),
+                    ]),
+                    style: ArkaType.sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ]),
               ),
             ]),

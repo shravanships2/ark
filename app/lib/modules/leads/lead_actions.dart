@@ -13,6 +13,7 @@ import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
 import 'help_ask_page.dart';
+import 'lead_cant_today.dart' show openHandBack, handBackName;
 import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
 import 'lead_location_ui.dart' show askLocationAtBooking;
@@ -389,7 +390,7 @@ Future<void> showWonMoment(BuildContext context, LeadRow lead, WonMade made) asy
 }
 
 /// The page's More menu: the actions that are not on the page itself.
-Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRights rights, required bool works}) async {
+Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRights rights, required bool works, String? meId}) async {
   final lead = page.lead;
   final phone = lead.mainPhone;
   final items = <(IconData, ArkaTileColor, String, String, Future<void> Function())>[
@@ -397,7 +398,9 @@ Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRig
       (ArkaIcons.rupee, ArkaTileColor.yellow, 'Booking amount received', 'Make the job: the price, how they pay, the receipt photo', () => openWon(context, page)),
       (ArkaIcons.clock, ArkaTileColor.softGray, lead.isNurture ? 'Change the Nurture date' : 'Nurture until a date', 'No calls until then; one call on the date', () => openLater(context, page)),
       (ArkaIcons.close, ArkaTileColor.softRed, 'Lost or Disqualified', 'With the reason', () => openLost(context, page)),
-      if (page.openHelp == null && lead.isOpen) (LeadIcons.help, ArkaTileColor.softBlue, 'Ask for help', 'The lead stays yours', () => openHelpAsk(context, page)),
+      // Build 19 (solution, section 24): Hand back in place of Help
+      if (page.openHelp == null && lead.isOpen)
+        (ArkaIcons.handOver, ArkaTileColor.softBlue, 'Hand back to ${handBackName(lead, meId: meId)}', 'Take it, or try once', () => openHandBack(context, page)),
       (ArkaIcons.build, ArkaTileColor.softOrange, 'Ask for a technical check', "When the roof needs an installer's eye", () => openSiteCheck(context, page)),
       (ArkaIcons.list, ArkaTileColor.soft, 'Add a requirement line', 'What the customer wants, one quote per line', () => openRequirement(context, page)),
       (ArkaIcons.quotes, ArkaTileColor.indigo, 'Make the quote', 'The requirement, the quote with its file, then send', () {

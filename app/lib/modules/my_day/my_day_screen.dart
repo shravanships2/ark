@@ -264,15 +264,30 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
       ? (_watched ? 'Nothing on this day.' : 'Nothing on your day. A task shows here as soon as it is yours.')
       : 'Nothing in ${groupWords[v.filter] ?? v.filter} today.';
 
-  Widget _filters(_DayView v, {bool compact = false}) => ArkaSegmented<String?>(
-        compact: compact,
-        items: [
-          ArkaSegment<String?>(null, 'All', count: v.counts.toDo),
-          for (final (g, n) in v.filters) ArkaSegment<String?>(g, groupWords[g] ?? humanize(g), count: n > 0 ? n : null),
-        ],
-        selected: v.filter,
-        onSelect: (f) => setState(() => _filter = f),
-      );
+  /// Build 19 (solution, section 23): on a phone, chips that scroll sideways ("Calls 2"), only the kinds with
+  /// something to do; on Windows the segments as before.
+  Widget _filters(_DayView v, {bool compact = false}) {
+    if (!compact) {
+      String words(String label, int n) => n > 0 ? '$label $n' : label;
+      return ArkaChips(scroll: true, children: [
+        ArkaChip(words('All', v.counts.toDo),
+            state: v.filter == null ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _filter = null)),
+        for (final (g, n) in v.filters)
+          if (n > 0 || v.filter == g)
+            ArkaChip(words(groupWords[g] ?? humanize(g), n),
+                state: v.filter == g ? ArkaChipState.selected : ArkaChipState.plain, onTap: () => setState(() => _filter = g)),
+      ]);
+    }
+    return ArkaSegmented<String?>(
+      compact: compact,
+      items: [
+        ArkaSegment<String?>(null, 'All', count: v.counts.toDo),
+        for (final (g, n) in v.filters) ArkaSegment<String?>(g, groupWords[g] ?? humanize(g), count: n > 0 ? n : null),
+      ],
+      selected: v.filter,
+      onSelect: (f) => setState(() => _filter = f),
+    );
+  }
 
   Widget _count(DayGroup g) => Text('${g.tasks.length}', style: ArkaType.label.copyWith(color: _labelColor(g.section)));
 
@@ -486,8 +501,9 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = view.counts;
     final help = c.of(DaySection.help);
+    // Build 19 (solution, section 23): "14 to do · 14 late"; what they are is on the chips
     final parts = [
-      ...view.breakdown,
+      if (wide) ...view.breakdown,
       if (c.late > 0) '${c.late} late',
       if (view.calls > 0) callsToLogWords(view.calls),
       if (help > 0) help == 1 ? '1 help request' : '$help help requests',

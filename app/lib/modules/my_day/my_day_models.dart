@@ -559,6 +559,8 @@ const Map<String, String> askWords = {
   'find_visit_time': 'Find a new visit time',
   'check_interest': 'Check if they are still interested',
   'other': 'Something else',
+  // Build 19: Hand back, Try once (one round of calls; the lead stays the owner's)
+  'try_once': 'Try once',
 };
 
 /// What the installer is asked to check.

@@ -291,6 +291,58 @@ DueWords dueWords(QueueLead l, DateTime now) {
   return DueWords(strong: dayWord(at, now), line: officeClock(at));
 }
 
+/// Build 19 (solution, section 23): the due on a phone row in a word or two: "11:00", "Tomorrow", "Sat",
+/// "2d late", "45m late", "On customer", "Nurture", "Won".
+String dueShort(QueueLead l, DateTime now) {
+  final d = dueWords(l, now);
+  final at = l.nextAt;
+  if (d.tone == DueTone.customer) return 'On customer';
+  if (at != null && d.tone == DueTone.late && at.isBefore(now)) return lateShort(_minutesLate(at, now));
+  return d.tag ?? d.strong ?? '';
+}
+
+/// "45m late", "3h late", "2d late".
+String lateShort(int minutes) {
+  final m = minutes < 1 ? 1 : minutes;
+  if (m < 60) return '${m}m late';
+  final h = m ~/ 60;
+  if (h < 24) return '${h}h late';
+  return '${h ~/ 24}d late';
+}
+
+/// Build 19 (solution, section 23): the next action in 2 to 4 words: "First call", "Make the quote", "Visit Sat
+/// 11:00", "Follow-up 2 of 4". The reason and the last note are on the lead page.
+String actionShort(QueueLead l, DateTime now) {
+  final kind = l.nextKind;
+  if (!l.hasNext && kind == null) {
+    if (l.isNurture) return 'Nurture';
+    if (l.isClosed) return statusWords(l.status);
+    return 'No next action';
+  }
+  switch (kind) {
+    case 'visit':
+      final at = l.visitAt;
+      return at == null ? 'Site visit' : 'Visit ${dayWord(at, now)} ${compactClock(at)}';
+    case 'call_before_visit':
+      return 'Call before the visit';
+    case 'assign_visit':
+      return 'Assign the visit';
+    case 'understand_call':
+      return 'Understand the need';
+    case 'find_number':
+      return 'Find the number';
+    case 'collect_booking':
+      return 'Collect the booking';
+    case 'help_request':
+      return 'Help asked';
+    case 'follow_up':
+      final step = l.nextCadenceStep;
+      final of = l.nextCadenceOf;
+      return step != null && of != null ? 'Follow-up $step of $of' : 'Follow-up';
+  }
+  return queueKindWords[kind] ?? 'Next action';
+}
+
 /// The Due cell of the Windows table: "1 h late", "Today 10:30 am", "By 7 pm today", "Sat 10:30 am".
 String dueCellWords(QueueLead l, DateTime now) {
   final at = l.nextAt;
