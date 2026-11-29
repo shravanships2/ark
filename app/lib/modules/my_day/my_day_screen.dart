@@ -25,6 +25,7 @@ import 'my_day_rows.dart';
 import 'my_day_sections.dart';
 import 'my_day_time.dart';
 import 'my_day_visit_row.dart';
+import 'spot_checks.dart';
 import 'task_done_sheet.dart';
 
 /// My Day (the MyDay and MyDayExec boards): everything the signed-in person has to do, in time order, for
@@ -223,6 +224,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           const ArkaGap(14),
           ArkaGroup(children: [CallsToLogCell(calls: calls, onTap: () => _open('/calls/to-log'))]),
         ],
+        if (_spotChecks.isNotEmpty) SpotChecksGroup(checks: _spotChecks),
         if (v.groups.isEmpty)
           // My Day done: the moment of the empty list (solution, section 14); a filter with nothing stays a row
           v.filter == null && !_watched
@@ -396,6 +398,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
             ]),
           ],
         ),
+      if (_spotChecks.isNotEmpty) SpotChecksGroup(checks: _spotChecks, wide: true),
       if (team.isNotEmpty)
         ArkaWinCard(
           title: 'The sales team today',
@@ -426,6 +429,9 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
       ]),
     ]);
   }
+
+  /// Build 18: the spot checks waiting for the signed-in person (the one who watches the sales team).
+  List<SpotCheck> get _spotChecks => _watched ? const <SpotCheck>[] : (ref.watch(spotChecksProvider).valueOrNull ?? const <SpotCheck>[]);
 
   List<Widget> _spaced(List<Widget> items) => [
         for (var i = 0; i < items.length; i++) ...[if (i > 0) const SizedBox(height: 16), items[i]],

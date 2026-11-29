@@ -6,6 +6,7 @@ import 'lead_screen.dart';
 import 'leads_screen.dart';
 import 'needs_attention_screen.dart';
 import 'quote_desk_screen.dart';
+import 'scorecard_screen.dart';
 import 'visits_board_screen.dart';
 
 /// The Leads routes, placed inside the app's ShellRoute (tab bar on phones, sidebar on wide windows):
@@ -27,6 +28,8 @@ final List<RouteBase> leadsRoutes = [
       GoRoute(path: 'new', builder: (context, state) => AddLeadScreen(then: state.uri.queryParameters['then'])),
       // `?side=jobs` opens the Jobs side (note 43)
       GoRoute(path: 'attention', builder: (context, state) => NeedsAttentionScreen(side: state.uri.queryParameters['side'])),
+      // Build 18: the Monday scorecard, for the CEO and the watchers (others see their own row)
+      GoRoute(path: 'scorecard', builder: (context, state) => const ScorecardScreen()),
       GoRoute(
         path: ':id',
         builder: (context, state) => LeadScreen(

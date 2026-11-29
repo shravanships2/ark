@@ -190,6 +190,9 @@ class MoreScreen extends ConsumerWidget {
         const ArkaLabel('Work'),
         ArkaGroup(children: [
           if (attention) row(ArkaIcons.attention, ArkaTileColor.orange, 'Needs attention', () => context.push('/leads/attention')),
+          // Build 18: the Monday scorecard, for the CEO and the watchers
+          if (rights.contains('leads.all') || rights.contains('leads.watch') || seesAll)
+            row(ArkaIcons.booking, ArkaTileColor.indigo, 'Scorecard', () => context.push('/leads/scorecard')),
           row(ArkaIcons.person, ArkaTileColor.green, 'Customers', () => context.push('/customers')),
           row(ArkaIcons.directions, ArkaTileColor.orange, 'Outside work', () => context.push('/outside')),
           // Build 16: the day's visits by executive, for those who give work or see every lead

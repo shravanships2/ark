@@ -95,6 +95,8 @@ class AppShell extends ConsumerStatefulWidget {
         ],
         const ArkaSideLink(icon: LucideIcons.userCheck, label: 'Customers', path: '/customers'),
         if (attentionShown) ArkaSideLink(icon: ArkaIcons.attention, label: 'Needs attention', path: '/leads/attention', badge: attention),
+        if (rights != null && (rights.contains('leads.all') || rights.contains('leads.watch') || rights.contains('view.all')))
+          const ArkaSideLink(icon: ArkaIcons.booking, label: 'Scorecard', path: '/leads/scorecard'),
       ]),
       const ArkaSideGroup('Money', [
         ArkaSideLink(icon: ArkaIcons.money, label: 'Money', path: '/money'),
