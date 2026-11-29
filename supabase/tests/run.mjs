@@ -3722,6 +3722,33 @@ console.log('\nBuild 16: the follow-ups after a quote by the rating (solution se
 }
 
 // ================================================================ Build 17, Q2a: the product list of the quote maker
+console.log('\nBuild 18: the panels and inverters offered for now (request R68)');
+{
+  const offered = async (c) => all(`select b.name as brand, p.label, p.specs, coalesce(p.warranty_years, b.warranty_years) as years, p.is_default
+                                      from public.products p join public.product_brands b on b.id = p.brand_id
+                                     where p.category = $1 and not p.retired and not b.retired order by b.position, p.position`, [c]);
+  const pan = await offered('panel');
+  const names = pan.map((r) => `${r.brand} ${r.specs.watt}${r.specs.dcr ? ' DCR' : ' non-DCR'}`).sort();
+  ok('only his panels: Waaree 585, 605, 615 DCR; Adani 620 DCR, 630 non-DCR; Reliance 710 non-DCR; Premier 600, 620 DCR',
+    JSON.stringify(names) === JSON.stringify(['Adani 620 DCR', 'Adani 630 non-DCR', 'Premier Energies 600 DCR', 'Premier Energies 620 DCR',
+      'Reliance 710 non-DCR', 'Waaree 585 DCR', 'Waaree 605 DCR', 'Waaree 615 DCR'])
+    && pan.find((r) => r.is_default).specs.watt === 585, JSON.stringify(names));
+  const inv = await offered('inverter');
+  const hav = inv.filter((r) => r.brand === 'Havells').map((r) => `${r.specs.kw} ${r.specs.phase}`);
+  ok('inverters: Deye from his two lists and Havells from 2 to 5 kW, nothing else',
+    inv.every((r) => r.brand === 'Deye' || r.brand === 'Havells')
+    && JSON.stringify(hav) === JSON.stringify(['2.2 single', '3 single', '3.3 single', '4 single', '5 single', '5 three'])
+    && inv.filter((r) => r.brand === 'Deye' && r.specs.type === 'hybrid').length === 21
+    && inv.filter((r) => r.brand === 'Deye' && r.specs.type !== 'hybrid').length === 31, JSON.stringify([hav, inv.length]));
+  const deye = (kw, type, phase) => inv.find((r) => r.brand === 'Deye' && r.specs.kw === kw && r.specs.type === type && r.specs.phase === phase);
+  const zam = await one(`select warranty_years from public.products where category = 'structure' and specs->>'material' = 'zam'`);
+  ok('Deye on-grid 10 years up to 10 kW and 8 above; ZAM 25 years', Number(deye(10, 'on_grid', 'three').years) === 10
+    && Number(deye(12, 'on_grid', 'three').years) === 8 && Number(zam.warranty_years) === 25);
+  ok('a 5 kW single phase Deye comes with 1 or 2 MPPTs; a big hybrid takes Deye lithium only',
+    inv.filter((r) => r.brand === 'Deye' && r.specs.kw === 5 && r.specs.type === 'on_grid' && r.specs.phase === 'single').length === 2
+    && /Deye high-voltage lithium battery only/.test(deye(25, 'hybrid', 'three').specs.spec));
+}
+
 console.log('\nBuild 17: the product list (solution sections 19 and 20)');
 {
   const cat = async (c) => all(`select b.name as brand, p.label, p.specs, p.is_default, p.retired, coalesce(p.warranty_years, b.warranty_years) as years
@@ -3730,7 +3757,7 @@ console.log('\nBuild 17: the product list (solution sections 19 and 20)');
   const inv = await cat('inverter');
   ok('the starting list: Quote Maker\'s makes and models, with Deye the default inverter', (await one(`select count(*)::int as n from public.product_brands`)).n === 25
     && (await one(`select count(*)::int as n from public.products`)).n >= 120 && await defBrand('inverter') === 'Deye' && await defBrand('panel') === 'Waaree'
-    && inv.some((r) => r.brand === 'Deye' && r.label === '3 kW on-grid, single phase' && Number(r.years) === 5)
+    && inv.some((r) => r.brand === 'Deye' && r.label === '3 kW on-grid, single phase' && Number(r.years) === 10) // 10 years since Build 18
     && inv.some((r) => r.brand === 'Deye' && r.specs.type === 'hybrid' && r.specs.kw === 5 && r.specs.phase === 'single'),
     JSON.stringify([(await one(`select count(*)::int as n from public.product_brands`)).n, (await one(`select count(*)::int as n from public.products`)).n, await defBrand('inverter'), await defBrand('panel'), inv.filter((r) => r.brand === 'Deye').slice(0, 3)]));
   const boxes = [...new Set((await cat('box')).map((r) => r.brand))].join(',');
@@ -3743,7 +3770,7 @@ console.log('\nBuild 17: the product list (solution sections 19 and 20)');
     && st.find((r) => r.specs.material === 'pregi').specs.psg_ok === false, JSON.stringify([boxes, cables, earth]));
   const kits = await all(`select * from public.quote_kits order by position`);
   const k3 = kits.find((k) => k.system_type === 'on_grid' && Number(k.system_kw) === 3);
-  ok('twelve starting kits, named by Arka: "3 kW on-grid: Waaree 580 W x 6, Deye 3 kW"', kits.length === 12 && k3.name === '3 kW on-grid: Waaree 580 W x 6, Deye 3 kW'
+  ok('twelve starting kits, named by Arka: "3 kW on-grid: Waaree 585 W x 6, Deye 3 kW" (the 585 W since Build 18)', kits.length === 12 && k3.name === '3 kW on-grid: Waaree 585 W x 6, Deye 3 kW'
     && k3.parts.panel.count === 6 && k3.parts.earthing.pits === 3 && kits.filter((k) => k.system_type === 'hybrid').every((k) => k.parts.battery?.product_id), JSON.stringify(k3));
   ok('everyone reads the list; only the product list right changes it', (await asAll('Aryan', `select id from public.products`)).length >= 120
     && /not_allowed/.test(await err('Aryan', `select public.product_brand_save(null, '{"category": "panel", "name": "Tata"}')`))

@@ -303,7 +303,8 @@ double? warrantyYears(QuoteDraft d, String part, {bool power = false}) {
         [if (width != null) 'Width $width mm', if (legs.isNotEmpty) 'legs $legs'].join(', ')
       );
     case 'cable':
-      final makes = (p['makes'] as List?)?.join(' or ') ?? '';
+      // ST Green fits both makes of cable, so the quote says "Havells and Polycab" (27 Nov, request R56)
+      final makes = (p['makes'] as List?)?.join(' and ') ?? '';
       if (p['scope'] == 'none') return ('By the customer', 'Wiring not in this quote');
       return ('${p['sqmm'] ?? 4} sq mm pure copper', '${scopeWord(p['scope'] as String?)}, $makes');
     case 'box':

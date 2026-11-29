@@ -917,7 +917,7 @@ class _Builder {
       case 'structure':
         return materialWhy(p?['material'] as String?);
       case 'cable':
-        return 'Pure copper, not copper-coated wire: less loss and less heat. ${(p?['makes'] as List?)?.join(' or ') ?? 'Havells or Polycab'} only.';
+        return 'Pure copper, not copper-coated wire: less loss and less heat. ${(p?['makes'] as List?)?.join(' and ') ?? 'Havells and Polycab'} only.';
       case 'inverter':
         final y = warrantyYears(d, 'inverter');
         return hybrid
