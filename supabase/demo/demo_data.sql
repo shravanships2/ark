@@ -10,6 +10,11 @@
 -- lead carries form_answers.demo = true), with the jobs, customers and pushes that hang off it.
 -- Load it with the GitHub workflow "Load demo data (test database only)", or paste it into the SQL editor.
 
+-- Build 18: the story was written before the follow-up rules (typed tries, moves); they are off while it loads
+-- and back as they were at the end (Settings, Sales, crm.follow_ups.on).
+select set_config('arka.follow_ups_on', coalesce((select value->'follow_ups'->>'on' from public.settings where key = 'crm'), 'true'), false);
+update public.settings set value = jsonb_set(value, '{follow_ups,on}', 'false') where key = 'crm' and value ? 'follow_ups';
+
 -- ============================================================ 1. remove an earlier run
 do $demo$
 declare
@@ -587,3 +592,7 @@ begin
   end if;
 end
 $demo15$;
+
+-- Build 18: the follow-up rules back as they were
+update public.settings set value = jsonb_set(value, '{follow_ups,on}', to_jsonb(coalesce(nullif(current_setting('arka.follow_ups_on', true), ''), 'true')::boolean))
+ where key = 'crm' and value ? 'follow_ups';

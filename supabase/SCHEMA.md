@@ -1745,6 +1745,71 @@ Migration `20261127110000_build17_quote_maker.sql`.
 | `quote_due_times()` | jsonb `{today, tomorrow, own_default, office: [{hours, at}]}` | staff | The due times each choice gives now, for the tiles; `today` is null after its time |
 | `product_typed_list(p_days int = 7)` | table (category, typed, words, times, leads, last_at, last_by) | `products.edit` | The parts typed as Not in our list in the last days, by what was typed, less what the office already decided |
 
+## Build 18 (Nov 2026): what is new
+
+### The products offered for now (piece Q1, request R68)
+
+Migration `20261129100000_build18_products.sql`: only the panels and inverters he listed are offered (the rest are
+retired, kept on old quotes): Waaree 585 W (the default), 605 W and 615 W DCR; Adani 620 W DCR and 630 W non-DCR;
+Reliance 710 W non-DCR; Premier Energies 600 W and 620 W DCR; Deye on-grid (31 models) and hybrid (21) from his two
+lists, the model and the MPPTs in `specs.spec`, on-grid 10 years up to 10 kW and 8 above; Havells Enviro GTi 2 to 5
+kW. ZAM structure 25 years. The starting kits move to the Waaree 585 W and the smallest Deye that fits. No prices.
+
+### Follow-ups that cannot be gamed (part F, solution section 21)
+
+Migration `20261129110000_build18_follow_ups.sql`. One switch, `crm.follow_ups.on` (true), turns the rules off and
+Arka works as before (the tests of the builds before it run with it off).
+
+- `tasks` gains `due_first` (the day it was due: set on insert by `tasks_due_first`, by the customer's day and by a
+  woken wait, never by a move; late counts from it), `moved_by_us`, `moved_by_customer`, `waits_on` (the quote or
+  technical check task it waits on) and `rescued_at`. One more kind: `collect_booking`.
+- `task_move(p_task, p_at, p_reason, p_owner = null, p_kind = null)`: `customer` (a conversation in the last 24
+  hours, up to 30 days: `talk_first`, `nurture_instead`; the day becomes `due_first`), `mine` (once, to the next
+  working day: `moved_already`, `too_far`; `due_first` stays), `waiting` (the lead's open quote or technical check:
+  `nothing_to_wait_on`; it wakes when that closes, trigger `tasks_wake_waiting`), `not_reachable` (`try_instead`),
+  `give` (another person, the same time: no move; its late minutes go on the line). Old phones send no kind: the
+  reason picks it (Customer asked, Not reachable, My schedule, Waiting on a document; anything else is `mine`).
+- `lead_log` (Build 15's is `private.lead_log_b15`, wrapped): a line dated back 24 hours at most (`too_far_back`); a
+  typed No answer, Busy or Switched off (no call record) is a `note` line ("Typed call by Aryan: No answer, not
+  counted as a try", `detail.typed_try`) that closes nothing and sets no next action; a dated next action is 30 days
+  away at most on an open lead (`nurture_instead`), and past the next working day it needs a conversation in the last
+  24 hours or the plan's own day (`talk_first`); Nurture and Lost need a conversation in the last 7 days unless Arka
+  proposed the close (`talk_first`). A conversation (`private.spoke_since`): a Connected or call-back call, a met
+  visit, an office visit, a WhatsApp from the customer, or a call record with talk time. Next action type
+  `collect_booking` makes Collect the booking, due within 3 days (`too_far`); a log never closes it (a new next action
+  cancels it).
+- `p_details.said` takes eight picks: `ready_to_book`, `wants_visit`, `wants_quote`, `thinking`, `family_money`,
+  `comparing`, `call_later`, `not_interested`. `lead_next_proposal` (through `private.proposal_for`, Build 16's is
+  `proposal_for_b16`): Collect the booking, the quote (Revise when one is out), a call in 2 days, a call the next day,
+  and for thinking the call on the decision day (asked when unknown; past 30 days, Nurture). Ready to book, waiting on
+  family or money and comparing add their tags; the rating shows the last two as risks, and the customer asking 3
+  times to move a follow-up too.
+- `lead_close` (Build 16's is `lead_close_b16`): the reasons of the groups price, competitor, timing, interest and
+  finance need a conversation in the last 7 days (`talk_first`); `lead_mark_later` and `lead_mark_lost` (not
+  Disqualified) too. `task_done` refuses `collect_booking` (`use_its_action`); Won closes it (Booked), Nurture and
+  the closes cancel it (trigger `leads_collect_booking_follow`).
+- The rating (`private.lead_refresh`): Hot cools, and No talk for 21 days makes Cold, only when a try Arka saw came
+  after those days; typed tries are not counted.
+- Needs attention: `attempt_overdue` shows once the time shown has passed, with `due_at` the day it was due (late
+  minutes from it); a waiting follow-up is not late; Collect the booking is late like a follow-up.
+- `private.follow_ups_rescue()` (hourly, `arka-follow-ups-rescue`): a follow-up 2 working days past its due day (due
+  in the last 30 days) gets a help request to the first active watcher of the sales team (the CEO for her own), once
+  (`rescued_at`); its owner is told.
+- `spot_checks` (row security: the checker, `leads.all`, `leads.watch`, `view.all`): `private.spot_checks_pick()`
+  (Mondays 10:07 am IST, `arka-spot-checks`) picks `spot_checks_per_week` Connected calls or met visits of each
+  person who works leads (not the CEO) from the last 7 days, one lead a month at most; joins the live feed.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `task_move(p_task uuid, p_at timestamptz, p_reason text, p_owner uuid = null, p_kind text = null)` | tasks | as before | Above |
+| `spot_checks_open()` | table (id, lead_id, lead_name, phone, staff_id, staff_name, what, happened_at, picked_at) | staff | The checks waiting for the signed-in person |
+| `spot_check_done(p_check uuid, p_result text, p_note text = null)` | spot_checks | the checker, `leads.all` | `confirmed`, `nobody_came`, `not_happy` (a note is a must: `note_required`), `not_reached`; a line on the lead; the two bad ones notify the CEO; `check_done` |
+| `scorecard(p_from date = null, p_to date = null)` | table (staff_id, name, due, on_time, moved_by_us, late_now, calls, typed, first_calls, first_call_minutes, visits, closed_lost, closed_later, spot_checked, spot_flagged) | staff | One row a person who works leads (everyone for `leads.all`, `leads.watch`, `view.all`; else one's own), the last 7 days to yesterday by default |
+
+Settings, Sales: `follow_ups` {on true, customer_window_hours 24, customer_max_days 30, typed_back_hours 24,
+conversation_days 7, rescue_after_days 2, spot_checks_per_week 2 (0: off), collect_booking_days 3,
+customer_asks_risk 3}.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
@@ -1893,3 +1958,11 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `name_required` | a make needs its name (Build 17) |
 | `label_required` | a model needs its words (Build 17) |
 | `quote_incomplete` | the quote is not ready for its PDF; the detail names what is missing (Build 17) |
+| `talk_first` | only the customer sets a later day or says not now: a conversation first (Build 18) |
+| `nurture_instead` | more than 30 days away: Nurture instead (Build 18) |
+| `moved_already` | "my day is full" moves a follow-up once (Build 18) |
+| `too_far` | past the next working day (my day is full), or past 3 days (Collect the booking) (Build 18) |
+| `try_instead` | not reachable is a try from the phone, not a move (Build 18) |
+| `nothing_to_wait_on` | no open quote or technical check on the lead (Build 18) |
+| `too_far_back` | a line logged later goes back 24 hours at most (Build 18) |
+| `check_done` | the spot check is already recorded (Build 18) |

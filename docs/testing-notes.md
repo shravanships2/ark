@@ -743,3 +743,32 @@ price is typed.
 Not in this build: prices by product and kit prices (the price is typed); sending by itself through the
 WhatsApp API; off-grid; on the PC, the builder's two-column layout, Compare A and B and the page pictures beside
 the live PDF (see `docs/build-17.md`).
+
+## Build 18: what to test (the follow-up rules, the look, the quote list; 29 Nov 2026)
+
+Request R68; the solution is `docs/leads-visits-quotes.md`, sections 21 and 22; the contract is `docs/build-18.md`.
+Install the new "Latest test build" (released 29 Nov; the app calls it "Build @@RUN@@"): open the old app first and
+check that Arka offers the update by itself (the check he asked for). Same logins as Build 17.
+
+| # | As | Check |
+| --- | --- | --- |
+| 1 | Anyone (phone with the three buttons) | The tab bar: every label shows whole; Jobs shows the file folder, Home the house |
+| 2 | Anyone (phone) | The app icon on the home screen: a white letter A on green, no sun, no white box; with themed icons on, a one colour A |
+| 3 | Shravan | Quote Maker, Products: panels only Waaree 585, 605, 615 W DCR, Adani 620 W DCR and 630 W non-DCR, Reliance 710 W non-DCR, Premier Energies 600 and 620 W DCR; inverters only Deye (on-grid and hybrid, from his lists) and Havells 2 to 5 kW; Deye on-grid 10 years up to 10 kW; ZAM 25 years |
+| 4 | Shravan (PC), Aryan (phone) | Quotes page (PC) or Quote desk (phone): New quote, pick an open lead or A new customer: the quote file opens on a new option |
+| 5 | Aryan | A quote with non-DCR panels (no subsidy): the PDF's steps page says Paperwork (the net meter application), and the full quote ticks Net meter application, not PM Surya Ghar |
+| 6 | Aryan | A lead's next action, Change: the three ways (The customer asked, My day is full, Waiting on our side) with the line under each. My day is full to tomorrow: saved. Again: "moves a follow-up once". My day is full to next week: too far |
+| 7 | Aryan | The customer asked, on a lead with no talk today: refused ("log the talk first"). After a Connected call: saved, up to 30 days; 40 days: Nurture instead |
+| 8 | Aryan | Waiting on our side on a lead with an open quote request: My Day says "Waiting on our side" and it is not late; when the quote is ready it comes back, due now |
+| 9 | Aryan | Log a call by hand (not from the call log) as No answer: the sheet says it is kept as a note and asks no next action; the follow-up stays where it was |
+| 10 | Aryan | A Connected call: eight picks. Ready to book: pick a day within 3 days; Collect the booking shows on My Day with no Done; Won closes it. Thinking it over: asks the day they decide. Comparing: a call tomorrow. Waiting on family or money: a call in 2 days, and the lead shows the risk |
+| 11 | Aryan | Close a lead nobody spoke to this week with "The price is above their budget": refused; with a Connected call first: closes |
+| 12 | Aryan, Anjali | A follow-up moved with My day is full: once its new day passes, My Day and Needs attention say "Late since" its first day |
+| 13 | Anjali | A follow-up of Aryan's 2 working days past its due day: within the hour a rescue call (a help request) is on her My Day, and Aryan is told |
+| 14 | Anjali | Monday from 10:07 am: Spot checks on My Day (Aryan's and Gaurav's Connected calls or visits). Open one: Call, then Not happy with a few words: Shravan gets a notification, the lead shows the line; Aryan does not see the checks |
+| 15 | Shravan | Scorecard (the sidebar on the PC; More on the phone): one row a person: done on time, moved by us, late now, typed calls, first call, visits met, closed, spot checks; Last 7 days and The week before |
+| 16 | Shravan | Roles and Settings, Sales, Follow-up rules: the seven numbers; change one, Save |
+
+Not in this build: Share to Arka for WhatsApp chats, the phones' call log health, a backup for the Quote desk
+(Build 19); the photos of the papers with Collect the booking (they go into the job's documents; Jobs are on hold);
+the new logo on the quote PDF (waits for which logo); prices by product.

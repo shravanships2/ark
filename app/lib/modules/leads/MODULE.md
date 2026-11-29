@@ -106,9 +106,11 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
   else for `leads.assign`.
 - View everything (`view.all`, `lead_list.access` = `view`, the Founder): every leads screen shows, with
   no button that changes anything (not Remind, not Share, not Pass a message); Open and the number stay.
-- What the customer said (note 24): after Connected, one pick first (Wants a visit, Thinking about it,
-  Call me later, Not interested); the plan's proposal comes with `p_said`, and the lower part is Next
-  follow-up. The header names what is still to ask (`lead_list.missing`, the bill once); the card names
+- What the customer said (note 24; eight picks since Build 18): after Connected, one pick first (Ready to
+  book, Wants a visit, Wants a quote or a new price, Thinking it over, Waiting on family or money, Comparing
+  other installers, Call me on a day, Not interested); the plan's proposal comes with `p_said`, and the lower
+  part is Next follow-up. Ready to book, Call me on a day and Thinking it over (when the plan does not know
+  the day) ask for the day (`saidNeedsDay`). The header names what is still to ask (`lead_list.missing`, the bill once); the card names
   whose late work it is and how late ("Aryan, 2 days late"), or Waiting on customer when the calls go
   unanswered; an open technical check is its own Waiting on line, the stepper gets a wrench on Survey done.
 - Before booking only the bill is asked (note 36): a new visit offers the bill ask, not the documents list;
@@ -232,3 +234,16 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - `leads_screen.dart` and `leads_queue_widgets.dart`: the LeadsQueue board on the phone (count line, views in
   one row, `UpNextCard`, two-line `QueueRow`) and the LeadsWindows board on Windows (`WhoseMoveStrip`, the
   columns Lead, Rating, Stage, Whose move, Due, Wants, Last contact).
+
+## Build 18: follow-ups that cannot be gamed (solution section 21)
+
+- The Next action sheet moves a follow-up three ways (`LeadWords.moveReasons`, `moveKinds`, `moveLines`): The
+  customer asked, My day is full, Waiting on our side; `MovePlan.kind` goes to task_move's `p_kind`. Not reachable is
+  a try made from the phone, never a move.
+- The outcome sheet: a typed No answer, Busy or Switched off (not in the call log) asks for no next action and says
+  why (`_typedTry`, when `CrmSettings.followUpRulesOn`); Collect the booking is a next action type
+  (`timedTypes`), picked with Ready to book, a day within `collectBookingDays`, closed only by Won.
+- `LeadTask` carries `dueFirst`, `movedByUs`, `waitsOn` and `dueDay` (late counts from it).
+- `scorecard_screen.dart`: the Monday scorecard (`/leads/scorecard`; Scorecard in the sidebar and in More for
+  `leads.all`, `leads.watch`, `view.all`).
+- The new error codes have words in `LeadsRepository.explain`.

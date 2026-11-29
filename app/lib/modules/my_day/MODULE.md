@@ -64,3 +64,12 @@ tasks, `/calls/to-log` for the calls waiting for their outcome (the calls module
 - Result missing beyond the calls to log, Quiet leads and the "Ask Anjali?" suggestion of the boards.
 - Waiting on others for Anjali (the MyDay board's last group).
 - Photos on a technical check.
+
+## Build 18 (solution section 21)
+
+- `my_day_repository.dart` puts `due_first` and `waits_on` on each open lead task's row (my_day leaves them out);
+  a row late after a move says "Late since" its first due day, and a follow-up waiting on our side says so and is
+  not late.
+- `spot_checks.dart`: the spot checks waiting for the signed-in person (`spot_checks_open`, live on
+  `spot_checks`), a group on My Day (phone) and a card on the side (PC); the sheet calls the customer and records
+  Confirmed, Nobody came or called, Not happy or Not reached (`spot_check_done`).
