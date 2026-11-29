@@ -106,6 +106,22 @@ build installs over the old one. Do this once, before the app goes onto staff ph
 4. Save `arka.jks` and the password in the password manager, then delete the downloaded files.
    Never run the workflow again: a new key means everyone reinstalls.
 
+### 6b. The token that lets the app see new builds (Build 19, request R72)
+
+The repository is private, so the app cannot read its releases on GitHub by itself. The server function
+`release` reads them with a read-only token and gives each signed-in phone or PC the newest build. Once:
+
+1. On GitHub, signed in as the owner of `shravanships2/ark`: the profile picture, **Settings**, **Developer
+   settings**, **Personal access tokens**, **Fine-grained tokens**, **Generate new token**.
+2. Name `Arka updates`; expiration a year (set a reminder to renew it); resource owner `shravanships2`;
+   **Only select repositories**: `ark`; **Repository permissions**: **Contents**, **Read-only** (Metadata
+   read-only comes with it). Nothing else.
+3. **Generate token** and copy it.
+4. In the repository: **Settings**, **Secrets and variables**, **Actions**, **New repository secret**: name
+   `RELEASES_TOKEN`, the token as the value. The next database run passes it to the server.
+
+With 6 and 6b done, Arka offers each new build on the phone and the PC and installs it over the old one.
+
 ### 7. Google Drive: the connection for documents and photos
 
 Arka writes to the Drive of developerstgreen@gmail.com through four values kept in GitHub. Do these

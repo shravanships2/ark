@@ -114,6 +114,27 @@ Future<LatestRelease> fetchLatestRelease(http.Client client, {Uri? url}) async {
   return LatestRelease.fromGitHub(Map<String, dynamic>.from(body));
 }
 
+/// The newest build through Arka's own server (Build 19, request R72): the repository is private, so GitHub's
+/// public API answers 404 to the app. The `release` function reads the release with a read-only token and sends it
+/// in GitHub's shape, with short-lived signed download links. [base] is the Supabase project's address, [key] its
+/// publishable key, [session] the signed-in person's access token. When the function is not there yet, GitHub's
+/// public API is tried (it works for a public repository).
+Future<LatestRelease> fetchLatestReleaseFor(http.Client client, {required String base, required String key, String? session}) async {
+  if (base.isNotEmpty && key.isNotEmpty && session != null && session.isNotEmpty) {
+    try {
+      final res = await client.get(Uri.parse('$base/functions/v1/release'), headers: {'Authorization': 'Bearer $session', 'apikey': key})
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body);
+        if (body is Map) return LatestRelease.fromGitHub(Map<String, dynamic>.from(body));
+      }
+    } catch (_) {
+      // not deployed yet, or no network: GitHub below
+    }
+  }
+  return fetchLatestRelease(client);
+}
+
 /// What a failed Android install means, in plain words. Android's PackageInstaller says why in its own
 /// terms ("INSTALL_FAILED_UPDATE_INCOMPATIBLE: ... signatures do not match ..."); [build] names the new build.
 ({String words, bool signing}) installFailureWords(String? message, {int? build}) {

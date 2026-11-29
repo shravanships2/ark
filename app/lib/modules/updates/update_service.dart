@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../app/env.dart';
 import '../../core/data/offline.dart';
@@ -140,10 +141,21 @@ class UpdateController {
     return _checking ??= _look().whenComplete(() => _checking = null);
   }
 
+  /// The release through Arka's server (signed download links), else GitHub's public API.
+  Future<LatestRelease> _fetch(http.Client client) {
+    String? session;
+    try {
+      session = Supabase.instance.client.auth.currentSession?.accessToken;
+    } catch (_) {
+      // Supabase is not started (a test): GitHub only
+    }
+    return fetchLatestReleaseFor(client, base: Env.supabaseUrl, key: Env.supabaseKey, session: session);
+  }
+
   Future<void> _look() async {
     final client = _client ?? http.Client();
     try {
-      final r = await fetchLatestRelease(client);
+      final r = await _fetch(client);
       final newer = isNewerBuild(latest: r.build, installed: _installed) && (Platform.isAndroid ? r.apk != null : r.zip != null);
       state.value = state.value.copyWith(
         step: newer ? UpdateStep.ready : UpdateStep.upToDate,
@@ -177,8 +189,18 @@ class UpdateController {
 
   /// Installs the latest build.
   Future<void> install({bool installerScreen = false}) async {
-    final r = state.value.release;
+    var r = state.value.release;
     if (r == null || !_device) return;
+    // the download links are signed for a few minutes only: read the release again just before
+    final client = _client ?? http.Client();
+    try {
+      r = await _fetch(client);
+      state.value = state.value.copyWith(release: r);
+    } catch (_) {
+      // keep the links of the last look
+    } finally {
+      if (_client == null) client.close();
+    }
     if (Platform.isAndroid) return _installAndroid(r, packageInstaller: !installerScreen);
     if (Platform.isWindows) return _installWindows(r);
   }

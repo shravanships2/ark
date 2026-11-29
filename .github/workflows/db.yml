@@ -63,9 +63,10 @@ jobs:
           LEAD_INTAKE_TOKEN: ${{ secrets.LEAD_INTAKE_TOKEN }}
           # Build 16 (G1): the push function sends with the Firebase service account
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           args=()
-          for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN DRIVE_FOLDER_ID LEAD_INTAKE_TOKEN FIREBASE_SERVICE_ACCOUNT_JSON; do
+          for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN DRIVE_FOLDER_ID LEAD_INTAKE_TOKEN FIREBASE_SERVICE_ACCOUNT_JSON RELEASES_TOKEN; do
             v="${!k}"
             [ -n "$v" ] && args+=("$k=$v")
           done
