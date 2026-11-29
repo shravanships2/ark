@@ -15,6 +15,7 @@ final Map<IconData, String> _pictures = {
   LucideIcons.listChecks: 'tasks',
   LucideIcons.users: 'people',
   LucideIcons.sun: 'roof',
+  LucideIcons.folder: 'folder',
   LucideIcons.layoutGrid: 'grid',
   LucideIcons.calendar: 'calendar',
   LucideIcons.calendarCheck: 'calendar',

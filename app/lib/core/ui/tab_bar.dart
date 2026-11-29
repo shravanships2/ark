@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
@@ -25,7 +27,14 @@ class ArkaTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    // The label's line hangs a little under the 42 px row, into the room a gesture bar or a home indicator
+    // leaves (Build 16). A phone with three navigation buttons leaves no room, and a large phone font hangs
+    // further (note 91): the row grows by what hangs, and the label keeps at least 6 px under it. Where the
+    // room is there, the label still sits in it, so those phones look as before.
+    final inset = MediaQuery.paddingOf(context).bottom;
+    final label = MediaQuery.textScalerOf(context).scale(ArkaType.tab.fontSize!) * ArkaType.tab.height!;
+    final hang = math.max(0.0, 32.5 + label - 42); // the glyph and its gap are 32.5 high in either look
+    final bottom = math.max(inset - hang, 6.0);
     return Container(
       decoration: const BoxDecoration(
         color: ArkaColors.tabBar,
@@ -33,7 +42,7 @@ class ArkaTabBar extends StatelessWidget {
       ),
       padding: EdgeInsets.only(top: 8, bottom: bottom),
       child: SizedBox(
-        height: 42,
+        height: 42 + hang,
         child: Row(children: [
           for (var i = 0; i < tabs.length; i++)
             Expanded(
@@ -44,12 +53,11 @@ class ArkaTabBar extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onTap(i),
-                  // the label's line sits a little under the 42 (as the board's 20 px line box does);
-                  // the room under it belongs to the home indicator, so nothing is covered
+                  // the glyph, its gap and the label, top aligned; the row is tall enough for all three
                   child: OverflowBox(
                     alignment: Alignment.topCenter,
                     minHeight: 0,
-                    maxHeight: 50, // 2 px to spare: the label never touches the edge (Build 16)
+                    maxHeight: math.max(50, 44 + hang), // 2 px to spare: the label never touches the edge
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       ArkaGlyph(
                         tabs[i].icon,

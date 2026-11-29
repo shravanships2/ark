@@ -820,7 +820,7 @@ class _MyDayCell extends ConsumerWidget {
             final title = counts.toDo == 0 ? 'Nothing left for today' : '${counts.toDo} to do${breakdown.isEmpty ? '' : ': $breakdown'}';
             final calls = ref.watch(callsToLogProvider).valueOrNull ?? const <CallToLog>[];
             final parts = [
-              if (oldestLate != null) counts.late == 1 ? '1 late: ${oldestLate.title}' : '${counts.late} late, the oldest ${oldestLate.title}',
+              if (oldestLate != null) lateWords(counts.late, oldestLate),
               if (calls.isNotEmpty) callsToLogWords(calls.length),
               if (help > 0) help == 1 ? '1 help request' : '$help help requests',
               if (counts.done > 0) '${counts.done} done',

@@ -15,7 +15,7 @@ class ArkaIcons {
   static const IconData home = LucideIcons.home;
   static const IconData myDay = LucideIcons.listChecks;
   static const IconData leads = LucideIcons.users;
-  static const IconData jobs = LucideIcons.sun;
+  static const IconData jobs = LucideIcons.folder; // the job file (note 90)
   static const IconData more = LucideIcons.layoutGrid;
   static const IconData visits = LucideIcons.calendar;
   static const IconData quotes = LucideIcons.fileText;
@@ -191,6 +191,8 @@ class ArkaAppIcon extends StatelessWidget {
   }
 }
 
+/// The app icon since 29 Nov 2026 (note 92): a bold white letter A shaped like a roof on a green tile, as
+/// `design/new-look/art3d/app-icon.svg` draws it (the launcher icons come from that file).
 class _AppIconPainter extends CustomPainter {
   const _AppIconPainter();
 
@@ -198,45 +200,39 @@ class _AppIconPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final k = size.width / 1024;
     final rect = Offset.zero & size;
-    final tile = RRect.fromRectAndRadius(rect, Radius.circular(232 * k));
     canvas.save();
-    canvas.clipRRect(tile);
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, Radius.circular(230 * k)));
     canvas.drawRect(
       rect,
       Paint()
         ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF32893A), Color(0xFF1B5E20)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF4CAF50), Color(0xFF1B5E20)],
         ).createShader(rect),
     );
-    final rays = Paint()
-      ..color = ArkaColors.gold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 46 * k
-      ..strokeCap = StrokeCap.round;
-    Offset o(double x, double y) => Offset(x * k, y * k);
-    canvas.drawLine(o(612, 166), o(612, 108), rays);
-    canvas.drawLine(o(452, 232), o(414, 190), rays);
-    canvas.drawLine(o(772, 232), o(810, 190), rays);
-    canvas.drawLine(o(388, 380), o(330, 368), rays);
-    canvas.drawLine(o(836, 380), o(894, 368), rays);
-    canvas.drawCircle(o(612, 430), 178 * k, Paint()..color = ArkaColors.gold);
-    final panel = Path()
-      ..moveTo(285 * k, 540 * k)
-      ..lineTo(785 * k, 540 * k)
-      ..lineTo(895 * k, 840 * k)
-      ..lineTo(175 * k, 840 * k)
-      ..close();
-    canvas.drawPath(panel, Paint()..color = Colors.white);
-    final grid = Paint()
-      ..color = ArkaColors.tint
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 20 * k
-      ..strokeCap = StrokeCap.butt;
-    canvas.drawLine(o(452, 540), o(415, 840), grid);
-    canvas.drawLine(o(618, 540), o(655, 840), grid);
-    canvas.drawLine(o(225, 690), o(845, 690), grid);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.5, -0.7),
+          radius: 0.75,
+          colors: [Color(0x47FFFFFF), Color(0x00FFFFFF)],
+        ).createShader(rect),
+    );
+    final a = Path()
+      ..moveTo(300 * k, 760 * k)
+      ..lineTo(512 * k, 290 * k)
+      ..lineTo(724 * k, 760 * k);
+    canvas.drawPath(
+      a,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 120 * k
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
     canvas.restore();
   }
 

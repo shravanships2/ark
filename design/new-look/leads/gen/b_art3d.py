@@ -293,30 +293,74 @@ def file_svg(name):
             f'<defs>{DEFS}</defs>{body}</svg>\n')
 
 
-def app_icon(size=1024, inline=False, radius=230, plate=True):
-    defs = '' if inline else f'<defs>{DEFS}</defs>'
-    bg = f'<rect width="1024" height="1024" rx="{radius}" fill="#fff"/>' if plate else ''
+# The app icon since 29 Nov 2026 (requests R66 to R68, note 92): a bold white letter A shaped like a roof, on a
+# green tile, with no sun. The 1024 px tile is the part a launcher shows; an adaptive icon's 108 dp canvas shows
+# only its middle 72 dp, so the foreground and the monochrome layer draw the same A at two thirds, centred.
+A_PATH = 'M300 760L512 290L724 760'
+A_DEFS = ('<linearGradient id="ai-tile" x1="{x0}" y1="{x0}" x2="{x1}" y2="{x1}" gradientUnits="userSpaceOnUse">'
+          '<stop offset="0" stop-color="#4CAF50"/><stop offset="1" stop-color="#1B5E20"/></linearGradient>'
+          '<radialGradient id="ai-hi" cx="{hx}" cy="{hy}" r="{hr}" gradientUnits="userSpaceOnUse">'
+          '<stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+          '<filter id="ai-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>')
+
+
+def a_defs(x0=0, x1=1024):
+    w = x1 - x0
+    return A_DEFS.format(x0=x0, x1=x1, hx=x0 + 0.25 * w, hy=x0 + 0.15 * w, hr=0.75 * w)
+
+
+def a_glyph(color='#fff', shadow=True):
+    s = '<ellipse cx="512" cy="800" rx="260" ry="20" fill="#000" opacity="0.25" filter="url(#ai-blur)"/>' if shadow else ''
+    return s + f'<path d="{A_PATH}" stroke="{color}" stroke-width="120" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+
+
+def svg1024(body, size=1024, defs='', label='Arka app icon: a white letter A shaped like a roof, on green', style=''):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="{size}" height="{size}" role="img" '
-            f'aria-label="Arka app icon: the ST Green roof with its solar panel and the sun" style="flex: none; display: block">{defs}{bg}'
-            f'<g transform="translate(155 318) scale(1.4)">{mark()}</g></svg>')
+            f'aria-label="{label}" style="flex: none; display: block{style}"><defs>{defs}</defs>{body}</svg>')
+
+
+def app_icon(size=1024, inline=False, radius=230, plate=True):
+    """The whole icon on its tile: the legacy launcher icon, the Windows icon and the boards."""
+    tile = (f'<clipPath id="ai-clip"><rect width="1024" height="1024" rx="{radius}"/></clipPath>'
+            if radius else '')
+    clip = ' clip-path="url(#ai-clip)"' if radius else ''
+    body = (f'<g{clip}><rect width="1024" height="1024" fill="url(#ai-tile)"/><rect width="1024" height="1024" fill="url(#ai-hi)"/></g>'
+            if plate else '') + a_glyph()
+    return svg1024(body, size, a_defs() + tile)
+
+
+THIRDS = 'translate(512 512) scale(0.6667) translate(-512 -512)'
+
+
+def app_icon_foreground():
+    return svg1024(f'<g transform="{THIRDS}">{a_glyph()}</g>', defs=a_defs(), label='Arka app icon, the foreground')
+
+
+def app_icon_background():
+    # the gradient runs across the part a launcher shows, the middle two thirds of the canvas
+    return svg1024('<rect width="1024" height="1024" fill="url(#ai-tile)"/><rect width="1024" height="1024" fill="url(#ai-hi)"/>',
+                   defs=a_defs(171, 853), label='Arka app icon, the background')
+
+
+def app_icon_monochrome():
+    return svg1024(f'<g transform="{THIRDS}">{a_glyph("#000", shadow=False)}</g>', label='Arka app icon, one colour')
 
 
 def silhouette(size, color='#fff', cut='#14201A'):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 520 360" width="{size}" height="{size * 360 / 520:.0f}" role="img" '
-            f'aria-label="Notification mark" style="flex: none"><circle cx="350" cy="75" r="68" fill="{color}"/>'
-            f'<polygon points="88,138 400,104 500,284 500,302 190,336 10,336 10,305" fill="{cut}"/>'
-            f'<polygon points="100,150 10,305 10,325 190,325" fill="{color}"/><polygon points="100,150 393,118 483,278 483,293 190,325" fill="{color}"/>'
-            f'<g transform="matrix(73.25 -8 30 53.33 100 150)" stroke="{cut}" stroke-width="0.09"><path d="M1 0.1V2.9M2 0.1V2.9M3 0.1V2.9M0.1 1H3.9M0.1 2H3.9"/></g></svg>')
+    """The notification mark: the letter A alone, as the status bar wants it."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="{size}" height="{size}" role="img" '
+            f'aria-label="Notification mark" style="flex: none"><path d="M23 80L48 18L73 80" stroke="{color}" stroke-width="15" '
+            f'stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>')
 
 
 def write_svgs(folder):
     os.makedirs(folder, exist_ok=True)
     for name in ICONS:
         open(os.path.join(folder, name + '.svg'), 'w', encoding='utf-8').write(file_svg(name))
-    open(os.path.join(folder, 'app-icon.svg'), 'w', encoding='utf-8').write(app_icon() + '\n')
-    open(os.path.join(folder, 'app-icon-foreground.svg'), 'w', encoding='utf-8').write(
-        app_icon(plate=False).replace('translate(155 318) scale(1.4)', 'translate(266 370) scale(0.98)') + '\n')
-    open(os.path.join(folder, 'notification.svg'), 'w', encoding='utf-8').write(silhouette(96, '#fff', '#000') + '\n')
+    for name, svg in (('app-icon', app_icon()), ('app-icon-foreground', app_icon_foreground()),
+                      ('app-icon-background', app_icon_background()), ('app-icon-monochrome', app_icon_monochrome()),
+                      ('notification', silhouette(96, '#fff', '#000'))):
+        open(os.path.join(folder, name + '.svg'), 'w', encoding='utf-8').write(svg + '\n')
 
 
 # ---------------------------------------------------------------- the boards

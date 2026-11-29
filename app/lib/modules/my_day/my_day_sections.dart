@@ -367,3 +367,15 @@ List<String> breakdownWords(List<(String, int)> counts) {
 
 /// True when the row may offer the call button: a call to make on a lead, from the person's own day.
 bool offersCall(DayTask t) => t.isOpen && !t.paused && t.canOpen && t.leadId != null && t.doing == 'call';
+
+/// The late part of the day's summary on Home and My Day (note 91): who first, then what, so a job step's
+/// name never reads as a status ("2 late, the oldest: Kamlesh Yadav, Approved by the manager or owner").
+String lateWords(int late, DayTask oldest) {
+  final who = oldest.leadName ?? oldest.customerName;
+  var what = oldest.title;
+  // a job step's title carries the job number and the customer after a colon; the name leads already
+  final colon = what.indexOf(': ');
+  if (who != null && colon > 0 && what.substring(colon + 2).contains(who)) what = what.substring(0, colon);
+  final item = who == null || what.contains(who) ? what : '$who, $what';
+  return late == 1 ? '1 late: $item' : '$late late, the oldest: $item';
+}
