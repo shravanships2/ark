@@ -378,11 +378,8 @@ class HelpRow extends StatelessWidget {
     final asked = r?.createdAt ?? task.dueAt;
     final fresh = now.difference(asked) < const Duration(hours: 1);
     final said = r?.message ?? task.reason;
-    final line = <InlineSpan>[
-      TextSpan(text: 'From $from'),
-      if (task.leadArea != null) TextSpan(text: ' · ${task.leadArea}'),
-      if (task.payWay != null && payWayWords[task.payWay] != null) ...[const TextSpan(text: ' · '), ...paymentSpans(task.payWay)],
-    ];
+    // Build 19 (solution, section 23): who it is from; the area, the pay way and the old dots are on the lead page
+    final line = <InlineSpan>[TextSpan(text: 'From $from')];
     return Material(
       color: ground,
       child: InkWell(
@@ -398,7 +395,6 @@ class HelpRow extends StatelessWidget {
                   Expanded(
                     child: Row(children: [
                       Flexible(child: Text(task.name ?? task.title, style: ArkaType.titleBold, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      if (task.dots != null) ...[const SizedBox(width: 6), ArkaDots(task.dots!)],
                     ]),
                   ),
                   const SizedBox(width: 6),
@@ -417,13 +413,11 @@ class HelpRow extends StatelessWidget {
                       for (final a in r.asks) ArkaTag(askWords[a] ?? humanize(a), status: ArkaStatus.out, small: true),
                     ]),
                   ),
+                // a person's own message in two lines at most
                 if (said != null && said.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(color: ArkaColors.bg, borderRadius: BorderRadius.circular(10)),
-                    child: Text('"$said"', style: ArkaType.sub.copyWith(color: ArkaColors.ink)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(said, style: ArkaType.sub.copyWith(color: ArkaColors.ink), maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
               ]),
             ),
@@ -475,7 +469,6 @@ class TryingRow extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
                   Flexible(child: Text(task.name ?? task.title, style: ArkaType.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (task.dots != null) ...[const SizedBox(width: 6), ArkaDots(task.dots!)],
                 ]),
                 Padding(padding: const EdgeInsets.only(top: 2), child: Text(line, style: ArkaType.sub)),
               ]),

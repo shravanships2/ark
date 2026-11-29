@@ -61,6 +61,8 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
   final lead = page.lead;
   final talked = talkedLately(page, now: now);
   final usedMine = task.movedByUs > 0;
+  // my day is full speaks of today: a follow-up due on a later day has nothing to move yet
+  final dueToday = !OfficeTime.todayOf(task.dueAt).isAfter(OfficeTime.todayOf(now));
   final work = firstOr(page.tasks, (t) => t.id != task.id && (t.kind == 'quote' || t.kind == 'site_check'));
   final tomorrow = OfficeTime.nextWorkingDay(OfficeTime.todayOf(now));
   final due = OfficeTime.wall(task.dueAt);
@@ -82,14 +84,15 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
           trailing: talked ? const ArkaChevron() : ArkaButton('Call', icon: ArkaIcons.call, small: true, kind: ArkaButtonKind.tint, onPressed: () => Navigator.pop(sheet, 'call')),
           onTap: () => Navigator.pop(sheet, talked ? 'customer' : 'call'),
         ),
-        ArkaCell(
-          leading: ArkaTile(icon: ArkaIcons.clock, color: usedMine ? ArkaTileColor.softGray : ArkaTileColor.yellow),
-          title: 'My day is full',
-          titleStyle: ArkaType.titleSmall,
-          subtitle: usedMine ? 'Used once already. Call, or hand it back.' : '${OfficeTime.dayAndTime(mineAt, now: now)}, once.$lateFrom',
-          trailing: usedMine ? null : const ArkaChevron(),
-          onTap: usedMine ? null : () => Navigator.pop(sheet, 'mine'),
-        ),
+        if (dueToday)
+          ArkaCell(
+            leading: ArkaTile(icon: ArkaIcons.clock, color: usedMine ? ArkaTileColor.softGray : ArkaTileColor.yellow),
+            title: 'My day is full',
+            titleStyle: ArkaType.titleSmall,
+            subtitle: usedMine ? 'Used once already. Call, or hand it back.' : '${OfficeTime.dayAndTime(mineAt, now: now)}, once.$lateFrom',
+            trailing: usedMine ? null : const ArkaChevron(),
+            onTap: usedMine ? null : () => Navigator.pop(sheet, 'mine'),
+          ),
         if (work != null)
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.quotes, color: ArkaTileColor.indigo),
@@ -120,7 +123,8 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
     ]),
   );
   if (picked == null || !context.mounted) return;
-  final repo = container.read(leadsRepositoryProvider);
+  // the repository is read only for a move (Call, Hand back and Change open their own flows)
+  LeadsRepository repo() => container.read(leadsRepositoryProvider);
   try {
     switch (picked) {
       case 'call':
@@ -129,13 +133,13 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
       case 'customer':
         final at = await pickMoment(context, now: now, initial: task.dueAt.isAfter(now) ? task.dueAt : null);
         if (at == null || !context.mounted) return;
-        await repo.moveTask(task.id, at, 'Customer asked', kind: 'customer');
+        await repo().moveTask(task.id, at, 'Customer asked', kind: 'customer');
         if (context.mounted) leadToast(context, 'Moved to ${OfficeTime.dayAndTime(at, now: now)}, the day ${lead.firstName} gave.');
       case 'mine':
-        await repo.moveTask(task.id, mineAt, 'My day is full', kind: 'mine');
+        await repo().moveTask(task.id, mineAt, 'My day is full', kind: 'mine');
         if (context.mounted) leadToast(context, 'Moved to ${OfficeTime.dayAndTime(mineAt, now: now)}.$lateFrom');
       case 'waiting':
-        await repo.moveTask(task.id, now.add(const Duration(hours: 1)), 'Waiting on our side', kind: 'waiting');
+        await repo().moveTask(task.id, now.add(const Duration(hours: 1)), 'Waiting on our side', kind: 'waiting');
         if (context.mounted) leadToast(context, 'Waiting on our side. It comes back when the work is done.');
       case 'hand_back':
         await openHandBack(context, page);
