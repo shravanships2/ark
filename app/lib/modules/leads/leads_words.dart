@@ -92,6 +92,7 @@ class LeadWords {
     'subsidy': 'Subsidy',
     'saw_panels': 'Saw the panels',
     'ready_to_book': 'Ready to book',
+    'family_money': 'Waiting on family or money',
     'agreement_copy': 'Agreement copy',
     'worry_answered': 'Answered the worry',
   };
@@ -219,6 +220,7 @@ class LeadWords {
     'quote': 'Quote',
     'other': 'To do',
     'nurture': 'Nurture',
+    'collect_booking': 'Collect the booking',
   };
 
   /// What a task kind is, when its action is not known (older rows).
@@ -249,10 +251,29 @@ class LeadWords {
     'visit': 'visit',
     'assign_visit': 'visit to assign',
     'quote': 'quote',
+    'collect_booking': 'booking to collect',
   };
 
-  /// Why a next action moves (task_move's reason, or the reason on lead_log's p_next).
-  static const moveReasons = ['Customer asked', 'Not reachable', 'My schedule', 'Waiting on a document'];
+  /// Why a next action moves (task_move's reason, or the reason on lead_log's p_next). Build 18 (solution,
+  /// section 21): three ways; not reachable is a try made from the phone, never a move.
+  static const moveReasons = ['The customer asked', 'My day is full', 'Waiting on our side'];
+
+  /// task_move's p_kind for a reason (the old phones' words too).
+  static const moveKinds = {
+    'The customer asked': 'customer',
+    'Customer asked': 'customer',
+    'My day is full': 'mine',
+    'My schedule': 'mine',
+    'Waiting on our side': 'waiting',
+    'Waiting on a document': 'waiting',
+  };
+
+  /// The line under each way to move.
+  static const moveLines = {
+    'customer': 'Right after a talk with the customer: the day they gave, up to 30 days',
+    'mine': 'Once for each follow-up, to the next working day; it stays late from its first day',
+    'waiting': 'It waits for the quote or the technical check, and comes back when that is done',
+  };
 
   /// What the Log sheet records, the type first.
   static const logKinds = {
@@ -318,27 +339,50 @@ class LeadWords {
   static const whyBought = {'price': 'Price', 'brand': 'Brand', 'known_person': 'A known person', 'faster': 'Faster'};
   static const papersMissing = {'registry': 'Registry', 'itr': 'ITR', 'both': 'Both'};
 
-  static const saidPicks = ['wants_visit', 'thinking', 'call_later', 'not_interested'];
+  /// Where the customer stands after a Connected call (Build 18, solution section 21): a must, and it sets
+  /// the next action.
+  static const saidPicks = [
+    'ready_to_book',
+    'wants_visit',
+    'wants_quote',
+    'thinking',
+    'family_money',
+    'comparing',
+    'call_later',
+    'not_interested',
+  ];
 
   static const said = {
+    'ready_to_book': 'Ready to book',
     'wants_visit': 'Wants a visit',
-    'thinking': 'Thinking about it',
-    'call_later': 'Call me later',
+    'wants_quote': 'Wants a quote or a new price',
+    'thinking': 'Thinking it over',
+    'family_money': 'Waiting on family or money',
+    'comparing': 'Comparing other installers',
+    'call_later': 'Call me on a day',
     'not_interested': 'Not interested',
   };
 
   /// The line under each pick: what it leads to.
   static const saidLines = {
+    'ready_to_book': 'Collect the booking amount within 3 days',
     'wants_visit': 'Book the site visit now',
-    'thinking': 'A follow-up call in 2 days',
-    'call_later': 'Pick the day to call',
+    'wants_quote': 'The quote, or a revised one',
+    'thinking': 'A call on the day they will decide',
+    'family_money': 'A call in 2 days; shown as a risk',
+    'comparing': 'A call tomorrow; shown as a risk',
+    'call_later': 'Pick the day they gave',
     'not_interested': 'Nurture for later, or Lost with the reason',
   };
 
   /// The reason a pick gives when its next follow-up is not the one the plan proposed.
   static const saidReasons = {
+    'ready_to_book': 'Ready to book',
     'wants_visit': 'Wants a visit',
-    'thinking': 'Thinking about it',
+    'wants_quote': 'Wants a quote or a new price',
+    'thinking': 'Decides that day',
+    'family_money': 'Waiting on family or money',
+    'comparing': 'Comparing other installers',
     'call_later': 'Customer asked to be called then',
     'not_interested': 'Not interested now',
   };

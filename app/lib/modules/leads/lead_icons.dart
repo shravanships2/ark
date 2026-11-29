@@ -71,6 +71,7 @@ class LeadTile {
         'lost' => const LeadTile(ArkaIcons.close, ArkaTileColor.red),
         'disqualified' => const LeadTile(ArkaIcons.close, ArkaTileColor.gray),
         'won' => const LeadTile(LeadIcons.won, ArkaTileColor.yellow),
+        'collect_booking' => const LeadTile(ArkaIcons.rupee, ArkaTileColor.yellow),
         _ => const LeadTile(ArkaIcons.check, ArkaTileColor.gray),
       };
 

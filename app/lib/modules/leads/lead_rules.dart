@@ -107,8 +107,8 @@ String nextWhose(LeadTask task, {required String owner, String? cover}) => [
 
 // ====================================================================== the next action: a choice and Save
 
-/// The next action types that have a time and become a task.
-const timedTypes = {'call', 'whatsapp', 'office_meeting', 'quote'};
+/// The next action types that have a time and become a task (Collect the booking since Build 18).
+const timedTypes = {'call', 'whatsapp', 'office_meeting', 'quote', 'collect_booking'};
 
 /// What someone picked as the next action: a type with its time and owner, or a close.
 class NextChoice {
@@ -180,6 +180,7 @@ Map<String, dynamic>? nextPayload(NextChoice c, NextProposal? proposal) {
     case 'whatsapp':
     case 'office_meeting':
     case 'quote':
+    case 'collect_booking':
       return {
         'type': c.type,
         'at': c.at?.toUtc().toIso8601String(),
@@ -227,13 +228,15 @@ sealed class ChangePlan {
   const ChangePlan();
 }
 
-/// task_move: the same follow-up at another time, or to another person.
+/// task_move: the same follow-up at another time, or to another person. [kind] is how it moves (Build 18):
+/// `customer` `mine` `waiting`, from the reason picked; null leaves it to the reason.
 class MovePlan extends ChangePlan {
-  const MovePlan({required this.task, required this.at, required this.reason, this.owner});
+  const MovePlan({required this.task, required this.at, required this.reason, this.owner, this.kind});
   final String task;
   final DateTime at;
   final String reason;
   final String? owner;
+  final String? kind;
 }
 
 /// lead_log with p_next (and p_task, which closes the task it replaces).
@@ -263,7 +266,13 @@ ChangePlan changePlan(LeadTask? current, NextChoice c, {required DateTime now, N
   if (c.type == 'won') return const WonPlan();
   if (c.type == 'site_visit') return VisitPlan(task: current?.id, note: reason.isEmpty ? 'Next action: the site visit.' : 'Next action: the site visit. $reason.');
   if (current != null && c.timed && c.type == current.actionKey && !current.isVisitTask && c.at != null) {
-    return MovePlan(task: current.id, at: c.at!, reason: reason, owner: c.ownerId != null && c.ownerId != current.ownerId ? c.ownerId : null);
+    return MovePlan(
+      task: current.id,
+      at: c.at!,
+      reason: reason,
+      owner: c.ownerId != null && c.ownerId != current.ownerId ? c.ownerId : null,
+      kind: LeadWords.moveKinds[reason],
+    );
   }
   final what = switch (c.type) {
     'nurture' => 'Nurture until ${c.until == null ? 'a date' : OfficeTime.date(c.until!, now: now)}',
@@ -300,16 +309,29 @@ List<({String label, DateTime at})> quickTimes({required DateTime now, required 
 /// Whether the plan's proposal (lead_next_proposal with p_said) is the follow-up a pick stands for: a call
 /// for Thinking about it, a close to Nurture for Not interested.
 bool proposalFitsSaid(String said, NextProposal p) => switch (said) {
-      'thinking' => !p.closes && p.type == 'call' && p.at != null,
+      'thinking' => (p.closes && p.close == 'nurture') || (!p.closes && p.type == 'call' && p.at != null),
       'not_interested' => p.closes && p.close == 'nurture',
       'wants_visit' => !p.closes && p.type == 'site_visit',
+      'wants_quote' => !p.closes && p.type == 'quote',
+      'family_money' || 'comparing' => !p.closes && p.type == 'call' && p.at != null,
+      'ready_to_book' => !p.closes && p.type == 'collect_booking',
       _ => false,
     };
 
-/// The next follow-up one quick pick after a connected call leads to (note 24):
+/// The picks whose next action needs a day picked in the sheet: the day they gave, the day they decide
+/// (when the plan does not know it), the day to collect the booking.
+bool saidNeedsDay(String? said, NextProposal? p) =>
+    said == 'call_later' || said == 'ready_to_book' || (said == 'thinking' && p != null && !p.closes && p.at == null);
+
+/// The next follow-up one quick pick after a connected call leads to (note 24; eight picks since Build 18):
+/// - Ready to book: Collect the booking on the day picked ([callAt]), within 3 days; null until picked.
 /// - Wants a visit: the site visit, booked next (the booking page opens on Save).
-/// - Thinking about it: a follow-up call in 2 working days at the follow-up time, or the plan's call.
-/// - Call me later: a call at the day and time the customer asked for ([callAt]); null until it is picked.
+/// - Wants a quote or a new price: the plan's quote, else the quote tomorrow.
+/// - Thinking it over: the plan's call on the day they decide (or Nurture past 30 days); when the plan does
+///   not know the day, the day picked ([callAt]); null until then.
+/// - Waiting on family or money: a call in 2 working days; comparing: a call the next working day (or the
+///   plan's).
+/// - Call me on a day: a call at the day and time the customer asked for ([callAt]); null until it is picked.
 /// - Not interested: Nurture ([until], three months by default, or the plan's date), or Lost ([close]
 ///   `lost`, with the [reason]).
 /// A follow-up that is not the plan's carries the pick as its reason, so it needs no other.
@@ -325,13 +347,29 @@ NextChoice? saidChoice(
 }) {
   final fits = proposal != null && proposalFitsSaid(said, proposal);
   final why = LeadWords.saidReasons[said];
+  NextChoice callIn(int days) {
+    final day = OfficeTime.workingDaysAfter(OfficeTime.todayOf(now), days);
+    return NextChoice(type: 'call', at: OfficeTime.at(day, followUp.hour, followUp.minute), ownerId: proposal?.ownerId, reason: why);
+  }
+
   switch (said) {
+    case 'ready_to_book':
+      if (callAt == null) return null;
+      return NextChoice(type: 'collect_booking', at: callAt, ownerId: proposal?.ownerId, reason: why);
     case 'wants_visit':
       return NextChoice(type: 'site_visit', reason: fits ? null : why);
-    case 'thinking':
+    case 'wants_quote':
       if (fits) return NextChoice.fromProposal(proposal);
-      final day = OfficeTime.workingDaysAfter(OfficeTime.todayOf(now), 2);
-      return NextChoice(type: 'call', at: OfficeTime.at(day, followUp.hour, followUp.minute), ownerId: proposal?.ownerId, reason: why);
+      final day = OfficeTime.nextWorkingDay(OfficeTime.todayOf(now));
+      return NextChoice(type: 'quote', at: OfficeTime.at(day, followUp.hour, followUp.minute), ownerId: proposal?.ownerId, reason: why);
+    case 'family_money':
+      return fits ? NextChoice.fromProposal(proposal) : callIn(2);
+    case 'comparing':
+      return fits ? NextChoice.fromProposal(proposal) : callIn(1);
+    case 'thinking':
+      if (fits && callAt == null) return NextChoice.fromProposal(proposal);
+      if (callAt == null) return null;
+      return NextChoice(type: 'call', at: callAt, ownerId: proposal?.ownerId, reason: why);
     case 'call_later':
       if (callAt == null) return null;
       return NextChoice(type: 'call', at: callAt, ownerId: proposal?.ownerId, reason: why);

@@ -109,6 +109,18 @@ const Map<String, dynamic> crmDefaults = {
     'hot_quote_days': [1, 2, 4, 7],
     'cold_quote_days': [3, 10],
   },
+  // Build 18 (solution section 21): follow-ups that cannot be gamed; on switches the rules on
+  'follow_ups': {
+    'on': true,
+    'customer_window_hours': 24,
+    'customer_max_days': 30,
+    'typed_back_hours': 24,
+    'conversation_days': 7,
+    'rescue_after_days': 2,
+    'spot_checks_per_week': 2,
+    'collect_booking_days': 3,
+    'customer_asks_risk': 3,
+  },
   // Build 16 (solution section 16): a pasted location farther than this from the office gets a warning
   'location': {'far_km': 60},
 };

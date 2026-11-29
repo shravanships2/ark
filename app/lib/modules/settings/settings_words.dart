@@ -307,6 +307,14 @@ const _rColdDays = ['rating', 'cold_decides_after_days'];
 const _rColdTries = ['rating', 'cold_no_answer_tries'];
 const _rColdQuiet = ['rating', 'cold_quiet_days'];
 const _rHotQuiet = ['rating', 'hot_quiet_minutes'];
+const _fuWindow = ['follow_ups', 'customer_window_hours'];
+const _fuMax = ['follow_ups', 'customer_max_days'];
+const _fuBack = ['follow_ups', 'typed_back_hours'];
+const _fuTalk = ['follow_ups', 'conversation_days'];
+const _fuRescue = ['follow_ups', 'rescue_after_days'];
+const _fuSpot = ['follow_ups', 'spot_checks_per_week'];
+const _fuBooking = ['follow_ups', 'collect_booking_days'];
+const _fuAsks = ['follow_ups', 'customer_asks_risk'];
 const _rHotQuote = ['rating', 'hot_quote_days'];
 const _rColdQuote = ['rating', 'cold_quote_days'];
 const _farKm = ['location', 'far_km'];
@@ -464,6 +472,59 @@ final List<SettingGroup> salesGroups = [
       ],
       summary: (s) => 'Decides after ${unitWords(s.number(_rColdDays), 'days')}, ${unitWords(s.number(_rColdTries), 'tries')} '
           'with no answer, or ${unitWords(s.number(_rColdQuiet), 'days')} with no talk',
+    ),
+  ]),
+  // Build 18 (solution section 21): follow-ups that cannot be gamed
+  SettingGroup('Follow-up rules', caption: 'A follow-up keeps the day it was due. Only the customer moves it far, and only Arka says not reachable.', [
+    SettingItem(
+      title: 'The customer asks for a day',
+      help: 'A follow-up moves to the day the customer gave only after a talk with them (a Connected call, a visit or their WhatsApp) '
+          'within these hours, and that far at most; later than that is Nurture. "My day is full" moves it once, to the next working day.',
+      parts: const [
+        SettingPart(_fuWindow, 'A talk within', SettingPartKind.one, [12, 24, 48], unit: 'hours'),
+        SettingPart(_fuMax, 'At most', SettingPartKind.one, [15, 30, 45, 60], unit: 'days'),
+      ],
+      summary: (s) => 'After a talk in the last ${unitWords(s.number(_fuWindow), 'hours')}, up to ${unitWords(s.number(_fuMax), 'days')}',
+    ),
+    SettingItem(
+      title: 'Not now',
+      help: 'Nurture, and a close reason that quotes the customer (the price, another installer, the timing, interest or money), '
+          'need a talk with the customer within these days.',
+      parts: const [SettingPart(_fuTalk, 'A talk within', SettingPartKind.one, [3, 5, 7, 10, 14], unit: 'days')],
+      summary: (s) => 'A talk in the last ${unitWords(s.number(_fuTalk), 'days')}',
+    ),
+    SettingItem(
+      title: 'A line logged later',
+      help: 'A call or a visit typed in later can be dated this far back at most. A typed No answer is kept as a note and moves no date: '
+          'a try counts only when the call log shows it.',
+      parts: const [SettingPart(_fuBack, 'Back at most', SettingPartKind.one, [6, 12, 24, 48], unit: 'hours')],
+      summary: (s) => '${unitWords(s.number(_fuBack), 'hours')} back at most',
+    ),
+    SettingItem(
+      title: 'The rescue call',
+      help: 'A follow-up this many working days past its due day: the one who watches the sales team gets a call to make for it, and '
+          'its owner is told. Her own late ones go to the CEO.',
+      parts: const [SettingPart(_fuRescue, 'Late by', SettingPartKind.one, [1, 2, 3, 5], unit: 'days')],
+      summary: (s) => 'After ${unitWords(s.number(_fuRescue), 'days')} late',
+    ),
+    SettingItem(
+      title: 'Spot checks',
+      help: 'Every Monday Arka picks this many Connected calls or visits of each person at random, and the one who watches the sales '
+          'team calls those customers. 0 turns them off.',
+      parts: const [SettingPart(_fuSpot, 'Each week', SettingPartKind.one, [0, 1, 2, 3, 5])],
+      summary: (s) => s.number(_fuSpot) == 0 ? 'Off' : '${s.number(_fuSpot)} a week for each person',
+    ),
+    SettingItem(
+      title: 'Collect the booking',
+      help: 'When the customer is ready to book, the booking amount is collected within these days. Only Won closes it.',
+      parts: const [SettingPart(_fuBooking, 'Within', SettingPartKind.one, [1, 2, 3, 5, 7], unit: 'days')],
+      summary: (s) => 'Within ${unitWords(s.number(_fuBooking), 'days')}',
+    ),
+    SettingItem(
+      title: 'The customer keeps moving it',
+      help: 'The customer asking for another day this many times shows as a risk on the lead.',
+      parts: const [SettingPart(_fuAsks, 'Asked', SettingPartKind.one, [2, 3, 4, 5])],
+      summary: (s) => 'A risk after ${s.number(_fuAsks)} times',
     ),
   ]),
   // Build 16 (solution section 16): the check of a pasted location

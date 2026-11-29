@@ -44,7 +44,7 @@ Future<void> _tab(WidgetTester tester, String label) async {
 void main() {
   // ---------------------------------------------------------------- the outcome sheet, the said picks (24)
 
-  testWidgets('after the call, phone (Aryan): what Ritu said, Thinking about it, Next follow-up', (tester) async {
+  testWidgets('after the call, phone (Aryan): what Ritu said, Thinking it over, Next follow-up', (tester) async {
     await shootApp(
       tester,
       'app_leads_call_said_phone',
@@ -53,7 +53,7 @@ void main() {
       now: rituCallNow,
       overrides: [...demoOverrides(), ...appLeadOverrides(rituPage15())],
       act: (tester) async {
-        await tester.tap(find.text('Thinking about it').first);
+        await tester.tap(find.text('Thinking it over').first);
         await tester.pump();
       },
     );

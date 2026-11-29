@@ -142,7 +142,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('Thu, 11 am'));
         await tester.pump();
-        await tester.tap(find.text('Customer asked'));
+        await tester.tap(find.text('The customer asked'));
         await tester.pump();
       },
     );

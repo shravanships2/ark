@@ -230,6 +230,11 @@ class _NextActionSheetState extends ConsumerState<NextActionSheet> {
             ArkaChips(children: [for (final r in reasons) pickChip(r, on: _reason == r, onTap: () => setState(() => _reason = r))])
           else
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: ArkaTextArea(hint: 'Why it moves', controller: _typed, lines: 2, onChanged: (_) => setState(() {}))),
+          // Build 18 (solution, section 21): what each way to move allows
+          if (!_typing && LeadWords.moveLines[LeadWords.moveKinds[_reason]] != null)
+            ArkaCaption(LeadWords.moveLines[LeadWords.moveKinds[_reason]]!)
+          else if (!_typing)
+            const ArkaCaption('Not reachable is a try, not a move: call from Arka on the phone and the plan sets the next try.'),
         ],
       ],
       if (_error != null) ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: _error!),

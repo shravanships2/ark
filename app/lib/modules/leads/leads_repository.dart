@@ -522,13 +522,15 @@ class LeadsRepository {
     return NextProposal.fromMap(row);
   }
 
-  /// Moves a follow-up to another time (with the reason), or to another person with leads.assign.
-  Future<LeadTask> moveTask(String task, DateTime at, String reason, {String? owner}) async {
+  /// Moves a follow-up to another time (with the reason), or to another person with leads.assign. [kind]
+  /// (Build 18): `customer` `mine` `waiting` `give`; without it the reason picks the kind.
+  Future<LeadTask> moveTask(String task, DateTime at, String reason, {String? owner, String? kind}) async {
     final row = await _call('task_move', {
       'p_task': task,
       'p_at': at.toUtc().toIso8601String(),
       'p_reason': reason,
       'p_owner': owner,
+      if (kind != null) 'p_kind': kind,
     });
     return LeadTask.fromMap(row);
   }
@@ -683,6 +685,15 @@ class LeadsRepository {
     'token_required': 'Own funds need a booking amount.',
     'price_required': 'Enter the price, more than 0.',
     'bank_amount_required': 'A loan job needs the bank amount, up to the price.',
+    // Build 18 (solution, section 21): follow-ups that cannot be gamed
+    'talk_first': 'Only the customer can set a later day or say not now. Log the talk with them first: a Connected call, a visit or their WhatsApp.',
+    'nurture_instead': 'That is more than 30 days away. Put the lead in Nurture until then instead.',
+    'moved_already': '"My day is full" moves a follow-up once. It stays late from its first day; call, or ask Anjali to help.',
+    'too_far': 'That is too far: "my day is full" goes to the next working day, and Collect the booking to the next 3 days.',
+    'try_instead': 'Not reachable is a try, not a move. Call from Arka on the phone so the call log counts it; the plan sets the next try.',
+    'nothing_to_wait_on': 'There is no open quote or technical check on this lead to wait on.',
+    'too_far_back': 'A line logged later can go back 24 hours at most.',
+    'check_done': 'That spot check is already recorded.',
   };
 
   /// The database answers with short codes (SCHEMA.md, Error codes); these are the words people see.

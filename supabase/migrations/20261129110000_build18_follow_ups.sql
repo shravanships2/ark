@@ -436,6 +436,15 @@ begin
     perform private.lead_refresh(p_lead);
     return r;
   end if;
+  -- Collect the booking is never closed by a log: a new next action or a close replaces it (cancelled, not done)
+  if p_task is not null and exists (select 1 from public.tasks where id = p_task and kind = 'collect_booking' and status = 'open') then
+    r := private.lead_log_b15(p_by, p_at, p_lead, p_kind, p_result, p_note, v_tags, d, p_next, null, p_call, p_need_next);
+    if p_next is not null then
+      update public.tasks set status = 'cancelled', outcome = 'Not booked yet: ' || r.summary, done_by = p_by, done_at = p_at
+       where id = p_task and status = 'open';
+    end if;
+    return r;
+  end if;
   return private.lead_log_b15(p_by, p_at, p_lead, p_kind, p_result, p_note, v_tags, d, p_next, p_task, p_call, p_need_next);
 end $$;
 

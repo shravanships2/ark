@@ -37,6 +37,8 @@ class DayTask {
     this.coverFor,
     this.canOpen = true,
     this.source,
+    this.dueFirst,
+    this.waitsOn,
   });
 
   factory DayTask.fromMap(Map<String, dynamic> m) => DayTask(
@@ -75,10 +77,21 @@ class DayTask {
         coverFor: m['cover_for'] as String?,
         canOpen: m['can_open'] as bool? ?? true,
         source: m['source'] as String?,
+        // Build 18: added by the repository from the task rows (my_day leaves them out)
+        dueFirst: timeOrNull(m['due_first']),
+        waitsOn: m['waits_on'] as String?,
       );
 
   final String id;
   final String kind;
+
+  /// Build 18 (solution, section 21): the day it was due (late counts from it, whatever day it shows), and
+  /// the quote or technical check it waits on (then it is not late).
+  final DateTime? dueFirst;
+  final String? waitsOn;
+
+  /// The day late counts from: the first due day when a move pushed it on.
+  DateTime get dueDay => dueFirst != null && dueFirst!.isBefore(dueAt) ? dueFirst! : dueAt;
 
   /// calls, visits, quotes, money or other: the My Day filters.
   final String filterGroup;
@@ -517,6 +530,7 @@ const Map<String, String> kindWords = {
   'issue': 'Issue',
   'check': 'Check',
   'message': 'Message',
+  'collect_booking': 'Collect the booking',
   'other': 'Task',
 };
 

@@ -167,8 +167,8 @@ Future<void> changeNextAction(BuildContext context, LeadPage page) async {
   try {
     final repo = container.read(leadsRepositoryProvider);
     switch (plan) {
-      case MovePlan(:final task, :final at, :final reason, :final owner):
-        await repo.moveTask(task, at, reason, owner: owner);
+      case MovePlan(:final task, :final at, :final reason, :final owner, :final kind):
+        await repo.moveTask(task, at, reason, owner: owner, kind: kind);
       case LogPlan(:final next, :final note, :final task):
         await repo.log(page.lead.id, kind: 'note', note: note, next: next, task: task);
       case VisitPlan(:final note, :final task):

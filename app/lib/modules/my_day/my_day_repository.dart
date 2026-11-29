@@ -133,6 +133,7 @@ class MyDayRepository {
   Future<MyDayRaw> loadRaw({String? staffId}) async {
     final answer = await _db.rpc('my_day', params: staffId == null ? null : {'p_staff': staffId});
     final rows = _maps(answer);
+    await _addDueDays(rows);
     final tasks = [for (final r in rows) DayTask.fromMap(r)];
     final helpIds = {for (final t in tasks) if (t.kind == 'help_request' && t.refId != null) t.refId!};
     final pausedLeads = {for (final t in tasks) if (t.paused && t.leadId != null) t.leadId!};
@@ -156,6 +157,25 @@ class MyDayRepository {
       jobs: parts[3] as List<Map<String, dynamic>>,
       visits: parts[4] as List<Map<String, dynamic>>,
     );
+  }
+
+  /// Build 18 (solution, section 21): the day each open lead task was due and what it waits on, put on its
+  /// row (my_day leaves them out). An older database without them changes nothing.
+  Future<void> _addDueDays(List<Map<String, dynamic>> rows) async {
+    final ids = [for (final r in rows) if (r['status'] == 'open' && r['lead_id'] != null && r['task_id'] is String) r['task_id'] as String];
+    if (ids.isEmpty) return;
+    try {
+      final extra = await _db.from('tasks').select('id, due_first, waits_on').inFilter('id', ids);
+      final byId = {for (final e in extra) e['id'] as String: e};
+      for (final r in rows) {
+        final e = byId[r['task_id']];
+        if (e == null) continue;
+        r['due_first'] = e['due_first'];
+        r['waits_on'] = e['waits_on'];
+      }
+    } catch (_) {
+      // the columns come with Build 18's database; until then the rows stay as they are
+    }
   }
 
   /// The visits behind the day's visit rows, with the lead's name, area and pin (Build 16, F1).

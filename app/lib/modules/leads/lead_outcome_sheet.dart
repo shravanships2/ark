@@ -126,6 +126,13 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
 
   bool get _needsNext => _lead.isOpen || _lead.isNurture;
 
+  /// A typed No answer, Busy or Switched off (not in the call log) is kept as a note and moves no date
+  /// (Build 18, solution section 21, rule 3): it asks for no next action.
+  bool get _typedTry =>
+      (ref.read(crmSettingsProvider).valueOrNull?.followUpRulesOn ?? true) && !widget.call.verified && LeadWords.unanswered.contains(_result);
+
+  bool get _wantsNext => _needsNext && !_typedTry;
+
   @override
   void initState() {
     super.initState();
@@ -155,7 +162,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
 
   NextProposal? _proposal() {
     final r = _result;
-    if (r == null || !_needsNext) return null;
+    if (r == null || !_wantsNext) return null;
     final said = r == 'talked' ? _said : null;
     return ref.watch(leadProposalProvider((lead: _lead.id, result: r, task: _taskId, said: said))).valueOrNull;
   }
@@ -266,11 +273,17 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     String? problem;
     if (_result == null) {
       problem = 'Pick how the call went.';
-    } else if (_needsNext && _result == 'talked' && _said == null && _choice == null) {
+    } else if (_wantsNext && _result == 'talked' && _said == null && _choice == null) {
       problem = 'Pick what ${_lead.firstName} said.';
-    } else if (_needsNext) {
+    } else if (_wantsNext) {
       if (choice == null) {
-        problem = _result == 'call_back' || _said == 'call_later' ? 'Pick when to call back.' : 'Pick the next action.';
+        problem = switch (_said) {
+          _ when _result == 'call_back' => 'Pick when to call back.',
+          'call_later' => 'Pick when to call back.',
+          'ready_to_book' => 'Pick the day to collect the booking.',
+          'thinking' => 'Pick the day ${_lead.firstName} will decide.',
+          _ => 'Pick the next action.',
+        };
       } else {
         problem = nextProblem(choice, now: now, proposal: _result == 'call_back' ? null : proposal);
       }
@@ -292,18 +305,18 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     });
     try {
       // A visit or Won goes through its own page first; the log then carries no next action.
-      if (_needsNext && choice?.type == 'site_visit' && !_visitBooked) {
+      if (_wantsNext && choice?.type == 'site_visit' && !_visitBooked) {
         final booked = await navigator.push<bool>(MaterialPageRoute(builder: (_) => BookVisitPage(page: widget.page)));
         if (booked != true) return;
         _visitBooked = true;
       }
-      if (_needsNext && choice?.type == 'won' && !_wonDone) {
+      if (_wantsNext && choice?.type == 'won' && !_wonDone) {
         final made = await navigator.push<WonMade>(MaterialPageRoute(builder: (_) => WonPage(page: widget.page)));
         if (made == null) return;
         _wonDone = true;
         _won = made;
       }
-      final next = _needsNext && choice != null ? nextPayload(choice, proposal) : null;
+      final next = _wantsNext && choice != null ? nextPayload(choice, proposal) : null;
       final note = _note.text.trim();
       final answers = _result == 'talked' && first == null ? _answerValues() : const <String, dynamic>{};
       if (first != null) {
@@ -355,7 +368,7 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
     final call = widget.call;
     final proposal = _proposal();
     final picked = _result == 'talked' ? _said : null;
-    final loading = _result != null && _needsNext && _result != 'call_back' && picked == null && proposal == null && _choice == null;
+    final loading = _result != null && _wantsNext && _result != 'call_back' && picked == null && proposal == null && _choice == null;
     final choice = _effective(proposal);
     final talked = _result == 'talked';
     final first = talked ? _first : null;
@@ -429,15 +442,24 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
         ArkaForm(children: [for (final k in missing) _answerField(k, now)]),
         const ArkaCaption('One tap each. With these the rating fills by itself; anything left is asked on the next call.'),
       ],
-      if (_result != null && _needsNext) ...[
+      if (_result != null && _wantsNext) ...[
         const ArkaLabel('Next follow-up'),
-        if (picked == 'call_later' && _choice == null) ...[
+        if (saidNeedsDay(picked, proposal) && _choice == null) ...[
           ArkaChips(children: [
-            for (final q in quickTimes(now: now, time: settings.followUp))
+            for (final q in picked == 'ready_to_book' ? _bookingTimes(now, settings) : quickTimes(now: now, time: settings.followUp))
               pickChip(q.label, on: _laterAt != null && q.at.difference(_laterAt!).inMinutes.abs() < 1, onTap: () => setState(() => _laterAt = q.at)),
             pickChip('Pick a day', on: false, onTap: _pickLater),
           ]),
-          DueField(text: _laterAt == null ? 'The day ${lead.firstName} asked for' : OfficeTime.dayAndTime(_laterAt!, now: now), onTap: _pickLater),
+          DueField(
+            text: _laterAt != null
+                ? '${picked == 'ready_to_book' ? 'Collect the booking' : 'Call'}, ${OfficeTime.dayAndTime(_laterAt!, now: now)}'
+                : switch (picked) {
+                    'ready_to_book' => 'The day to collect the booking, within ${settings.collectBookingDays} days',
+                    'thinking' => 'The day ${lead.firstName} will decide',
+                    _ => 'The day ${lead.firstName} asked for',
+                  },
+            onTap: _pickLater,
+          ),
           Center(child: ArkaButton('Another next action', kind: ArkaButtonKind.plain, onPressed: () => _change(proposal))),
         ] else if (picked == 'not_interested' && _choice == null) ...[
           ArkaChips(children: [
@@ -495,18 +517,28 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
             ? 'Your choice. Change again, or go back to what the plan proposed.'
             : switch (picked) {
                 'wants_visit' => 'Save opens the booking: the day, the slot and who goes.',
-                'thinking' => proposal != null && proposalFitsSaid('thinking', proposal)
-                    ? 'The follow-up plan\'s next call. Change picks another time or type.'
-                    : 'A follow-up call in 2 days. Change picks another time or type.',
+                'ready_to_book' => 'Closed only by Won, with the booking amount and its receipt. Note the place in the words above.',
+                'wants_quote' => 'The quote is next. Change picks another time or type.',
+                'thinking' => proposal != null && proposalFitsSaid('thinking', proposal) && _laterAt == null
+                    ? 'The call on the day ${lead.firstName} decides. Change picks another time or type.'
+                    : 'Ask the day ${lead.firstName} will decide, and call that day. More than 30 days away goes to Nurture.',
+                'family_money' => 'Waiting on family or money shows as a risk on the lead. Change picks another time or type.',
+                'comparing' => 'Comparing other installers shows as a risk on the lead. Change picks another time or type.',
                 'call_later' => 'The day ${lead.firstName} asked for. Nothing goes to ${lead.firstName} by itself.',
                 'not_interested' => 'Nurture brings the lead back that day with one call. Lost keeps the history, and the lead can open again.',
-                null when talked => 'Wants a visit opens the booking; Thinking about it calls again in 2 days; Call me later asks the day.',
+                null when talked => 'Where ${lead.firstName} stands decides the next follow-up.',
                 _ => [
                     if ((proposal?.why ?? '').isNotEmpty && !talked) '${proposal!.why}.',
                     'Proposed by the follow-up plan. Change picks another type and time: WhatsApp, site visit, office meeting or quote; or Nurture or Lost, with a reason.',
                   ].join(' '),
               }),
       ],
+      if (_typedTry && _needsNext)
+        const ArkaNote(
+          icon: ArkaIcons.info,
+          kind: ArkaNoteKind.gold,
+          text: 'This call is not in the call log, so it is kept as a note and the follow-up stays where it is. Call from Arka on the phone and the try counts.',
+        ),
       if (doNow.isNotEmpty) ...[
         const ArkaLabel('Do now'),
         ArkaGroup(children: [
@@ -534,6 +566,21 @@ class _LeadOutcomeSheetState extends ConsumerState<LeadOutcomeSheet> {
       },
       child: sheet,
     );
+  }
+
+  /// Collect the booking: tomorrow and the next days at the follow-up time, within the days in Settings.
+  List<({String label, DateTime at})> _bookingTimes(DateTime now, CrmSettings settings) {
+    final today = OfficeTime.todayOf(now);
+    final t = settings.followUp;
+    return [
+      for (var d = 1; d <= settings.collectBookingDays; d++)
+        if (DateTime(today.year, today.month, today.day + d).weekday != DateTime.sunday)
+          (
+            label: '${d == 1 ? 'Tomorrow' : OfficeTime.dayWord(DateTime(today.year, today.month, today.day + d), now: now).substring(0, 3)}, '
+                '${OfficeTime.clockShort(DateTime(2000, 1, 1, t.hour, t.minute))}',
+            at: OfficeTime.at(DateTime(today.year, today.month, today.day + d), t.hour, t.minute),
+          ),
+    ];
   }
 
   String _saveLabel(NextChoice? c) {

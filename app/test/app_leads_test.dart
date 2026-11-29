@@ -50,9 +50,18 @@ void main() {
   group('what the customer said, and the next follow-up (note 24)', () {
     final now = rituCallNow;
 
-    test('the picks, in the order the sheet offers them', () {
-      expect(LeadWords.saidPicks, ['wants_visit', 'thinking', 'call_later', 'not_interested']);
-      expect([for (final k in LeadWords.saidPicks) LeadWords.said[k]], ['Wants a visit', 'Thinking about it', 'Call me later', 'Not interested']);
+    test('the eight picks, in the order the sheet offers them (Build 18)', () {
+      expect(LeadWords.saidPicks, ['ready_to_book', 'wants_visit', 'wants_quote', 'thinking', 'family_money', 'comparing', 'call_later', 'not_interested']);
+      expect([for (final k in LeadWords.saidPicks) LeadWords.said[k]], [
+        'Ready to book',
+        'Wants a visit',
+        'Wants a quote or a new price',
+        'Thinking it over',
+        'Waiting on family or money',
+        'Comparing other installers',
+        'Call me on a day',
+        'Not interested',
+      ]);
     });
 
     test('wants a visit: the site visit, booked next', () {
@@ -63,16 +72,28 @@ void main() {
       expect(fits.reason, isNull);
     });
 
-    test('thinking about it: the plan\'s call when it proposes one, else a call in 2 working days', () {
+    test('thinking it over: the plan\'s call on the day they decide, else the day picked', () {
       final planned = saidChoice('thinking', now: now, proposal: _call(ist(11, 6, 11, 0)))!;
       expect(planned.type, 'call');
       expect(planned.at, ist(11, 6, 11, 0));
       expect(sameAsProposal(planned, _call(ist(11, 6, 11, 0))), isTrue);
-      // Mon 2 Nov: 2 working days on is Wed 4 Nov, at the follow-up time
-      final own = saidChoice('thinking', now: now, followUp: (hour: 11, minute: 0))!;
-      expect(own.at, OfficeTime.at(DateTime(2026, 11, 4), 11, 0));
-      expect(own.reason, 'Thinking about it');
+      // the day is a must: nothing until it is known or picked
+      expect(saidChoice('thinking', now: now), isNull);
+      expect(saidNeedsDay('thinking', const NextProposal(type: 'call')), isTrue);
+      final own = saidChoice('thinking', now: now, callAt: ist(11, 4, 11, 0))!;
+      expect([own.type, own.at, own.reason], ['call', ist(11, 4, 11, 0), 'Decides that day']);
       expect(nextProblem(own, now: now, proposal: const NextProposal(type: 'site_visit')), isNull);
+    });
+
+    test('ready to book: Collect the booking on the day picked; family or money and comparing call again', () {
+      expect(saidChoice('ready_to_book', now: now), isNull);
+      final b = saidChoice('ready_to_book', now: now, callAt: ist(11, 4, 17, 0))!;
+      expect([b.type, b.at, b.reason], ['collect_booking', ist(11, 4, 17, 0), 'Ready to book']);
+      expect(nextPayload(b, null)!['type'], 'collect_booking');
+      // Mon 2 Nov: 2 working days on is Wed 4 Nov; the next working day is Tue 3 Nov
+      expect(saidChoice('family_money', now: now, followUp: (hour: 11, minute: 0))!.at, OfficeTime.at(DateTime(2026, 11, 4), 11, 0));
+      expect(saidChoice('comparing', now: now, followUp: (hour: 11, minute: 0))!.at, OfficeTime.at(DateTime(2026, 11, 3), 11, 0));
+      expect(saidChoice('wants_quote', now: now, proposal: const NextProposal(type: 'quote'))!.type, 'quote');
     });
 
     test('call me later: nothing until the day is picked, then a call that day', () {

@@ -645,6 +645,9 @@ class LeadTask {
     this.callId,
     this.createdAt,
     this.progress,
+    this.dueFirst,
+    this.movedByUs = 0,
+    this.waitsOn,
   });
 
   factory LeadTask.fromMap(Map<String, dynamic> m) => LeadTask(
@@ -671,12 +674,24 @@ class LeadTask {
         callId: readText(m['call_id']),
         createdAt: readMoment(m['created_at']),
         progress: readText(m['progress']),
+        dueFirst: readMoment(m['due_first']),
+        movedByUs: readInt(m['moved_by_us']) ?? 0,
+        waitsOn: readText(m['waits_on']),
       );
 
   final String id;
   final String kind;
   final String title;
   final DateTime dueAt;
+
+  /// Build 18 (solution, section 21): the day it was due (late counts from it, whatever day it shows),
+  /// how many times "my day is full" moved it, and the quote or technical check it waits on.
+  final DateTime? dueFirst;
+  final int movedByUs;
+  final String? waitsOn;
+
+  /// The day late counts from: the first due day when a move pushed it on.
+  DateTime get dueDay => dueFirst != null && dueFirst!.isBefore(dueAt) ? dueFirst! : dueAt;
   final String status;
   final String? filterGroup;
   final String? reason;
@@ -742,6 +757,7 @@ class LeadTaskActions {
         'visit' || 'assign_visit' => 'site_visit',
         'meeting' => 'office_meeting',
         'quote' => 'quote',
+        'collect_booking' => 'collect_booking',
         _ => 'other',
       };
 }
@@ -1530,6 +1546,8 @@ class CrmSettings {
     this.officeLat,
     this.officeLng,
     this.farKm = 60,
+    this.followUpRulesOn = true,
+    this.collectBookingDays = 3,
   });
 
   /// Settings rows by key (`crm`, `company`, `operations`, `attendance`), as the settings table holds them.
@@ -1561,6 +1579,8 @@ class CrmSettings {
       cashPlan: plan is List ? [for (final p in plan) readInt(p) ?? 0] : const [35, 50, 15],
       officeLat: readNum(office['lat']),
       officeLng: readNum(office['lng']),
+      followUpRulesOn: readMap(crm['follow_ups'])['on'] != false,
+      collectBookingDays: readInt(readMap(crm['follow_ups'])['collect_booking_days']) ?? 3,
     );
   }
 
@@ -1597,6 +1617,11 @@ class CrmSettings {
 
   /// Build 16 (D2): the loan pre-check's age limit (Settings, Sales, crm.loan_precheck.max_age).
   final int loanMaxAge;
+
+  /// Build 18 (solution, section 21): the follow-up rules are on (crm.follow_ups.on), and Collect the
+  /// booking is due within this many days.
+  final bool followUpRulesOn;
+  final int collectBookingDays;
 
   /// Build 16 (D3): the reasons to close a lead (Settings, Sales, crm.close_reasons), in their order, retired
   /// ones included; [hasCloseReasons] is false on a database from before Build 16 (the old Lost sheet then).

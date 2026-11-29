@@ -23,7 +23,7 @@ import 'my_day_time.dart';
     'office_meeting' => LucideIcons.doorOpen,
     'quote' => ArkaIcons.quotes,
     _ => switch (t.kind) {
-        'collection' || 'cheque_bounced' || 'refund' => ArkaIcons.rupee,
+        'collection' || 'cheque_bounced' || 'refund' || 'collect_booking' => ArkaIcons.rupee,
         'help_request' => ArkaIcons.help,
         'document' || 'cancel_paperwork' => ArkaIcons.document,
         'fix' || 'service' => ArkaIcons.service,
@@ -200,7 +200,7 @@ class DayTaskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = task;
     final done = t.isDone || section == DaySection.done;
-    final late = !done && t.isOpen && t.dueAt.isBefore(now);
+    final late = !done && t.isOpen && t.dueAt.isBefore(now) && t.waitsOn == null;
     final jobNo = t.jobNo ?? job?.jobNo;
     final title = rowTitle(t, jobNo: jobNo);
     final (icon, tile) = taskLook(t, late: late, done: done);
@@ -254,6 +254,9 @@ class DayTaskRow extends StatelessWidget {
   (String, TextStyle)? _status(DayTask t, {required bool late, required bool done}) {
     if (done) return null;
     if (savedOnPhone) return ('Done on this phone, waiting to send', ArkaType.subOrange);
+    if (t.waitsOn != null) return ('Waiting on our side: back when the quote or the check is done', ArkaType.sub);
+    // Build 18: late counts from the day it was due, whatever day it was moved to
+    if (late && t.dueDay.isBefore(t.dueAt)) return ('Late since ${OfficeTime.when(t.dueDay, now)}, ${OfficeTime.lateBy(t.dueDay, now)}', ArkaType.subRed);
     if (late) return ('Was due ${OfficeTime.when(t.dueAt, now)}, ${OfficeTime.lateBy(t.dueAt, now)}', ArkaType.subRed);
     // due in the next few minutes: the Now of the boards, whichever group the task is in
     if (t.dueAt.difference(now) <= soonWindow) {
