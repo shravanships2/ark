@@ -1,13 +1,15 @@
 -- Arka demo data, for the TEST database only. Never run it on the live database.
--- 30 invented leads across every stage, 10 of them won and running as jobs across the stages after
--- booking, with timelines, tasks due yesterday, today and tomorrow, payments and cheques, documents,
--- technical site checks, a help request and two service tickets; and (Build 14) leads waiting with the
--- telecaller, the follow-up cadences, quotes with their valid-until day, calls from the phone's call log (a
--- conversation waiting for its outcome, unanswered tries, a missed call) and a repeat enquiry. Names, numbers
--- and addresses are made up; phone numbers are 98370100xx (never the test logins 9000000001 to 9000000003).
--- Everything is made through the same functions the app calls, at times relative to now (Asia/Kolkata),
--- so the data obeys every rule. Safe to run again: it first deletes what an earlier run made (each demo
--- lead carries form_answers.demo = true), with the jobs, customers and pushes that hang off it.
+-- The story of Build 19 (request R72): 30 invented leads across every stage, 10 of them won and running as jobs
+-- (sample data while Jobs are on hold), with tasks due yesterday, today and tomorrow, payments and cheques,
+-- documents, technical site checks and two service tickets; the phone's call log (a conversation waiting for its
+-- outcome, unanswered tries, a missed call) and a repeat enquiry; and the workflow of Build 18 and 19: where the
+-- customer stands (ready to book with Collect the booking, comparing, waiting on family or money, thinking it over),
+-- a follow-up moved once because "my day is full" and two follow-ups 2 working days late (Anjali's Late with the
+-- team), a lead handed back to Anjali (Take it) and one she tries once (Try once), and the week's spot checks.
+-- Names, numbers and addresses are made up; phone numbers are 98370100xx (never the test logins 9000000001 to
+-- 9000000003). Everything is made through the same functions the app calls, at times relative to now
+-- (Asia/Kolkata), so the data obeys every rule. Safe to run again: it first deletes what an earlier run made
+-- (each demo lead carries form_answers.demo = true), with the jobs, customers and pushes that hang off it.
 -- Load it with the GitHub workflow "Load demo data (test database only)", or paste it into the SQL editor.
 
 -- Build 18: the story was written before the follow-up rules (typed tries, moves); they are off while it loads
@@ -347,9 +349,46 @@ begin
     end if;
   end loop;
 
-  -- Ask Anjali to help: Kavita Verma has not answered Aryan for two days
-  perform private.help_ask(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
-            'No answer for two days, 4 tries', array['try_office_number']);
+  -- Build 19: Hand back (in place of Help). Kavita Verma has not answered Aryan for two days: he hands her back to
+  -- Anjali to try once; the lead stays his, and what Anjali gets comes back to him.
+  perform private.lead_hand_back(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
+            'cant_reach', 'try', '4 tries in two days');
+  -- Gaurav has three visits today: he hands Prakash Chandra Sharma back to Anjali to take it.
+  perform private.lead_hand_back(gaurav, now() - interval '2 hours', (select id from public.leads where phones[1] = '9837010005' and form_answers->>'demo' = 'true'),
+            'too_busy', 'take', 'Three visits today; he wants a call before 5 pm');
+
+  -- Build 18: where the customer stands, after a Connected call. Ashok Kumar Rathore is ready to book: Collect the
+  -- booking tomorrow evening at his house, closed only by Won with the booking amount and its receipt.
+  select * into l from public.leads where phones[1] = '9837010016' and form_answers->>'demo' = 'true';
+  perform private.lead_log(gaurav, now() - interval '5 hours', l.id, 'call', 'talked', 'Agreed on the 10 kW; pays the booking amount at home',
+            '{}', jsonb_build_object('said', 'ready_to_book'),
+            jsonb_build_object('type', 'collect_booking', 'at', private.local_at(d0 + 1, '17:00'), 'reason', 'Ready to book: at his house, by cheque'),
+            (select id from public.tasks where lead_id = l.id and status = 'open' and kind in ('follow_up', 'call_back') order by due_at limit 1));
+  -- Pooja Mittal is comparing other installers (a risk on the lead): a call tomorrow.
+  select * into l from public.leads where phones[1] = '9837010013' and form_answers->>'demo' = 'true';
+  perform private.lead_log(aryan, now() - interval '6 hours', l.id, 'call', 'talked', 'Has a cheaper quote from Tajganj; wants ours side by side',
+            '{}', jsonb_build_object('said', 'comparing'),
+            jsonb_build_object('type', 'call', 'at', private.local_at(private.working_day_from(d0 + 1), '12:00'), 'proposed', true));
+  -- Harish Chandra Pandey waits on his son's money (a risk on the lead): a call in 2 days.
+  select * into l from public.leads where phones[1] = '9837010014' and form_answers->>'demo' = 'true';
+  perform private.lead_log(gaurav, now() - interval '7 hours', l.id, 'call', 'talked', 'His son in Pune sends the money next week',
+            '{}', jsonb_build_object('said', 'family_money'),
+            jsonb_build_object('type', 'call', 'at', private.local_at(private.working_day_from(d0 + 2), '11:00'), 'proposed', true));
+
+  -- Build 18: a follow-up keeps the day it was due. Geeta Devi Sharma's was due four days ago and moved once
+  -- ("my day is full"): it is late since then, and 2 working days late it is on Anjali's Late with the team, with
+  -- Dinesh Yadav's, untouched since.
+  update public.tasks x
+     set due_first = private.local_at(private.working_day_from(d0 - 4), '11:00'), due_at = private.local_at(d0, '10:00'),
+         moved = moved + 1, moved_by_us = 1, reason = 'My day is full'
+   where x.id = (select t2.id from public.tasks t2 join public.leads l2 on l2.id = t2.lead_id
+                  where l2.phones[1] = '9837010017' and l2.form_answers->>'demo' = 'true' and t2.status = 'open' and t2.kind = 'follow_up'
+                  order by t2.due_at limit 1);
+  update public.tasks x
+     set due_first = private.local_at(private.working_day_from(d0 - 4), '16:00'), due_at = private.local_at(private.working_day_from(d0 - 4), '16:00')
+   where x.id = (select t2.id from public.tasks t2 join public.leads l2 on l2.id = t2.lead_id
+                  where l2.phones[1] = '9837010007' and l2.form_answers->>'demo' = 'true' and t2.status = 'open' and t2.kind = 'follow_up'
+                  order by t2.due_at limit 1);
 
   -- Build 14: the phone's call log and the queues (only the numbers of leads reach the database, never
   -- what was said).
@@ -596,3 +635,7 @@ $demo15$;
 -- Build 18: the follow-up rules back as they were
 update public.settings set value = jsonb_set(value, '{follow_ups,on}', to_jsonb(coalesce(nullif(current_setting('arka.follow_ups_on', true), ''), 'true')::boolean))
  where key = 'crm' and value ? 'follow_ups';
+
+-- Build 18: the week's spot checks for Anjali (Connected calls and met visits of the last 7 days, picked at random),
+-- once the rules are on again; with the rules off it picks none.
+select private.spot_checks_pick(now()) as spot_checks;

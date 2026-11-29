@@ -4187,6 +4187,9 @@ console.log('\nBuild 19: the next action, Arka plans, people report (request R72
       [who.Aryan.staff, M('11:20'), N4.id])));
 
   // Hand back: Take it, Try once
+  const today = (await one(`select private.local_day(now())::text as d`)).d;
+  const handedBack = async () => ((await asAll('Shravan', `select * from public.scorecard($1::date, $1::date)`, [today])).find((r) => r.name === 'Aryan') || {}).handed_back;
+  const hb0 = await handedBack();
   const H1 = await Lx('Hand One', '9811999905', 'Aryan', M('09:00'));
   ok('hand back takes a reason from the list', /invalid_value/.test(await err('Aryan', `select public.lead_hand_back($1, 'bored')`, [H1.id])));
   ok('other needs a few words', /reason_required/.test(await err('Aryan', `select public.lead_hand_back($1, 'other')`, [H1.id])));
@@ -4203,9 +4206,8 @@ console.log('\nBuild 19: the next action, Arka plans, people report (request R72
     && rq && rq.to_staff === who.Anjali.staff && rq.asks.includes('try_once') && rq.message.startsWith('Try once: language.')
     && (await openOf(H2, 'Aryan')) === 0 && (await openOf(H2, 'Anjali')) === 1, JSON.stringify(rq));
   ok('one at a time', /help_already_open/.test(await err('Aryan', `select public.lead_hand_back($1, 'language', 'try')`, [H2.id])));
-  const today = (await one(`select private.local_day(now())::text as d`)).d;
-  const card = (await asAll('Shravan', `select * from public.scorecard($1::date, $1::date)`, [today])).find((r) => r.name === 'Aryan');
-  ok('the scorecard counts the hand backs', card && card.handed_back === 2, JSON.stringify(card));
+  const hb1 = await handedBack();
+  ok('the scorecard counts the hand backs', hb1 === hb0 + 2, JSON.stringify([hb0, hb1]));
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_hand_back($1, now(), $2, 'too_busy')`,
     [who.Aryan.staff, H1.id])) && /permission denied/.test(await err('Aryan', `select private.spoke_proven_since($1, now())`, [H1.id])));
 }
