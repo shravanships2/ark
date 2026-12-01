@@ -1604,3 +1604,91 @@ only by doing the step, the customer's day, "my day is full" once, or handing ba
 | The executive | Hand back to Anjali, with why (can't reach them, the customer wants someone else, language, too far, too busy) and how: "Take it" or "Try once" | Take it: the lead is Anjali's at once, at the top of her Handed back list with the reason; his follow-ups on it close. Try once: she makes one round of calls and the lead stays his; what she gets comes back to him as his next step. Counted on the scorecard |
 | Anjali | Take back, on a team lead 2 working days late | Her list "Late with the team" shows them with Take back and Remind; this replaces the rescue help requests (and the 8 at once of note 95) |
 | Anjali and the CEO | Give | As today |
+
+## 25. After the visit: the feedback call, one owner, cover calls (proposed 1 Dec, request R86)
+
+He asked (notes 134, 135 and 138): after a visit Anjali calls the customer; should the executive and Anjali then
+both work the lead, each reading the other's follow-ups, or should she call only sometimes; and he is not satisfied
+with asking Anjali to call and getting the lead back (Hand back with Take it and Try once, section 24). This section
+is the answer. It takes the place of the weekly spot checks of section 21 and of Hand back in section 24. Proposed,
+not approved; nothing is built.
+
+**What each idea is worth**
+
+| Idea | What it gives | What it risks | Verdict |
+| --- | --- | --- | --- |
+| A call after every visit | The customer hears from the office within a day; a concern is found while it can still be answered; the visit is confirmed (the customer's code of section 5 waits for the WhatsApp number); the customer's own view stands beside the executive's | It feels like policing, or like a second sales call, if it is long or sells | Yes: every completed meeting, under 2 minutes, no selling |
+| A call only sometimes (the spot checks of today) | Less work | It serves the audit only: most customers never hear from the office, and people learn that most visits are not checked | No. The number is small enough to call everyone (the cost, below) |
+| Both work the lead | A second person knows the customer | Two owners is no owner: each waits for the other, or both call; the customer hears two voices on price; Anjali's day fills with old leads while new leads wait, and speed on a new lead is what she is there for | Not as the default. One owner; the other covers on set triggers |
+| Hand back with Take it or Try once (built) | A way out for a stuck executive | Two people and four steps (ask, take, call, return) for one phone call; the lead changes hands and comes back, and in between nobody is sure who holds it; Take it lets a hard lead be dropped | Replace: a cover call, and a separate Give up the lead |
+
+**Part 1. Visit feedback.** A task of Anjali's, under her calls, made by Arka when a meeting ends.
+
+- For every meeting that ended, Verified or Not verified. Not for a technical survey, and not when the meeting ended
+  in a booking. One per visit.
+- Due the same working day when the meeting ended before 4 pm, otherwise by 12 pm the next working day.
+- The task carries three lines to say: thank them for their time; was the system and the price explained clearly; is
+  anything holding them back. She gives no price, discount or date: "Aryan will call you about that" and the concern
+  is logged.
+- She picks one result:
+
+| Result | What Arka does |
+| --- | --- |
+| Went well | One line in Activity. Nothing else: the executive goes on |
+| Has a concern (Price, Trust, Loan or money, Family to decide, Technical, Other; one line) | The concern is pinned on the lead's first card for the executive, and his next follow-up is due the next working day at the latest. Still open after 2 working days: on the CEO's Needs attention. A Connected talk after it closes it |
+| Visit did not happen | To the CEO only, on Needs attention; the visit is marked Disputed. The executive sees nothing until the CEO decides, and the scorecard counts it only then |
+| No answer | A try. After 3 tries in 2 working days the task closes as Not reached |
+
+- Two views. Where the executive's pick and the customer's words differ, the lead shows both: "Aryan: thinking it
+  over" and "To the office: the price is high". That gap is the most useful thing the call gives.
+- The weekly spot checks stop for visits. They stay only for typed talks (a WhatsApp call typed in, section 24), at
+  most 2 a week for each executive.
+
+**Part 2. One owner, and the brief.** After the feedback call the lead is the executive's alone. What lets anyone
+pick it up cold is not a second owner but the record:
+
+- The brief: two lines at the top of the lead, put together by Arka from what the calls already collect (section 21:
+  where the customer stands, the main worry, what we did or promised, the next step). "Comparing installers. Concern:
+  price. Promised: a quote with ZAM. Next: Aryan calls Thu." Nobody writes it.
+- Talked today: before anyone calls a customer whom someone else reached today, the call sheet says "Aryan spoke to
+  him at 11:20: thinking it over", with Call anyway.
+
+**Part 3. The cover call, in place of Try once, Take back and Remind.** One call by Anjali on an executive's lead.
+The lead never changes hands; nobody accepts and nobody gives back.
+
+| It starts | When | Limit |
+| --- | --- | --- |
+| By itself | A follow-up is 2 working days late (today's Late with the team) | 3 a day for each executive; the rest stay on Needs attention |
+| By itself | The executive is on leave (leave cover, as built) | His due follow-ups of those days |
+| Asked by the executive | "Ask for a cover call" under Can't today, with why (At a site all day, Does not pick up my calls, Asked for the office) and by when | 2 open at a time for each executive |
+
+She calls with the brief on top and reports where the customer stands, like any call. The result and the next step
+go back to the executive by themselves. The scorecard counts covers asked and covers caused by being late.
+
+**Part 4. Give up the lead, in place of Take it.** Rare and on purpose: the executive gives the lead up with a reason
+(Too far, The customer wants someone else, On long leave). It goes to Anjali's To assign list; she gives it to
+another executive or keeps it. The CEO sees each one.
+
+**What it costs Anjali (an estimate).** Arka does not count visits yet. From 300 to 500 leads a month, if one lead in
+four or five gets a visit, that is 3 to 5 feedback calls a working day of 2 to 3 minutes each; with the cover calls,
+about half an hour a day. The scorecard will show the real numbers.
+
+**Later, not now: the pair model.** The telecaller makes every phone follow-up and the executives only visit and
+close. It is the usual split of inside sales and field sales. At this lead count it needs a second telecaller and a
+price list she can quote from (piece Q4), so it waits.
+
+**To decide, each with its default**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | A feedback call after every completed meeting, or a sample | Every meeting |
+| 2 | When it is due | The same day before 4 pm, else 12 pm the next working day |
+| 3 | Who sees Visit did not happen | The CEO only, until he decides |
+| 4 | Hand back becomes Ask for a cover call and Give up the lead | Yes |
+| 5 | The limits | 3 covers a day by themselves and 2 asked, for each executive |
+| 6 | Spot checks | Only for typed talks, 2 a week |
+
+**The build, when he says so.** The rules in the database, as always: a task kind for the feedback call, made when
+a meeting ends, with its results; the concern on the lead; the brief as a function over fields that exist; the cover
+call as a task kind. Old phones keep working: `lead_hand_back` keeps its signature, Try once makes a cover call and
+Take it gives the lead up. The numbers above are settings in Settings, Sales.

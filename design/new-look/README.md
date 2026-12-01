@@ -693,4 +693,6 @@ The pages are in `quote/simple/`, drawn by `quote/gen/qsimple.py` from the sampl
 - The step cards of page 2 keep their size.
 
 Open: page 2 for a commercial site (its steps name the PM Surya Ghar registration and the subsidy); whether a
-commercial quote shows the GST apart; the earthing rod's maker; the hot-dip structure's warranty years; page 3.
+commercial quote shows the GST apart; the earthing rod's maker; page 3. Answered on 1 Dec, 10:40 pm (request
+R86): the hot-dip structure's warranty is 15 years for now, and a quote with it shows "JSW hot-dip structure,
+15 years" with its warranties.

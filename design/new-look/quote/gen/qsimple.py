@@ -156,8 +156,10 @@ def warranties():
     # Deye on-grid: 10 years up to 10 kW (requests R56, R68); another make brings its own years
     inv_years = s.get('inverter_warranty') or (s['inverter_years'] if hybrid else 10)
     rows = [('Panel performance', s['panel_power_years']), ('Panel product', s['panel_product_years']), ('Inverter', inv_years)]
-    if s['structure_key'] == 'zam':
-        rows.append(('JSW ZAM structure', 25))
+    # the structure's years: ZAM 25 (request R56), hot-dip 15 for now (request R86); Pre-GI has none
+    structure = {'zam': ('JSW ZAM structure', 25), 'hdg': ('JSW hot-dip structure', 15)}.get(s['structure_key'])
+    if structure:
+        rows.append(structure)
     return rows
 
 
@@ -238,7 +240,8 @@ def table_foot():
 
 def close_c():
     # Version C: under the table, which ends with its price, the warranty as one quiet line with the tick shield.
-    words = ', '.join(f'{what.lower() if what != "JSW ZAM structure" else what} <b style="font-weight: 700; color: {INK}">{years} years</b>'
+    words = ', '.join(f'<span style="white-space: nowrap">{what if what.startswith("JSW") else what.lower()} '
+                      f'<b style="font-weight: 700; color: {INK}">{years} years</b></span>'
                       for what, years in warranties())
     return (f'<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; color: {INK2}">'
             f'<span style="flex: none; display: flex">{P.ic("shield", 34)}</span>'
