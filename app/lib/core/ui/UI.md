@@ -35,6 +35,7 @@ for every component once.
 | `ArkaActions` | `.acts` | Buttons stacked 10 px apart, or in `columns`. |
 | `ArkaQuickActions`, `ArkaQuickAction` | `.qa` | The row of four white squares (Call, WhatsApp, ...). A null `onTap` draws a square disabled (the icon and word in the disabled gray), as ArkaButton does: give it only when the action can be done. |
 | `ArkaChip`, `ArkaChips` | `.chip .on .sel .chips` | Round chips: plain, `on` (green), `selected` (mint with a ring); chips that wrap, or one row that scrolls sideways with `scroll: true` (the views of a list). |
+| `ArkaTap` | (no class: the pointer) | A tap on something that is not a button or a cell (a chip, a tab, a link in words, a photo), with the hand pointer on Windows whenever it can be tapped (request R73, note 104). Never a bare `GestureDetector`: `test/no_bare_taps_test.dart` checks it. |
 | `ArkaSegmented`, `ArkaSegment` | `.seg` | The gray segmented control with a white choice and counts; `compact` for a Windows header. |
 | `ArkaSearchField`, `ArkaWinSearch` | `.sf`, `.search` | The phone search field and the Windows one. |
 | `ArkaTag`, `ArkaDot` | `.tg .ok .late .out .cust .wait .gold .mint .sm .dt` | A status tag, always with words; `ArkaStatus` is the five colours plus gold and mint; `small`, `dot`. |

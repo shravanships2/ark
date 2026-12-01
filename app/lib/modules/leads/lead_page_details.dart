@@ -748,7 +748,7 @@ class WinConnectionCard extends StatelessWidget {
     return ArkaWinCard(
       title: 'Electricity connection',
       trailing: v.works
-          ? GestureDetector(
+          ? ArkaTap(
               onTap: () => _openEdit(context, v.page, 'Electricity connection', _connectionFields(lead)),
               child: Text('Edit', style: ArkaType.labelAction),
             )

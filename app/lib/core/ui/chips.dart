@@ -4,6 +4,7 @@ import '../theme/tokens.dart';
 import 'icons.dart';
 import 'inputs.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// The state of a chip (.chip): plain white, on (green, for a filter that is active), or sel (mint with
@@ -111,7 +112,7 @@ class ArkaSegmented<T> extends StatelessWidget {
       final button = Semantics(
         button: true,
         selected: on,
-        child: GestureDetector(
+        child: ArkaTap(
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(item.value),
           child: Container(

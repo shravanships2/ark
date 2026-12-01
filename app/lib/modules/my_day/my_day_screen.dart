@@ -180,7 +180,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
   Widget _largeTitle(DateTime now, String? meId, String? myName) => ArkaLargeTitle(
         eyebrow: OfficeTime.longDate(now),
         title: 'My Day',
-        trailing: GestureDetector(
+        trailing: ArkaTap(
           behavior: HitTestBehavior.opaque,
           onTap: () => context.go('/more'),
           child: Semantics(button: true, label: 'My profile', child: PersonAvatar(staffId: meId, name: myName ?? '', me: true)),

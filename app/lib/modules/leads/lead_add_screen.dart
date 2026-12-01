@@ -331,7 +331,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
           onChanged: (_) => setState(() => _error = null),
           trailing: matches.isEmpty || _done != null
               ? null
-              : GestureDetector(
+              : ArkaTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: _changeNumber,
                   child: Padding(
