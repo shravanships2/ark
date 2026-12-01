@@ -126,7 +126,7 @@ final Map<String, dynamic> partsA = {
 /// Option B's parts: 5 kW hybrid with one battery.
 final Map<String, dynamic> partsB = {
   ...partsA,
-  'panel': _part(_prod('p-w580'), _brand('p-w580'), {'count': 9}),
+  'panel': _part(_prod('p-w580'), _brand('p-w580'), {'count': 9, 'warranty_years': 12, 'power_years': 30}),
   'inverter': _part(_prod('p-d5h'), _brand('p-d5h'), {'auto': true, 'warranty_years': 5}),
   'battery': _part(_prod('p-db5'), _brand('p-db5'), {'count': 1, 'warranty_years': 5}),
 };
