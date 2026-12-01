@@ -229,6 +229,11 @@ class ArkaLocationTask extends TaskHandler {
   int? _batteryLevel;
   DateTime? _batteryAt;
 
+  /// When the stream last gave a position, and when it was last opened (a live stream silent for 30 s is
+  /// opened again: the location plugin answers nothing when it is asked before its own service is bound).
+  DateTime? _lastEventAt;
+  DateTime? _listenedAt;
+
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     _key = await FlutterForegroundTask.getData<String>(key: deviceKeyData);
@@ -244,6 +249,8 @@ class ArkaLocationTask extends TaskHandler {
       await FlutterForegroundTask.stopService();
       return;
     }
+    // the location plugin binds its own service when this engine starts: a moment for it before listening
+    await Future<void>.delayed(const Duration(seconds: 2));
     await _listen(_modeNow(DateTime.now()));
     unawaited(_tick(first: true));
   }
@@ -273,11 +280,12 @@ class ArkaLocationTask extends TaskHandler {
       };
 
   /// Listens in the way [m] needs; nothing changes when it already does.
-  Future<void> _listen(_Mode m) async {
-    if (m == _mode && _stream != null) return;
+  Future<void> _listen(_Mode m, {bool again = false}) async {
+    if (m == _mode && _stream != null && !again) return;
     await _stream?.cancel();
     _stream = null;
     _mode = m;
+    _listenedAt = DateTime.now();
     try {
       _stream = Geolocator.getPositionStream(locationSettings: _settings(m)).listen(_onPosition, onError: (Object _) {
         // location turned off, or the permission taken back: the next minute tries again, and the phone check says why
@@ -292,6 +300,7 @@ class ArkaLocationTask extends TaskHandler {
 
   void _onPosition(Position p) {
     _last = p;
+    _lastEventAt = DateTime.now();
     engine.feed(fixOf(p));
     if (_mode != _Mode.live) return;
     final now = DateTime.now();
@@ -338,16 +347,36 @@ class ArkaLocationTask extends TaskHandler {
     _ticking = true;
     try {
       final now = DateTime.now();
-      if (_stream == null) await _listen(_modeNow(now)); // it stopped: try again
+      if (_stream == null) {
+        await _listen(_modeNow(now)); // it stopped: try again
+      } else if (_mode == _Mode.live) {
+        final heard = _lastEventAt;
+        final opened = _listenedAt;
+        final quiet = heard == null || now.difference(heard) > const Duration(seconds: 30);
+        if (quiet && opened != null && now.difference(opened) > const Duration(seconds: 30)) await _listen(_Mode.live, again: true);
+      }
       if (engine.checkedIn && engine.detector.confirmDue(now)) {
         final f = await _fix();
         if (f != null) engine.feed(fixOf(f), confirm: true);
       }
       if (first || engine.pointDue(now)) {
         final f = await _fix();
-        if (f != null) engine.addPoint(pointOf(f, battery: await _withBattery()), now);
+        if (f != null) {
+          engine.addPoint(pointOf(f, battery: await _withBattery()), now);
+          engine.feed(fixOf(f)); // the stops hear of it too, if the stream was quiet
+        }
       }
       await _nameStops();
+      // watched but the stream gave nothing for 30 s: a position now, at least once a minute
+      final sent = _lastLiveSent;
+      if (_mode == _Mode.live && (sent == null || now.difference(sent) > const Duration(seconds: 30))) {
+        final f = await _fix();
+        if (f != null) {
+          _lastLiveSent = now;
+          await _send(live: pointOf(f, battery: await _withBattery()));
+          return;
+        }
+      }
       await _send();
     } finally {
       _ticking = false;
