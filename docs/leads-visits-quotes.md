@@ -1605,13 +1605,16 @@ only by doing the step, the customer's day, "my day is full" once, or handing ba
 | Anjali | Take back, on a team lead 2 working days late | Her list "Late with the team" shows them with Take back and Remind; this replaces the rescue help requests (and the 8 at once of note 95) |
 | Anjali and the CEO | Give | As today |
 
-## 25. After the visit: the feedback call, one owner, cover calls (proposed 1 Dec, request R86)
+## 25. After the visit: the feedback call, one owner, cover calls (proposed 1 Dec, request R86; approved and locked 1 Dec, 10:56 pm, request R87)
 
 He asked (notes 134, 135 and 138): after a visit Anjali calls the customer; should the executive and Anjali then
 both work the lead, each reading the other's follow-ups, or should she call only sometimes; and he is not satisfied
 with asking Anjali to call and getting the lead back (Hand back with Take it and Try once, section 24). This section
-is the answer. It takes the place of the weekly spot checks of section 21 and of Hand back in section 24. Proposed,
-not approved; nothing is built.
+is the answer. It takes the place of the weekly spot checks of section 21 and of Hand back in section 24.
+
+**Approved and locked on 1 Dec at 10:56 pm (request R87): "I say yes to all"**, with one change (after 4 pm the call
+is due by 1 pm the next working day, not 12 pm) and one rule ("no AI slop in the UI cluttering it": On the screens,
+below). Nothing is built yet: it is built when he says so (only design since request R74).
 
 **What each idea is worth**
 
@@ -1626,10 +1629,11 @@ not approved; nothing is built.
 
 - For every meeting that ended, Verified or Not verified. Not for a technical survey, and not when the meeting ended
   in a booking. One per visit.
-- Due the same working day when the meeting ended before 4 pm, otherwise by 12 pm the next working day.
-- The task carries three lines to say: thank them for their time; was the system and the price explained clearly; is
-  anything holding them back. She gives no price, discount or date: "Aryan will call you about that" and the concern
-  is logged.
+- Due the same working day when the meeting ended before 4 pm, otherwise by 1 pm the next working day (his change,
+  request R87).
+- What to ask is three lines, shown only on a tap (What to ask), never on the row: thank them for their time; was the
+  system and the price explained clearly; is anything holding them back. She gives no price, discount or date:
+  "Aryan will call you about that" and the concern is logged.
 - She picks one result:
 
 | Result | What Arka does |
@@ -1677,16 +1681,25 @@ about half an hour a day. The scorecard will show the real numbers.
 close. It is the usual split of inside sales and field sales. At this lead count it needs a second telecaller and a
 price list she can quote from (piece Q4), so it waits.
 
-**To decide, each with its default**
+**The decisions, taken on 1 Dec (request R87): each default stands, with his change to the second**
 
 | # | Decision | Default |
 | --- | --- | --- |
 | 1 | A feedback call after every completed meeting, or a sample | Every meeting |
-| 2 | When it is due | The same day before 4 pm, else 12 pm the next working day |
+| 2 | When it is due | The same day before 4 pm, else 1 pm the next working day (his change) |
 | 3 | Who sees Visit did not happen | The CEO only, until he decides |
 | 4 | Hand back becomes Ask for a cover call and Give up the lead | Yes |
 | 5 | The limits | 3 covers a day by themselves and 2 asked, for each executive |
 | 6 | Spot checks | Only for typed talks, 2 a week |
+
+**On the screens (his rule, request R87: nothing that clutters).**
+
+- A row is one line: the customer's name and a fixed short label. The labels: Visit feedback, Cover call, Concern:
+  price (the kind only), Disputed, On leave. Arka writes no sentence on a row.
+- The brief is the only prose, two lines at most, and only on the lead's page, never on a list.
+- The results are tiles with one or two words (Went well, Has a concern, Did not happen, No answer). A note is
+  asked only for a concern.
+- Reasons are picks, not typed. No helper text under a button; what a thing does is said once, in What is new.
 
 **The build, when he says so.** The rules in the database, as always: a task kind for the feedback call, made when
 a meeting ends, with its results; the concern on the lead; the brief as a function over fields that exist; the cover
