@@ -701,7 +701,17 @@ Request R70. Proposed; built after his yes.
 | 105 | Every screen | Check the screens for responsive problems like the tabs that were cut | | To do |
 | 106 | Quotes | A quote cannot be deleted: there is no option for it | | To do |
 | 107 | Quote PDF | The commercial quote's design is not final: what to show on it and what not | | To decide with him |
-| 108 | Quote PDF | First in his order: the Sunlit quote's first page has too much to digest, the price and all on its face. A nicer front page | | In progress |
+| 108 | Quote PDF | First in his order: the Sunlit quote's first page has too much to digest, the price and all on its face. A nicer front page | Three covers shown; he picked the Sunlit cover, then asked for something simpler (note 109) | Replaced by 109 |
+
+## 1 Dec 2026, 11:38 am and 11:45 am: only design for now; the simple quote; rearranging pages
+
+Only design work until he says otherwise. Notes 101 to 107 stay notes; the fixes made for them before this message wait on the branch `check/b20` and are not merged.
+
+| No. | Area | What he said | What is done | State |
+| --- | --- | --- | --- | --- |
+| 109 | Quote PDF | Not good: make it simple and good looking. Page 1: the customer's name and all, then the parts table directly, the price even simpler; no units or savings on it. The table in one order on every row (the brand first, then TOPCon, 4 sq mm and so on; the cables were reversed). No art of ours: only professional, not flat, pictures, if any. Page 2: You book, we do the rest, and the paying scheme | `design/new-look/quote/simple`: page 1 the customer, the system, the parts table (part, make, specification, quantity, warranty) and the price as three lines; page 2 the six steps, how you pay us, Ready to book, the terms. No pictures | Shown, waiting for his word |
+| 110 | Quote PDF | An optional page 3 on the ZAM and SS structure, our USP: propose a design flow | The flow proposed in the chat; drawn after his yes on 109 | To decide with him |
+| 111 | Quotes | He can rearrange or remove pages of a quote | | Noted for later |
 
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
