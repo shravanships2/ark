@@ -105,6 +105,15 @@ const as = async (name, fn) => {
 const IST = (d, t) => `${d} ${t}+05:30`;
 const OFFICE = [27.2006, 78.0068];          // test pin; the real one is set in Settings
 const HOME_GAURAV = [27.2600, 78.0500];     // about 7 km away
+// Build 20 (note 101): the migrations leave the real office pin, Shastripuram, 100 m; the tests then use their own
+{
+  const real = (await db.query(`select value->'office' as o from public.settings where key = 'attendance'`)).rows[0].o;
+  ok('Build 20: the office pin is the one Bharat read in the office, with 100 m around it',
+    real.lat === 27.198554 && real.lng === 77.933763 && real.radius_m === 100 && real.name === 'Office, Shastripuram', JSON.stringify(real));
+  const at = async (lat, lng) => (await db.query(`select private.place_words($1, $2, null, private.att_settings()) as w`, [lat, lng])).rows[0].w;
+  ok('Build 20: 60 m from the pin is the office, 300 m is away', (await at(27.19909, 77.93376)) === 'Office, Shastripuram'
+    && /^Away, 0\.3 km from the office$/.test(await at(27.20125, 77.93376)), `${await at(27.19909, 77.93376)} / ${await at(27.20125, 77.93376)}`);
+}
 await db.exec(`update public.settings set value = jsonb_set(value, '{office}',
   '{"name":"Office, Sanjay Place","lat":27.2006,"lng":78.0068,"radius_m":150}') where key = 'attendance'`);
 

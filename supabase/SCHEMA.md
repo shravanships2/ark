@@ -1848,6 +1848,15 @@ Migration `20261129120000_build19_next_action.sql`. With `crm.follow_ups.on` off
 | `lead_hand_back(p_lead uuid, p_reason text, p_how text = 'take', p_note text = null)` | leads | the lead's owner, or who holds its open follow-up | `p_reason`: `cant_reach`, `wants_other`, `language`, `too_far`, `too_busy`, `other` (a note is a must: `reason_required`); `p_how`: `take` or `try` (`help_already_open`) |
 | `scorecard(p_from date = null, p_to date = null)` | table (as Build 18, then handed_back) | as before | Above |
 
+## Build 20 (Dec 2026): what is new
+
+### The office pin (request R73, note 101)
+
+Migration `20261201100000_build20_office_pin.sql` sets `settings.attendance.office` to the pin Bharat read in the
+office on 1 Dec 2026: `lat` 27.198554, `lng` 77.933763, `radius_m` 100, `name` "Office, Shastripuram". A check-in or
+check-out within 100 m reads "Office, Shastripuram"; farther, "Away, ... km from the office". 100 m and not 50: a
+phone indoors often reads 20 to 50 m off. Settings changes it as before (`office_set`).
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
