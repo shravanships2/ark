@@ -1922,6 +1922,36 @@ Migration `20261202120000_build20_feedback_not_next.sql`: the feedback call is n
 person), `private.next_action_owner` (who gets a repeat enquiry or a missed call) and `lead_remind` all skip a
 `visit_feedback` task. The signatures are unchanged.
 
+### Leave (docs/attendance-leave-and-live.md, section 1; request R89)
+
+Migration `20261202130000_build20_leave.sql`.
+
+**`leaves`**: `id`, `staff_id`, `from_day`, `to_day`, `part` (`full`, `first_half`, `second_half`; a half only for one
+day), `reason` (`sick`, `personal`, `family`, `out_of_town`), `note`, `status` (`pending`, `approved`, `declined`,
+`cancelled`), `asked_by`, `asked_at`, `decided_by`, `decided_at`, `cancelled_by`, `cancelled_at`. Read by the person, by
+those who approve or see everyone's attendance, and by View everything. In the live feed. Setting
+`attendance.leave_max_days` (15).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `leave_ask(p_from date, p_to date, p_reason text, p_part text = 'full', p_note text = null)` | leaves | anyone, for themselves | A request (`pending`), told to those who approve attendance. From today on (`date_in_past`), at most `leave_max_days` days (`leave_too_long`), a half only for one day (`half_one_day`), no other leave on those days (`leave_overlaps`; a first and a second half of one day may stand). Asked for a day that has begun: its cover starts at once |
+| `leave_put(p_staff uuid, p_from date, p_to date, p_reason text, p_part text = 'full', p_note text = null)` | leaves | `attendance.approve`, never for themselves | Approved at once; the person is told |
+| `leave_decide(p_leave uuid, p_approve boolean)` | leaves | `attendance.approve`, never their own | Once (`leave_not_pending`). Approved: the days already kept are counted again and today's cover starts. Declined: a cover already started stays for the day |
+| `leave_cancel(p_leave uuid)` | leaves | the person, or `attendance.approve` | Before it begins: `cancelled`. Once begun: shortened to yesterday (a day taken stays). Today's leave cover ends |
+| `leave_visits(p_leave uuid)` | booking_id, lead_id, lead_name, visit_at, status | the person, `attendance.approve`, View everything | The visits booked on those days, to move or give at the approval |
+| `leaves_ahead()` | staff_id, from_day, to_day, part | anyone | Approved leaves from today on, up to 30 days ahead, for the On leave tag where a person is picked; never the reason |
+| `attendance_month_report(...)` | as before, then `leave_days`, `half_leave_days` | as before | A full day of approved leave is never absent; it runs as the database and keeps its own row rule |
+
+An approved leave: nothing counts late or early on a full day; a first half starts that day's office hours at their
+middle (2:30 pm), a second half ends them there (`private.check_in`, `private.check_out`, `private.leave_recount`).
+`private.apply_cover`, every 15 minutes: the people on leave today (approved, or asked and not decided) have their calls
+due by the end of their leave that day covered from the start of the day (`cover_kind` `leave`), each to the person's
+backup in People, else the lead's office caller, else the CEO (`private.leave_coverer`); one notice "Cover calls for
+<name>" a day to each who covers. Then, as before, someone tracked with a backup, not on leave, not checked in an hour
+after the office opens. A check-in ends only an absence cover (`leave`, or none), never an asked or a late cover call.
+`private.office_caller` (now with `p_at`) and `private.lead_telecaller` skip anyone on leave; when everyone who takes new
+leads is on leave, a new lead goes to the default telecaller's backup, else the CEO (Anjali's backup is the CEO, R89).
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
@@ -1970,6 +2000,10 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `covered_already` | the follow-up is covered already (Build 20) |
 | `covers_full` | 2 cover calls asked are open already (Build 20) |
 | `quote_booked` | a booked option cannot be removed or withdrawn: the job stands on it (Build 20) |
+| `leave_too_long` | a leave in one request is at most `attendance.leave_max_days` days (Build 20) |
+| `half_one_day` | a half day of leave is one day (Build 20) |
+| `leave_overlaps` | another leave is asked or approved on those days (Build 20) |
+| `leave_not_pending` | the leave is decided, called off or over already (Build 20) |
 | `help_already_open` | the lead already has an open help request |
 | `help_not_open` | the help request is closed |
 | `date_in_past` | the day or time has passed |

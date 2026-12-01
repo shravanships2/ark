@@ -1034,6 +1034,9 @@ ok('demo: open tasks due yesterday, today and tomorrow', ((await one(`select arr
 ok('demo: Anjali has a cover call, a visit feedback and a visit to assign (Build 20)', (await all(`select kind, cover_for from private.my_day($1, now()) where status = 'open' order by sort_order`, [who.Anjali.staff]))
   .map(r => r.cover_for ? 'cover' : r.kind).filter(k => ['cover', 'visit_feedback', 'assign_visit'].includes(k)).sort().join(',') === 'assign_visit,cover,visit_feedback',
   JSON.stringify(await all(`select kind, section, title from private.my_day($1, now()) where status = 'open' order by sort_order`, [who.Anjali.staff])));
+const demoLeaves = await one(`select count(*) filter (where status = 'pending')::int as p, count(*) filter (where status = 'approved')::int as a
+  from public.leaves where note in ('Cousin''s wedding in Mathura', 'Stock count at the Firozabad store')`);
+ok('demo: a leave waits for an approver and one is approved (Build 20)', demoLeaves.p === 1 && demoLeaves.a === 1, JSON.stringify(demoLeaves));
 const demoErr2 = await db.exec(demoSql).then(() => null, e => e.message);
 const dc2 = await demoCounts();
 ok('demo data loads again over itself, with the same counts', demoErr2 === null && JSON.stringify(dc2) === JSON.stringify(dc1), demoErr2 || JSON.stringify(dc2));
@@ -4456,6 +4459,156 @@ console.log('\nBuild 20: after the visit, the feedback call, cover calls, Give u
 
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Anjali', `select private.covers_late()`))
     && /permission denied/.test(await err('Anjali', `select private.office_caller(null, null)`)));
+}
+
+// ================================================================ Build 20: leave
+console.log('\nBuild 20: leave, asked or put, the cover and the day\'s numbers (request R89)');
+{
+  const Fr8 = (t) => IST('2027-04-09', t), Mo = (t) => IST('2027-04-12', t), Tu = (t) => IST('2027-04-13', t);
+  const We = (t) => IST('2027-04-14', t), Th = (t) => IST('2027-04-15', t), Fr = (t) => IST('2027-04-16', t);
+  const leave = (id) => one(`select * from public.leaves where id = $1`, [id]);
+  const askL = (name, at, from, to, reason, part = 'full', note = null) => one(
+    `select * from private.leave_ask($1, $2::timestamptz, $3::date, $4::date, $5, $6, $7)`, [who[name].staff, at, from, to, reason, part, note]);
+  const askErr = (name, at, from, to, reason, part = 'full') => fails(
+    `select private.leave_ask($1, $2::timestamptz, $3::date, $4::date, $5, $6)`, [who[name].staff, at, from, to, reason, part]);
+  const put = (by, name, at, from, to, reason, part = 'full') => one(
+    `select * from private.leave_put($1, $2::timestamptz, $3, $4::date, $5::date, $6, $7)`, [who[by].staff, at, who[name].staff, from, to, reason, part]);
+  const decideL = (by, l, at, yes) => one(`select * from private.leave_decide($1, $2::timestamptz, $3, $4)`, [who[by].staff, at, l.id, yes]);
+  const decideErr = (by, l, at, yes) => fails(`select private.leave_decide($1, $2::timestamptz, $3, $4)`, [who[by].staff, at, l.id, yes]);
+  const day = (name, d) => one(`select * from public.attendance_days where staff_id = $1 and day = $2::date`, [who[name].staff, d]);
+
+  // asking and deciding
+  const g1 = await askL('Gaurav', Fr8('09:00'), '2027-04-13', '2027-04-14', 'family', 'full', "Sister's wedding");
+  ok('anyone asks for leave: it waits for those who approve attendance', g1.status === 'pending' && g1.part === 'full' && g1.note === "Sister's wedding");
+  ok('those who approve attendance are told, not the person', (await one(`select count(*)::int as n from public.notifications where ref_id = $1 and kind = 'attendance_request'
+     and title = 'Leave: Gaurav' and body = 'Tue 13 Apr to Wed 14 Apr · Family: Sister''s wedding' and to_staff = $2`, [g1.id, CEO])).n === 1
+    && (await one(`select count(*)::int as n from public.notifications where ref_id = $1 and to_staff = $2`, [g1.id, who.Gaurav.staff])).n === 0);
+  ok('a leave starts today or later', /date_in_past/.test(await askErr('Gaurav', Fr8('09:00'), '2027-04-08', '2027-04-08', 'sick')));
+  ok('up to 15 days in one request', /leave_too_long/.test(await askErr('Gaurav', Fr8('09:00'), '2027-05-03', '2027-05-18', 'personal'))
+    && (await askErr('Gaurav', Fr8('09:00'), '2027-05-03', '2027-05-17', 'personal')) === null);
+  ok('a half day is one day', /half_one_day/.test(await askErr('Gaurav', Fr8('09:00'), '2027-06-07', '2027-06-08', 'sick', 'first_half')));
+  ok('the reason is one of the picks', /invalid_value/.test(await askErr('Gaurav', Fr8('09:00'), '2027-06-07', '2027-06-07', 'holiday')));
+  ok('no second leave on the same days', /leave_overlaps/.test(await askErr('Gaurav', Fr8('09:00'), '2027-04-14', '2027-04-15', 'sick')));
+  await askL('Saurav', Fr8('09:00'), '2027-04-16', '2027-04-16', 'personal', 'first_half');
+  ok('a first half and a second half of one day may both stand, and make a full day',
+    (await askErr('Saurav', Fr8('09:00'), '2027-04-16', '2027-04-16', 'family', 'second_half')) === null
+    && (await one(`select private.leave_part($1, '2027-04-16', true) as p`, [who.Saurav.staff])).p === 'full'
+    && (await one(`select private.leave_part($1, '2027-04-16') as p`, [who.Saurav.staff])).p === null);
+  ok('only those who approve attendance decide', /not_allowed/.test(await decideErr('Aryan', g1, Fr8('10:00'), true)));
+  const m1 = await askL('Mukesh', Fr8('09:00'), '2027-04-12', '2027-04-12', 'personal');
+  ok('nobody decides their own leave, nor puts themselves on leave', /not_allowed/.test(await decideErr('Mukesh', m1, Fr8('10:00'), true))
+    && /not_allowed/.test(await fails(`select private.leave_put($1, $2::timestamptz, $1, '2027-04-12'::date, '2027-04-12'::date, 'sick')`, [CEO, Fr8('10:00')])));
+  ok('another approver decides it', (await decideL('Sonveer', m1, Fr8('10:00'), true)).status === 'approved');
+  const g1a = await decideL('Shravan', g1, Fr8('10:00'), true);
+  ok('approved: the person is told', g1a.status === 'approved' && (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and ref_id = $2
+     and title = 'Leave approved: Tue 13 Apr to Wed 14 Apr · Family: Sister''s wedding' and body = 'By Shravan'`, [who.Gaurav.staff, g1.id])).n === 1);
+  ok('a leave is decided once', /leave_not_pending/.test(await decideErr('Mukesh', g1, Fr8('10:05'), false)));
+
+  // the visits of those days, for the approver
+  const GV = await Lx('Leave Visit', '9811950001', 'Gaurav', Fr8('09:00'));
+  await one(`select * from private.survey_book($1, $2::timestamptz, $3, '2027-04-13'::date, 'morning', '11:00', $4)`, [CEO, Fr8('09:30'), GV.id, who.Gaurav.staff]);
+  ok('the visits booked on those days are listed for the approver and the person, no one else',
+    (await asAll('Shravan', `select lead_name from public.leave_visits($1)`, [g1.id])).map(r => r.lead_name).join() === 'Leave Visit'
+    && (await asAll('Gaurav', `select lead_name from public.leave_visits($1)`, [g1.id])).length === 1
+    && (await asAll('Aryan', `select lead_name from public.leave_visits($1)`, [g1.id])).length === 0);
+
+  // the cover from the start of the day
+  const GL = await Lx('Leave Cover', '9811950002', 'Gaurav', Fr8('09:00'));
+  await one(`update public.tasks set status = 'cancelled', outcome = 'Test' where lead_id = $1 and status = 'open'`, [GL.id]);
+  const tue = (await one(`select private.task_new($1, $2::timestamptz, 'follow_up', 'Call Leave Cover', $3::timestamptz, $4, p_lead => $5) as id`,
+    [CEO, Fr8('10:00'), Tu('15:00'), who.Gaurav.staff, GL.id])).id;
+  const thu = (await one(`select private.task_new($1, $2::timestamptz, 'follow_up', 'Call Leave Cover again', $3::timestamptz, $4, p_lead => $5) as id`,
+    [CEO, Fr8('10:00'), Th('11:00'), who.Gaurav.staff, GL.id])).id;
+  const coverer = (await one(`select private.office_caller($1, $2, $3::timestamptz) as c`, [GL.id, who.Gaurav.staff, Tu('09:30')])).c;
+  await one(`select private.apply_cover($1::timestamptz)`, [Tu('09:30')]);
+  const tt = await one(`select cover_id, cover_kind, cover_until from public.tasks where id = $1`, [tue]);
+  ok('on leave: the calls due that day are covered from the start of the day, not an hour after it opens',
+    tt.cover_id === coverer && coverer !== null && coverer !== who.Gaurav.staff && tt.cover_kind === 'leave'
+    && (await istOf(tt.cover_until)) === '2027-04-14 00:00:00', JSON.stringify([tt, await istOf(tt.cover_until)]));
+  ok('a call due after the leave is not', (await one(`select cover_id from public.tasks where id = $1`, [thu])).cover_id === null);
+  ok('whoever covers gets one notice a day', (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and kind = 'covering'
+     and title = 'Cover calls for Gaurav'`, [coverer])).n === 1);
+
+  // checking in ends only an absence cover
+  const AL = await Lx('Leave Asked', '9811950003', 'Aryan', Fr8('09:00'));
+  await one(`update public.tasks set status = 'cancelled', outcome = 'Test' where lead_id = $1 and status = 'open'`, [AL.id]);
+  const asked = (await one(`select private.task_new($1, $2::timestamptz, 'follow_up', 'Call Leave Asked', $3::timestamptz, $4, p_lead => $5) as id`,
+    [CEO, Fr8('10:00'), Mo('16:00'), who.Aryan.staff, AL.id])).id;
+  const absent = (await one(`select private.task_new($1, $2::timestamptz, 'follow_up', 'Call Leave Asked again', $3::timestamptz, $4, p_lead => $5) as id`,
+    [CEO, Fr8('10:00'), Mo('17:00'), who.Aryan.staff, AL.id])).id;
+  await one(`update public.tasks set cover_id = $2, cover_until = $3::timestamptz, cover_kind = 'asked', cover_at = $4::timestamptz where id = $1`,
+    [asked, who.Anjali.staff, Tu('13:00'), Fr8('15:00')]);
+  await one(`update public.tasks set cover_id = $2, cover_until = $3::timestamptz, cover_kind = 'leave', cover_at = $4::timestamptz where id = $1`,
+    [absent, who.Anjali.staff, Tu('00:00'), Mo('09:00')]);
+  await checkIn('Aryan', Mo('10:02'));
+  ok('checking in ends an absence cover, never a cover call he asked for', (await one(`select cover_id from public.tasks where id = $1`, [absent])).cover_id === null
+    && (await one(`select cover_id from public.tasks where id = $1`, [asked])).cover_id === who.Anjali.staff);
+
+  // the day's numbers: half days move the office hours, a full day counts nothing
+  await put('Shravan', 'Akansha', Fr8('11:00'), '2027-04-12', '2027-04-12', 'personal', 'first_half');
+  const ak = await checkIn('Akansha', Mo('14:38'));
+  ok('a first half: the day starts at 2:30 pm, so 2:38 pm is on time', ak.late_actual_minutes === 8 && ak.late_counted_minutes === 0, JSON.stringify(ak));
+  const pk = await askL('Pankaj', Fr8('09:00'), '2027-04-13', '2027-04-13', 'sick', 'second_half');
+  await decideL('Mukesh', pk, Fr8('12:00'), true);
+  await checkIn('Pankaj', Tu('10:04'));
+  const po2 = await checkOut('Pankaj', Tu('14:00'));
+  ok('a second half: the day ends at 2:30 pm, so leaving at 2 pm is 30 minutes early', po2.early_minutes_unapproved === 30 && po2.early_minutes_approved === 0, JSON.stringify(po2));
+  await put('Mukesh', 'Saurav', Fr8('11:00'), '2027-04-14', '2027-04-14', 'family', 'first_half');
+  const sv = await checkIn('Saurav', We('14:50'));
+  ok('late after a first half counts from 2:30 pm', sv.late_actual_minutes === 20 && sv.late_counted_minutes === 120, JSON.stringify(sv));
+  await put('Shravan', 'Saurav', Fr8('11:00'), '2027-04-15', '2027-04-15', 'sick');
+  const sf = await checkIn('Saurav', Th('11:30'));
+  ok('a full day of leave counts nothing late', sf.late_actual_minutes === 0 && sf.late_counted_minutes === 0, JSON.stringify(sf));
+  await checkIn('Anjali', Fr('15:00'));
+  ok('before the leave: 5 hours late', (await day('Anjali', '2027-04-16')).late_counted_minutes === 300);
+  const an = await askL('Anjali', Fr('15:05'), '2027-04-16', '2027-04-16', 'family', 'first_half');
+  ok('asked for the same day it waits; the day is not counted again yet', an.status === 'pending' && (await day('Anjali', '2027-04-16')).late_counted_minutes === 300);
+  await decideL('Shravan', an, Fr('15:10'), true);
+  const and = await day('Anjali', '2027-04-16');
+  ok('approved after the check-in: the day is counted again from 2:30 pm', and.late_actual_minutes === 30 && and.late_counted_minutes === 120, JSON.stringify(and));
+
+  // the month: leave days, never absent
+  const wd = (await one(`select count(*)::int as n from generate_series('2027-04-01'::date, '2027-04-16'::date, interval '1 day') g
+     where private.is_working_day(g::date, private.att_settings())`)).n;
+  const rep = await asOne('Shravan', `select * from public.attendance_month_report('2027-04-01', '2027-04-16') where name = 'Gaurav'`);
+  ok('the month report counts the leave days, and they are not absent', rep.leave_days === 2 && rep.half_leave_days === 0
+    && rep.absent_days + rep.leave_days === wd, JSON.stringify([rep, wd]));
+  ok('the month report still reads only your own row without the right', (await asAll('Gaurav', `select name from public.attendance_month_report('2027-04-01', '2027-04-16')`))
+    .map(r => r.name).join() === 'Gaurav');
+
+  // calling off: a leave that has begun is shortened, a day taken stays
+  const ar = await put('Shravan', 'Aryan', Fr8('11:00'), '2027-04-19', '2027-04-21', 'out_of_town');
+  const arc = await one(`select * from private.leave_cancel($1, $2::timestamptz, $3)`, [who.Aryan.staff, IST('2027-04-20', '12:00'), ar.id]);
+  ok('called off once begun: shortened to yesterday', arc.status === 'approved'
+    && (await one(`select to_day::text as d from public.leaves where id = $1`, [ar.id])).d === '2027-04-19', JSON.stringify(arc));
+  const gc = await one(`select * from private.leave_cancel($1, $2::timestamptz, $3)`, [CEO, Fr8('12:00'), (await askL('Gaurav', Fr8('11:30'), '2027-05-24', '2027-05-24', 'sick')).id]);
+  ok('called off before it begins: cancelled, and the person is told', gc.status === 'cancelled'
+    && (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and ref_id = $2 and title like 'Leave called off:%'`, [who.Gaurav.staff, gc.id])).n === 1);
+  ok('only the person or an approver calls it off', /not_allowed/.test(await fails(`select private.leave_cancel($1, $2::timestamptz, $3)`, [who.Aryan.staff, Fr8('12:00'), g1.id])));
+
+  // row security, the pickers, the office caller and the new lead's telecaller
+  ok('a leave is read by the person and by those who approve attendance, not by the team',
+    (await asOne('Aryan', `select count(*)::int as n from public.leaves where staff_id <> $1`, [who.Aryan.staff])).n === 0
+    && (await asOne('Gaurav', `select count(*)::int as n from public.leaves where staff_id = $1`, [who.Gaurav.staff])).n >= 2
+    && (await asOne('Shravan', `select count(*)::int as n from public.leaves`)).n === (await one(`select count(*)::int as n from public.leaves`)).n);
+  const today = (await one(`select private.local_day(now())::text as d`)).d;
+  await one(`select * from private.leave_put($1, now(), $2, $3::date, $3::date, 'sick')`, [CEO, who.Anjali.staff, today]);
+  const ahead = await asAll('Aryan', `select * from public.leaves_ahead()`);
+  ok('everyone sees who is on leave from today on, never why', ahead.some(r => r.staff_id === who.Anjali.staff && r.part === 'full') && !('reason' in (ahead[0] || {})),
+    JSON.stringify(ahead));
+  const AN = await Lx('Leave Office', '9811950004', 'Gaurav');
+  ok('the office caller is never someone on leave', (await one(`select l.telecaller_id = $2 as t, private.office_caller(l.id, $3) as c from public.leads l where l.id = $1`,
+    [AN.id, who.Anjali.staff, who.Gaurav.staff])).c !== who.Anjali.staff);
+  const NL = await Lx('Leave New Lead', '9811950005', null, null, {}, who.Gaurav.staff);
+  ok('a new lead does not go to a telecaller on leave', NL.telecaller_id !== who.Anjali.staff && NL.telecaller_id !== null, JSON.stringify([NL.telecaller_id]));
+
+  // the app's calls
+  const plus20 = (await one(`select (private.local_day(now()) + 20)::text as d`)).d;
+  const mine = await asOne('Gaurav', `select * from public.leave_ask($1::date, $1::date, 'personal')`, [plus20]);
+  ok('the app asks with leave_ask and calls off with leave_cancel', mine.status === 'pending'
+    && (await asOne('Gaurav', `select * from public.leave_cancel($1)`, [mine.id])).status === 'cancelled');
+  ok('the leave rules are closed to staff', /permission denied/.test(await err('Aryan', `select private.leave_part($1, current_date)`, [who.Aryan.staff]))
+    && /permission denied/.test(await err('Aryan', `select private.on_leave($1)`, [who.Aryan.staff])));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
