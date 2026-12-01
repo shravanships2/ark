@@ -9,6 +9,9 @@
 #           price as the table's last line. Which one a quote uses is a choice in the app (note 124).
 #           The words keep the money honest (R82): "You pay us" is the full price and the strongest figure; the net
 #           cost is marked on gold but named "after the subsidy", and is never the bigger figure.
+#           A commercial site (R83) gets the same page with no subsidy anywhere: the price is one figure.
+#           The ACDB & DCDB row names one make, the quote's own; the cables' quantity is "As needed" or the lengths
+#           typed in the quote form, AC then DC (R83).
 #   Page 2: the six steps with the app's approved 3D icons, how he pays us as three shares of one bar, Ready to book
 #           with the person picked in the quote form (his picture, name and number) or the office number, the terms.
 # The colours are the Sunlit card's (design/new-look/quote/Sunlit.png): forest #2E7D32 for us, deep green beside it,
@@ -71,13 +74,14 @@ def who_row():
     # two soft tags under it.
     c, s, r = D.CUSTOMER, D.SYSTEM, D.work_out()
     kind = 'Hybrid' if s.get('battery') else 'On-grid'
+    picture = 'roof' if s.get('segment') == 'Commercial' else 'house'   # both from the app's approved 3D set
     size = 30 if len(c['name']) <= 24 else 26
     return (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 0 26px; '
             f'border-bottom: 1px solid {LINE}">'
             f'<div style="min-width: 0">'
             f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: {INK}; text-wrap: balance">{c["name"]}</div>'
             f'<div style="font-size: 15px; color: {INK2}; margin-top: 4px">{c["area"]}, {c["city"]}</div></div>'
-            f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{P.ic("house", 78)}'
+            f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{P.ic(picture, 78)}'
             f'<div><div style="font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: {FOREST}">{r["kw"]:g}'
             f'<span style="font-size: 19px; font-weight: 600; margin-left: 5px">kW</span></div>'
             f'<div style="display: flex; gap: 6px; margin-top: 9px">{soft_tag(kind)}{soft_tag(s.get("segment", "Residential"))}</div>'
@@ -91,6 +95,13 @@ def structure_row():
     return ('Structure', 'JSW', f'{st["long"]}, {size}', '1 set')
 
 
+def cable_qty():
+    # The cables' quantity: "As needed", or the lengths typed in the quote form, AC then DC, as the specification
+    # names them (request R83).
+    m = D.SYSTEM.get('cable_m')
+    return f'{m[0]} m, {m[1]} m' if m else 'As needed'
+
+
 def parts_rows():
     # Every row in one order: the part, its make (the material where a part has no make), the specification and the
     # quantity. Only the things we fit: the paperwork is a service, not a part, and it is in the steps on page 2.
@@ -98,7 +109,8 @@ def parts_rows():
     sq = D.cable_sqmm(s['inverter_kw'], c['phase'])
     hybrid = s.get('battery') is not None
     rows = [
-        ('Solar panels', s['panel_brand'], f'{s["panel_watt"]} W, {s["panel_cell"]}, DCR', str(s['panel_count'])),
+        ('Solar panels', s['panel_brand'], f'{s["panel_watt"]} W, {s["panel_cell"]}, {"DCR" if s.get("dcr", True) else "non-DCR"}',
+         str(s['panel_count'])),
         ('Inverter', s['inverter_brand'], f'{s["inverter_kw"]} kW {"hybrid" if hybrid else "on-grid"}, {c["phase"]}', '1'),
     ]
     if hybrid:
@@ -106,15 +118,15 @@ def parts_rows():
         rows.append(('Battery', b['brand'], f'{b["kwh"]} kWh, {b["kind"]}', '1'))
     rows += [
         structure_row(),
-        ('Cables', 'Havells and Polycab', f'{sq} sq mm pure copper, AC and DC', 'As needed'),
-        ('ACDB and DCDB', D.DB_BRANDS, 'Breakers and surge protection', '1 each'),
-        ('Earthing', D.rod_words(s['earth_kind']).capitalize(), f'{s["earth_m"]} m rods, lightning arrester', f'{s["earth_pits"]} pits'),
+        ('Cables', 'Havells and Polycab', f'{sq} sq mm pure copper, AC and DC', cable_qty()),
+        ('ACDB &amp; DCDB', s.get('db_make', D.DB_DEFAULT), 'Breakers and surge protection', '1 each'),
+        ('Earthing', D.EARTHING[s['earth_kind']], f'{s["earth_m"]} m rods, lightning arrester', f'{s["earth_pits"]} pits'),
     ]
     return rows
 
 
 def parts_table(foot=''):
-    cols = 'grid-template-columns: 120px 158px 1fr 80px'
+    cols = 'grid-template-columns: 120px 158px 1fr 88px'
     head = ''.join(f'<div style="{al}">{cap(t, "#FFFFFF", 11.5)}</div>' for t, al in
                    (('Part', ''), ('Make', ''), ('Specification', ''), ('Qty', 'text-align: right')))
     out = f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 13px 18px; background: {FOREST}">{head}</div>'
@@ -138,7 +150,8 @@ def warranties():
     # The warranties as (what, years): the panels' two, the inverter's, and the structure's where it is known.
     s = D.SYSTEM
     hybrid = s.get('battery') is not None
-    inv_years = s['inverter_years'] if hybrid else 10   # Deye on-grid: 10 years up to 10 kW (requests R56, R68)
+    # Deye on-grid: 10 years up to 10 kW (requests R56, R68); another make brings its own years
+    inv_years = s.get('inverter_warranty') or (s['inverter_years'] if hybrid else 10)
     rows = [('Panel performance', s['panel_power_years']), ('Panel product', s['panel_product_years']), ('Inverter', inv_years)]
     if s['structure_key'] == 'zam':
         rows.append(('JSW ZAM structure', 25))
@@ -148,6 +161,11 @@ def warranties():
 def money():
     r = D.work_out()
     return D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])
+
+
+def no_subsidy():
+    # A commercial site gets no subsidy (request R83): then the quote shows one price and never the word.
+    return D.work_out()['subsidy'] == 0
 
 
 def off_tag(size=11.5):
@@ -179,9 +197,14 @@ def close_a():
     # is on gold, named "after the subsidy".
     pay, sub, net = money()
     left = ''.join(line(what, f'{years} years') for what, years in warranties())
-    right = (line(PAY_WORDS, pay, 700, 16) + line(SUBSIDY_WORDS, sub)
-             + f'<div style="height: 1px; background: {LINE}; margin: 5px 0 5px"></div>'
-             + line(NET_WORDS, gold(net)))
+    if no_subsidy():
+        # one figure: what he pays us, on gold, with its words under it
+        right = (f'<div style="padding-top: 6px">{gold(pay, 20)}'
+                 f'<div style="font-size: 14px; color: {INK2}; margin-top: 8px">{PAY_WORDS}</div></div>')
+    else:
+        right = (line(PAY_WORDS, pay, 700, 16) + line(SUBSIDY_WORDS, sub)
+                 + f'<div style="height: 1px; background: {LINE}; margin: 5px 0 5px"></div>'
+                 + line(NET_WORDS, gold(net)))
     return (f'<div style="display: flex; gap: 48px; align-items: flex-start">'
             f'<div style="flex: 1; min-width: 0">{section("Warranty")}{left}</div>'
             f'<div style="flex: 1.22; min-width: 0">{section("Your price", off_tag(12))}{right}</div></div>')
@@ -200,6 +223,11 @@ def table_foot():
 
     def fig(text, size, weight):
         return f'<span style="font-size: {size}px; font-weight: {weight}; line-height: 1.2; color: {INK}; white-space: nowrap">{text}</span>'
+    if no_subsidy():
+        # one line, as the total of a bill: the words on the left, what he pays us on gold at the right
+        return (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 18px; '
+                f'background: {CREAM}; border-top: 1px solid {CREAM_LINE}"><span style="font-size: 14.5px; color: {INK2}">{PAY_WORDS}</span>'
+                f'<span style="display: flex; align-items: center; gap: 10px">{off_tag()}{gold(pay, 19)}</span></div>')
     return (f'<div style="display: flex; gap: 40px; padding: 15px 18px 16px; background: {CREAM}; border-top: 1px solid {CREAM_LINE}">'
             f'{cell(fig(pay, 21, 700), PAY_WORDS, off_tag())}{cell(fig(sub, 18, 600), SUBSIDY_WORDS)}'
             f'{cell(gold(net, 18), NET_WORDS, last=True)}</div>')
@@ -311,7 +339,7 @@ def page2():
 PAGES = [('Simple1', page1), ('Simple1-C', page1_c), ('Simple2', page2)]
 
 
-def build(sample='ongrid', out_name='simple'):
+def build(sample='ongrid', out_name='simple', pages=None):
     from playwright.sync_api import sync_playwright
     B.local_assets()
     P.A['logo'] = 'file://' + os.path.join(B.REPO, 'design', 'stg-logo-s7.svg')   # the new logo, S7 (request R78)
@@ -320,7 +348,8 @@ def build(sample='ongrid', out_name='simple'):
     os.makedirs(out, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        for name, fn in PAGES:
+        pages = pages or PAGES
+        for name, fn in pages:
             path = os.path.join(out, name + '.html')
             open(path, 'w', encoding='utf-8').write(B.plain(name, fn()))
             pg = b.new_page(viewport={'width': P.W, 'height': P.H}, device_scale_factor=2)
@@ -341,7 +370,8 @@ def build(sample='ongrid', out_name='simple'):
             pg.close()
 
         frame = f'display: block; border: 1px solid {LINE}; border-radius: 8px; box-shadow: 0 10px 30px rgba(23, 35, 27, 0.12)'
-        sheet('Simple-quote', ''.join(f'<img src="{n}.png" style="width: 680px; {frame}">' for n in ('Simple1', 'Simple2')), 1500)
+        if len(pages) == len(PAGES):
+            sheet('Simple-quote', ''.join(f'<img src="{n}.png" style="width: 680px; {frame}">' for n in ('Simple1', 'Simple2')), 1500)
         names = {'Simple1': 'Version A. Side by side', 'Simple1-C': 'Version C. The price inside the table'}
         sheet('Simple-versions', ''.join(f'<div><div style="font-size: 22px; font-weight: 600; color: {INK}; margin: 0 0 14px 4px">{names[k]}</div>'
                                          f'<img src="{k}.png" style="width: 680px; {frame}"></div>' for k in names), 1500)
@@ -352,3 +382,4 @@ def build(sample='ongrid', out_name='simple'):
 if __name__ == '__main__':
     build()
     build('hybrid', 'simple-hybrid')
+    build('commercial', 'simple-commercial', PAGES[:2])   # the front page only, in both versions

@@ -35,6 +35,11 @@ INVERTER_FIRST = 'Our first choice in inverters'
 WARRANTY_OPEN = 'from quote settings'
 # The protection boxes: Havells or Waaree only (request R48).
 DB_BRANDS = 'Havells or Waaree'
+# Since 1 Dec 2026 (request R83) a quote names one make for its ACDB & DCDB, picked in the quote form: Havells or
+# Waaree today; Settings holds the list (more makes can be added, such as Polycab) and which one is the default.
+# The older boards above still print DB_BRANDS; the simple quote prints the quote's own make.
+DB_MAKES = ['Havells', 'Waaree']
+DB_DEFAULT = 'Havells'
 # Earthing: the kind of rod and its length are picks in the quote settings and the quote form (request R48).
 # Boghi is the process of doing the earthing, not a make; the rod that goes in it is GI or copper bonded
 # (Bharat, 26 Nov, request R52).
@@ -116,6 +121,21 @@ SAMPLES = {
                     inverter_kind='Hybrid inverter', inverter_years=5, structure_key='hdg', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='copper', earth_m=2,
                     structure_mount='standard', battery=dict(brand='Luminous', kwh=5, kind='Lithium (LFP)')),
         PRICE=dict(system=460000, discount=10000)),
+    # A commercial site (request R83): no subsidy, non-DCR panels, three phase, one make for the ACDB & DCDB, and the
+    # cable lengths typed by hand (AC, then DC). A sample business; the figures follow the commercial quotes of 27 and
+    # 30 Nov (requests R56 and R72a).
+    'commercial': dict(
+        QUOTE=dict(no='Q-0131', date='1 Dec 2026', valid='16 Dec 2026'),
+        CUSTOMER=dict(name='Bansal Hardware Store', area='Sikandra', city='Agra', discom='Torrent Power', sanctioned_kw=10,
+                      phase='three phase', bill=18000),
+        EXEC=dict(name='Shravan', role='CEO', phone='97626 69501'),
+        CONTACT=dict(kind='person', name='Shravan', role='ST Green', phone="[Shravan's number]"),
+        SYSTEM=dict(kind='On-grid', kind_line='on-grid, with a net meter', segment='Commercial', panel_brand='Adani', panel_watt=630,
+                    panel_count=16, panel_cell='TOPCon bifacial', dcr=False, panel_product_years=12, panel_power_years=25,
+                    inverter_brand='Sungrow', inverter_kw=10, inverter_kind='On-grid inverter', inverter_years=8, inverter_warranty=8,
+                    structure_key='zam', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='gi', earth_m=3,
+                    structure_mount='standard', battery=None, db_make='Waaree', cable_m=(25, 60)),
+        PRICE=dict(system=392000, discount=0, subsidy=False)),
 }
 
 
@@ -286,7 +306,7 @@ def years_months(years):
 def work_out():
     s, c = SYSTEM, CUSTOMER
     kw = s['panel_count'] * s['panel_watt'] / 1000
-    central, state = subsidy(kw)
+    central, state = subsidy(kw) if PRICE.get('subsidy', True) else (0, 0)   # a commercial site gets no subsidy
     pay = PRICE['system'] - PRICE['discount']
     net = pay - central - state
     gen = monthly_units(kw)
