@@ -160,6 +160,7 @@ class LeadRow {
     this.pinSetAt,
     this.pinConfirmedAt,
     this.quoteFileNo,
+    this.code,
     this.worry,
     this.createdBy,
     this.nextTaskId,
@@ -281,6 +282,7 @@ class LeadRow {
       pinSetAt: readMoment(m['pin_set_at']),
       pinConfirmedAt: readMoment(m['pin_confirmed_at']),
       quoteFileNo: readText(m['quote_file_no']),
+      code: readText(m['code']),
       worry: readText(m['worry']),
       createdBy: readText(m['created_by']),
       nextTaskId: readText(m['next_task_id']),
@@ -418,6 +420,9 @@ class LeadRow {
   /// Build 17: the customer's quote file, STG/Q/26-27/0124, given at the first save of an option.
   final String? quoteFileNo;
 
+  /// The lead code, AG1042 (Build 20, note 151).
+  final String? code;
+
   /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
   final String? worry;
   final String? createdBy;
@@ -544,6 +549,7 @@ class LeadRow {
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
+    if (leadCodeMatches(code, q)) return true;
     final digits = q.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 3 && digits.length == q.replaceAll(RegExp(r'[\s+-]'), '').length) {
       final phone = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
@@ -1969,4 +1975,13 @@ class QuoteRequest {
   bool get isOpen => state == 'asked' || state == 'making';
 
   bool isLate(DateTime now) => isOpen && dueAt.isBefore(now);
+}
+
+/// Whether [query] is this lead's code (Build 20, note 151): "AG1042", "ag 1042" or the number alone, "1042".
+bool leadCodeMatches(String? code, String query) {
+  if (code == null || code.isEmpty) return false;
+  final t = query.replaceAll(RegExp(r'[\s-]'), '').toLowerCase();
+  if (t.isEmpty) return false;
+  if (code.toLowerCase() == t) return true;
+  return RegExp(r'^\d+$').hasMatch(t) && code.replaceAll(RegExp(r'\D'), '') == t;
 }

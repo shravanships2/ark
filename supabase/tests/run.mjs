@@ -4263,5 +4263,28 @@ console.log('\nBuild 20: remove an option never sent, withdraw a sent one (reque
     [who.Aryan.staff, D.id])));
 }
 
+// ================================================================ Build 20: the lead code
+console.log('\nBuild 20: the lead code, AG and a running number (request R89, note 151)');
+{
+  const all = await db.query(`select code, created_at from public.leads order by created_at, id`);
+  const nums = all.rows.map(r => Number(r.code.replace(/\D/g, '')));
+  ok('every lead has a code: two letters and a number', all.rows.every(r => /^[A-Z]{2,3}\d{4,}$/.test(r.code)), JSON.stringify(all.rows.slice(0, 3)));
+  ok('no two leads share a number', new Set(nums).size === nums.length);
+  const L1 = await Lx('Code Lead One', '9811930001', 'Aryan');
+  const L2 = await Lx('Code Lead Two', '9811930002', 'Aryan');
+  const n1 = Number(L1.code.replace(/\D/g, '')), n2 = Number(L2.code.replace(/\D/g, ''));
+  ok('a new lead takes the next number, with the letters AG', /^AG\d+$/.test(L1.code) && n2 === n1 + 1 && n1 > Math.max(...nums), JSON.stringify([L1.code, L2.code]));
+  await one(`update public.leads set code = 'XX1' where id = $1`, [L1.id]);
+  ok('a code never changes', (await one(`select code from public.leads where id = $1`, [L1.id])).code === L1.code);
+  ok('the letters are a setting, checked', (await setErr({ lead_code_letters: '' })).message === 'invalid_value' && (await setErr({ lead_code_letters: 'ABCD' })).message === 'invalid_value');
+  await asOne('Shravan', `select public.settings_update('crm', '{"lead_code_letters": "mt"}') as v`);
+  const L3 = await Lx('Code Lead Three', '9811930003', 'Aryan');
+  ok('new letters apply to new leads only, and the series goes on', L3.code === 'MT' + (n2 + 1)
+    && (await one(`select code from public.leads where id = $1`, [L2.id])).code === L2.code, L3.code);
+  await asOne('Shravan', `select public.settings_update('crm', '{"lead_code_letters": "AG"}') as v`);
+  ok('the lead list carries the code', (await asOne('Aryan', `select code from public.lead_list where id = $1`, [L1.id])).code === L1.code);
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_code_letters()`)));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

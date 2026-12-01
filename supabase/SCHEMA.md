@@ -1866,6 +1866,18 @@ Migration `20261201110000_build20_remove_option.sql`. `requirement_lines` gains 
 | --- | --- | --- | --- |
 | `quote_option_remove(p_line uuid, p_reason text = null)` | jsonb {line, letter, how} | those working the lead (`private.lead_for_work`) | Never sent (`how` `removed`): the option leaves the file and its unsent draft is deleted. Sent (`how` `withdrawn`): `p_reason` is a must (`reason_required`), the sent quote closes as `lost` with the note "Withdrawn: reason", and the option leaves the file. A booked option cannot go (`quote_booked`). An open quote request for it is called off with its tasks. One timeline line says what went, by whom and why |
 
+### The lead code (request R89, note 151)
+
+Migration `20261202100000_build20_lead_code.sql`. `leads.code` (not null, unique): two letters and a running number,
+AG1042. The letters come from `settings.crm.lead_code_letters` (default `AG`, up to 3 letters; anything that is not a
+letter is dropped); the number is one series for every lead (`private.lead_code_seq`), so the number alone is unique
+too (`leads_code_number_key`). The trigger `leads_code` gives the code when a lead is made and keeps it if anything
+tries to change it. The leads there were on 2 Dec 2026 took AG1001 on, in the order they came. `lead_list` gains
+`code`. The app finds a lead by its code with or without the letters.
+
+`settings.crm` also gains the numbers of section 25 (docs/leads-visits-quotes.md): `visit_feedback` {on true,
+due_before `16:00`, next_day_by `13:00`, tries 3, try_days 2, concern_days 2} and `cover` {per_day 3, asked_open 2}.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,

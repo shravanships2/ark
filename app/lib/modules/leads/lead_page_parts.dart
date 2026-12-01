@@ -109,10 +109,11 @@ class MissingLine extends StatelessWidget {
   }
 }
 
-/// "Sikandra · 4 kW on-grid · since 29 Oct".
+/// "AG1042 · Sikandra · 4 kW on-grid · since 29 Oct": the lead code first (Build 20, note 151).
 String leadFacts(LeadView v) {
   final lead = v.lead;
   return [
+    if ((lead.code ?? '').isNotEmpty) lead.code!,
     if ((lead.area ?? '').isNotEmpty) lead.area!,
     if (systemWords(v.page) != null) systemWords(v.page)!,
     if (lead.createdAt != null) 'since ${OfficeTime.date(OfficeTime.wall(lead.createdAt!), now: v.now)}',

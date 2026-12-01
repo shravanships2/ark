@@ -3,6 +3,8 @@
 // known number on Add a lead, Needs attention, and the calls waiting for an outcome. Moments stay in UTC
 // here; leads_queue_words.dart says them on the office clock.
 
+import 'leads_models.dart' show leadCodeMatches;
+
 DateTime? _moment(Object? v) => v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
 
 /// A date column ("2026-11-05") as a plain day.
@@ -80,6 +82,7 @@ class QueueLead {
     this.visitAt,
     this.visitStatus,
     this.quoteNo,
+    this.code,
     this.quoteValidUntil,
     this.access = 'full',
     this.reviveOn,
@@ -142,6 +145,7 @@ class QueueLead {
         visitAt: _moment(m['visit_at']),
         visitStatus: _text(m['visit_status']),
         quoteNo: _text(m['quote_no']),
+        code: _text(m['code']),
         quoteValidUntil: _day(m['quote_valid_until']),
         access: _text(m['access']) ?? 'full',
         reviveOn: _day(m['revive_on']),
@@ -217,6 +221,9 @@ class QueueLead {
   /// pencilled (shown as Tentative), confirmed, met, couldnt_meet, done, cancelled.
   final String? visitStatus;
   final String? quoteNo;
+
+  /// The lead code, AG1042 (Build 20, note 151): given once, never changed. Its number alone finds the lead.
+  final String? code;
   final DateTime? quoteValidUntil;
 
   /// full (works the lead) or watch (reads a sales person's lead, as a watcher).
@@ -304,6 +311,7 @@ class QueueLead {
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
+    if (leadCodeMatches(code, q)) return true;
     final digits = q.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 3 && digits.length == q.replaceAll(RegExp(r'[\s+-]'), '').length) {
       final tail = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
@@ -958,3 +966,4 @@ String namesInWords(List<String> names) {
   if (names.length == 1) return names.first;
   return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 }
+
