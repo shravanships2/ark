@@ -6,6 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:arka/core/clock.dart';
+import 'package:arka/core/data/offline.dart' show OfflineCache, offlineCacheProvider;
 import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
 import 'package:arka/modules/quotes/quote_models.dart';
@@ -44,6 +45,7 @@ final ProductList demoProducts = ProductList(
     _b('b-havells', 'cable', 'Havells', def: true),
     _b('b-polycab', 'cable', 'Polycab'),
     _b('b-havellsbox', 'box', 'Havells', years: 2, def: true),
+    _b('b-waareebox', 'box', 'Waaree', years: 2),
     _b('b-earth', 'earthing', 'ST Green', years: 10, def: true),
   ],
   products: [
@@ -112,11 +114,12 @@ ProductBrand _brand(String id) => demoProducts.brandOf(_prod(id))!;
 
 /// Option A's parts: 3 kW on-grid.
 final Map<String, dynamic> partsA = {
-  'panel': _part(_prod('p-w580'), _brand('p-w580'), {'count': 6}),
-  'inverter': _part(_prod('p-d3'), _brand('p-d3'), {'auto': true}),
-  'structure': _part(_prod('p-hdg'), _brand('p-hdg'), {'height': '6x8'}),
+  // the warranties copied with each part, as partOf copies them: the panels 12 and 30, Deye on-grid 10, hot-dip 15
+  'panel': _part(_prod('p-w580'), _brand('p-w580'), {'count': 6, 'warranty_years': 12, 'power_years': 30}),
+  'inverter': _part(_prod('p-d3'), _brand('p-d3'), {'auto': true, 'warranty_years': 10}),
+  'structure': _part(_prod('p-hdg'), _brand('p-hdg'), {'height': '6x8', 'warranty_years': 15}),
   'cable': {'makes': ['Havells', 'Polycab'], 'sqmm': 4, 'scope': 'acdc'},
-  'box': {'makes': ['Havells', 'Waaree']},
+  'box': {'make': 'Havells'},
   'earthing': {'rod': 'copper', 'length_m': 2, 'pits': 3},
 };
 
@@ -124,8 +127,8 @@ final Map<String, dynamic> partsA = {
 final Map<String, dynamic> partsB = {
   ...partsA,
   'panel': _part(_prod('p-w580'), _brand('p-w580'), {'count': 9}),
-  'inverter': _part(_prod('p-d5h'), _brand('p-d5h'), {'auto': true}),
-  'battery': _part(_prod('p-db5'), _brand('p-db5'), {'count': 1}),
+  'inverter': _part(_prod('p-d5h'), _brand('p-d5h'), {'auto': true, 'warranty_years': 5}),
+  'battery': _part(_prod('p-db5'), _brand('p-db5'), {'count': 1, 'warranty_years': 5}),
 };
 
 Map<String, dynamic> manojLeadRow({String? fileNo = 'STG/Q/26-27/0124'}) => {
@@ -265,6 +268,15 @@ class FakeQuoteRepository extends QuoteRepository {
   Future<QuoteRow> issue(String line, {String? note}) async => manojQuoteA;
 }
 
+/// No draft kept on this phone: the quote screen reads it at once (a real file read never ends inside a test's clock).
+class _NoKeptDraft extends OfflineCache {
+  @override
+  Future<({Object? data, DateTime at})?> get(String key) async => null;
+
+  @override
+  Future<void> put(String key, Object? json) async {}
+}
+
 /// The team's phones, for the contact on a quote.
 const Map<String, String?> demoStaffPhones = {'shravan': '97626 69500', 'anjali': '97626 69501', 'aryan': '93190 11122', 'gaurav': null};
 
@@ -288,6 +300,7 @@ List<Override> quoteOverrides({LeadPage? page, Set<String>? rights}) => [
           }),
       staffContactProvider.overrideWith((ref, id) async => (name: 'Aryan Sharma', phone: '93190 11122')),
       staffPhonesProvider.overrideWith((ref) async => demoStaffPhones),
+      offlineCacheProvider.overrideWithValue(_NoKeptDraft()),
       quotePdfPagesProvider.overrideWithValue((bytes) async => [blankPage(), blankPage(), blankPage()]),
       quoteRepositoryProvider.overrideWithValue(FakeQuoteRepository()),
       clockProvider.overrideWithValue(() => manojNow),

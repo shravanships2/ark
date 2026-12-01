@@ -242,13 +242,13 @@ const pdfWordDefaults = <String, (String, String)>{
 
 /// A page of the quote's PDF, as the page list names it (notes 111 and 114).
 String pageName(String page) => switch (page) {
-      'front' => 'The parts and the price',
-      'steps' => 'The steps and how to pay',
+      'front' => 'Parts and price',
+      'steps' => 'Steps to book',
       'offer' => 'The offer',
       'system' => 'The system',
       'savings' => 'The savings',
       'price' => 'Price and payment',
-      'next' => 'Next steps and terms',
+      'next' => 'Steps and terms',
       _ => 'Page',
     };
 
