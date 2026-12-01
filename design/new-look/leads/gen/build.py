@@ -53,6 +53,11 @@ try:
     BOARDS += QM.BOARDS
 except ImportError as e:
     print('b_quotemaker not loaded:', e)
+try:
+    import b_live as LV
+    BOARDS += LV.BOARDS
+except ImportError as e:
+    print('b_live not loaded:', e)
 
 
 def main():

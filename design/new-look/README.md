@@ -643,6 +643,32 @@ off-grid option and says when the draft is due; `QuoteFlow`'s three boxes are "E
 Open, for his word: the defaults (his own task today 7 pm, the office 24 hours, urgent 6 or 2 hours, hours that
 skip closed time) and the flow; then the build starts.
 
+## Last seen as a map, and live location (1 Dec 2026, request R89, shown, waiting for his word)
+
+The screens of `docs/attendance-leave-and-live.md`, section 2, in `live/` (PNG and canvas files), drawn by
+`leads/gen/b_live.py`. Not on the canvas yet. `live/LiveSheet.png` shows the five phone screens side by side.
+
+| Board | What it is |
+| --- | --- |
+| `LiveMap` | Last seen on the phone, Map: the CEO's map with Live on, a pin for each office phone, the people as rows in a sheet |
+| `LivePerson` | One person, live: the day's trail, the live tail, three figures (speed, accuracy, battery), Call, Open in Maps, the stops |
+| `LiveSilent` | A silent phone: since when, the last position, the reason, the battery then |
+| `TrailDay` | The trail as the manager and the telecaller see it: Last seen, the day on a map, the stops. No live |
+| `LiveSettings` | Settings, Location: the switch Live location, the trail's step, each office phone as Ready or Fix |
+| `LivePins` | The pin and its six states |
+| `LiveWindows` | Last seen as a map on the PC |
+
+Rules of these boards:
+
+- The map is a sketch of our own (`Map` in `b_live.py`) that stands in for OpenStreetMap's; the app's map carries
+  the credit line "© OpenStreetMap" in its corner.
+- A person on the map keeps the initials, as everywhere. The ring says the state and always comes with its word:
+  green filled is live, a green ring is the last seen position, a red ring is Silent, grey filled is after
+  check-out, an amber ring with a mark is a fake GPS.
+- The trail between two 10-minute positions is dotted, because the road between them is not known. The live tail
+  is a solid line. Stops are numbered ink discs, the same numbers as in the list.
+- Three figures with plain words, one main button (Call), Open in Maps beside it. No helper sentences.
+
 ## The simple quote: pages 1 and 2, final for now (1 Dec 2026, requests R73 to R85)
 
 On 1 Dec Bharat found the front page of the Sunlit quote too much to digest and asked for a simple quote. After

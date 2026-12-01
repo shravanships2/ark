@@ -1,17 +1,23 @@
 # Attendance: leave, and live location
 
 A solution with no code, for Bharat's two questions of 1 Dec 2026, 10:56 pm (request R87, notes 140 and 141) and
-his answer of 11:09 pm (request R88, notes 142 to 146): should attendance have leave, put by the person or by
-the CEO for anyone; and live location for the CEO, on a map, at no cost, working whenever he looks.
+his answers of 11:09 pm and 11:32 pm (requests R88 and R89, notes 142 to 150): should attendance have leave, put
+by the person or by the CEO for anyone; and live location for the CEO, on a map, at no cost, working whenever he
+looks.
 
-- Status: **proposed, waiting for his yes.** Nothing is built.
-  - Section 1, leave: as proposed at R87.
-  - Section 2, live location: his decisions of R88 are in; the plan that carries them out is proposed.
+- Status: nothing is built.
+  - Section 1, leave: **approved 1 Dec 2026, 11:32 pm (request R89)** with its five defaults; Anjali's backup is
+    the CEO. It is built when he says so.
+  - Section 2, live location: his decisions of R88 and R89 are in (the trail every 10 minutes, office phones at
+    any hour). The plan that carries them out is proposed, and its screens are drawn (`design/new-look/live/`).
 - It belongs to the attendance part of the sprint (`docs/PLAN.md`, section 4).
 - What exists today is read from `app/lib/modules/attendance/MODULE.md`, `app/lib/modules/location/MODULE.md`,
   `app/lib/modules/location/location_trail.dart` and `supabase/SCHEMA.md`.
 
 ## 1. Leave
+
+Approved 1 Dec 2026, 11:32 pm (request R89, note 148): "leave yes, on me". The five defaults below stand, and
+decision 5 is his own answer.
 
 **Today.** Attendance has three requests: coming late, leaving early, and away from the office. There is no day
 of leave. Someone who does not come simply has no check-in, and leave cover starts only when the person has not
@@ -46,7 +52,7 @@ is away.
 - A count of leave days for each person and month in the attendance view. No leave balance and no paid or unpaid
   leave: salaries are not in Arka.
 
-**To decide, each with its default**
+**Decided: the defaults stand (R89)**
 
 | # | Decision | Default |
 | --- | --- | --- |
@@ -54,12 +60,14 @@ is away.
 | 2 | Half days | Yes: first half or second half |
 | 3 | The reasons | Sick, Personal, Family, Out of town |
 | 4 | How far ahead a request can be made, and how long a leave can be | Any day from today on; up to 15 days in one request |
-| 5 | Anjali's backup when she is on leave | The CEO, until a second telecaller joins |
+| 5 | Anjali's backup when she is on leave | The CEO, until a second telecaller joins (his answer, R89) |
 
 ## 2. Live location
 
 Rewritten on 1 Dec 2026, 11:30 pm after his answer of 11:09 pm (request R88, notes 142 to 146). The plan of
-R87 (live for one person for a period, switched on person by person) is replaced by this one.
+R87 (live for one person for a period, switched on person by person) is replaced by this one. Changed again at
+11:50 pm after his answer of 11:32 pm (request R89, notes 147 to 150): the trail every 10 minutes, office phones
+tracked at any hour, and the screens drawn.
 
 **What he decided**
 
@@ -70,22 +78,25 @@ R87 (live for one person for a period, switched on person by person) is replaced
 | 3 | Nothing to switch in the staff's Arka. The team knows by company policy that office phones are tracked, so nothing is hidden |
 | 4 | Live must work whenever he looks, also after Arka was swiped away |
 | 5 | On a map, at no cost, fast and accurate |
-| 6 | The telecaller, the manager and he keep the trail: where each tracked person was, every 5 minutes |
+| 6 | The telecaller, the manager and he keep the trail: where each tracked person was, every 10 minutes (he first said 5, then set 10 at R89) |
+| 7 | Office phones are tracked at any hour, 24x7: an office phone must be findable if it is lost or taken (R89) |
 
 **Two levels**
 
 | | The trail | Live |
 | --- | --- | --- |
 | Who sees it | Those who see attendance, as today: the CEO, the manager, the telecaller | The CEO only: a right of its own, `location.live` |
-| What it shows | Last seen, at most 5 minutes old; the day's stops; the day's path | The position now, moving on the map, with its age ("4 s ago"), its accuracy as a circle, and the speed |
-| When | Always, from check-in to check-out | Only with the switch on, and only while his map is open |
+| What it shows | Last seen, at most 10 minutes old; the day's stops; the day's path | The position now, moving on the map, with its age ("4 s ago"), its accuracy as a circle, and the speed |
+| When | From check-in to check-out. After check-out the phone still sends a position every 10 minutes, and only the CEO sees those | Only with the switch on, and only while his map is open, at any hour |
 | Kept | 7 days, as today | Not kept: only the newest position of each person |
 
 **The trail: today, and the one change.** Today the phone sends a stop when it ends (a stop is staying within
 about 100 m for 5 minutes) and otherwise one position every 15 minutes. So Last seen can be 15 minutes old, a
-phone shows Silent only after 20 minutes, and the road between two stops is not shown. Proposed: one position
-every 5 minutes. Then "where were they every 5 minutes" is true: Last seen is at most 5 minutes old, Silent
-shows after 10 minutes, and the day has a path between its stops. The list of stops stays as it is.
+phone shows Silent only after 20 minutes, and the road between two stops is not shown. Decided (R89): one
+position every 10 minutes, a number in his Settings. Last seen is then at most 10 minutes old, and the day has a
+path between its stops, drawn dotted because the road between two positions is not known. Silent stays at 20
+minutes, which is two positions missed. The list of stops stays as it is. Each position also carries the phone's
+battery level: a dying phone explains a silence.
 
 **His side: the switch and the map**
 
@@ -99,15 +110,18 @@ shows after 10 minutes, and the day has a path between its stops. The list of st
   So the battery cost comes only while he looks.
 - A quiet phone shows "Silent since 3:10 pm" at its last position, with the reason when the phone could tell
   it: Location off, Permission removed, No network.
+- After check-out the same map shows the office phones with Checked out and the time. Only he sees them.
 
 **The staff's side**
 
 - No switch and no page: nothing in Arka turns tracking on or off.
-- What Android always shows, and no app may hide: the standing notice of the location service while it runs
-  ("Arka is sharing your location while you are checked in") and the location mark in the status bar. The words
-  are the same whether he is looking or not.
-- The rule stays in writing, signed once by each tracked person, and it names the hours (decision 1). That is
-  his company policy; this document is not legal advice.
+- What Android always shows, and no app may hide: the standing notice of the location service while it runs,
+  and the location mark in the status bar. With tracking at any hour the notice stays day and night, so its words
+  change from "Arka is sharing your location while you are checked in" to "Arka is sharing this office phone's
+  location". The words are the same whether he is looking or not.
+- The rule stays in writing, signed once by each tracked person, and it says plainly that the office phone is
+  tracked at any hour, at home and on Sundays too (R89). That is his company policy; this document is not legal
+  advice.
 
 **How it keeps working after a swipe**
 
@@ -117,7 +131,7 @@ until Arka is opened again. Four layers change that:
 | Layer | What it does |
 | --- | --- |
 | 1. A service of its own | Location, the waiting positions and the sending move into a background service that does not need Arka's screen. On Android as Google ships it, a swipe does not stop such a service |
-| 2. It starts again by itself | Android restarts it when it was closed for memory. It starts after the phone restarts and after an Arka update. A check every 15 minutes starts it when the person is checked in and it is not running |
+| 2. It starts again by itself | Android restarts it when it was closed for memory. It starts after the phone restarts and after an Arka update. A check every 15 minutes starts it when it is not running |
 | 3. He wakes it | When his map opens and a phone is quiet, the server sends that phone a high-priority push. Android lets an app start its location service from such a push |
 | 4. Each phone is set up once | Location: Allow all the time. Battery: no restrictions. On Xiaomi, Redmi, Poco, Oppo, Vivo and Realme also: Autostart on, and Arka locked in the recent apps. About 5 minutes a phone, once |
 
@@ -143,7 +157,7 @@ once for each phone.
 
 | What happens on the phone | Why Arka cannot stop it | What he sees |
 | --- | --- | --- |
-| Force stop in the phone's Settings | Android blocks the app fully, pushes too, until Arka is opened again | Silent since, at the last position; one notice to him after 10 minutes |
+| Force stop in the phone's Settings | Android blocks the app fully, pushes too, until Arka is opened again | Silent since, at the last position; one notice to him after 20 minutes, in office hours |
 | Location turned off, or the permission taken back | No position can be read | Silent, with Location off or Permission removed |
 | Phone off, flight mode, no data | Nothing can be sent; the trail's positions wait on the phone and arrive later | Silent, No network |
 | A fake GPS app | Android marks such a position as mocked | Fake GPS on the pin and in the day |
@@ -158,7 +172,7 @@ someone keeps killing Arka.
 
 | Step | Expected |
 | --- | --- |
-| The map opens with the last positions | At once; at most 5 minutes old |
+| The map opens with the last positions | At once; at most 10 minutes old |
 | The push reaches a phone that has data | A few seconds |
 | The first live position | A few seconds more: the service keeps the GPS warm |
 | After that | Every 5 seconds while moving, every 30 seconds while still; the map moves the moment a position arrives (the live feed) |
@@ -178,7 +192,7 @@ measured on the office phones before it is promised.
 
 | Piece | Cost | Why |
 | --- | --- | --- |
-| The database | None | Supabase's Free plan gives 500 MB for a project and does not count API requests (https://supabase.com/docs/pricing). Live keeps one row a person. The trail is 108 points a person a day, deleted after 7 days: about 2,300 rows for three phones |
+| The database | None | Supabase's Free plan gives 500 MB for a project and does not count API requests (https://supabase.com/docs/pricing). Live keeps one row a person. The trail is 144 points a phone a day at any hour, deleted after 7 days: about 3,000 rows for three phones |
 | The live feed | None | The Free plan includes 2 million messages a month (https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages). A position every 5 seconds is 720 an hour for a phone; three phones watched 2 hours a day for 26 days is about 112,000, about 6% of it |
 | The push | None | Firebase push is already in Arka, at no charge |
 | The map | None, with a caveat | A map drawn in the app from OpenStreetMap, on Android and Windows. Its public map server is for light use: heavy use needs permission and the app must name itself (https://operations.osmfoundation.org/policies/tiles/). Three people looking now and then is light use, but it is not a promise; Open in Maps stays as the fallback, and a paid map is not needed |
@@ -193,12 +207,32 @@ in Maps, and it is outside Arka (no stops, no leads, no trail for Anjali). A sto
 
 | # | Decision | Default |
 | --- | --- | --- |
-| 1 | When tracking runs | From check-in to check-out, as today. The other way, at any hour, follows the phone home and on Sundays: the written rule must say so first |
-| 2 | The trail every 5 minutes, where it is 15 today | Yes |
+| 1 | When tracking runs | **Decided (R89): at any hour, on office phones.** The written rule says so |
+| 2 | The trail's step, where it is 15 minutes today | **Decided (R89): every 10 minutes**, a number in his Settings |
 | 3 | A tracked phone that is not ready at check-in | Check-in works; he gets a notice and People shows what is missing. The other way: no check-in until it is fixed |
-| 4 | A notice to him when a checked-in phone is silent for 10 minutes | Yes, one a phone a day |
+| 4 | A notice to him when a checked-in phone is silent for 20 minutes | Yes, in office hours, one a phone a day |
 | 5 | Google Maps sharing until the build | His choice |
 | 6 | The make and model of each office phone | Needed for the setup card: the settings have other names on each make |
+| 7 | After check-out, who sees the office phones | Only the CEO. The trail of those who see attendance stays within check-in and check-out |
+
+**The screens (drawn 1 Dec 2026, request R89, note 150; shown, waiting for his word)**
+
+In `design/new-look/live/` (PNG and canvas files), drawn by `design/new-look/leads/gen/b_live.py`; `LiveSheet.png`
+shows the five phone screens side by side.
+
+| Board | What it is |
+| --- | --- |
+| `LiveMap` | Last seen on the phone, with List and Map. The CEO's map with Live on: a Live tag, a pin for each office phone, the people as rows in a sheet under the map |
+| `LivePerson` | One person, live: the map with the day's trail (dotted between the 10-minute positions), the stops numbered, the live tail as a solid line; where he is, how old the position is; speed, accuracy and battery as three figures; Call and Open in Maps; the day's stops |
+| `LiveSilent` | A silent phone: since when, the last position, the reason when the phone told it, the battery then; Call and Open in Maps |
+| `TrailDay` | What the manager and the telecaller see: Last seen with its time, the day's trail and stops on a map, the list of stops. No live |
+| `LiveSettings` | His Settings, Location: the one switch Live location, the trail's step (10 min), and each office phone as Ready or Fix |
+| `LivePins` | The pin: a person keeps the initials, the ring says the state (live and moving, live and not moving, last seen, silent, after check-out, fake GPS), always with its word |
+| `LiveWindows` | Last seen as a map on the PC: the people and the chosen person's day on the left, the map on the right |
+
+The map in the boards is a sketch of our own that stands in for the real one: the app draws OpenStreetMap's map,
+with its credit line in the corner. One page, Last seen, holds both levels: everyone who sees attendance gets
+List and Map with the trail; live is what the CEO's map adds when his switch is on.
 
 ## 3. The build, when he says so
 
@@ -211,13 +245,15 @@ The rules in the database, as always, and old phones keep working (no function c
   - The service of its own: a foreground service package chosen at the build (for example
     `flutter_foreground_task`); the position stream, `StopDetector`, the queue and the sending move into it.
     `tool/platforms.sh` writes its entries into the manifest.
-  - Its restarts (after a restart of the phone, after an update, the 15-minute check).
+  - Its restarts (after a restart of the phone, after an update, the 15-minute check), and the notice's new words.
   - A device key made on the phone at sign-in, its hash kept in the database: the service signs its calls with
     it, not with the person's session, so the service and the screen never fight over the session. The key is
     made on the phone and is never in the code or a doc.
-  - A new function for the service's positions; `location_sync` keeps its signature for old phones. A table of
-    5-minute points, deleted after 7 days, with the row security of the stops. Last seen and Silent (10
-    minutes) read from it.
+  - A new function for the service's positions, with the battery level; `location_sync` keeps its signature for
+    old phones. A table of 10-minute points (the step is a setting), deleted after 7 days. Last seen and Silent
+    (20 minutes) read from it.
+  - The service runs at any hour on office phones. The points sent after check-out are readable only with
+    `location.live`; the stops and the trail of those who see attendance stay within check-in and check-out.
   - The phone check, reported at check-in; the mocked flag on a position.
 - Live location, step 2, live:
   - The right `location.live`, given to the owner role only. No function counts `view.all` or
