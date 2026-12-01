@@ -493,13 +493,18 @@ def p4():
 
 # ---- page 5: next steps, terms and the sign-off -------------------------------------------------------------------
 
-def steps_grid(roomy=False):
+def steps_grid(roomy=False, big=False):
     # The six steps as cards. "roomy" is for the short quote's last page, which has the space: the same cards, a
-    # little taller, with bigger pictures. The words keep their size, so every line breaks where it did.
+    # little taller, with bigger pictures. The words keep their size, so every line breaks where it did. "big" is for
+    # the simple quote's page 2 (request R77), where the steps are the page: bigger pictures and words.
     c = D.CUSTOMER
     who = {'you': ('You', BROWN, PALE_GOLD), 'us': ('ST Green', DEEP, '#DDEFDE'), 'out': (c['discom'], '#1D4A86', '#E3ECF8'),
            'gov': ('Government', '#1D4A86', '#E3ECF8')}
     pad, disc, art, name_size, name_top, text_top = ('17px 14px 18px', 28, 42, 16.5, 8, 3) if roomy else ('12px 14px 13px', 26, 36, 15.5, 5, 2)
+    text_size, keep, wrap = 13, '', ''
+    if big:
+        pad, disc, art, name_size, name_top, text_top, text_size = '22px 14px 24px', 28, 44, 18, 12, 4, 13.5
+        keep, wrap = ' white-space: nowrap;', ' text-wrap: pretty;'
 
     def step(n, by, icon, name, text):
         word, ink, bg = who[by]
@@ -507,12 +512,13 @@ def steps_grid(roomy=False):
                 f'<div style="display: flex; align-items: center; gap: 8px">'
                 f'<span style="flex: none; width: {disc}px; height: {disc}px; border-radius: 50%; background: {FOREST}; color: #fff; font-size: 14px; font-weight: 600; '
                 f'display: flex; align-items: center; justify-content: center">{n}</span>'
-                f'<span style="font-size: 12px; font-weight: 600; color: {ink}; background: {bg}; border-radius: 99px; padding: 2px 9px; line-height: 1.5">{word}</span>'
+                f'<span style="font-size: 12px; font-weight: 600; color: {ink}; background: {bg}; border-radius: 99px; padding: 2px 9px; line-height: 1.5;{keep}">{word}</span>'
                 f'<span style="margin-left: auto; display: flex">{ic(icon, art)}</span></div>'
                 f'<div style="font-size: {name_size}px; font-weight: 600; line-height: 1.3; margin-top: {name_top}px">{name}</div>'
-                f'<div style="font-size: 13px; color: {INK2}; line-height: 1.4; margin-top: {text_top}px">{text}</div></div>')
+                f'<div style="font-size: {text_size}px; color: {INK2}; line-height: 1.4; margin-top: {text_top}px;{wrap}">{text}</div></div>')
 
-    return (f'<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px">'
+    cols = 'repeat(3, minmax(0, 1fr))' if big else '1fr 1fr 1fr'
+    return (f'<div style="display: grid; grid-template-columns: {cols}; gap: 12px">'
             + step(1, 'you', 'coin', 'You book', 'Pay the token. It counts in your first payment.')
             + step(2, 'us', 'clipboard', 'Registration', 'We register your home on the PM Surya Ghar portal.')
             + step(3, 'out', 'bolt', 'Approval', 'We apply for you. Load or name changes happen here.')

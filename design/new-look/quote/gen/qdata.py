@@ -88,6 +88,10 @@ def structure_size():
 
 
 QUOTE, CUSTOMER, EXEC, SYSTEM, PRICE = {}, {}, {}, {}, {}
+# The executive the lead is with, the one talking to the customer; empty when no executive has it yet (request R77).
+LEAD_EXEC = {}
+# The quote's contact when no executive has the lead: Anjali's line, the number that ends in 01 (request R77).
+DESK = dict(name='Anjali', phone='97626 69501')
 
 SAMPLES = {
     'ongrid': dict(
@@ -95,6 +99,7 @@ SAMPLES = {
         CUSTOMER=dict(name='Ramesh Chandra Saxena', area='Kamla Nagar', city='Agra', discom='Torrent Power', sanctioned_kw=3,
                       phase='single phase', bill=3200),
         EXEC=dict(name='Aryan', role='Sales executive', phone='97626 69501'),
+        LEAD_EXEC=dict(name='Aryan', phone="[Aryan's number]"),
         SYSTEM=dict(kind='On-grid', kind_line='on-grid, with a net meter', panel_brand='Waaree', panel_watt=540, panel_count=6,
                     panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=3,
                     inverter_kind='On-grid inverter', inverter_years=5, structure_key='zam', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='copper', earth_m=2,
@@ -105,12 +110,21 @@ SAMPLES = {
         CUSTOMER=dict(name='Manoj Tiwari', area='Kamla Nagar', city='Agra', discom='Torrent Power', sanctioned_kw=5,
                       phase='single phase', bill=5100),
         EXEC=dict(name='Gaurav', role='Sales executive', phone='97600 18973'),
+        LEAD_EXEC=dict(),
         SYSTEM=dict(kind='Hybrid', kind_line='hybrid, with battery and net meter', panel_brand='Waaree', panel_watt=540, panel_count=10,
                     panel_cell='TOPCon', panel_product_years=12, panel_power_years=30, inverter_brand='Deye', inverter_kw=5,
                     inverter_kind='Hybrid inverter', inverter_years=5, structure_key='hdg', structure_legs='6 ft and 8 ft', earth_pits=3, earth_kind='copper', earth_m=2,
                     structure_mount='standard', battery=dict(brand='Luminous', kwh=5, kind='Lithium (LFP)')),
         PRICE=dict(system=460000, discount=10000)),
 }
+
+
+def contact():
+    # Whom the customer calls from the quote (request R77): the executive the lead is with, or else Anjali's line. In
+    # Arka the executive's number is his own phone, as in People.
+    if LEAD_EXEC:
+        return dict(name=LEAD_EXEC['name'], who=f'{LEAD_EXEC["name"]}, your sales executive', phone=LEAD_EXEC['phone'])
+    return dict(name=DESK['name'], who=f'{DESK["name"]} at ST Green', phone=DESK['phone'])
 
 
 def use(name):

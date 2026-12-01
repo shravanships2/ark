@@ -3,11 +3,14 @@
 # on page 1". R75: "the six steps had icons before, put them back; no Paperwork row in the table, no AI slop; no
 # warranty column; JSW is the make of the ZAM and the hot-dip structures; page 1 is flat and light, no contrast".
 # R76: "keep the table and the warranty; the price needs a new, smart and simple way; the header is too green and
-# cluttered".
+# cluttered". R77: "the table a little more spacious; the warranty smaller and less cluttered; rework the price and use
+# the room left at the bottom of page 1; How you pay us in percentages, not amounts; the contact is the executive on
+# the lead, else Anjali's number; no Keep ready line; no AI slop".
 #   Page 1: the customer's name and his system in dark type on white, with the app's 3D house; the parts as one table
 #           (the part, its make, its specification, its quantity); the warranties as one gold band; the price as one
 #           sum: what he pays us, minus the subsidy he gets back, equals his real cost, the answer on deep green.
-#   Page 2: the six steps with the app's approved 3D icons, how he pays us, Ready to book, the terms.
+#   Page 2: the six steps with the app's approved 3D icons, how he pays us as three shares of one bar, Ready to book
+#           with the executive on the lead (else Anjali), the terms.
 # Depth from soft shadows and the 3D pictures, contrast from dark type; green only where it means something.
 # Pictures only where they were approved: the logo, the 3D house, the step icons, the WhatsApp mark.
 # python3 qsimple.py   writes the pages and a sheet of the two to QUOTE_OUT/simple (needs Chrome and Poppins).
@@ -20,7 +23,9 @@ sys.path.insert(0, HERE)
 import qbuild as B  # noqa: E402
 import qdata as D  # noqa: E402
 import qpages as P  # noqa: E402
-from qpages import DEEP, INK, INK2, INK3, LINE, M, SAMPLE, A, call_btn, wa_btn  # noqa: E402
+from urllib.parse import quote as urlquote  # noqa: E402
+
+from qpages import DEEP, INK, INK2, INK3, LINE, M, SAMPLE, A  # noqa: E402
 
 PALE_GOLD, GOLD_LINE, BROWN, GOLD_WORD = '#FFF3D6', '#F0CF7E', '#6B4700', '#FFD98A'
 ROW_TINT = '#F3F8F3'
@@ -97,14 +102,14 @@ def parts_rows():
 
 
 def parts_table():
-    cols = 'grid-template-columns: 126px 154px 1fr 80px'
+    cols = 'grid-template-columns: 120px 158px 1fr 80px'
     head = ''.join(f'<div style="{al}">{cap(t, "#FFFFFF", 11.5)}</div>' for t, al in
                    (('Part', ''), ('Make', ''), ('Specification', ''), ('Qty', 'text-align: right')))
-    out = f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 12px 18px; background: {DEEP}">{head}</div>'
+    out = f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 13px 18px; background: {DEEP}">{head}</div>'
     for i, (part, make, spec, qty) in enumerate(parts_rows()):
         tint = ROW_TINT if i % 2 else '#FFFFFF'
-        out += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 12px 18px; background: {tint}; '
-                f'font-size: 14px; line-height: 1.35">'
+        out += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 14px 18px; background: {tint}; '
+                f'font-size: 14.5px; line-height: 1.35">'
                 f'<div style="color: {INK}; font-weight: 500">{part}</div>'
                 f'<div style="color: {INK}; font-weight: 700">{make}</div>'
                 f'<div style="color: {INK2}">{spec}</div>'
@@ -114,21 +119,20 @@ def parts_table():
 
 
 def warranty_band():
-    # The warranties that matter, out of the table (request R75): big years in one gold band.
+    # The warranties as one slim gold row (request R77: smaller, less cluttered): the years in bold, each with a short
+    # label, no sentences. The panels' two warranties are two cells, so neither is overstated.
     s = D.SYSTEM
     hybrid = s.get('battery') is not None
     inv_years = s['inverter_years'] if hybrid else 10   # Deye on-grid: 10 years up to 10 kW (requests R56, R68)
-    cells = [('Solar panels', f'{s["panel_power_years"]} years', f'power; {s["panel_product_years"]} years product'),
-             ('Inverter', f'{inv_years} years', f'{s["inverter_brand"]}\'s own warranty')]
+    cells = [('Panel performance', s['panel_power_years']), ('Panel product', s['panel_product_years']), ('Inverter', inv_years)]
     if s['structure_key'] == 'zam':
-        cells.append(('Structure', '25 years', 'JSW ZAM structure'))
-    body = ''.join(f'<div style="flex: 1; min-width: 0; padding: 0 18px; border-left: 1px solid {GOLD_LINE}">'
-                   f'<div style="font-size: 13px; font-weight: 600; color: {BROWN}">{name}</div>'
-                   f'<div style="font-size: 24px; font-weight: 700; line-height: 1.2; color: {INK}">{years}</div>'
-                   f'<div style="font-size: 12.5px; color: {INK2}">{sub}</div></div>' for name, years, sub in cells)
-    return (f'<div style="display: flex; align-items: center; padding: 16px 0 16px 20px; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
+        cells.append(('JSW ZAM structure', 25))
+    body = ''.join(f'<div style="flex: 1; min-width: 0; padding: 0 14px; border-left: 1px solid {GOLD_LINE}">'
+                   f'<div style="font-size: 18px; font-weight: 700; line-height: 1.25; color: {INK}; white-space: nowrap">{years} years</div>'
+                   f'<div style="font-size: 12px; font-weight: 500; color: {BROWN}; white-space: nowrap">{name}</div></div>' for name, years in cells)
+    return (f'<div style="display: flex; align-items: center; padding: 11px 4px 11px 18px; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
             f'border-radius: 14px">'
-            f'<div style="flex: none; width: 96px">{cap("Warranty", BROWN, 13)}</div>{body}</div>')
+            f'<div style="flex: none; width: 84px">{cap("Warranty", BROWN, 11.5)}</div>{body}</div>')
 
 
 def sign(kind):
@@ -143,81 +147,96 @@ def sign(kind):
 
 
 def price_sum():
-    # The price as one sum the customer reads in a second (request R76): what he pays us, minus the subsidy that comes
-    # back to his bank, equals what the system really costs him. The answer is on deep green, lit from the top left.
+    # The price as one sum the customer reads in a second (requests R76 and R77): what he pays us, minus the subsidy
+    # that comes back to his bank, equals what the system really costs him. Big figures; the answer on deep green, lit
+    # from the top left; under the sum one strip says when the subsidy comes. It closes page 1 and takes its room.
     r = D.work_out()
     amounts = [D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])]
-    big = P.fit_size(amounts, 166, 32)
+    big = P.fit_size(amounts[:2], 172, 36)
+    answer_size = P.fit_size(amounts[2:], 194, big + 8)
     off = D.PRICE.get('discount')
-    tag = (f'<span style="font-size: 11.5px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
-           f'border-radius: 99px; padding: 0 8px; line-height: 1.6; white-space: nowrap">{D.inr(off)} off</span>') if off else ''
+    tag = (f'<span style="font-size: 12px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
+           f'border-radius: 99px; padding: 0 9px; line-height: 1.6; white-space: nowrap">{D.inr(off)} off</span>') if off else ''
 
     def part(label, amount, sub, mark='', answer=False):
         if answer:
             bg = 'background: radial-gradient(130% 150% at 0% 0%, #2E7D32 0%, #1B5E20 62%)'
-            ink_label, ink_amount, ink_sub, size = '#D7ECD8', GOLD_WORD, '#D7ECD8', big + 6
+            ink_label, ink_amount, ink_sub, size = '#D7ECD8', GOLD_WORD, '#D7ECD8', answer_size
         else:
             bg = 'background: #fff'
             ink_label, ink_amount, ink_sub, size = INK2, INK, INK3, big
         rule = f'border-left: 1px solid {LINE};' if mark and not answer else ''
-        pad = '22px 14px 22px 32px' if mark else '22px 14px 22px 22px'
+        pad = '24px 14px 22px 34px' if mark else '24px 14px 22px 24px'
         return (f'<div style="position: relative; flex: {1.08 if answer else 1}; min-width: 0; padding: {pad}; {bg}; {rule}">'
                 f'{sign(mark) if mark else ""}'
-                f'<div style="display: flex; align-items: center; gap: 6px; height: 22px; font-size: 13px; font-weight: 600; color: {ink_label}">{label}</div>'
-                f'<div style="height: {big + 8}px; display: flex; align-items: center; margin-top: 4px; font-size: {size}px; font-weight: 700; color: {ink_amount}; white-space: nowrap">{amount}</div>'
-                f'<div style="font-size: 12.5px; line-height: 1.4; color: {ink_sub}; margin-top: 4px">{sub}</div></div>')
+                f'<div style="display: flex; align-items: center; gap: 6px; height: 22px; font-size: 14px; font-weight: 600; color: {ink_label}">{label}</div>'
+                f'<div style="height: {big + 16}px; display: flex; align-items: center; margin-top: 6px; font-size: {size}px; font-weight: 700; '
+                f'color: {ink_amount}; white-space: nowrap">{amount}</div>'
+                f'<div style="font-size: 13px; line-height: 1.45; color: {ink_sub}; margin-top: 6px; text-wrap: balance">{sub}</div></div>')
 
     body = (part(f'<span>You pay us</span>{tag}', amounts[0], 'with GST, fitting and the net meter work')
-            + part('Subsidy you get back', amounts[1], 'from the government, in your bank account', 'minus')
+            + part('Subsidy you get back', amounts[1], f'{D.inr(r["central"])} central and {D.inr(r["state"])} UP state', 'minus')
             + part('Your real cost', amounts[2], 'after the subsidy', 'equals', True))
-    note = (f'<div style="font-size: 12.5px; color: {INK2}; margin-top: 10px">Subsidy: {D.inr(r["central"])} central and '
-            f'{D.inr(r["state"])} UP state, paid after the net meter is fitted. We file the claim.</div>')
+    strip = (f'<div style="display: flex; align-items: center; gap: 12px; padding: 11px 24px; background: #F7F9F7; border-top: 1px solid {LINE}; '
+             f'font-size: 13px; color: {INK2}; white-space: nowrap">{P.ic("bank", 30)}'
+             f'<span>The subsidy comes to your bank account after the net meter is fitted. We file the claim.</span></div>')
     return (f'<div>{section("Your price")}'
-            f'<div style="display: flex; border: 1px solid {LINE}; border-radius: 16px; overflow: hidden; {LIFT}">{body}</div>{note}</div>')
+            f'<div style="border: 1px solid {LINE}; border-radius: 18px; overflow: hidden; {LIFT}">'
+            f'<div style="display: flex">{body}</div>{strip}</div></div>')
+
+
+def fill(*blocks, least=22, top=4, bottom=24):
+    # A page body that takes the room down to the footer and shares it between its blocks, at least "least" apart.
+    return (f'<div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: {least}px; '
+            f'padding: {top}px {M}px {bottom}px">{"".join(blocks)}</div>')
 
 
 def page1():
-    return P.page(topbar() + P.body(who_row(), parts_table(), warranty_band(), price_sum(), gap=GAP1, top=4), 1, total=TOTAL)
+    return P.page(topbar() + fill(who_row(), parts_table(), warranty_band(), price_sum(), least=20), 1, total=TOTAL)
 
 
 # ---- page 2 ------------------------------------------------------------------------------------------------------
 
 def steps():
     # The six steps as before, with the app's approved 3D icons (request R75), lifted off the page.
-    return P.steps_grid(True).replace(f'border: 1px solid {LINE}; border-radius: 16px;', f'border: 1px solid {LINE}; border-radius: 16px; {LIFT};')
+    return P.steps_grid(True, big=True).replace(f'border: 1px solid {LINE}; border-radius: 16px;', f'border: 1px solid {LINE}; border-radius: 16px; {LIFT};')
 
 
-def pay_table():
+def pay_split():
+    # How he pays us, in shares only (request R77: percentages, not amounts): one bar cut into the three payments, each
+    # as wide as its share, the share inside and when it is due under it. Nothing else.
     r = D.work_out()
-    cols = 'grid-template-columns: 1fr 110px 170px'
-    head = (f'<div style="display: grid; {cols}; column-gap: 14px; padding: 11px 20px; background: {DEEP}">'
-            f'{cap("When", "#FFFFFF")}<div style="text-align: right">{cap("Share", "#FFFFFF")}</div>'
-            f'<div style="text-align: right">{cap("Amount", "#FFFFFF")}</div></div>')
-    rows = ''
-    for i, (name, pct, amount, _) in enumerate(r['steps']):
-        tint = ROW_TINT if i % 2 else '#FFFFFF'
-        rows += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 13px 20px; background: {tint}">'
-                 f'<div style="font-size: 15px; font-weight: 500; color: {INK}">{name}</div>'
-                 f'<div style="text-align: right; font-size: 15px; color: {INK2}">{pct}%</div>'
-                 f'<div style="text-align: right; font-size: 18px; font-weight: 700; color: {INK}">{D.inr(amount)}</div></div>')
-    rows += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 13px 20px; background: {PALE_GOLD}; '
-             f'border-top: 1px solid {GOLD_LINE}">'
-             f'<div style="font-size: 15px; font-weight: 700; color: {INK}">Total</div>'
-             f'<div style="text-align: right; font-size: 15px; font-weight: 700; color: {INK}">100%</div>'
-             f'<div style="text-align: right; font-size: 18px; font-weight: 700; color: {INK}">{D.inr(r["pay"])}</div></div>')
-    return (f'<div>{section("How you pay us", "UPI, bank transfer or cheque, with a receipt for each")}'
-            f'<div style="border: 1px solid {LINE}; border-radius: 14px; overflow: hidden; {LIFT}">{head}{rows}</div></div>')
+    tints = ['#E6F2E7', '#CDE6CF', '#A9D3AD']
+    segs, names = '', ''
+    for i, (name, pct, _, _) in enumerate(r['steps']):
+        gap = 'margin-left: 4px;' if i else ''
+        last = i == len(r['steps']) - 1
+        segs += (f'<div style="flex: {pct}; {gap} display: flex; align-items: center; justify-content: {"flex-end" if last else "flex-start"}; '
+                 f'padding: 0 20px; background: {tints[i]}; font-size: 30px; font-weight: 700; color: {DEEP}">{pct}%</div>')
+        names += (f'<div style="flex: {pct}; {gap} display: flex; justify-content: {"flex-end" if last else "flex-start"}; '
+                  f'padding: 0 20px; font-size: 15px; font-weight: 600; color: {INK}; white-space: nowrap">{name}</div>')
+    return (f'<div>{section("How you pay us", "UPI, bank transfer or cheque")}'
+            f'<div style="display: flex; height: 72px; border-radius: 16px; overflow: hidden">{segs}</div>'
+            f'<div style="display: flex; margin-top: 10px">{names}</div></div>')
 
 
 def ready_bar():
-    e, w = D.EXEC, D.WORDS
-    return (f'<div style="background: {DEEP}; color: #fff; border-radius: 16px; overflow: hidden; {LIFT}">'
-            f'<div style="display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 20px">'
-            f'<div style="flex: 1; min-width: 0"><div style="font-size: 20px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
-            f'<div style="font-size: 13.5px; color: #CFE8D0">Call or WhatsApp {e["name"]}, your sales executive.</div></div>'
-            f'{call_btn(False)}{wa_btn("#fff")}</div>'
-            f'<div style="display: flex; gap: 12px; background: #174F1B; padding: 10px 20px 11px; font-size: 13.5px; color: #EAF6EA; white-space: nowrap">'
-            f'<span style="font-weight: 600; color: {GOLD_WORD}">{w["papers_label"]}</span><span>{w["papers_line"]}</span></div></div>')
+    # Ready to book, with whom to call (request R77): the executive the lead is with, or else Anjali's line. The number
+    # is printed, for a quote that is printed; the buttons work in the PDF. No list of papers here.
+    k = D.contact()
+    number = k['phone'].replace(' ', '')
+    tel = f'tel:+91{number}' if number.isdigit() else '#'
+    wa = (f'https://wa.me/91{number}?text=' + urlquote(f"Hello, I want to talk about quote {D.QUOTE['no']}")) if number.isdigit() else '#'
+    call = (f'<a href="{tel}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {DEEP}; '
+            f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 11px 18px; line-height: 1.3">{P.PHONE}Call</a>')
+    chat = (f'<a href="{wa}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {INK}; '
+            f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 7px 16px 7px 9px; line-height: 1.3">'
+            f'<img src="{A["wa"]}" alt="" style="width: 28px; height: 28px; display: block">WhatsApp</a>')
+    return (f'<div style="display: flex; align-items: center; gap: 12px; padding: 22px 20px 22px 24px; border-radius: 18px; color: #fff; '
+            f'background: radial-gradient(120% 160% at 0% 0%, #2E7D32 0%, #1B5E20 60%); {LIFT}">'
+            f'<div style="flex: 1; min-width: 0"><div style="font-size: 22px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
+            f'<div style="font-size: 14.5px; color: #D7ECD8; margin-top: 3px">{k["who"]} · '
+            f'<span style="font-weight: 600; color: #fff; white-space: nowrap">{k["phone"]}</span></div></div>{call}{chat}</div>')
 
 
 def terms():
@@ -231,7 +250,7 @@ def terms():
 def page2():
     w = D.WORDS
     lead = P.title(w['next_label'], w['next_title'], w['next_lead'])
-    body = P.body(lead, steps(), pay_table(), ready_bar(), terms(), gap=24, top=24)
+    body = fill(lead, steps(), pay_split(), ready_bar(), terms(), least=26, top=24)
     return P.page(P.head() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
 
 
