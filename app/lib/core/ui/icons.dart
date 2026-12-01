@@ -51,6 +51,9 @@ class ArkaIcons {
   static const IconData back = LucideIcons.chevronLeft;
   static const IconData chevron = LucideIcons.chevronRight;
   static const IconData chevronDown = LucideIcons.chevronDown;
+  // arrows stay line icons: a page of a quote moved up or down (notes 111 and 114)
+  static const IconData moveUp = LucideIcons.arrowUp;
+  static const IconData moveDown = LucideIcons.arrowDown;
   static const IconData check = LucideIcons.check;
   static const IconData clock = LucideIcons.clock;
   static const IconData info = LucideIcons.info;

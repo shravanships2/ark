@@ -57,6 +57,8 @@ class _WonPageState extends ConsumerState<WonPage> {
 
   void _useQuote(QuoteRow q) {
     _quoteId = q.id;
+    // the job's segment follows the quote's (note 117)
+    if (q.terms?['segment'] == 'commercial' || q.terms?['segment'] == 'residential') _segment = q.terms!['segment'] as String;
     final price = q.price;
     if (price != null) _price.text = plainNumber(price - q.discount);
   }

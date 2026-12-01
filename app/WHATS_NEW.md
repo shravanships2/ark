@@ -1,4 +1,6 @@
 # What is new in this build: one plain line each, newest first. The release notes and the update popup show them.
+- The quote PDF is the simple two pages: the parts as one table, the price and the warranty, then the steps
+- A quote can be residential or commercial, name its contact, and choose its front page and pages under The PDF
 - After a visit Anjali calls the customer: Went well, Has a concern, Did not happen or No answer
 - Can't today asks for a cover call: the office calls once and the lead stays yours
 - Leave: ask for it under More; those who approve attendance approve it, or put someone on leave

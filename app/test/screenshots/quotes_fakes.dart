@@ -265,6 +265,9 @@ class FakeQuoteRepository extends QuoteRepository {
   Future<QuoteRow> issue(String line, {String? note}) async => manojQuoteA;
 }
 
+/// The team's phones, for the contact on a quote.
+const Map<String, String?> demoStaffPhones = {'shravan': '97626 69500', 'anjali': '97626 69501', 'aryan': '93190 11122', 'gaurav': null};
+
 /// The quote maker's providers with Manoj's story.
 List<Override> quoteOverrides({LeadPage? page, Set<String>? rights}) => [
       leadPageProvider(manojId).overrideWith((ref) async => page ?? manojPage()),
@@ -284,6 +287,7 @@ List<Override> quoteOverrides({LeadPage? page, Set<String>? rights}) => [
             ],
           }),
       staffContactProvider.overrideWith((ref, id) async => (name: 'Aryan Sharma', phone: '93190 11122')),
+      staffPhonesProvider.overrideWith((ref) async => demoStaffPhones),
       quotePdfPagesProvider.overrideWithValue((bytes) async => [blankPage(), blankPage(), blankPage()]),
       quoteRepositoryProvider.overrideWithValue(FakeQuoteRepository()),
       clockProvider.overrideWithValue(() => manojNow),

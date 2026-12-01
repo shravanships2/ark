@@ -62,6 +62,12 @@ class QuoteRepository {
     return (name: readText(row['name']) ?? '', phone: readText(row['phone']));
   }
 
+  /// The phones of the team, for the contact on a quote (note 118).
+  Future<Map<String, String?>> staffPhones() async {
+    final rows = await _db.from('staff').select('id, phone').eq('active', true);
+    return {for (final r in rows) r['id'] as String: readText(r['phone'])};
+  }
+
   Future<List<TypedPart>> typedParts({int days = 7}) async {
     final rows = await _db.rpc('product_typed_list', params: {'p_days': days});
     return [for (final r in rows as List) TypedPart.fromMap(Map<String, dynamic>.from(r as Map))];
@@ -201,4 +207,10 @@ final quoteDueTimesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
 final staffContactProvider = FutureProvider.autoDispose.family<({String name, String? phone})?, String?>((ref, id) async {
   watchLive(ref, {'staff'});
   return ref.watch(quoteRepositoryProvider).staffContact(id);
+});
+
+/// The team's phones, for the contact picker on a quote.
+final staffPhonesProvider = FutureProvider<Map<String, String?>>((ref) async {
+  watchLive(ref, {'staff'});
+  return ref.watch(quoteRepositoryProvider).staffPhones();
 });

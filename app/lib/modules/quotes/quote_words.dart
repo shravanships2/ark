@@ -11,7 +11,8 @@ String partName(String part) => switch (part) {
       'battery' => 'Battery',
       'structure' => 'Structure',
       'cable' => 'Cables',
-      'box' => 'ACDB and DCDB',
+      // written with the & sign (note 127)
+      'box' => 'ACDB & DCDB',
       'earthing' => 'Earthing',
       'extra' || 'extras' => 'Extras',
       _ => 'Part',
@@ -24,7 +25,7 @@ String categoryName(String category) => switch (category) {
       'battery' => 'Batteries',
       'structure' => 'Structures',
       'cable' => 'Cables',
-      'box' => 'ACDB and DCDB',
+      'box' => 'ACDB & DCDB',
       'earthing' => 'Earthing',
       'extra' => 'Extras',
       _ => 'Products',
@@ -152,7 +153,7 @@ String rodWordCap(String? rod) => switch (rod) {
 String boxWord(String? box) => switch (box) {
       'acdb' => 'ACDB',
       'dcdb' => 'DCDB',
-      'both' => 'ACDB and DCDB',
+      'both' => 'ACDB & DCDB',
       _ => '',
     };
 
@@ -228,25 +229,39 @@ const messageBlanks = {
 /// The words of the PDF that Settings can change (Settings, Quote Maker, PDF words): key, label, default. A
 /// word in braces is filled from the quote.
 const pdfWordDefaults = <String, (String, String)>{
-  'parts_label': ('Parts page, label', 'Why ST Green'),
-  'parts_title': ('Parts page, headline', 'Every part matters, not only the panels'),
-  'strip_title': ('The green strip', 'A system is only as strong as its weakest part'),
-  'strip_sub': ('The green strip, the line under it', 'So an engineer picks each of ours, for 25 years on your roof.'),
-  'compare_title': ('Comparing quotes, headline', 'Comparing quotes?'),
-  'compare_text': ('Comparing quotes, line', 'Ask each vendor what they fit for these {count} parts. The answers explain the price.'),
   'next_label': ('Next steps page, label', 'What happens next'),
   'next_title': ('Next steps page, headline', 'You book. We do the rest.'),
-  'next_lead': ('Next steps page, line', 'Six steps, from your yes to the subsidy in your bank account.'),
+  'next_lead': ('Full quote, next steps line', 'Six steps, from your yes to the subsidy in your bank account.'),
   'pay_label': ('How you pay us', 'How you pay us'),
   'book_title': ('The closing bar', 'Ready to book?'),
-  'book_sub': ('The closing bar, line', 'Call or WhatsApp {name}.'),
-  'papers_label': ('Papers, label', 'Keep ready'),
-  'papers_line': ('Papers, list', 'Aadhaar · PAN · latest electricity bill · bank passbook or cancelled cheque'),
-  'subsidy_note': ('Page 1, the subsidy note', 'The government pays the subsidy into your bank account after the net meter is fitted. We do the paperwork for you.'),
+  'subsidy_note': ('Full quote, the subsidy note', 'The government pays the subsidy into your bank account after the net meter is fitted. We do the paperwork for you.'),
   'savings_label': ('Savings page, label', 'Your savings'),
   'system_label': ('System page, label', 'What you get'),
   'tagline': ('The tagline', 'Solar Done Right'),
 };
+
+/// A page of the quote's PDF, as the page list names it (notes 111 and 114).
+String pageName(String page) => switch (page) {
+      'front' => 'The parts and the price',
+      'steps' => 'The steps and how to pay',
+      'offer' => 'The offer',
+      'system' => 'The system',
+      'savings' => 'The savings',
+      'price' => 'Price and payment',
+      'next' => 'Next steps and terms',
+      _ => 'Page',
+    };
+
+/// The two front pages of the short quote (note 126).
+String frontWord(String front) => front == 'c' ? 'Price in the table' : 'Side by side';
+
+/// Residential or commercial (note 117).
+String segmentWord(String segment) => segment == 'commercial' ? 'Commercial' : 'Residential';
+
+String pdfKindWord(String kind) => kind == 'full' ? 'Full' : 'Short';
+
+/// "2 pages", "1 page".
+String pagesWord(int n) => '$n ${n == 1 ? 'page' : 'pages'}';
 
 /// Why a sent option is withdrawn (quote_option_remove): picks, never typed (section 25, On the screens).
 const withdrawReasons = ['Wrong details on it', 'The customer asked', 'A better option was sent', 'The price changed'];

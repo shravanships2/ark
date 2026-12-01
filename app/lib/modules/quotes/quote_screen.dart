@@ -145,6 +145,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
       }
     } else {
       d = QuoteDraft(systemType: lead.systemType == 'hybrid' ? 'hybrid' : 'on_grid', systemKw: lead.sizeWantedKw ?? lead.suggestedKw, payWay: lead.payWay == 'bank_loan' ? 'bank_loan' : null);
+      d.terms['segment'] = segmentFor(lead);
       if (widget.start == 'empty') {
         d.systemKw = null;
       } else {
@@ -495,6 +496,42 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
     _changed();
   }
 
+  /// Whom the customer calls from the quote (note 118).
+  Future<void> _contactSheet(LeadRow lead, StaffDirectory? staff, String officePhone) async {
+    final d = _d!;
+    final phones = await ref.read(staffPhonesProvider.future).catchError((_) => <String, String?>{});
+    if (!mounted) return;
+    final people = staff?.leadWorkers ?? const <StaffMember>[];
+    final r = await pickContact(context, currentId: contactIdOf(d, lead), people: people, phones: phones, officePhone: officePhone);
+    if (r == null || !mounted) return;
+    d.terms['contact'] = r;
+    _changed();
+  }
+
+  /// The PDF of this quote: Short or Full, the front page, the pages (notes 111, 114 and 126). What is as in the
+  /// settings is not kept in the quote, so a change in the settings reaches it.
+  Future<void> _pdfSheet(QuoteSettings settings) async {
+    final d = _d!;
+    final r = await pickPdf(context, draft: d, settings: settings);
+    if (r == null || !mounted) return;
+    d.pdfKind = r.kind == settings.pdf ? null : r.kind;
+    if (r.front == settings.front) {
+      d.terms.remove('front');
+    } else {
+      d.terms['front'] = r.front;
+    }
+    final own = {
+      for (final e in r.pages.entries)
+        if (e.value.join(',') != settings.pages(e.key).join(',')) e.key: e.value,
+    };
+    if (own.isEmpty) {
+      d.terms.remove('pages');
+    } else {
+      d.terms['pages'] = own;
+    }
+    _changed();
+  }
+
   Future<void> _preview(LeadPage page) async {
     await _saveNow();
     if (!mounted || _d?.lineId == null) return;
@@ -575,6 +612,15 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
     final validUntil = OfficeTime.todayOf(now).add(Duration(days: ref.watch(quoteSalesBitsProvider).valueOrNull?.validDays ?? 15));
     final payWords = d.payWay == 'bank_loan' ? '${settings.loan[0]}% bank · ${settings.loan[1]}% own' : settings.payments.map((p) => '$p%').join(' · ');
     final warrantyChanged = d.terms['warranty'] is Map && (d.terms['warranty'] as Map).isNotEmpty;
+    final staff = ref.watch(leadStaffProvider).valueOrNull;
+    final company = ref.watch(quoteSalesBitsProvider).valueOrNull?.company;
+    final officePhone = (company?.phone ?? '').split(RegExp(r'[,/;]')).map((x) => x.trim()).firstWhere((x) => x.isNotEmpty, orElse: () => '');
+    final contactId = contactIdOf(d, lead);
+    final contactWords = contactId == null ? 'Office' : staff?.nameOf(contactId, nobody: 'Office').split(' ').first ?? 'Office';
+    final pdfKind = d.pdfKind ?? settings.pdf;
+    final pdfPages = pagesOf(d, settings, pdfKind);
+    // short words, so the row never runs out of room: the page count when pages are left out, else the front page
+    final pdfWords = '${pdfKindWord(pdfKind)} · ${pdfPages.length != (quotePageOrder[pdfKind]?.length ?? 0) ? pagesWord(pdfPages.length) : pdfKind == 'short' ? frontWord(frontOf(d, settings)).toLowerCase() : pagesWord(pdfPages.length)}';
 
     Widget partRow(String key) {
       final (line, detail) = partLines(d, key, phase: lead.phase);
@@ -632,6 +678,17 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
       ]),
       const ArkaLabel('Size and type'),
       _TypeSegments(selected: d.systemType, onSelect: (t) => _setType(t, list, lead, settings)),
+      const ArkaGap(8),
+      // residential or commercial (note 117): a commercial site takes no subsidy
+      ArkaSegmented<String>(
+        items: [for (final g in const ['residential', 'commercial']) ArkaSegment(g, segmentWord(g))],
+        selected: d.segment,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        onSelect: (g) {
+          d.terms['segment'] = g;
+          _changed();
+        },
+      ),
       const ArkaGap(10),
       ArkaChips(children: [
         for (final s in sizes) ArkaChip('${kwText(s)} kW', state: s == d.systemKw ? ArkaChipState.on : ArkaChipState.plain, onTap: () => _setSize(s, list, lead, settings)),
@@ -782,24 +839,8 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
           PriceRow(label: 'Payment', value: payWords, onTap: _paySheet),
           PriceRow(label: 'Valid until', value: OfficeTime.shortDay(OfficeTime.moment(validUntil)).replaceFirst(RegExp(r' \d{4}$'), '')),
           PriceRow(label: 'Warranty years', value: warrantyChanged ? 'Changed for this quote' : 'As in the settings', onTap: _warrantySheet),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Row(children: [
-              Expanded(child: Text('The PDF', style: ArkaType.body)),
-              SizedBox(
-                width: 210,
-                child: ArkaSegmented<String>(
-                  compact: true,
-                  items: const [ArkaSegment('short', 'Short'), ArkaSegment('full', 'Full')],
-                  selected: d.pdfKind ?? settings.pdf,
-                  onSelect: (v) {
-                    d.pdfKind = v;
-                    _changed();
-                  },
-                ),
-              ),
-            ]),
-          ),
+          PriceRow(label: 'Contact on the quote', value: contactWords, onTap: () => _contactSheet(lead, staff, officePhone)),
+          PriceRow(label: 'The PDF', value: pdfWords, onTap: () => _pdfSheet(settings)),
         ]),
       ),
       if (_error != null) ArkaNote(icon: ArkaIcons.warning, kind: ArkaNoteKind.gold, text: _error!),
@@ -863,7 +904,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
             if (d.part(k)?['product_id'] != null) k: {'product_id': d.part(k)!['product_id'], if (d.part(k)!['count'] != null) 'count': d.part(k)!['count']},
           if (d.part('earthing') != null) 'earthing': {if (d.part('earthing')!['product_id'] != null) 'product_id': d.part('earthing')!['product_id'], 'pits': d.part('earthing')!['pits']},
           if (d.part('cable') != null) 'cable': {'makes': d.part('cable')!['makes']},
-          if (d.part('box') != null) 'box': {'makes': d.part('box')!['makes']},
+          if (d.part('box') != null) 'box': {if (d.part('box')!['make'] != null) 'make': d.part('box')!['make'], if (d.part('box')!['makes'] != null) 'makes': d.part('box')!['makes']},
         };
         final kit = await repo.kitSave(null, {'system_type': d.systemType, 'system_kw': d.systemKw, 'phase': lead.phase, 'parts': parts});
         d.kitId = kit.id;

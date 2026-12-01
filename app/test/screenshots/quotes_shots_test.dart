@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'app_leads_fakes.dart' show shootApp;
 import 'fakes.dart' hide demoAnjali;
+import 'leads_page_fakes.dart' show rituStaff;
 import 'quotes_fakes.dart';
 import 'shots.dart';
 
@@ -52,10 +53,10 @@ void main() {
   final owner = {...demoOwnerRights, 'products.edit', 'settings.edit', 'quotes.make', 'quotes.desk'};
 
   // ---------------------------------------------------------------- the PDFs, as files
-  testWidgets('the quote PDF: short on-grid, short hybrid and full, written as files (design/new-look/quote)', (tester) async {
+  testWidgets('the quote PDF: the simple quote (versions A and C, home and commercial) and the full one, written as files (design/new-look/quote)', (tester) async {
     await _loadPdfAssets(tester);
     final lead = manojPage().lead;
-    Future<void> write(String name, QuoteDraft draft, String kind) async {
+    Future<void> write(String name, QuoteDraft draft, String kind, {bool office = false}) async {
       final doc = quoteDocOf(
         lead: lead,
         draft: draft,
@@ -67,6 +68,8 @@ void main() {
         execName: 'Aryan Sharma',
         execPhone: '93190 11122',
         kind: kind,
+        contactOffice: office,
+        contactRole: 'sales executive',
       );
       final bytes = await tester.runAsync(() => buildQuotePdf(doc));
       expect(bytes, isNotNull);
@@ -74,9 +77,66 @@ void main() {
       File('${dir.path}/$name.pdf').writeAsBytesSync(bytes!);
     }
 
-    await write('quote_short_ongrid', QuoteDraft.fromLine(manojA.raw), 'short');
-    await write('quote_short_hybrid', QuoteDraft.fromLine(manojB.raw), 'short');
+    // a commercial site (note 129): no subsidy, no picture of a home, one box make, the cable lengths typed
+    QuoteDraft commercial(String front) => QuoteDraft.fromLine(manojA.raw)
+      ..terms.addAll({'segment': 'commercial', 'front': front})
+      ..parts['box'] = {'make': 'Waaree'}
+      ..parts['cable'] = {'makes': ['Havells', 'Polycab'], 'sqmm': 4, 'scope': 'acdc', 'ac_m': 25, 'dc_m': 60}
+      ..discount = 5000;
+    await write('quote_short_ongrid', QuoteDraft.fromLine(manojA.raw)..discount = 5000, 'short');
+    await write('quote_short_hybrid', QuoteDraft.fromLine(manojB.raw)..terms['front'] = 'c', 'short');
+    await write('quote_short_commercial', commercial('a'), 'short', office: true);
+    await write('quote_short_commercial_c', commercial('c'), 'short');
     await write('quote_full_ongrid', QuoteDraft.fromLine(manojA.raw), 'full');
+  });
+
+  // ---------------------------------------------------------------- the PDF of one quote, the contact
+  testWidgets('the PDF of one quote, phone (Aryan): Short or Full, the front page, the pages (notes 111, 114 and 126)', (tester) async {
+    await shootApp(
+      tester,
+      'b20_quote_pdf_sheet_phone',
+      _Opener((context) => pickPdf(context, draft: QuoteDraft.fromLine(manojA.raw), settings: demoQuoteSettings)),
+      height: 900,
+      now: manojNow,
+      overrides: [...demoOverrides(), ...quoteOverrides()],
+      act: _tapOpen,
+    );
+  });
+
+  testWidgets('contact on the quote, phone (Aryan): the office number or a person with his phone (note 118)', (tester) async {
+    await shootApp(
+      tester,
+      'b20_quote_contact_phone',
+      _Opener((context) => pickContact(context, currentId: 'aryan', people: rituStaff.leadWorkers, phones: demoStaffPhones, officePhone: '93190 12345')),
+      height: 900,
+      now: manojNow,
+      overrides: [...demoOverrides(), ...quoteOverrides()],
+      act: _tapOpen,
+    );
+  });
+
+  testWidgets('ACDB & DCDB, phone (Aryan): one make on the quote (note 127)', (tester) async {
+    await shootApp(
+      tester,
+      'b20_quote_box_phone',
+      _Opener((context) => pickMakes(context, part: 'box', draft: QuoteDraft.fromLine(manojA.raw), list: demoProducts)),
+      height: 700,
+      now: manojNow,
+      overrides: [...demoOverrides(), ...quoteOverrides()],
+      act: _tapOpen,
+    );
+  });
+
+  testWidgets('cables, phone (Aryan): the makes, what the quote has, the metres (note 128)', (tester) async {
+    await shootApp(
+      tester,
+      'b20_quote_cable_phone',
+      _Opener((context) => pickMakes(context, part: 'cable', draft: QuoteDraft.fromLine(manojA.raw), list: demoProducts)),
+      height: 900,
+      now: manojNow,
+      overrides: [...demoOverrides(), ...quoteOverrides()],
+      act: _tapOpen,
+    );
   });
 
   // ---------------------------------------------------------------- the quote file
@@ -159,6 +219,11 @@ void main() {
   });
 
   // ---------------------------------------------------------------- Settings, Quote Maker
+  testWidgets('settings, Quote Maker, PDF, phone (Shravan): Short or Full, the front page, the pages of each (notes 111, 114 and 126)', (tester) async {
+    await shootApp(tester, 'b20_quote_settings_pdf_phone', const QuoteMakerSettingsScreen(tab: QuoteSettingsTab.pdf, base: '/more/settings'), height: 2600,
+        now: manojNow, overrides: [...demoOverrides(me: demoShravan, rights: owner), ...quoteOverrides()]);
+  });
+
   testWidgets('settings, Quote Maker, phone (Shravan): the seven pages', (tester) async {
     await shootApp(tester, 'b17_quote_settings_phone', const QuoteMakerSettingsScreen(base: '/more/settings'), height: 900, now: manojNow,
         overrides: [...demoOverrides(me: demoShravan, rights: owner), ...quoteOverrides()]);

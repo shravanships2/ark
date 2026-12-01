@@ -1952,9 +1952,26 @@ after the office opens. A check-in ends only an absence cover (`leave`, or none)
 `private.office_caller` (now with `p_at`) and `private.lead_telecaller` skip anyone on leave; when everyone who takes new
 leads is on leave, a new lead goes to the default telecaller's backup, else the CEO (Anjali's backup is the CEO, R89).
 
+### The simple quote (piece Q, request R90; design/new-look/quote/simple)
+
+Migration `20261202140000_build20_quote.sql`. The PDF is drawn by the app; the database keeps what it reads.
+
+- Settings, Quote Maker: `front` (`a`, the warranty and the price side by side under the table; `c`, the price as the
+  table's last line) and `pages` {`short`, `full`}: the pages of each kind in their order, a value of the new kind
+  `pages` in `private.setting_check` (one page at least, each once, of the kind's own: short `front`, `steps`; full
+  `offer`, `system`, `savings`, `price`, `next`).
+- A quote's own `terms` (written by `requirement_save` as before, copied into the quote by `quote_issue`): `segment`
+  (`residential`, `commercial`: a commercial site takes no subsidy), `front`, `pages` {kind: [...]}, `contact`
+  ({`kind`: `office`} or {`kind`: `person`, `staff_id`}; none: the lead's executive). Its `parts`: `box.make` (one make;
+  a quote made before keeps `makes`, printed with "or") and `cable.ac_m`, `cable.dc_m` (the lengths, printed AC then DC,
+  else As needed).
+- The product list: the ZAM and hot-dip structures belong to the make `JSW`, the default structure make; the hot-dip
+  structure's warranty is 15 years for now (R86); earthing rods of 1 m, copper bonded and GI.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
-`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
+`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `front` (`a`, `c`; Build 20),
+`pages` {short, full; Build 20}, `earthing` {rod, length_m,
 pits}, `payments` {booking, dispatch, after; 100 in all}, `loan` {bank, own; 100 in all}, `subsidy` {central_1kw,
 central_2kw, central_3kw, state_1kw, state_2kw}, `generation` {per_kwp_year}, `office_above_kw` (Arka suggests the
 office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new (the first quote to the customer),

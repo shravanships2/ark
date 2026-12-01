@@ -3771,7 +3771,8 @@ console.log('\nBuild 17: the product list (solution sections 19 and 20)');
                                   from public.products p join public.product_brands b on b.id = p.brand_id where p.category = $1 order by b.position, p.position`, [c]);
   const defBrand = async (c) => (await one(`select name from public.product_brands where category = $1 and is_default`, [c])).name;
   const inv = await cat('inverter');
-  ok('the starting list: Quote Maker\'s makes and models, with Deye the default inverter', (await one(`select count(*)::int as n from public.product_brands`)).n === 25
+  // 26 makes since Build 20: JSW holds the ZAM and hot-dip structures
+  ok('the starting list: Quote Maker\'s makes and models, with Deye the default inverter', (await one(`select count(*)::int as n from public.product_brands`)).n === 26
     && (await one(`select count(*)::int as n from public.products`)).n >= 120 && await defBrand('inverter') === 'Deye' && await defBrand('panel') === 'Waaree'
     && inv.some((r) => r.brand === 'Deye' && r.label === '3 kW on-grid, single phase' && Number(r.years) === 10) // 10 years since Build 18
     && inv.some((r) => r.brand === 'Deye' && r.specs.type === 'hybrid' && r.specs.kw === 5 && r.specs.phase === 'single'),
@@ -4609,6 +4610,37 @@ console.log('\nBuild 20: leave, asked or put, the cover and the day\'s numbers (
     && (await asOne('Gaurav', `select * from public.leave_cancel($1)`, [mine.id])).status === 'cancelled');
   ok('the leave rules are closed to staff', /permission denied/.test(await err('Aryan', `select private.leave_part($1, current_date)`, [who.Aryan.staff]))
     && /permission denied/.test(await err('Aryan', `select private.on_leave($1)`, [who.Aryan.staff])));
+}
+
+// ================================================================ Build 20: the simple quote (piece Q)
+console.log('\nBuild 20: the simple quote: the front page, the pages, the structures, the 1 m rods (request R90)');
+{
+  const q1 = await asOne('Shravan', `select public.settings_update('quote', $1::jsonb) as v`,
+    [JSON.stringify({ front: 'c', pages: { short: ['steps', 'front'], full: ['offer', 'price'] } })]);
+  ok('Settings, Quote Maker: the front page, and the pages of each kind in their order (notes 111, 114 and 126)',
+    q1.v.front === 'c' && q1.v.pages.short.join() === 'steps,front' && q1.v.pages.full.join() === 'offer,price' && q1.v.pdf === 'short', JSON.stringify(q1.v.pages));
+  const qErr = (patch) => err('Shravan', `select public.settings_update('quote', $1::jsonb)`, [JSON.stringify(patch)]);
+  ok('a quote shows one page at least, each once, of its own pages', /invalid_value/.test(await qErr({ pages: { short: [] } }))
+    && /invalid_value/.test(await qErr({ pages: { short: ['front', 'front'] } }))
+    && /invalid_value/.test(await qErr({ pages: { short: ['savings'] } }))
+    && /invalid_value/.test(await qErr({ pages: { short: 'front' } }))
+    && /unknown_setting/.test(await qErr({ pages: { letter: ['front'] } }))
+    && /invalid_value/.test(await qErr({ front: 'b' })));
+  ok('the other settings check as before', /invalid_value/.test(await err('Shravan', `select public.settings_update('crm', $1::jsonb)`,
+    [JSON.stringify({ quote_due: { own_today: '19:00', own_switch: '17:00', own_tomorrow: '12:00', office_hours: 24, urgent_hours: [] } })]))
+    && /invalid_value/.test(await qErr({ payments: { booking: 40, dispatch: 50, after: 20 } })));
+  await asOne('Shravan', `select public.settings_update('quote', $1::jsonb)`,
+    [JSON.stringify({ front: 'a', pages: { short: ['front', 'steps'], full: ['offer', 'system', 'savings', 'price', 'next'] } })]);
+  const st = await all(`select p.specs->>'material' as m, p.warranty_years::float as y, b.name as make, b.is_default as d
+                          from public.products p join public.product_brands b on b.id = p.brand_id where p.category = 'structure'`);
+  const jsw = st.filter((r) => r.m === 'zam' || r.m === 'hdg');
+  ok('ZAM and hot-dip are JSW\'s, the default make; hot-dip 15 years for now, ZAM 25 (request R86)', jsw.length >= 2
+    && jsw.every((r) => r.make === 'JSW' && r.d === true) && jsw.filter((r) => r.m === 'hdg').every((r) => r.y === 15)
+    && jsw.filter((r) => r.m === 'zam').every((r) => r.y === 25) && st.some((r) => r.m === 'pregi' && r.make !== 'JSW'), JSON.stringify(st));
+  ok('earthing rods of 1 m, copper bonded and GI (note 115)',
+    (await one(`select count(*)::int as n from public.products where category = 'earthing' and (specs->>'length_m')::numeric = 1`)).n === 2);
+  ok('the settings check is closed to staff',
+    /permission denied/.test(await err('Aryan', `select private.setting_check('x', '{"t": "pages", "values": ["front"]}'::jsonb, '["front"]'::jsonb)`)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

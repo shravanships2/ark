@@ -53,10 +53,15 @@ QuoteDoc quoteDocOf({
   String? execName,
   String? execPhone,
   String? kind,
+  bool contactOffice = false,
+  String? contactRole,
 }) {
   final f = figuresOf(draft, monthlyUnits: lead.monthlyUnits?.toDouble(), monthlyBill: lead.monthlyBill?.toDouble(), sanctionedKw: lead.sanctionedKw, settings: settings);
   final made = madeAt ?? now;
   final phones = company.phone.split(RegExp(r'[,/;]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  final k = kind ?? draft.pdfKind ?? settings.pdf;
+  // a person with no phone in People cannot be called from the quote: the office number goes on it
+  final office = contactOffice || execPhone == null || execPhone.trim().isEmpty;
   return QuoteDoc(
     quoteNo: quoteNo ?? 'Draft',
     date: made,
@@ -65,8 +70,8 @@ QuoteDoc quoteDocOf({
     place: _place(lead),
     draft: draft,
     figures: f,
-    execName: execName ?? 'ST Green',
-    execPhone: execPhone,
+    execName: office ? 'ST Green office' : (execName ?? 'ST Green'),
+    execPhone: office ? null : execPhone,
     discom: lead.discom,
     connection: lead.sanctionedKw == null ? null : '${kwText(lead.sanctionedKw!)} kW, ${phaseWord(lead.phase)}',
     monthlyBill: lead.monthlyBill?.toDouble(),
@@ -75,9 +80,25 @@ QuoteDoc quoteDocOf({
     companyPhones: phones,
     gstin: company.gstin,
     words: settings.words,
-    kind: kind ?? draft.pdfKind ?? settings.pdf,
+    kind: k,
+    front: frontOf(draft, settings),
+    pages: pagesOf(draft, settings, k),
+    segment: draft.segment,
+    contactOffice: office,
+    contactRole: office ? null : contactRole,
   );
 }
+
+/// Whom the customer calls from a quote (note 118): the person picked in the quote form, or the office (null); by
+/// default the lead's executive, else the office.
+String? contactIdOf(QuoteDraft d, LeadRow lead) {
+  final c = d.terms['contact'];
+  if (c is Map) return c['kind'] == 'person' && c['staff_id'] is String ? c['staff_id'] as String : null;
+  return lead.ownerId;
+}
+
+/// A person's work in a word on the quote: "sales executive" for an executive; anyone else is "ST Green".
+String? contactRoleOf(StaffMember? m) => m != null && m.isExecutive ? 'sales executive' : null;
 
 /// Where the customer lives, as page 1 says it: "Kamla Nagar, Agra".
 String _place(LeadRow lead) {
@@ -268,12 +289,19 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final now = ref.watch(clockProvider)();
     final line = page?.lines.where((l) => l.id == widget.lineId).firstOrNull;
-    final contactA = ref.watch(staffContactProvider(page?.lead.ownerId));
-    final contact = contactA.valueOrNull;
     final q = _quote;
-    // the executive's name and phone go on the PDF and in the message: wait for them (or their error)
-    final waiting = !contactA.hasValue && !contactA.hasError;
-    if (page == null || settings == null || bits == null || line == null || q == null || waiting) {
+    final draft0 = q == null || line == null
+        ? null
+        : (q.parts == null
+            ? QuoteDraft.fromLine(line.raw)
+            : QuoteDraft.fromLine({...line.raw, 'parts': q.parts, 'terms': q.terms ?? line.raw['terms'], 'price': q.price, 'discount': q.discount, 'system_kw': q.systemKw}));
+    final contactId = draft0 == null || page == null ? null : contactIdOf(draft0, page.lead);
+    final contactA = ref.watch(staffContactProvider(contactId));
+    final contact = contactA.valueOrNull;
+    final staff = ref.watch(leadStaffProvider).valueOrNull;
+    // the contact's name and phone go on the PDF and in the message: wait for them (or their error)
+    final waiting = contactId != null && !contactA.hasValue && !contactA.hasError;
+    if (page == null || settings == null || bits == null || line == null || q == null || draft0 == null || waiting) {
       return ArkaPage(
         navBar: const ArkaNavBar(back: 'Option', title: 'Preview'),
         children: [
@@ -282,7 +310,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       );
     }
     final lead = page.lead;
-    final draft = q.parts == null ? QuoteDraft.fromLine(line.raw) : QuoteDraft.fromLine({...line.raw, 'parts': q.parts, 'terms': q.terms ?? line.raw['terms'], 'price': q.price, 'discount': q.discount, 'system_kw': q.systemKw});
+    final draft = draft0;
     final kind = _kind ?? q.pdfKind ?? draft.pdfKind ?? settings.pdf;
     final doc = quoteDocOf(
       lead: lead,
@@ -294,9 +322,11 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       quoteNo: q.quoteNo,
       madeAt: q.madeAt,
       validUntil: q.validUntil,
-      execName: contact?.name ?? ref.watch(leadStaffProvider).valueOrNull?.nameOf(lead.ownerId, nobody: 'ST Green'),
+      execName: contact?.name ?? staff?.nameOf(contactId, nobody: 'ST Green'),
       execPhone: contact?.phone,
       kind: kind,
+      contactOffice: contactId == null,
+      contactRole: contactRoleOf(staff?.byId(contactId)),
     );
     if (_bytes == null && _error == null && (_kind == null || _kind == kind)) {
       _kind = kind;
@@ -308,17 +338,30 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       _messageSet = true;
       _message.text = fillMessage(
         settings.message(msgKind),
-        messageValues(lead: lead, draft: draft, f: doc.figures, quoteNo: q.quoteNo ?? '', validUntil: doc.validUntil, staff: doc.execName, staffPhone: doc.phone, company: doc.companyName, changes: q.changes),
+        messageValues(
+          lead: lead,
+          draft: draft,
+          f: doc.figures,
+          quoteNo: q.quoteNo ?? '',
+          validUntil: doc.validUntil,
+          // with the office on the quote, the message still names the person who talks to him
+          staff: doc.contactOffice ? (staff?.nameOf(lead.ownerId, nobody: doc.companyName) ?? doc.companyName) : doc.execName,
+          staffPhone: doc.phone,
+          company: doc.companyName,
+          changes: q.changes,
+        ),
       );
     }
     final first = lead.name.split(' ').first;
-    final pageCount = kind == 'full' ? 5 : 3;
+    final pageCount = doc.pageList.length;
     final phone = lead.phones.isEmpty ? '' : lead.phones.first;
     final wide = ArkaFrame.isWide(context);
     final children = <Widget>[
       const ArkaGap(8),
       ArkaSegmented<String>(
-        items: const [ArkaSegment('short', 'Short · 3 pages'), ArkaSegment('full', 'Full · 5 pages')],
+        items: [
+          for (final k in const ['short', 'full']) ArkaSegment(k, '${pdfKindWord(k)} · ${pagesWord(pagesOf(draft, settings, k).length)}'),
+        ],
         selected: kind,
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onSelect: (k) => setState(() {
@@ -448,8 +491,10 @@ class _LiveQuotePdfState extends ConsumerState<LiveQuotePdf> {
     final settings = ref.watch(quoteSettingsProvider).valueOrNull;
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final d = widget.draft;
-    final contactA = page == null ? null : ref.watch(staffContactProvider(page.lead.ownerId));
-    final contactReady = contactA != null && (contactA.hasValue || contactA.hasError);
+    final contactId = page == null || d == null ? null : contactIdOf(d, page.lead);
+    final contactA = ref.watch(staffContactProvider(contactId));
+    final staff = ref.watch(leadStaffProvider).valueOrNull;
+    final contactReady = contactId == null || contactA.hasValue || contactA.hasError;
     if (page != null && settings != null && bits != null && d != null && contactReady && _drawn != widget.version) {
       final contact = contactA.valueOrNull;
       final doc = quoteDocOf(
@@ -460,8 +505,10 @@ class _LiveQuotePdfState extends ConsumerState<LiveQuotePdf> {
         validDays: bits.validDays,
         now: ref.watch(clockProvider)(),
         quoteNo: page.lead.quoteFileNo == null ? null : '${page.lead.quoteFileNo}${d.letter == null ? '' : '-${d.letter}'}',
-        execName: contact?.name,
+        execName: contact?.name ?? staff?.nameOf(contactId, nobody: 'ST Green'),
         execPhone: contact?.phone,
+        contactOffice: contactId == null,
+        contactRole: contactRoleOf(staff?.byId(contactId)),
       );
       _drawn = widget.version;
       WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(doc));
