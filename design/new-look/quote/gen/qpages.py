@@ -209,7 +209,7 @@ def offer(short=False, total=None):
     def spec(label, main, sub, last=False):
         edge = '' if last else f'border-right: 1px solid {LINE}; '
         return (f'<div style="flex: 1; min-width: 0; {edge}padding: 12px 14px">{cap(label, INK3, 12)}'
-                f'<div style="font-size: 15px; font-weight: 600; line-height: 1.3; margin-top: 3px">{main}</div>'
+                f'<div style="font-size: {15 if len(main) <= 15 else 13.5}px; font-weight: 600; line-height: 1.3; margin-top: 3px">{main}</div>'
                 f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.4">{sub}</div></div>')
 
     kit = (f'<div>{cap("In this quote", extra="margin-bottom: 10px")}'
@@ -232,12 +232,157 @@ def offer(short=False, total=None):
     return page(top + hero + eq + body(ests, kit, who, gap=20, top=22), 1)
 
 
+# ---- the cover and the price page (request R73, note 108; option 1 of design/new-look/quote/cover, Bharat's pick on
+# 1 Dec 2026): the cover says who, the system and the bill; no price. The price has page 2 of the short quote.
+
+ARROW = ('<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="{c}" stroke-width="2.4" stroke-linecap="round" '
+         'stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12h14M13 6l6 6-6 6"/></svg>')
+
+
+def topbar():
+    # The logo, and the quote's number and dates kept quiet on the right.
+    q = D.QUOTE
+    return (f'<div style="display: flex; align-items: center; justify-content: space-between; padding: 28px {M}px 18px">'
+            f'<img src="{A["logo"]}" alt="ST Green Solar" style="height: 46px; width: auto; display: block">'
+            f'<div style="text-align: right; font-size: 12.5px; color: {INK3}; line-height: 1.5">'
+            f'<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px">{SAMPLE}'
+            f'<span style="font-weight: 600; color: {INK2}">Quotation {q["no"]}</span></div>'
+            f'<div>{q["date"]} · Valid until {q["valid"]}</div></div></div>')
+
+
+def name_block(on_green=False, room=698):
+    # one line when it fits the room at 40 px, else 34 px (a long name may take two lines)
+    c = D.CUSTOMER
+    size = 40 if len(c['name']) * 0.62 * 40 <= room else 34
+    word, sub = ('#FFD98A', '#CFE8D0') if on_green else (FOREST, INK2)
+    color = '#fff' if on_green else INK
+    return (f'<div>{cap("Solar quote for", word)}'
+            f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.12; margin-top: 7px; color: {color}">{c["name"]}</div>'
+            f'<div style="font-size: 16.5px; color: {sub}; margin-top: 5px">{c["area"]}, {c["city"]}</div></div>')
+
+
+def bill_figure(big=46):
+    # The one promise: the monthly bill before and after, in big figures with plain words.
+    c, r = D.CUSTOMER, D.work_out()
+    return (f'<div style="display: flex; align-items: center; gap: 12px; margin-top: 8px">'
+            f'<span style="font-size: 26px; font-weight: 600; color: {INK3}; text-decoration: line-through; text-decoration-thickness: 2px">'
+            f'{D.inr(c["bill"])}</span>{ARROW.format(c=FOREST)}'
+            f'<span style="font-size: {big}px; font-weight: 700; line-height: 1.05; color: {DEEP}">{D.inr(r["after"])}</span></div>')
+
+
+def exec_strip():
+    e = D.EXEC
+    return (f'<div style="display: flex; align-items: center; gap: 12px; background: {CREAM}; border: 1px solid {CREAM_LINE}; border-radius: 18px; '
+            f'padding: 14px 14px 14px 16px">'
+            f'<div style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 1px solid {CREAM_LINE}; display: flex; '
+            f'align-items: center; justify-content: center">{ic("executive", 42)}</div>'
+            f'<div style="flex: 1; min-width: 0"><div style="font-size: 18px; font-weight: 600; line-height: 1.25">{e["name"]}</div>'
+            f'<div style="font-size: 13.5px; color: {INK2}">Your {e["role"].lower()}</div></div>'
+            f'{call_btn()}{wa_btn(CREAM_LINE)}</div>')
+
+
+def bottom(block):
+    return f'<div style="flex: 1"></div><div style="padding: 0 {M}px 26px">{block}</div>'
+
+
+# The sky: one radial gradient from the sun's glow, top right, to cream and a pale white far from it. The app's PDF
+# draws the same with the pdf package's radial gradient (no see-through colours there), so the board and the PDF match.
+SKY_STOPS = [('#FCD283', 0), ('#FDE2A6', 15), ('#FEEDC6', 26), ('#FFF4DA', 38), ('#FFF9EA', 60), ('#FFFBF1', 82), ('#F9FAF2', 100)]
+SKY = 'radial-gradient(circle 560px at 498px 150px, ' + ', '.join(f'{c} {p}%' for c, p in SKY_STOPS) + ')'
+
+
+# ---- page 1: the cover (request R73, note 108) -------------------------------------------------------------------------------------------------
+
+def cover(total=4):
+    s, r = D.SYSTEM, D.work_out()
+    hero = (f'<div style="position: relative; margin: 2px {M}px 0; height: 470px; border-radius: 28px; overflow: hidden; '
+            f'background: {SKY}">'
+            f'<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 124px; background: linear-gradient(180deg, #E4F1E2, #D2E8D2)"></div>'
+            f'<div style="position: absolute; left: 50%; bottom: 34px; transform: translateX(-46%)">{ic("house", 390)}</div>'
+            f'<div style="position: absolute; left: 26px; bottom: 26px; display: flex; align-items: center; gap: 8px; background: #fff; '
+            f'border: 1px solid {LINE}; border-radius: 99px; padding: 6px 15px 6px 8px">{ic("shield", 26)}'
+            f'<span style="font-size: 13px; font-weight: 600; color: {DEEP}">PM Surya Ghar, with the subsidy</span></div></div>')
+    system = (f'<div style="flex: 1; min-width: 0; border: 1px solid {LINE}; border-radius: 20px; padding: 18px 20px">'
+              f'{cap("Your system", INK3, 12)}'
+              f'<div style="font-size: 54px; font-weight: 700; line-height: 1.05; color: {DEEP}; margin-top: 8px; white-space: nowrap">{r["kw"]:g}'
+              f'<span style="font-size: 25px; font-weight: 600; margin-left: 7px">kW</span></div>'
+              f'<div style="font-size: 14.5px; color: {INK2}; margin-top: 5px">rooftop solar, {s["kind"].lower()}</div></div>')
+    bill = (f'<div style="flex: 1.3; min-width: 0; background: {SOFT}; border-radius: 20px; padding: 18px 20px">'
+            f'{cap("Your monthly bill", INK3, 12)}{bill_figure()}'
+            f'<div style="font-size: 14.5px; color: {INK2}; margin-top: 6px">about, after solar. An estimate</div></div>')
+    band = f'<div style="display: flex; gap: 14px">{system}{bill}</div>'
+    return page(topbar() + hero + body(name_block(), band, gap=26, top=32) + bottom(exec_strip()), 1, total=total)
+
+
+def price_page(total=4):
+    c, r, w = D.CUSTOMER, D.work_out(), D.WORDS
+    money = fit_size([D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])], 168, 34)
+
+    def cell(label, amount, note, gold=False):
+        box = f'background: {GOLD}; border-radius: 14px; padding: 12px 14px' if gold else 'padding: 12px 2px 12px 6px'
+        return (f'<div style="flex: 1; min-width: 0; {box}">'
+                f'<div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: {INK if gold else INK3}; '
+                f'white-space: nowrap">{label}</div>'
+                f'<div style="font-size: {money}px; font-weight: 700; line-height: 1.15; margin-top: 3px; white-space: nowrap">{amount}</div>'
+                f'<div style="font-size: 13px; line-height: 1.4; color: {INK if gold else INK2}; margin-top: 3px">{note}</div></div>')
+
+    def op(sign):
+        return (f'<div style="flex: none; align-self: center; width: 30px; height: 30px; border-radius: 50%; background: {SOFT}; color: {FOREST}; '
+                f'font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center">{sign}</div>')
+
+    eq = (f'<div style="border: 1px solid {LINE}; border-radius: 20px; padding: 18px 20px 14px">'
+          f'<div style="display: flex; align-items: stretch; gap: 10px">'
+          + cell('You pay ST Green', D.inr(r['pay']), 'With GST<br>and fitting') + op('-')
+          + cell('Subsidy to your bank', D.inr(r['subsidy']), f'{D.inr(r["central"])} central<br>{D.inr(r["state"])} UP state') + op('=')
+          + cell('Your net cost', D.inr(r['net']), 'After both subsidies<br>reach your bank', True)
+          + f'</div><div style="display: flex; align-items: center; gap: 10px; border-top: 1px solid {LINE}; margin-top: 14px; padding-top: 11px; '
+          f'font-size: 13.5px; color: {INK2}">{ic("shield", 28)}<span>The government pays the subsidy into your bank account after the net meter '
+          f'is fitted. We do the paperwork for you.</span></div></div>')
+
+    def est(icon, label, big, unit, sub):
+        size = fit_size([big], 186 - (len(unit) * 15 * 0.56 + 7 if unit else 0), 32)
+        return (f'<div style="flex: 1; min-width: 0; background: {SOFT}; border-radius: 16px; padding: 18px 18px 17px">'
+                f'<div style="display: flex; align-items: center; gap: 10px">{ic(icon, 44)}'
+                f'<div style="font-size: 14.5px; color: {INK2}; line-height: 1.3">{label}</div></div>'
+                f'<div style="font-size: {size}px; font-weight: 700; line-height: 1.2; margin-top: 10px; white-space: nowrap">{big}'
+                f'<span style="font-size: 15px; font-weight: 500; color: {INK2}"> {unit}</span></div>'
+                f'<div style="font-size: 13.5px; color: {INK3}; margin-top: 1px">{sub}</div></div>')
+
+    back, _ = D.years_months(r['payback'])
+    ests = (f'<div><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">'
+            f'{cap("What it does for you")}{EST}</div><div style="display: flex; gap: 14px">'
+            + est('coin', 'Saves about', D.inr(r['save_month']), 'a month', f'on your {D.inr(c["bill"])} bill')
+            + est('calendar', 'Pays for itself in about', back, '', 'then the savings are yours')
+            + est('sun', 'Makes about', D.num(round(r['year_units'], -1)), 'units', f'a year, about {r["day_units"]:.1f} a day')
+            + '</div></div>')
+    s = D.SYSTEM
+
+    def spec(label, main, sub, last=False):
+        edge = '' if last else f'border-right: 1px solid {LINE}; '
+        return (f'<div style="flex: 1; min-width: 0; {edge}padding: 13px 15px">{cap(label, INK3, 12)}'
+                f'<div style="font-size: {15 if len(main) <= 15 else 13.5}px; font-weight: 600; line-height: 1.3; margin-top: 3px">{main}</div>'
+                f'<div style="font-size: 12.5px; color: {INK2}; line-height: 1.4">{sub}</div></div>')
+
+    kit = (f'<div>{cap("What the price buys", extra="margin-bottom: 12px")}'
+           f'<div style="display: flex; border: 1px solid {LINE}; border-radius: 16px">'
+           + spec('Panels', f'{s["panel_count"]} × {s["panel_brand"]} {s["panel_watt"]} W', f'{s["panel_cell"]}, DCR')
+           + spec('Inverter', f'{s["inverter_brand"]} {s["inverter_kw"]} kW', f'{s["kind"].lower()}, {c["phase"]}')
+           + spec('Structure', f'{s["structure"]}, {s["structure_width"]}' if s['structure_width'] else s['structure'], f'legs {s["structure_legs"]}')
+           + spec('Paperwork', 'Net meter, subsidy', 'done by us', True) + '</div></div>')
+    lead = title('Your price', f'You pay {D.inr(r["pay"])}.<br>The government sends you {D.inr(r["subsidy"])}.')
+    return page(head() + body(lead, eq, kit, ests, pay_band(), gap=34, top=26), 2, total=total)
+
+
 def p1():
-    return offer()
+    return cover(5)
 
 
 def s1():
-    return offer(True, 3)
+    return cover(4)
+
+
+def s_price():
+    return price_page(4)
 
 
 # ---- page 2: the system ------------------------------------------------------------------------------------------
@@ -634,7 +779,7 @@ def s2():
            f'<div style="font-size: 13.5px; color: {INK2}">{w["compare_text"].format(count=count)}</div></div></div>')
 
     head_block = title(w['parts_label'], w['parts_title'])
-    return page(head() + body(head_block, table, warranty_card(), strip, ask, gap=22, top=24), 2, total=3)
+    return page(head() + body(head_block, table, warranty_card(), strip, ask, gap=22, top=24), 3, total=4)
 
 
 def pay_band():
@@ -678,7 +823,8 @@ def s3():
              f'Pay by UPI, bank transfer or cheque. You get a receipt for every payment.</div>')
 
     head_block = title(w['next_label'], w['next_title'], w['next_lead'])
-    return page(head() + body(head_block, steps_grid(True), pay_band(), book, small, gap=46, top=24), 3, ' · GSTIN [GSTIN]', total=3)
+    # the payments moved to page 2, Your price (note 108)
+    return page(head() + body(head_block, steps_grid(True), book, small, gap=60, top=24), 4, ' · GSTIN [GSTIN]', total=4)
 
 
 # ---- the style card: the name of the look, for later work ----------------------------------------------------------
@@ -729,14 +875,16 @@ def sunlit():
 
 # name, title, builder, width, height, has the page footer, the sample it draws
 A4 = (W, H, True)
-PAGES = [('QuotePdf1', 'Quote PDF, page 1: the offer', p1) + A4 + ('ongrid',), ('QuotePdf2', 'Quote PDF, page 2: the system', p2) + A4 + ('ongrid',),
+PAGES = [('QuotePdf1', 'Quote PDF, page 1: the cover', p1) + A4 + ('ongrid',), ('QuotePdf2', 'Quote PDF, page 2: the system', p2) + A4 + ('ongrid',),
          ('QuotePdf3', 'Quote PDF, page 3: the savings', p3) + A4 + ('ongrid',), ('QuotePdf4', 'Quote PDF, page 4: price and payment', p4) + A4 + ('ongrid',),
          ('QuotePdf5', 'Quote PDF, page 5: next steps and terms', p5) + A4 + ('ongrid',)]
-SHORT = [('QuoteShort1', 'Short quote, on-grid, page 1: the offer', s1) + A4 + ('ongrid',),
-         ('QuoteShort2', 'Short quote, on-grid, page 2: every part', s2) + A4 + ('ongrid',),
-         ('QuoteShort3', 'Short quote, on-grid, page 3: the steps and the payments', s3) + A4 + ('ongrid',)]
-SHORT_H = [('QuoteShortHybrid1', 'Short quote, hybrid, page 1: the offer', s1) + A4 + ('hybrid',),
-           ('QuoteShortHybrid2', 'Short quote, hybrid, page 2: every part', s2) + A4 + ('hybrid',),
-           ('QuoteShortHybrid3', 'Short quote, hybrid, page 3: the steps and the payments', s3) + A4 + ('hybrid',)]
+SHORT = [('QuoteShort1', 'Short quote, on-grid, page 1: the cover', s1) + A4 + ('ongrid',),
+         ('QuoteShort2', 'Short quote, on-grid, page 2: your price', s_price) + A4 + ('ongrid',),
+         ('QuoteShort3', 'Short quote, on-grid, page 3: every part', s2) + A4 + ('ongrid',),
+         ('QuoteShort4', 'Short quote, on-grid, page 4: the steps', s3) + A4 + ('ongrid',)]
+SHORT_H = [('QuoteShortHybrid1', 'Short quote, hybrid, page 1: the cover', s1) + A4 + ('hybrid',),
+           ('QuoteShortHybrid2', 'Short quote, hybrid, page 2: your price', s_price) + A4 + ('hybrid',),
+           ('QuoteShortHybrid3', 'Short quote, hybrid, page 3: every part', s2) + A4 + ('hybrid',),
+           ('QuoteShortHybrid4', 'Short quote, hybrid, page 4: the steps', s3) + A4 + ('hybrid',)]
 MORE = [('QuotePdf2Table', 'Quote PDF, page 2 as a table', p2t) + A4 + ('ongrid',), ('Sunlit', 'Sunlit: the name of our look', sunlit, W, SUNLIT_H, False, 'ongrid')]
 EVERY = PAGES + SHORT + SHORT_H + MORE

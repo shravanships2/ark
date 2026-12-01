@@ -59,13 +59,6 @@ String systemTypeLower(String? type) => switch (type) {
       _ => 'system',
     };
 
-/// The line under the size on page 1 of the PDF.
-String systemKindLine(String? type) => switch (type) {
-      'hybrid' => 'hybrid, with battery and net meter',
-      'off_grid' => 'off-grid, with battery',
-      _ => 'on-grid, with a net meter',
-    };
-
 String phaseWord(String? phase) => switch (phase) {
       'single' => 'single phase',
       'three' => 'three phase',
@@ -228,6 +221,8 @@ const messageBlanks = {
 /// The words of the PDF that Settings can change (Settings, Quote Maker, PDF words): key, label, default. A
 /// word in braces is filled from the quote.
 const pdfWordDefaults = <String, (String, String)>{
+  'cover_label': ('Page 1, the line over the name', 'Solar quote for'),
+  'price_label': ('Price page, label', 'Your price'),
   'parts_label': ('Parts page, label', 'Why ST Green'),
   'parts_title': ('Parts page, headline', 'Every part matters, not only the panels'),
   'strip_title': ('The green strip', 'A system is only as strong as its weakest part'),
@@ -242,7 +237,7 @@ const pdfWordDefaults = <String, (String, String)>{
   'book_sub': ('The closing bar, line', 'Call or WhatsApp {name}.'),
   'papers_label': ('Papers, label', 'Keep ready'),
   'papers_line': ('Papers, list', 'Aadhaar · PAN · latest electricity bill · bank passbook or cancelled cheque'),
-  'subsidy_note': ('Page 1, the subsidy note', 'The government pays the subsidy into your bank account after the net meter is fitted. We do the paperwork for you.'),
+  'subsidy_note': ('Price page, the subsidy note', 'The government pays the subsidy into your bank account after the net meter is fitted. We do the paperwork for you.'),
   'savings_label': ('Savings page, label', 'Your savings'),
   'system_label': ('System page, label', 'What you get'),
   'tagline': ('The tagline', 'Solar Done Right'),

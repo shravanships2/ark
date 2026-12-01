@@ -55,9 +55,9 @@ void main() {
   testWidgets('the quote PDF: short on-grid, short hybrid and full, written as files (design/new-look/quote)', (tester) async {
     await _loadPdfAssets(tester);
     final lead = manojPage().lead;
-    Future<void> write(String name, QuoteDraft draft, String kind) async {
+    Future<void> write(String name, QuoteDraft draft, String kind, {LeadRow? who}) async {
       final doc = quoteDocOf(
-        lead: lead,
+        lead: who ?? lead,
         draft: draft,
         settings: demoQuoteSettings,
         company: demoCompany,
@@ -77,6 +77,9 @@ void main() {
     await write('quote_short_ongrid', QuoteDraft.fromLine(manojA.raw), 'short');
     await write('quote_short_hybrid', QuoteDraft.fromLine(manojB.raw), 'short');
     await write('quote_full_ongrid', QuoteDraft.fromLine(manojA.raw), 'full');
+    // the cover with a name on two lines and no bill: the picture gives up room, the card shows the saving (note 108)
+    await write('quote_short_long_name', QuoteDraft.fromLine(manojA.raw), 'short',
+        who: LeadRow.fromMap({...manojLeadRow(), 'name': 'Shri Ramesh Chandra Saxena Agarwal Ji', 'monthly_bill': null}));
   });
 
   // ---------------------------------------------------------------- the quote file

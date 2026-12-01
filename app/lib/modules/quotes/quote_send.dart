@@ -300,13 +300,13 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       );
     }
     final first = lead.name.split(' ').first;
-    final pageCount = kind == 'full' ? 5 : 3;
+    final pageCount = kind == 'full' ? 5 : 4;
     final phone = lead.phones.isEmpty ? '' : lead.phones.first;
     final wide = ArkaFrame.isWide(context);
     final children = <Widget>[
       const ArkaGap(8),
       ArkaSegmented<String>(
-        items: const [ArkaSegment('short', 'Short · 3 pages'), ArkaSegment('full', 'Full · 5 pages')],
+        items: const [ArkaSegment('short', 'Short · 4 pages'), ArkaSegment('full', 'Full · 5 pages')],
         selected: kind,
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onSelect: (k) => setState(() {

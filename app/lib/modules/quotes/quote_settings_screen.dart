@@ -699,7 +699,7 @@ class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const ArkaLabel('Every quote makes'),
       ArkaSegmented<String>(
-        items: const [ArkaSegment('short', 'Short, 3 pages'), ArkaSegment('full', 'Full, 5 pages')],
+        items: const [ArkaSegment('short', 'Short, 4 pages'), ArkaSegment('full', 'Full, 5 pages')],
         selected: kind,
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onSelect: (k) => setState(() => _kind = k),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -11,10 +12,10 @@ import 'quote_models.dart';
 import 'quote_rules.dart';
 import 'quote_words.dart';
 
-/// The quote PDF, drawn by Arka in the approved Sunlit design (design/new-look/quote; requests R44 to R49): Short,
-/// three pages (the offer; every part with the warranty band; the six steps with how he pays), the default; Full,
-/// five pages (the offer; the system and why each part; the savings; the price and payment; the next steps and the
-/// terms). The same on the phone and the PC, with no network. The design's sizes are pixels of an A4 page 794 wide;
+/// The quote PDF, drawn by Arka in the approved Sunlit design (design/new-look/quote; requests R44 to R49, and R73 for
+/// the cover): Short, four pages (the cover; the price with what it buys, the savings and how he pays; every part with
+/// the warranty band; the six steps), the default; Full, five pages (the cover; the system and why each part; the
+/// savings; the price and payment; the next steps and the terms). The same on the phone and the PC, with no network. The design's sizes are pixels of an A4 page 794 wide;
 /// [_u] turns them into the PDF's points.
 
 /// Everything a quote's PDF prints, gathered from the option, the lead and Settings.
@@ -127,13 +128,13 @@ String _phoneSvg(String color) => '<svg viewBox="0 0 24 24"><path d="M22 16.92v3
 /// How wide the bold figures of Poppins are, in ems, so a long amount keeps inside its box (from the design).
 const _boldEm = {'0': 0.652, '1': 0.376, '2': 0.571, '3': 0.605, '4': 0.677, '5': 0.65, '6': 0.637, '7': 0.535, '8': 0.648, '9': 0.615, ',': 0.287, '.': 0.282, ' ': 0.212, '%': 0.87, '₹': 0.635};
 
+/// How wide [t] is in bold figures, in ems.
+double _em(String t) => t.split('').fold(0.0, (w, ch) => w + (_boldEm[ch] ?? 0.66));
+
 double _fit(List<String> texts, double room, double biggest) {
   var widest = 0.0;
   for (final t in texts) {
-    var w = 0.0;
-    for (final ch in t.split('')) {
-      w += _boldEm[ch] ?? 0.66;
-    }
+    final w = _em(t);
     if (w > widest) widest = w;
   }
   final size = widest == 0 ? biggest : (room / widest).floorToDouble();
@@ -145,7 +146,7 @@ Future<Uint8List> buildQuotePdf(QuoteDoc doc) async {
   final a = await QuotePdfAssets.load();
   final b = _Builder(doc, a);
   final pdf = pw.Document(title: 'ST Green quote ${quoteNoShort(doc.quoteNo)}', author: doc.companyName, creator: 'Arka');
-  final pages = doc.kind == 'full' ? [b.offer(full: true), b.system(), b.savings(), b.price(), b.next(full: true)] : [b.offer(), b.parts(), b.next()];
+  final pages = doc.kind == 'full' ? [b.cover(), b.system(), b.savings(), b.price(), b.next(full: true)] : [b.cover(), b.yourPrice(), b.parts(), b.next()];
   for (var i = 0; i < pages.length; i++) {
     final n = i + 1, body = pages[i];
     pdf.addPage(pw.Page(
@@ -157,6 +158,7 @@ Future<Uint8List> buildQuotePdf(QuoteDoc doc) async {
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
           body,
           pw.Spacer(),
+          if (n == 1) b.coverStrip(),
           b.foot(n, pages.length, gst: n == pages.length),
         ]),
       ),
@@ -289,78 +291,202 @@ class _Builder {
     return digits.isEmpty ? box : pw.UrlLink(destination: 'https://wa.me/91$digits', child: box);
   }
 
-  // ------------------------------------------------------------------ page 1: the offer
-  pw.Widget offer({bool full = false}) {
-    final heroH = full ? 340.0 : 384.0, house = full ? 238.0 : 250.0, houseTop = full ? 18.0 : 34.0, kwSize = full ? 64.0 : 70.0;
-    // the full quote's hero is shorter: less air above and before the chips, so the kW line and the chips fit (the
-    // pdf package leaves out what does not fit)
-    final heroTop = full ? 20.0 : 32.0, chipGap = full ? 10.0 : 18.0;
+  // ------------------------------------------------------------------ page 1: the cover (request R73, note 108)
+  // Who the quote is for, the system, and what it does to the bill: no price on the face ("a lot to digest"). The price
+  // has a page of its own: page 2 of the short quote, page 4 of the full one. The executive's strip sits at the foot of
+  // the page ([coverStrip], placed by buildQuotePdf). The board: design/new-look/quote/cover/Cover1Sunlit.png.
+
+  /// The sky behind the house: one radial gradient from the sun's glow to cream and a pale white (the pdf package
+  /// draws no see-through gradients). The board draws the same (design/new-look/quote/gen/qcover.py, SKY_STOPS).
+  static const _sky = <(String, double)>[
+    ('#FCD283', 0.0), ('#FDE2A6', 0.15), ('#FEEDC6', 0.26), ('#FFF4DA', 0.38), ('#FFF9EA', 0.60), ('#FFFBF1', 0.82), ('#F9FAF2', 1.0),
+  ];
+
+  pw.Widget cover() {
+    const w = 698.0;
+    final nameSize = doc.customer.length * 0.62 * 40 <= w ? 40.0 : 34.0;
+    // a name on two lines takes its room from the picture, so the page keeps its foot
+    final twoLines = doc.customer.length * 0.62 * 34 > w;
+    final heroH = twoLines ? 432.0 : 470.0, house = twoLines ? 360.0 : 390.0;
+    final houseLeft = (w - house) / 2 + house * 0.04, houseTop = heroH - 34 - house;
+    // the glow sits behind the house's own sun
+    final glowX = houseLeft + house * 0.811 + 12, glowY = houseTop + house * 0.169 + 38;
+    final dates = '${DateFormat('d MMM yyyy').format(doc.date)} · Valid until ${DateFormat('d MMM yyyy').format(doc.validUntil)}';
     final top = pw.Padding(
-      padding: pw.EdgeInsets.fromLTRB(_u(48), _u(26), _u(48), _u(20)),
+      padding: pw.EdgeInsets.fromLTRB(_u(48), _u(28), _u(48), _u(18)),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Image(a.images['logo']!, height: _u(60)),
+        pw.Image(a.images['logo']!, height: _u(46)),
         pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          cap('Quotation'),
-          gap(1),
-          text(doc.quoteNo, doc.quoteNo.length > 18 ? 21 : 25, w: 600),
-          text('${DateFormat('d MMM yyyy').format(doc.date)} · Valid until ${DateFormat('d MMM yyyy').format(doc.validUntil)}', 13.5, color: _ink2),
+          text('Quotation ${doc.quoteNo}', 13, w: 600, color: _ink2),
+          gap(2),
+          text(dates, 12.5, color: _ink3),
         ]),
       ]),
     );
-    final nameSize = doc.customer.length * 0.64 * 33 <= 448 ? 33.0 : (doc.customer.length * 0.64 * 28 <= 448 ? 28.0 : 26.0);
-    pw.Widget chip(String s) => pw.Container(
-          height: _u(26),
-          padding: pw.EdgeInsets.symmetric(horizontal: _u(12)),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColor(1, 1, 1, 0.4), width: 0.75), borderRadius: pw.BorderRadius.circular(_u(13))),
-          child: pw.Align(widthFactor: 1, child: text(s, 12.5, w: 500, color: PdfColor.fromHex('#EAF6EA'))),
-        );
-    final chips = [if (subsidy) 'PM Surya Ghar', if (doc.discom != null && doc.discom!.isNotEmpty) doc.discom!, if (doc.connection != null && doc.connection!.isNotEmpty) doc.connection!];
-    final hero = pw.Container(
-      height: _u(heroH - 58),
-      color: _deep,
-      child: pw.Stack(overflow: pw.Overflow.clip, children: [
-        pw.Positioned(right: _u(-74), top: _u(-84), child: pw.Container(width: _u(470), height: _u(470), decoration: pw.BoxDecoration(color: PdfColor.fromHex('#216725'), shape: pw.BoxShape.circle))),
-        pw.Positioned(right: _u(2), top: _u(-8), child: pw.Container(width: _u(318), height: _u(318), decoration: pw.BoxDecoration(color: PdfColor.fromHex('#287532'), shape: pw.BoxShape.circle))),
-        pw.Positioned(right: _u(42), top: _u(houseTop), child: img('icon-house', house)),
-        pw.Positioned(
-          left: _u(48),
-          top: _u(heroTop),
-          bottom: _u(82 - 58),
-          child: pw.SizedBox(
-            width: _u(452),
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-              pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                cap('Solar quote for', color: _goldWord),
-                gap(7),
-                text(doc.customer, nameSize, w: 600, color: _white),
-                gap(5),
-                text(doc.place, 16, color: _heroLine),
-              ]),
-              pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-                  pw.RichText(
-                    text: pw.TextSpan(children: [
-                      pw.TextSpan(text: kwText(f.kwp > 0 ? f.kwp : (d.systemKw ?? 0)), style: t(kwSize, w: 700, color: _white)),
-                      pw.TextSpan(text: ' kW', style: t(30, w: 600, color: _white)),
-                    ]),
-                  ),
-                  pw.SizedBox(width: _u(14)),
-                  pw.Padding(
-                    padding: pw.EdgeInsets.only(bottom: _u(6)),
-                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                      text('rooftop solar', 18, w: 600, color: _white),
-                      text(systemKindLine(d.systemType), 14.5, color: _heroLine),
-                    ]),
-                  ),
-                ]),
-                gap(chipGap),
-                pw.Wrap(spacing: _u(8), runSpacing: _u(6), children: [for (final c in chips) chip(c)]),
-              ]),
-            ]),
-          ),
-        ),
+    final chip = pw.Container(
+      height: _u(38),
+      padding: pw.EdgeInsets.fromLTRB(_u(8), 0, _u(15), 0),
+      decoration: pw.BoxDecoration(color: _white, borderRadius: pw.BorderRadius.circular(_u(19)), border: pw.Border.all(color: _line, width: 0.75)),
+      child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+        img('icon-shield', 26),
+        pw.SizedBox(width: _u(8)),
+        text('PM Surya Ghar, with the subsidy', 13, w: 600, color: _deep),
       ]),
     );
+    final hero = pw.Padding(
+      padding: pw.EdgeInsets.fromLTRB(_u(48), _u(2), _u(48), 0),
+      child: pw.Container(
+        height: _u(heroH),
+        decoration: pw.BoxDecoration(
+          borderRadius: pw.BorderRadius.circular(_u(28)),
+          gradient: pw.RadialGradient(
+            center: pw.Alignment(glowX / (w / 2) - 1, 1 - glowY / (heroH / 2)),
+            radius: 560 / math.min(w, heroH),
+            colors: [for (final s in _sky) PdfColor.fromHex(s.$1)],
+            stops: [for (final s in _sky) s.$2],
+          ),
+        ),
+        child: pw.ClipRRect(
+          horizontalRadius: _u(28),
+          verticalRadius: _u(28),
+          child: pw.Stack(overflow: pw.Overflow.clip, children: [
+            pw.Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: pw.Container(
+                height: _u(124),
+                decoration: pw.BoxDecoration(
+                  gradient: pw.LinearGradient(begin: pw.Alignment.topCenter, end: pw.Alignment.bottomCenter, colors: [PdfColor.fromHex('#E4F1E2'), PdfColor.fromHex('#D2E8D2')]),
+                ),
+              ),
+            ),
+            pw.Positioned(left: _u(houseLeft), top: _u(houseTop), child: img('icon-house', house)),
+            if (subsidy) pw.Positioned(left: _u(26), bottom: _u(26), child: chip),
+          ]),
+        ),
+      ),
+    );
+    final name = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      cap(doc.word('cover_label')),
+      gap(7),
+      text(doc.customer, nameSize, w: 600),
+      gap(5),
+      text(doc.place, 16.5, color: _ink2),
+    ]);
+    final system = pw.Container(
+      padding: pw.EdgeInsets.fromLTRB(_u(20), _u(18), _u(20), _u(16)),
+      decoration: pw.BoxDecoration(borderRadius: pw.BorderRadius.circular(_u(20)), border: pw.Border.all(color: _line, width: 0.75)),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        cap('Your system', color: _ink3, px: 12),
+        gap(6),
+        pw.RichText(
+          text: pw.TextSpan(children: [
+            pw.TextSpan(text: kwText(f.kwp > 0 ? f.kwp : (d.systemKw ?? 0)), style: t(54, w: 700, color: _deep)),
+            pw.TextSpan(text: ' kW', style: t(25, w: 600, color: _deep)),
+          ]),
+        ),
+        gap(2),
+        text('rooftop solar, ${systemTypeLower(d.systemType)}', 14.5, color: _ink2),
+      ]),
+    );
+    final bill = pw.Container(
+      padding: pw.EdgeInsets.fromLTRB(_u(20), _u(18), _u(20), _u(16)),
+      decoration: pw.BoxDecoration(color: _soft, borderRadius: pw.BorderRadius.circular(_u(20))),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: _billFigure()),
+    );
+    // the two cards keep one height
+    final band = pw.SizedBox(
+      height: _u(160),
+      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Expanded(flex: 10, child: system),
+        pw.SizedBox(width: _u(14)),
+        pw.Expanded(flex: 13, child: bill),
+      ]),
+    );
+    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [top, hero, body([name, band], gapPx: 26, top: 32)]);
+  }
+
+  /// The cover's promise: the monthly bill before and after solar, or the saving when the quote has no bill.
+  List<pw.Widget> _billFigure() {
+    final before = doc.monthlyBill ?? f.billBefore;
+    if (!f.billOn || before <= 0 || f.billAfter >= before) {
+      final save = inr(f.saveMonth);
+      return [
+        cap('Saves about', color: _ink3, px: 12),
+        gap(6),
+        pw.RichText(
+          text: pw.TextSpan(children: [
+            pw.TextSpan(text: save, style: t(_fit([save], 250, 46), w: 700, color: _deep)),
+            pw.TextSpan(text: ' a month', style: t(18, w: 500, color: _ink2)),
+          ]),
+        ),
+        gap(4),
+        text('on your bill. An estimate', 14.5, color: _ink2),
+      ];
+    }
+    // the two figures share the card's 346 px with the arrow (54 px): both a little smaller when the bill is big
+    final was = inr(before), now = inr(f.billAfter);
+    final wide = _em(was) * 26 + _em(now) * 46;
+    final k = wide + 54 > 346 ? (346 - 54) / wide : 1.0;
+    return [
+      cap('Your monthly bill', color: _ink3, px: 12),
+      gap(8),
+      pw.Row(children: [
+        pw.Text(was, style: t(26 * k, w: 600, color: _ink3).copyWith(decoration: pw.TextDecoration.lineThrough, decorationColor: _ink3, decorationThickness: 1.6)),
+        pw.SizedBox(width: _u(12)),
+        pw.SvgImage(svg: _arrowSvg, width: _u(30), height: _u(30)),
+        pw.SizedBox(width: _u(12)),
+        text(now, 46 * k, w: 700, color: _deep),
+      ]),
+      gap(4),
+      text('about, after solar. An estimate', 14.5, color: _ink2),
+    ];
+  }
+
+  /// The executive, with Call and WhatsApp, at the foot of the cover.
+  pw.Widget coverStrip() => pw.Padding(
+        padding: pw.EdgeInsets.fromLTRB(_u(48), 0, _u(48), _u(26)),
+        child: pw.Container(
+          padding: pw.EdgeInsets.fromLTRB(_u(16), _u(14), _u(14), _u(14)),
+          decoration: pw.BoxDecoration(color: _cream, borderRadius: pw.BorderRadius.circular(_u(18)), border: pw.Border.all(color: _creamLine, width: 0.75)),
+          child: pw.Row(children: [
+            pw.Container(
+              width: _u(52),
+              height: _u(52),
+              alignment: pw.Alignment.center,
+              decoration: pw.BoxDecoration(color: _white, shape: pw.BoxShape.circle, border: pw.Border.all(color: _creamLine, width: 0.75)),
+              child: img('part-executive', 42),
+            ),
+            pw.SizedBox(width: _u(12)),
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                text(doc.execName, 18, w: 600),
+                text('Your sales executive', 13.5, color: _ink2),
+              ]),
+            ),
+            callButton(),
+            pw.SizedBox(width: _u(10)),
+            waButton(border: _creamLine),
+          ]),
+        ),
+      );
+
+  // ------------------------------------------------------------------ short page 2: your price (note 108)
+  // The sum, what the price buys, what it does for him and how he pays us: the money in one place.
+  pw.Widget yourPrice() => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        head(),
+        body([
+          title(doc.word('price_label'), subsidy ? 'You pay ${inr(f.pay)}.\nThe government sends you ${inr(f.subsidy)}.' : 'You pay ${inr(f.pay)}, with GST and fitting.'),
+          _sum(),
+          _inThisQuote('What the price buys'),
+          _estimates(),
+          _payBand(),
+        ], gapPx: 34, top: 26),
+      ]);
+
+  /// The sum: what he pays us, the subsidy to his bank, his net cost.
+  pw.Widget _sum() {
     final amounts = [inr(f.pay), if (subsidy) inr(f.subsidy), inr(subsidy ? f.net : f.pay)];
     final money = _fit(amounts, 168, 34);
     pw.Widget cell(String label, String amount, String note, {bool goldBox = false}) => pw.Expanded(
@@ -385,102 +511,75 @@ class _Builder {
           child: text(kind == 'minus' ? '-' : '=', 18, w: 700, color: _forest),
         );
     final off = f.discount > 0 ? 'With GST,\nafter ${inr(f.discount)} off' : 'With GST\nand fitting';
-    final eq = pw.Stack(children: [
-      pw.Positioned(left: 0, right: 0, top: 0, child: pw.Container(height: _u(58), color: _deep)),
-      pw.Container(
-        margin: side,
-        padding: pw.EdgeInsets.fromLTRB(_u(20), _u(18), _u(20), _u(14)),
-        decoration: pw.BoxDecoration(color: _white, borderRadius: pw.BorderRadius.circular(_u(20)), border: pw.Border.all(color: _line, width: 0.75)),
-        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: subsidy
-              ? [
-                  cell('You pay ST Green', inr(f.pay), off),
-                  op('minus'),
-                  cell('Subsidy to your bank', inr(f.subsidy), '${inr(f.central)} central\n${inr(f.state)} UP state'),
-                  op('equals'),
-                  cell('Your net cost', inr(f.net), 'After both subsidies\nreach your bank', goldBox: true),
-                ]
-              : [
-                  cell('You pay ST Green', inr(f.pay), off),
-                  pw.SizedBox(width: _u(12)),
-                  cell('Your net cost', inr(f.pay), 'No subsidy on this quote', goldBox: true),
-                ]),
-          if (subsidy) ...[
-            gap(14),
-            pw.Container(height: 0.75, color: _line),
-            gap(11),
-            pw.Row(children: [img('icon-shield', 28), pw.SizedBox(width: _u(10)), pw.Expanded(child: text(doc.word('subsidy_note'), 13.5, color: _ink2))]),
-          ],
-        ]),
-      ),
-    ]);
-    final short = !full;
-    final estPad = short ? pw.EdgeInsets.fromLTRB(_u(18), _u(18), _u(18), _u(17)) : pw.EdgeInsets.symmetric(horizontal: _u(16), vertical: _u(14));
+    return pw.Container(
+      padding: pw.EdgeInsets.fromLTRB(_u(20), _u(18), _u(20), _u(14)),
+      decoration: pw.BoxDecoration(color: _white, borderRadius: pw.BorderRadius.circular(_u(20)), border: pw.Border.all(color: _line, width: 0.75)),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: subsidy
+            ? [
+                cell('You pay ST Green', inr(f.pay), off),
+                op('minus'),
+                cell('Subsidy to your bank', inr(f.subsidy), '${inr(f.central)} central\n${inr(f.state)} UP state'),
+                op('equals'),
+                cell('Your net cost', inr(f.net), 'After both subsidies\nreach your bank', goldBox: true),
+              ]
+            : [
+                cell('You pay ST Green', inr(f.pay), off),
+                pw.SizedBox(width: _u(12)),
+                cell('Your net cost', inr(f.pay), 'No subsidy on this quote', goldBox: true),
+              ]),
+        if (subsidy) ...[
+          gap(14),
+          pw.Container(height: 0.75, color: _line),
+          gap(11),
+          pw.Row(children: [img('icon-shield', 28), pw.SizedBox(width: _u(10)), pw.Expanded(child: text(doc.word('subsidy_note'), 13.5, color: _ink2))]),
+        ],
+      ]),
+    );
+  }
+
+  /// What it does for him: the saving, the payback and the units, as estimates.
+  pw.Widget _estimates() {
     pw.Widget est(String icon, String label, String big, String unit, String sub) {
-      final size = _fit([big], 186 - (unit.isEmpty ? 0 : unit.length * (short ? 15 : 14) * 0.56 + 7), short ? 32 : 27);
+      final size = _fit([big], 186 - (unit.isEmpty ? 0 : unit.length * 15 * 0.56 + 7), 32);
       return pw.Expanded(
         child: pw.Container(
-          padding: estPad,
+          padding: pw.EdgeInsets.fromLTRB(_u(18), _u(18), _u(18), _u(16)),
           decoration: pw.BoxDecoration(color: _soft, borderRadius: pw.BorderRadius.circular(_u(16))),
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Row(children: [img(icon, short ? 44 : 36), pw.SizedBox(width: _u(10)), pw.Expanded(child: text(label, short ? 14.5 : 13, color: _ink2))]),
-            gap(short ? 10 : 8),
-            pw.RichText(text: pw.TextSpan(children: [
-              pw.TextSpan(text: big, style: t(size, w: 700)),
-              if (unit.isNotEmpty) pw.TextSpan(text: ' $unit', style: t(short ? 15 : 14, w: 500, color: _ink2)),
-            ])),
+            pw.Row(children: [img(icon, 44), pw.SizedBox(width: _u(10)), pw.Expanded(child: text(label, 14.5, color: _ink2))]),
+            gap(10),
+            pw.RichText(
+              text: pw.TextSpan(children: [
+                pw.TextSpan(text: big, style: t(size, w: 700)),
+                if (unit.isNotEmpty) pw.TextSpan(text: ' $unit', style: t(15, w: 500, color: _ink2)),
+              ]),
+            ),
             gap(1),
-            text(sub, short ? 13.5 : 12.5, color: _ink3),
+            text(sub, 13.5, color: _ink3),
           ]),
         ),
       );
     }
 
-    final estimates = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [cap('What it does for you'), pill('Estimates, not guarantees')]),
       gap(12),
-      pw.Row(children: [
-        est('icon-coin', 'Saves about', inr(f.saveMonth), 'a month', doc.monthlyBill == null ? 'on your bill' : 'on your ${inr(doc.monthlyBill!)} bill'),
-        pw.SizedBox(width: _u(12)),
-        est('icon-calendar', 'Pays for itself in about', f.payback > 0 ? f.paybackShort : '-', '', 'then the savings are yours'),
-        pw.SizedBox(width: _u(12)),
-        est('icon-sun', 'Makes about', indian((f.yearUnits / 10).round() * 10), 'units', 'a year, about ${f.dayUnits.toStringAsFixed(1)} a day'),
-      ]),
-    ]);
-    final face = short ? 58.0 : 52.0;
-    final exec = pw.Container(
-      padding: short ? pw.EdgeInsets.fromLTRB(_u(18), _u(16), _u(16), _u(16)) : pw.EdgeInsets.fromLTRB(_u(16), _u(13), _u(14), _u(13)),
-      decoration: pw.BoxDecoration(color: _cream, borderRadius: pw.BorderRadius.circular(_u(18)), border: pw.Border.all(color: _creamLine, width: 0.75)),
-      child: pw.Row(children: [
-        pw.Container(
-          width: _u(face),
-          height: _u(face),
-          alignment: pw.Alignment.center,
-          decoration: pw.BoxDecoration(color: _white, shape: pw.BoxShape.circle, border: pw.Border.all(color: _creamLine, width: 0.75)),
-          child: img('part-executive', face - 10),
-        ),
-        pw.SizedBox(width: _u(12)),
-        pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            text(doc.execName, short ? 19.5 : 18, w: 600),
-            text('Your sales executive', short ? 14 : 13.5, color: _ink2),
-          ]),
-        ),
-        callButton(),
-        pw.SizedBox(width: _u(10)),
-        waButton(border: _creamLine),
-      ]),
-    );
-    final inQuote = full ? _inThisQuote() : null;
-    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      top,
-      hero,
-      eq,
-      body(full ? [estimates, inQuote!, exec] : [estimates, exec], gapPx: full ? 20 : 36, top: full ? 22 : 34),
+      // the three cards keep one height
+      pw.SizedBox(
+        height: _u(158),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+          est('icon-coin', 'Saves about', inr(f.saveMonth), 'a month', doc.monthlyBill == null ? 'on your bill' : 'on your ${inr(doc.monthlyBill!)} bill'),
+          pw.SizedBox(width: _u(12)),
+          est('icon-calendar', 'Pays for itself in about', f.payback > 0 ? f.paybackShort : '-', '', 'then the savings are yours'),
+          pw.SizedBox(width: _u(12)),
+          est('icon-sun', 'Makes about', indian((f.yearUnits / 10).round() * 10), 'units', 'a year, about ${f.dayUnits.toStringAsFixed(1)} a day'),
+        ]),
+      ),
     ]);
   }
 
-  pw.Widget _inThisQuote() {
+  pw.Widget _inThisQuote(String label) {
     final (pl, pd) = partLines(d, 'panel');
     final (il, idt) = partLines(d, 'inverter');
     final st = d.part('structure');
@@ -491,13 +590,14 @@ class _Builder {
             child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               cap(label, color: _ink3, px: 12),
               gap(3),
-              text(big, 15, w: 600),
+              // a long line ("10 × Waaree 540 W") a size smaller, so it keeps to one line
+              text(big, big.length > 15 ? 13.5 : 15, w: 600),
               text(small, 12.5, color: _ink2),
             ]),
           ),
         );
     return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      cap('In this quote'),
+      cap(label),
       gap(10),
       pw.Container(
         decoration: pw.BoxDecoration(borderRadius: pw.BorderRadius.circular(_u(16)), border: pw.Border.all(color: _line, width: 0.75)),
@@ -787,13 +887,12 @@ class _Builder {
       body([
         title(doc.word('next_label'), doc.word('next_title'), lead: doc.word('next_lead')),
         _steps(),
-        _payBand(),
         _bookBar(),
         pw.RichText(text: pw.TextSpan(children: [
           pw.TextSpan(text: 'Terms. ', style: t(12.5, w: 600, color: _ink2)),
           pw.TextSpan(text: _terms, style: t(12.5, color: _ink3)),
         ])),
-      ], gapPx: 46, top: 24),
+      ], gapPx: 60, top: 24),
     ]);
   }
 
