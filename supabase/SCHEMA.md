@@ -1968,6 +1968,45 @@ Migration `20261202140000_build20_quote.sql`. The PDF is drawn by the app; the d
 - The product list: the ZAM and hot-dip structures belong to the make `JSW`, the default structure make; the hot-dip
   structure's warranty is 15 years for now (R86); earthing rods of 1 m, copper bonded and GI.
 
+### Live location (piece G, requests R88 to R90; docs/attendance-leave-and-live.md, sections 2 and 3)
+
+Migration `20261202150000_build20_live.sql`. Office phones are tracked at any hour (R89); only the CEO sees live
+location and what a phone sends after check-out (R88).
+
+- Right `location.live` (team), given to the owner role only; no function counts `view.all` or `attendance.view_all`
+  for it. Settings, `attendance`: `trail_minutes` (10, 5 to 60, `settings.edit`) and `live_on` (false; not in the
+  spec, changed only by `live_switch`).
+- **`device_keys`**: `id`, `staff_id`, `key_hash` (the SHA-256 of a key made on the phone; never readable from the
+  app), `made_at`, `used_at`, `revoked_at`, `state` (what the phone said of itself: `location_on`, `always`,
+  `battery_ok`, `notices`), `state_at`. One key a phone, moved to whoever signs in there; one key a person. Read by the
+  person, attendance, the CEO and View everything (not `key_hash`).
+- **`location_points`** (kind `track`, the 10-minute points) gains `speed`, `heading`, `mocked` (Android's flag for a
+  made-up position) and `after_hours` (taken outside the check-in: read only with `location.live`); one track point a
+  person a moment.
+- **`live_positions`**: one row a person, the newest position sent while watched (`at`, `lat`, `lng`, `accuracy_m`,
+  `speed`, `heading`, `battery`, `mocked`, `updated_at`); in the live feed; `location.live` only. **`live_watches`**:
+  who watched whom (null: every office phone) from when to when; no screen. **`live_wakes`**: the wakes the server
+  function `push` sends as data pushes (`why` `live` from his map, `quiet` after 15 quiet minutes); kept a day.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `device_key_register(p_key text)` | uuid | anyone signed in | The phone's key (32 to 200 characters, made on the phone) now signs for you; ends your key on any other phone; a key that signed for someone else moves to you |
+| `device_key_drop(p_key text)` | void | the key's person | Ends the key |
+| `location_push(p_key text, p_points jsonb = '[]', p_stops jsonb = '[]', p_live jsonb = null, p_state jsonb = null)` | jsonb {`live`, `until`, `step`, `checked_in`, `saved`, `stops`} | the phone's key, no session needed (`anon` may call it; `not_allowed` for a wrong or ended key, `not_tracked`) | The location service's call. Points `{lat, lng, at, acc, speed, heading, battery, mocked}` (at most 300, two days back to five minutes ahead) kept as `track` points, `after_hours` outside the check-in; the newest inside it is Last seen (`staff_location`, at the time it was taken). Stops as `location_sync` takes them, within today's check-in, cut at the check-out (so the last one may come late). `p_live`: the position now, kept only as the live row while he watches. `p_state`: a phone not ready while checked in gives one `phone_not_ready` notice a day to the CEO. A malformed call saves nothing (`invalid_value`, detail `p_points`, `p_points[i]`, `p_stops[i]`, `p_live`, `p_state`) |
+| `live_switch(p_on boolean)` | boolean | `location.live` | Live location on or off (in the activity log); off empties the live rows and ends the watches |
+| `live_watch(p_staff uuid = null)` | jsonb {`until`, `woken`} | `location.live`, with Live location on (`live_off`) | The map's request, renewed each minute: the person (null: every office phone) is watched two more minutes; a phone without a live position in the last minute gets a wake (one a minute), sent at once |
+| `live_unwatch(p_staff uuid = null)` | void | `location.live` | The map closed: the watch ends now |
+| `location_latest()` | table (`staff_id`, `name`, `phone`, `at`, `lat`, `lng`, `accuracy_m`, `speed`, `heading`, `battery`, `mocked`, `live`, `after_hours`, `checked_in`, `checked_out_at`, `silent`, `silent_since`, `place_name`, `here_since`, `missing`, `state_at`) | `location.live`, `attendance.view_all`, `view.all` | One pin a tracked person. Attendance: Last seen (inside the check-in, else the check-in). `location.live`: the newest position at any hour, the live one when newer (`live`: in the last two minutes) |
+| `location_trail(p_staff uuid, p_day date)` | table (`at`, `lat`, `lng`, `accuracy_m`, `speed`, `battery`, `mocked`, `after_hours`) | your own; others with `location.live`, `attendance.view_all`, `view.all` | The day's points in order, for the dotted path; inside the check-in only without `location.live` |
+| `office_phones()` | table (`staff_id`, `name`, `has_key`, `ready`, `missing`, `state_at`, `used_at`) | `location.live`, `attendance.view_all`, `view.all` | Each tracked person's phone: Ready, or what it lacks in words |
+| `push_due(p_token, p_limit)` | jsonb {`push`, `wake`} | the push function | As before, with the wakes due (`id`, `staff_id`, `tokens`) |
+| `push_done(p_token, p_ids, p_gone, p_wakes uuid[] = '{}')` | jsonb | the push function | As before; marks the wakes sent |
+
+`private.phone_silent_check`, every 10 minutes: first, at any hour, a wake for each tracked phone with a key that has
+sent nothing for 15 minutes (one each 15 minutes; `private.wake_quiet`); then, in office hours only, the silent notice
+of a checked-in phone, now one a phone a day (R89, decision 4). The nightly `private.trail_prune` also clears the
+wakes after a day and the live rows and watches older than the trail.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `front` (`a`, `c`; Build 20),
@@ -1993,6 +2032,7 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `quote_not_found` | no such quote on this lead |
 | `not_a_lead_document` | the document is on a job, not kept on a lead |
 | `not_tracked` | the person's location is not tracked |
+| `live_off` | Live location is off in Settings: the map shows the trail only (Build 20) |
 | `not_checked_in` | the location trail is kept only while checked in |
 | `not_staff` | the login, or the person named, is not an active staff member |
 | `not_allowed` | the rights or role do not allow this, on this record |

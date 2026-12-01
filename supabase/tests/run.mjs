@@ -5,7 +5,7 @@ process.on('unhandledRejection', e => { console.error('ERROR: ' + (e && e.messag
 import { PGlite } from '@electric-sql/pglite';
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -897,7 +897,9 @@ const noRls = await all(`select c.relname from pg_class c join pg_namespace n on
 ok('every table has row security on', noRls.length === 0, JSON.stringify(noRls));
 const anonFns = await all(`select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
-ok('signed-out visitors can run only the forgot-password request', anonFns.every(f => f.f === 'public.ask_password_reset') && anonFns.length === 1, JSON.stringify(anonFns));
+// Build 20 (piece G): the phone's location service signs with its device key, not a session (location_push checks the key)
+ok('signed-out visitors can run only the forgot-password request and the location service\'s call',
+  anonFns.every(f => ['public.ask_password_reset', 'public.location_push'].includes(f.f)) && anonFns.length === 2, JSON.stringify(anonFns));
 const PURE = ['att_settings', 'att_tz', 'att_today', 'att_actual_late', 'att_counted_late', 'att_early', 'is_working_day', 'distance_m', 'day_list', 'fmt_minutes'];
 const openPrivate = (await all(`select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')`)).map(r => r.f);
@@ -2436,8 +2438,11 @@ ok('and refuses whoever holds only View everything', voWrote.length === 0, JSON.
 const readPolicies = await all(`select schemaname || '.' || tablename || '.' || policyname as p, qual from pg_policies
   where cmd = 'SELECT' and 'authenticated' = any (roles) and (schemaname = 'public' or (schemaname = 'storage' and tablename = 'objects'))`);
 // a phone's push token stays personal too (Build 16, G1)
-const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && r.p !== 'public.push_devices.push_devices_own' && !/view\.all/.test(r.qual)).map(r => r.p);
-ok(`every read policy lets View everything read (${readPolicies.length - 2}, tables and buckets; notifications and push tokens stay personal)`,
+// Build 20 (piece G): live location stays with the right location.live (R88: only the CEO sees it, for now)
+const liveOnly = ['public.live_positions.live_positions_read', 'public.live_watches.live_watches_read', 'public.live_wakes.live_wakes_read'];
+const noViewAll = readPolicies.filter(r => r.p !== 'public.notifications.notif_read' && r.p !== 'public.push_devices.push_devices_own'
+  && !liveOnly.includes(r.p) && !/view\.all/.test(r.qual)).map(r => r.p);
+ok(`every read policy lets View everything read (${readPolicies.length - 2 - liveOnly.length}, tables and buckets; notifications and push tokens stay personal, live location stays with location.live)`,
   readPolicies.length >= 46 && noViewAll.length === 0, JSON.stringify(noViewAll));
 const viewAllFns = await all(`select p.proname, p.provolatile from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and p.prokind = 'f' and pg_get_functiondef(p.oid) like '%view.all%'`);
@@ -2555,8 +2560,9 @@ ok('a malformed batch saves nothing: invalid_value with where', bad1.message ===
   && bad2.message === 'invalid_value' && bad2.detail === 'p_stops[1]' && bad3.detail === 'p_now' && bad4.detail === 'p_stops'
   && await stopsOf('Pankaj') === before, JSON.stringify([bad1, bad2, bad3, bad4]));
 const s1140 = await one(`select private.phone_silent_check($1) as n`, [T('11:40')]);
-ok('a phone that sent its batch is not silent; the other one is told again after the hour', s1140.n === approvers
-  && await silentTo('Pankaj') === 3 && await silentTo('Gaurav') === 6);
+ok('a phone that sent its batch is not silent; the other one, still silent, is told once a day (Build 20, R89)', s1140.n === 0
+  && (await tp(T('11:40'), 'Pankaj')).silent === false && (await tp(T('11:40'), 'Gaurav')).silent === true
+  && await silentTo('Pankaj') === 3 && await silentTo('Gaurav') === 3);
 const batch2 = [stopAt(P_SITE, '11:50', '12:30'), stopAt(P_BODLA, '12:50', '13:10', 'Bodla'), stopAt(P_FAR, '13:30', '13:40'),
   stopAt(P_SBI, '13:45', '13:50', 'Kamla Nagar'), stopAt(P_OFFICE, '13:55', '14:30')];
 ok('a batch without the position now: its stops are saved', await sync('Pankaj', T('14:00'), batch2) === 5);
@@ -2578,12 +2584,26 @@ const p1405 = await tp(T('14:05'), 'Pankaj');
 ok('the last seen is the newest position the phone sent, at the time it came', p1405.last_at.getTime() === (await one(`select $1::timestamptz as t`, [T('14:00')])).t.getTime()
   && p1405.place_name === 'Office, Sanjay Place' && p1405.silent === false, JSON.stringify(p1405));
 const s1425 = await one(`select private.phone_silent_check($1) as n`, [T('14:25')]);
+const p1425 = await tp(T('14:25'), 'Pankaj');
+// on a day it was not told yet, the words say since that time (the morning's notices set aside, then put back)
+await db.exec('begin');
+await db.query(`delete from public.notifications where kind = 'phone_silent' and ref_id = $1`, [who.Pankaj.staff]);
+const s1425b = await one(`select private.phone_silent_check($1) as n`, [T('14:25')]);
 const pBody2 = await one(`select body from public.notifications where kind = 'phone_silent' and ref_id = $1 order by created_at desc limit 1`, [who.Pankaj.staff]);
-ok('silent again 20 minutes after its last batch: since that time', s1425.n === 2 * approvers
-  && pBody2.body === 'Nothing from the phone since 2:00 pm (25 minutes), while checked in.', JSON.stringify(pBody2));
+await db.exec('rollback');
+ok('silent again 20 minutes after its last batch, since that time; told already today, so no second notice', s1425.n === 0
+  && p1425.silent === true && s1425b.n === approvers && await silentTo('Pankaj') === 3
+  && pBody2.body === 'Nothing from the phone since 2:00 pm (25 minutes), while checked in.', JSON.stringify([s1425, s1425b, pBody2]));
 await checkOut('Pankaj', T('18:50'));
 ok('after the check-out: no batch (not_checked_in) and no silent phone', /not_checked_in/.test((await syncErr('Pankaj', T('18:55'), [])).message)
-  && (await one(`select private.phone_silent_check($1) as n`, [T('19:00')])).n === approvers && await silentTo('Pankaj') === 6);
+  && (await one(`select private.phone_silent_check($1) as n`, [T('19:00')])).n === 0 && await silentTo('Pankaj') === 3
+  && (await tp(T('19:00'), 'Pankaj')).silent === false);
+await db.exec('begin');
+await db.query(`delete from public.notifications where kind = 'phone_silent'`);
+const outside = [(await one(`select private.phone_silent_check($1) as n`, [T('19:30')])).n, (await one(`select private.phone_silent_check($1) as n`, [T('09:58')])).n];
+await db.exec('rollback');
+ok('outside office hours no notice goes, even for a silent phone (Build 20, R89)', outside[0] === 0 && outside[1] === 0
+  && (await tp(T('19:30'), 'Gaurav')).silent === true, JSON.stringify(outside));
 ok('the stops are read by the person, Everyone\'s attendance and View everything; not by another executive',
   (await asAll('Aryan', `select 1 from public.location_stops where staff_id = $1`, [who.Pankaj.staff])).length === 0
   && (await asAll('Anjali', `select 1 from public.location_stops where staff_id = $1`, [who.Pankaj.staff])).length === 7
@@ -4641,6 +4661,207 @@ console.log('\nBuild 20: the simple quote: the front page, the pages, the struct
     (await one(`select count(*)::int as n from public.products where category = 'earthing' and (specs->>'length_m')::numeric = 1`)).n === 2);
   ok('the settings check is closed to staff',
     /permission denied/.test(await err('Aryan', `select private.setting_check('x', '{"t": "pages", "values": ["front"]}'::jsonb, '["front"]'::jsonb)`)));
+}
+
+// ================================================================ Build 20: live location (piece G)
+console.log('\nBuild 20: live location: the phone\'s key, the 10-minute points, the switch, the map\'s request (requests R88 to R90)');
+{
+  const LD = '2027-02-16';   // a Tuesday no other test uses
+  const L = (t) => IST(LD, t);
+  const keyOf = (c) => c.repeat(64);
+  const KA = keyOf('a'), KB = keyOf('b'), KS = keyOf('s'), KT = keyOf('t');
+  const anon = async (sql, params = []) => { await db.exec('set role anon'); try { return await one(sql, params); } finally { await db.exec('reset role'); } };
+  const anonErr = async (sql, params = []) => { await db.exec('set role anon'); try { return await fails(sql, params); } finally { await db.exec('reset role'); } };
+  const pt = (t, [lat, lng], extra = {}) => ({ lat, lng, at: L(t), acc: 12, speed: 0, heading: 90, battery: 64, mocked: false, ...extra });
+  const push = (at, key, points = [], stops = [], live = null, state = null) => one(`select private.location_push($1::timestamptz, $2, $3::jsonb, $4::jsonb, $5::jsonb, $6::jsonb) as r`,
+    [at, key, JSON.stringify(points), JSON.stringify(stops), live === null ? null : JSON.stringify(live), state === null ? null : JSON.stringify(state)]).then((x) => x.r);
+  const pushErr = (...a) => push(...a).then(() => ({ message: '' }), (e) => ({ message: e.message, detail: e.detail }));
+  const P_HOME = [27.2600, 78.0500], P_OFF = [27.2006, 78.0068], P_ROAD = [27.2100, 78.0200];
+
+  ok('location.live is the owner\'s right only: not the Founder\'s, the manager\'s or View everything\'s',
+    (await one(`select private.can($1, 'location.live') as c`, [who.Shravan.staff])).c === true
+    && (await one(`select private.can($1, 'location.live') as c`, [who.Sonveer.staff])).c === false
+    && (await one(`select private.can($1, 'location.live') as c`, [who.Mukesh.staff])).c === false
+    && (await one(`select private.can($1, 'location.live') as c`, [who['View Only'].staff])).c === false);
+  const att = (await one(`select value from public.settings where key = 'attendance'`)).value;
+  ok('a position every 10 minutes, in Settings (5 to 60); Live location is off and is not a plain setting',
+    att.trail_minutes === 10 && att.live_on === false
+    && /invalid_value/.test(await err('Shravan', `select public.settings_update('attendance', '{"trail_minutes": 4}'::jsonb)`))
+    && (await asOne('Shravan', `select public.settings_update('attendance', '{"trail_minutes": 15}'::jsonb) as v`)).v.trail_minutes === 15
+    && /unknown_setting/.test(await err('Shravan', `select public.settings_update('attendance', '{"live_on": true}'::jsonb)`)));
+  await asOne('Shravan', `select public.settings_update('attendance', '{"trail_minutes": 10}'::jsonb)`);
+
+  // the phone's key
+  ok('a key is long enough or refused', /invalid_value/.test(await err('Aryan', `select public.device_key_register('short')`)));
+  const kA = await asOne('Aryan', `select public.device_key_register($1) as id`, [KA]);
+  const kRow = await one(`select * from public.device_keys where id = $1`, [kA.id]);
+  ok('the database keeps the key\'s SHA-256, not the key', kRow.key_hash === createHash('sha256').update(KA).digest('hex')
+    && kRow.staff_id === who.Aryan.staff && !JSON.stringify(kRow).includes(KA));
+  ok('nobody reads the hash from the app; the person, attendance and the CEO read the row',
+    /permission denied/.test(await err('Aryan', `select key_hash from public.device_keys`))
+    && (await asAll('Aryan', `select id from public.device_keys where staff_id = $1`, [who.Aryan.staff])).length === 1
+    && (await asAll('Ravi (installer)', `select id from public.device_keys where staff_id = $1`, [who.Aryan.staff])).length === 0
+    && (await asAll('Mukesh', `select id from public.device_keys where staff_id = $1`, [who.Aryan.staff])).length === 1);
+  await asOne('Aryan', `select public.device_key_register($1) as id`, [KB]);
+  const ks1 = await all(`select key_hash, revoked_at from public.device_keys where staff_id = $1 order by made_at, key_hash`, [who.Aryan.staff]);
+  ok('a new phone\'s key ends the old one\'s', ks1.length === 2 && ks1.filter((k) => k.revoked_at === null).length === 1
+    && (await pushErr(L('09:00'), KA)).message === 'not_allowed');
+  await asOne('Aryan', `select public.device_key_register($1) as id`, [KA]);
+  await asOne('Ravi (installer)', `select public.device_key_register($1) as id`, [KT]);
+  await asOne('Saurav', `select public.device_key_register($1) as id`, [KT]);
+  ok('a phone handed over signs for whoever signed in there; the old phone signs again once back',
+    (await one(`select staff_id from public.device_keys where key_hash = $1`, [createHash('sha256').update(KT).digest('hex')])).staff_id === who.Saurav.staff
+    && (await one(`select count(*)::int as n from public.device_keys where staff_id = $1 and revoked_at is null`, [who.Aryan.staff])).n === 1
+    && (await one(`select revoked_at from public.device_keys where id = $1`, [kA.id])).revoked_at === null);
+  await asOne('Saurav', `select public.device_key_drop($1)`, [KT]);
+  await asOne('Sonveer', `select public.device_key_register($1) as id`, [KS]);
+
+  // what the service sends
+  ok('a wrong key: not_allowed; someone not tracked: not_tracked', (await pushErr(L('09:00'), keyOf('z'))).message === 'not_allowed'
+    && (await pushErr(L('09:00'), KT)).message === 'not_allowed' && (await pushErr(L('09:00'), KS)).message === 'not_tracked');
+  const r0 = await push(L('09:31'), KA, [pt('09:20', P_HOME), pt('09:30', P_HOME)]);
+  const aPts = async (name) => (await asAll(name, `select at, after_hours from public.location_points where staff_id = $1 and kind = 'track'
+    and at >= $2 and at < $3 order by at`, [who.Aryan.staff, L('00:00'), IST('2027-02-17', '00:00')]));
+  ok('before the check-in: the points are kept as after hours, Last seen stays; not watched, the step is 10 minutes',
+    r0.saved === 2 && r0.live === false && r0.step === 10 && r0.checked_in === false
+    && (await all(`select after_hours from public.location_points where staff_id = $1 and kind = 'track' and at >= $2`, [who.Aryan.staff, L('00:00')])).every((x) => x.after_hours === true)
+    && (await one(`select count(*)::int as n from public.staff_location where staff_id = $1 and last_at >= $2`, [who.Aryan.staff, L('00:00')])).n === 0, JSON.stringify(r0));
+  await checkIn('Aryan', L('10:00'));
+  const r1 = await push(L('10:21'), KA, [pt('10:10', P_OFF), pt('10:20', P_ROAD, { speed: 6.1 })]);
+  const seen1 = await one(`select last_at, place_name from public.staff_location where staff_id = $1`, [who.Aryan.staff]);
+  ok('inside the check-in: Last seen moves to the newest point, at the time it was taken, named as a stop is',
+    r1.saved === 2 && r1.checked_in === true && seen1.last_at.getTime() === new Date(L('10:20')).getTime()
+    && seen1.place_name === (await one(`select place_name from private.stop_place($1, $2, null)`, P_ROAD)).place_name, JSON.stringify([r1, seen1]));
+  ok('the same points again are kept once', (await push(L('10:22'), KA, [pt('10:10', P_OFF), pt('10:20', P_ROAD)])).saved === 0);
+  const nPts = async () => (await one(`select count(*)::int as n from public.location_points where staff_id = $1`, [who.Aryan.staff])).n;
+  const before = await nPts();
+  const b1 = await pushErr(L('10:23'), KA, { lat: 1 });
+  const b2 = await pushErr(L('10:23'), KA, [pt('10:22', P_OFF), pt('10:22', [100, 78])]);
+  const b3 = await pushErr(L('10:23'), KA, [pt('10:22', P_OFF, { at: IST('2027-02-12', '10:00') })]);
+  const b4 = await pushErr(L('10:23'), KA, [], [], { lat: 27.2 });
+  const b5 = await pushErr(L('10:23'), KA, [pt('10:22', P_OFF)], [], null, ['on']);
+  const b6 = await pushErr(L('10:23'), KA, [pt('10:22', P_OFF, { mocked: 'yes' })]);
+  const b7 = await pushErr(L('10:23'), KA, [], [{ lat: 27.2, lng: 78.0, arrived_at: L('10:15'), left_at: L('10:05') }]);
+  ok('a malformed call saves nothing: invalid_value with where', b1.detail === 'p_points' && b2.detail === 'p_points[1]' && b3.detail === 'p_points[0]'
+    && b4.detail === 'p_live' && b5.detail === 'p_state' && b6.detail === 'p_points[0]' && b7.detail === 'p_stops[0]'
+    && [b1, b2, b3, b4, b5, b6, b7].every((b) => b.message === 'invalid_value') && await nPts() === before, JSON.stringify([b1, b2, b3, b4, b5, b6, b7]));
+  const stopsBefore = (await one(`select count(*)::int as n from public.location_stops where staff_id = $1`, [who.Aryan.staff])).n;
+  const r2 = await push(L('10:31'), KA, [pt('10:30', P_ROAD)], [{ lat: P_OFF[0], lng: P_OFF[1], arrived_at: L('09:50'), left_at: L('10:15') }]);
+  ok('its stops are kept as location_sync keeps them: one that began before the check-in starts at it', r2.stops === 1
+    && (await one(`select count(*)::int as n from public.location_stops where staff_id = $1 and arrived_at = $2`, [who.Aryan.staff, L('10:00')])).n === 1
+    && (await one(`select count(*)::int as n from public.location_stops where staff_id = $1`, [who.Aryan.staff])).n === stopsBefore + 1);
+  ok('Last seen and Silent read the points: silent 20 minutes after the newest one', (await tp(L('10:45'), 'Aryan')).silent === false
+    && (await tp(L('10:51'), 'Aryan')).silent === true);
+
+  // who reads what
+  ok('the points after hours are the CEO\'s only; those inside the check-in are read as before',
+    (await aPts('Shravan')).length === 5 && (await aPts('Mukesh')).length === 3 && (await aPts('View Only')).length === 3
+    && (await aPts('Aryan')).length === 3 && (await aPts('Ravi (installer)')).length === 0);
+  ok('location_trail: the day\'s points in order, the same way', (await asAll('Shravan', `select * from public.location_trail($1, $2::date)`, [who.Aryan.staff, LD])).length === 5
+    && (await asAll('Mukesh', `select * from public.location_trail($1, $2::date)`, [who.Aryan.staff, LD])).length === 3
+    && (await asAll('Aryan', `select * from public.location_trail(null, $1::date)`, [LD])).length === 3
+    && /not_allowed/.test(await err('Ravi (installer)', `select public.location_trail($1, $2::date)`, [who.Aryan.staff, LD])));
+
+  // the phone check
+  const notReady = { location_on: true, always: false, battery_ok: true, notices: true };
+  await push(L('10:40'), KA, [], [], null, notReady);
+  await push(L('11:40'), KA, [], [], null, notReady);
+  const nr = await all(`select to_staff, title, body from public.notifications where kind = 'phone_not_ready' and ref_id = $1`, [who.Aryan.staff]);
+  const ph1 = (await asAll('Shravan', `select * from public.office_phones()`)).find((r) => r.staff_id === who.Aryan.staff);
+  ok('a phone not ready while checked in: one notice a day to the CEO, in words; Settings shows what to fix', nr.length === 1
+    && nr[0].to_staff === who.Shravan.staff && nr[0].title === 'Phone not ready: Aryan' && nr[0].body === 'Location is not allowed all the time.'
+    && ph1.ready === false && ph1.missing.join() === 'Location is not allowed all the time' && ph1.has_key === true, JSON.stringify([nr, ph1]));
+  await push(L('11:41'), KA, [], [], null, { location_on: true, always: true, battery_ok: true, notices: true });
+  const phs = await asAll('Mukesh', `select * from public.office_phones()`);
+  ok('fixed: Ready; a phone never signed in on Build 20 is not', phs.find((r) => r.staff_id === who.Aryan.staff).ready === true
+    && phs.find((r) => r.staff_id === who.Pankaj.staff).has_key === false && phs.find((r) => r.staff_id === who.Pankaj.staff).ready === false
+    && !phs.some((r) => r.staff_id === who.Shravan.staff)
+    && /not_allowed/.test(await err('Ravi (installer)', `select * from public.office_phones()`)));
+
+  // after the check-out
+  await checkOut('Aryan', L('18:00'));
+  const r3 = await push(L('18:31'), KA, [pt('18:25', P_HOME)], [{ lat: P_OFF[0], lng: P_OFF[1], arrived_at: L('17:40'), left_at: L('18:20') }]);
+  const last3 = (await one(`select last_at from public.staff_location where staff_id = $1`, [who.Aryan.staff])).last_at;
+  const stop3 = await one(`select left_at from public.location_stops where staff_id = $1 and arrived_at = $2`, [who.Aryan.staff, L('17:40')]);
+  ok('after the check-out: the point is after hours, Last seen stays; the last stop, sent late, ends at the check-out',
+    r3.checked_in === false && r3.saved === 1 && last3.getTime() === new Date(L('10:30')).getTime()
+    && stop3 && stop3.left_at.getTime() === new Date(L('18:00')).getTime()
+    && (await aPts('Mukesh')).length === 3 && (await aPts('Shravan')).length === 6, JSON.stringify([r3, last3, stop3]));
+  const llM = (await asAll('Mukesh', `select * from public.location_latest()`)).find((r) => r.staff_id === who.Aryan.staff);
+  const llS = (await asAll('Shravan', `select * from public.location_latest()`)).find((r) => r.staff_id === who.Aryan.staff);
+  ok('the map\'s pins: attendance sees Last seen; the CEO sees the newest at any hour, marked after hours',
+    llM.at.getTime() === new Date(L('10:30')).getTime() && llM.after_hours === false && llM.live === false && llM.battery === 64
+    && llS.at.getTime() === new Date(L('18:25')).getTime() && llS.after_hours === true && llS.lat === P_HOME[0], JSON.stringify([llM, llS]));
+  ok('the pins are read by attendance and the CEO only', /not_allowed/.test(await err('Ravi (installer)', `select * from public.location_latest()`))
+    && (await asAll('View Only', `select * from public.location_latest()`)).length > 0);
+
+  // live, his side
+  ok('the map\'s request needs Live location on: live_off', /live_off/.test(await err('Shravan', `select public.live_watch()`)));
+  ok('only location.live switches it', /not_allowed/.test(await err('Mukesh', `select public.live_switch(true)`))
+    && /not_allowed/.test(await err('View Only', `select public.live_switch(true)`)) && /not_allowed/.test(await err('Sonveer', `select public.live_switch(true)`)));
+  ok('he switches it on; it is in the activity log', (await asOne('Shravan', `select public.live_switch(true) as v`)).v === true
+    && (await one(`select value->>'live_on' as v from public.settings where key = 'attendance'`)).v === 'true'
+    && (await one(`select count(*)::int as n from public.activity_log where action = 'settings.updated' and detail->>'live_on' = 'true'`)).n === 1);
+  const KG = keyOf('g');
+  await asOne('Gaurav', `select public.device_key_register($1) as id`, [KG]);
+  const tokG = 'fcm-token-gaurav-' + 'y'.repeat(40);
+  await as('Gaurav', () => one(`select public.push_register($1, 'android')`, [tokG]));
+  const w1 = await asOne('Shravan', `select public.live_watch() as w`);
+  const wakes1 = await all(`select staff_id, why from public.live_wakes where pushed_at is null`);
+  ok('his map watches every office phone for two minutes and wakes the quiet ones', w1.w.woken >= 1
+    && wakes1.some((w) => w.staff_id === who.Gaurav.staff && w.why === 'live')
+    && (await one(`select count(*)::int as n from public.live_watches where watcher = $1 and staff_id is null and until > now()`, [who.Shravan.staff])).n === 1, JSON.stringify([w1, wakes1]));
+  const w2 = await asOne('Shravan', `select public.live_watch() as w`);
+  ok('renewed within the two minutes: the same watch, no second wake within the minute', w2.w.woken === 0
+    && (await one(`select count(*)::int as n from public.live_watches where watcher = $1`, [who.Shravan.staff])).n === 1);
+  const hook = (await one(`select token from private.hooks where name = 'push'`)).token;
+  const dueW = (await one(`select public.push_due($1) as r`, [hook])).r.wake;
+  const mineW = dueW.filter((w) => w.staff_id === who.Gaurav.staff);
+  ok('the server function gets the wake with the phone\'s token', mineW.length === 1 && mineW[0].tokens.includes(tokG), JSON.stringify(dueW));
+  await one(`select public.push_done($1, '{}'::uuid[], '{}'::text[], $2::uuid[])`, [hook, mineW.map((w) => w.id)]);
+  ok('once sent it is not sent again; the old call (three arguments) still works',
+    !(await one(`select public.push_due($1) as r`, [hook])).r.wake.some((w) => w.staff_id === who.Gaurav.staff)
+    && (await one(`select public.push_done($1, '{}'::uuid[], '{}'::text[]) as r`, [hook])).r.sent === 0);
+  const nowIso = () => new Date(Date.now()).toISOString();
+  const live1 = await anon(`select public.location_push($1, '[]'::jsonb, '[]'::jsonb, $2::jsonb) as r`,
+    [KG, JSON.stringify({ lat: 27.2150, lng: 78.0250, at: nowIso(), acc: 8, speed: 6.1, heading: 45, battery: 62, mocked: false })]);
+  const lpS = await asAll('Shravan', `select * from public.live_positions where staff_id = $1`, [who.Gaurav.staff]);
+  ok('the phone, signed with its key and no session, answers live: its position now is the live one', live1.r.live === true && !!live1.r.until
+    && lpS.length === 1 && lpS[0].lat === 27.215 && lpS[0].battery === 62, JSON.stringify([live1, lpS]));
+  const kept = (await one(`select count(*)::int as n from public.location_points where staff_id = $1 and lat = 27.215`, [who.Gaurav.staff])).n;
+  ok('a live position is not kept in the trail; only the newest is, and only he reads it', kept === 0
+    && (await asAll('Mukesh', `select * from public.live_positions`)).length === 0 && (await asAll('View Only', `select * from public.live_positions`)).length === 0);
+  const llLive = (await asAll('Shravan', `select * from public.location_latest()`)).find((r) => r.staff_id === who.Gaurav.staff);
+  const llMukesh = (await asAll('Mukesh', `select * from public.location_latest()`)).find((r) => r.staff_id === who.Gaurav.staff);
+  ok('his pin is live, with speed and accuracy; the manager\'s is not', llLive.live === true && llLive.speed === 6.1 && llLive.accuracy_m === 8
+    && llLive.lat === 27.215 && llMukesh.live === false && llMukesh.lat !== 27.215, JSON.stringify([llLive, llMukesh]));
+  await asOne('Shravan', `select public.live_unwatch()`);
+  const live2 = await anon(`select public.location_push($1) as r`, [KG]);
+  ok('his map closed: the phone falls back to the trail at its next call', live2.r.live === false);
+  await asOne('Shravan', `select public.live_watch($1) as w`, [who.Gaurav.staff]);
+  ok('he may watch one person', (await anon(`select public.location_push($1) as r`, [KG])).r.live === true
+    && (await anon(`select public.location_push($1) as r`, [KA])).r.live === false
+    && /invalid_value/.test(await err('Shravan', `select public.live_watch($1)`, [who.Sonveer.staff])));
+  await asOne('Shravan', `select public.live_switch(false)`);
+  ok('switched off: nothing stays live and the phones are told', (await one(`select count(*)::int as n from public.live_positions`)).n === 0
+    && (await anon(`select public.location_push($1) as r`, [KG])).r.live === false
+    && /live_off/.test(await err('Shravan', `select public.live_watch()`)));
+
+  // the server's check every 15 minutes
+  const q1 = (await one(`select private.wake_quiet(now() + interval '20 minutes') as n`)).n;
+  const q2 = (await one(`select private.wake_quiet(now() + interval '25 minutes') as n`)).n;
+  ok('a tracked phone quiet for 15 minutes gets a wake, at any hour; not again within 15 minutes', q1 === 1 && q2 === 0
+    && (await one(`select why from public.live_wakes where staff_id = $1 order by made_at desc limit 1`, [who.Gaurav.staff])).why === 'quiet', JSON.stringify([q1, q2]));
+  ok('the nightly prune keeps the wakes a day', (await one(`select private.trail_prune(now() + interval '2 days') as n`)).n >= 0
+    && (await one(`select count(*)::int as n from public.live_wakes`)).n === 0);
+  ok('the new private functions are closed to staff',
+    /permission denied/.test(await err('Aryan', `select private.location_push(now(), 'x', null, null, null, null)`))
+    && /permission denied/.test(await err('Aryan', `select private.key_hash('x')`))
+    && /permission denied/.test(await err('Aryan', `select private.wake_quiet(now())`))
+    && /permission denied/.test(await anonErr(`select private.device_staff('x')`)));
+  ok('signed out, only the service\'s call opens: the map\'s functions need a session',
+    /permission denied/.test(await anonErr(`select public.live_watch()`)) && /permission denied/.test(await anonErr(`select * from public.location_latest()`))
+    && /permission denied/.test(await anonErr(`select public.device_key_register($1)`, [KB])));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

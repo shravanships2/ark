@@ -4,7 +4,12 @@
 // (push_due), sends it with the Firebase service account (secret FIREBASE_SERVICE_ACCOUNT_JSON, never in the
 // code), and tells the database what went and which phones are gone (push_done).
 //
-// POST {"action": "send"} answers {"sent": n, "gone": n}; errors: not_configured, not_allowed, firebase_auth_failed.
+// Build 20 (piece G, live location): it also sends the wakes, a data push with nothing to see (kind live_wake, high
+// priority) that starts an office phone's location service when Android stopped it: from the CEO's live map, at
+// once, and for a phone quiet for 15 minutes.
+//
+// POST {"action": "send"} answers {"sent": n, "gone": n, "woken": n}; errors: not_configured, not_allowed,
+// firebase_auth_failed.
 //
 // It is deployed with the gateway's token check off; the hook token is checked by the database.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -23,6 +28,7 @@ const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
 const SERVICE_KEY = defaultKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
 
 type Due = { id: string; to_staff: string; kind: string; title: string; body: string; ref_table: string | null; ref_id: string | null; tokens: string[] };
+type Wake = { id: string; staff_id: string; tokens: string[] };
 type ServiceAccount = { client_email: string; private_key: string; project_id: string };
 
 function reply(status: number, body: Record<string, unknown>): Response {
@@ -77,7 +83,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { data: due, error: dueError } = await admin.rpc('push_due', { p_token: token, p_limit: 100 });
   if (dueError) return reply(403, { error: 'not_allowed' });
   const items = ((due as { push?: Due[] })?.push ?? []) as Due[];
-  if (items.length === 0) return reply(200, { sent: 0, gone: 0 });
+  const wakes = ((due as { wake?: Wake[] })?.wake ?? []) as Wake[];
+  if (items.length === 0 && wakes.length === 0) return reply(200, { sent: 0, gone: 0, woken: 0 });
 
   let sa: ServiceAccount;
   try {
@@ -95,29 +102,40 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const sent: string[] = [];
   const gone: string[] = [];
+  const woken: string[] = [];
+  // One message to one phone; true when Firebase took it. A token Firebase no longer knows is gone.
+  const send = async (t: string, message: Record<string, unknown>): Promise<boolean> => {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token: t, ...message } }),
+    });
+    if (res.ok) return true;
+    const text = await res.text();
+    if ((res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT.*token|registration-token-not-registered/i.test(text)) && !gone.includes(t)) gone.push(t);
+    return false;
+  };
   for (const d of items) {
     let any = false;
     for (const t of d.tokens) {
-      const message = {
-        token: t,
+      const ok = await send(t, {
         notification: { title: d.title || 'Arka', body: d.kind === 'dial' ? 'Tap to call on this phone' : d.body },
         data: { kind: d.kind, route: routeOf(d), id: d.id, ...(d.kind === 'dial' ? { phone: d.body } : {}) },
         android: { priority: 'HIGH' },
-      };
-      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
       });
-      if (res.ok) {
-        any = true;
-      } else {
-        const text = await res.text();
-        if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT.*token|registration-token-not-registered/i.test(text)) gone.push(t);
-      }
+      any = any || ok;
     }
     if (any || d.tokens.length === 0) sent.push(d.id);
   }
-  await admin.rpc('push_done', { p_token: token, p_ids: sent, p_gone: gone });
-  return reply(200, { sent: sent.length, gone: gone.length });
+  // the wakes: data only, so nothing shows on the phone; high priority, so a sleeping phone gets it now
+  for (const w of wakes) {
+    let any = false;
+    for (const t of w.tokens) {
+      const ok = await send(t, { data: { kind: 'live_wake', id: w.id }, android: { priority: 'HIGH', ttl: '120s' } });
+      any = any || ok;
+    }
+    if (any || w.tokens.length === 0) woken.push(w.id);
+  }
+  await admin.rpc('push_done', { p_token: token, p_ids: sent, p_gone: gone, p_wakes: woken });
+  return reply(200, { sent: sent.length, gone: gone.length, woken: woken.length });
 });
