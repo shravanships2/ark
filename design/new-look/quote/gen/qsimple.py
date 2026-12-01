@@ -29,7 +29,7 @@ import qdata as D  # noqa: E402
 import qpages as P  # noqa: E402
 from urllib.parse import quote as urlquote  # noqa: E402
 
-from qpages import BROWN, CREAM, CREAM_LINE, DEEP, FOREST, GOLD, INK, INK2, INK3, LINE, M, PALE_GOLD, SAMPLE, A  # noqa: E402
+from qpages import BROWN, CREAM, CREAM_LINE, DEEP, FOREST, GOLD, INK, INK2, INK3, LINE, M, PALE_GOLD, SAMPLE, SOFT, A  # noqa: E402
 
 # Sunlit's colours come from qpages, as on the Sunlit card: FOREST for what is ours (captions, the table's head, the
 # one green button), DEEP beside it, GOLD for the one figure that matters, CREAM for a warm note.
@@ -74,17 +74,20 @@ def who_row():
     # two soft tags under it.
     c, s, r = D.CUSTOMER, D.SYSTEM, D.work_out()
     kind = 'Hybrid' if s.get('battery') else 'On-grid'
-    picture = 'roof' if s.get('segment') == 'Commercial' else 'house'   # both from the app's approved 3D set
+    # the app's 3D home on a home quote; a commercial quote has no picture (request R84)
+    picture = '' if s.get('segment') == 'Commercial' else P.ic('house', 78)
     size = 30 if len(c['name']) <= 24 else 26
     return (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 0 26px; '
             f'border-bottom: 1px solid {LINE}">'
             f'<div style="min-width: 0">'
             f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: {INK}; text-wrap: balance">{c["name"]}</div>'
             f'<div style="font-size: 15px; color: {INK2}; margin-top: 4px">{c["area"]}, {c["city"]}</div></div>'
-            f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{P.ic(picture, 78)}'
-            f'<div><div style="font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: {FOREST}">{r["kw"]:g}'
+            f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{picture}'
+            f'<div style="text-align: {"left" if picture else "right"}"><div style="font-size: 42px; font-weight: 700; line-height: 1; '
+            f'letter-spacing: -0.01em; color: {FOREST}">{r["kw"]:g}'
             f'<span style="font-size: 19px; font-weight: 600; margin-left: 5px">kW</span></div>'
-            f'<div style="display: flex; gap: 6px; margin-top: 9px">{soft_tag(kind)}{soft_tag(s.get("segment", "Residential"))}</div>'
+            f'<div style="display: flex; gap: 6px; margin-top: 9px; justify-content: {"flex-start" if picture else "flex-end"}">'
+            f'{soft_tag(kind)}{soft_tag(s.get("segment", "Residential"))}</div>'
             f'</div></div></div>')
 
 
@@ -281,22 +284,20 @@ def head2():
             f'<div style="height: 1px; background: {LINE}; margin: 0 {M}px"></div>')
 
 
+PAY_ART = {'At booking': 'coin', 'Before dispatch': 'box', 'After installation': 'done'}
+
+
 def pay_split():
-    # How he pays us, in shares only (request R77: percentages, not amounts): one bar cut into the three payments, each
-    # as wide as its share, the share inside and when it is due under it. Nothing else.
+    # How he pays us, in shares only (request R77), each stage with its picture from the app's 3D set (request R84):
+    # three soft tiles under the three columns of steps. The share, when it is due, nothing else.
     r = D.work_out()
-    tints = ['#E6F2E7', '#CDE6CF', '#B5DAB8']
-    segs, names = '', ''
-    for i, (name, pct, _, _) in enumerate(r['steps']):
-        gap = 'margin-left: 4px;' if i else ''
-        last = i == len(r['steps']) - 1
-        segs += (f'<div style="flex: {pct}; {gap} display: flex; align-items: center; justify-content: {"flex-end" if last else "flex-start"}; '
-                 f'padding: 0 18px; background: {tints[i]}; font-size: 26px; font-weight: 700; color: {DEEP}">{pct}%</div>')
-        names += (f'<div style="flex: {pct}; {gap} display: flex; justify-content: {"flex-end" if last else "flex-start"}; '
-                  f'padding: 0 18px; font-size: 14px; font-weight: 600; color: {INK}; white-space: nowrap">{name}</div>')
+    tiles = ''.join(f'<div style="display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-radius: 16px; background: {SOFT}">'
+                    f'<span style="flex: none; display: flex">{P.ic(PAY_ART.get(name, "coin"), 44)}</span>'
+                    f'<div><div style="font-size: 25px; font-weight: 700; line-height: 1.15; color: {DEEP}">{pct}%</div>'
+                    f'<div style="font-size: 14px; font-weight: 500; color: {INK}; white-space: nowrap">{name}</div></div></div>'
+                    for name, pct, _, _ in r['steps'])
     return (f'<div>{section("How you pay us", "UPI, bank transfer or cheque")}'
-            f'<div style="display: flex; height: 62px; border-radius: 14px; overflow: hidden">{segs}</div>'
-            f'<div style="display: flex; margin-top: 8px">{names}</div></div>')
+            f'<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">{tiles}</div></div>')
 
 
 def ready_bar():
@@ -322,18 +323,93 @@ def ready_bar():
 
 
 def terms():
+    # The terms as small print: only what binds, nothing that the pages already say.
     c, q = D.CUSTOMER, D.QUOTE
+    subsidy = '' if no_subsidy() else 'The subsidy is decided and paid by the government. '
     return (f'<div style="font-size: 12px; color: {INK2}; line-height: 1.55">'
-            f'<span style="font-weight: 600; color: {INK}">Terms.</span> This quote is valid until {q["valid"]}, for the system and the site '
-            f'described in it. The subsidy is decided and paid by the government; we file the claim for you. {c["discom"]}\'s own fees for '
-            f'a higher load or a name change are extra, as charged. Warranties are given by the makers, and we help you claim them.</div>')
+            f'<span style="font-weight: 600; color: {INK}">Terms.</span> Valid until {q["valid"]}. {subsidy}{c["discom"]}\'s own fees for '
+            f'a higher load or a name change are extra. Warranties are given by the makers; we help you claim them.</div>')
 
 
 def page2():
     w = D.WORDS
-    lead = P.title(w['next_label'], w['next_title'], w['next_lead'])
-    body = fill(lead, steps(), pay_split(), ready_bar(), terms(), least=26, top=24)
+    lead = P.title(w['next_label'], w['next_title'])
+    def air(weight, least=24):
+        return f'<div style="flex: {weight} 0 {least}px"></div>'
+    blocks = lead + air(0.55) + steps() + air(1) + pay_split() + air(1) + ready_bar() + air(1) + terms()
+    body = f'<div style="flex: 1; display: flex; flex-direction: column; padding: 24px {M}px 24px">{blocks}</div>'
     return P.page(head2() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
+
+
+# ---- page 3, a rough sketch (request R84): what makes ST Green different from a low quote -------------------------
+# The optional page on the JSW ZAM structure, the stainless steel nuts and bolts, the installation and the service.
+# A sketch to settle the flow and the words: the photos are boxes until his own photos come, and a line marked
+# "to confirm" is a draft that waits for his yes. Nothing here is on a customer's quote yet.
+
+TICK = (f'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="{FOREST}" stroke-width="2.6" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 3px"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
+CONFIRM = (f'<span style="font-size: 10.5px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px dashed {GOLD_LINE}; '
+           f'border-radius: 99px; padding: 0 7px; line-height: 1.6; white-space: nowrap; margin-left: 6px">to confirm</span>')
+
+
+def point(text, confirm=False):
+    return (f'<div style="display: flex; gap: 9px; font-size: 14px; line-height: 1.5; color: {INK2}">{TICK}'
+            f'<span>{text}{CONFIRM if confirm else ""}</span></div>')
+
+
+def photo_box(words, height=150):
+    return (f'<div style="height: {height}px; border: 1.5px dashed #C3CEC5; border-radius: 12px; background: #F7F9F7; display: flex; '
+            f'align-items: center; justify-content: center; text-align: center; padding: 0 22px; font-size: 13px; color: {INK3}">{words}</div>')
+
+
+def part_card(photo, label, name, tag, points, instead):
+    pts = ''.join(point(t, c) for t, c in points)
+    return (f'<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 14px 0; border: 1px solid {LINE}; '
+            f'border-radius: 16px; background: #fff; overflow: hidden; {LIFT}">{photo_box(photo)}'
+            f'<div style="padding: 14px 4px 14px">'
+            f'<div style="display: flex; align-items: center; justify-content: space-between; height: 22px">{cap(label, FOREST, 11.5)}{tag}</div>'
+            f'<div style="font-size: 19px; font-weight: 600; line-height: 1.3; color: {INK}; margin-top: 3px">{name}</div>'
+            f'<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 9px">{pts}</div></div>'
+            f'<div style="margin: auto -14px 0; padding: 9px 18px 10px; background: #F4F5F2; font-size: 12.5px; color: {INK2}">'
+            f'<span style="font-weight: 600; color: {INK}">A low quote often has:</span> {instead}</div></div>')
+
+
+def care_card(picture, name, points):
+    pts = ''.join(point(t, c) for t, c in points)
+    return (f'<div style="flex: 1; min-width: 0; padding: 16px 18px 17px; border-radius: 16px; background: {SOFT}">'
+            f'<div style="display: flex; align-items: center; gap: 10px">{P.ic(picture, 34)}'
+            f'<span style="font-size: 17px; font-weight: 600; color: {INK}">{name}</span></div>'
+            f'<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 10px">{pts}</div></div>')
+
+
+def page3_sketch():
+    sketch = (f'<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; color: #fff; background: {INK2}; border-radius: 99px; '
+              f'padding: 3px 11px">ROUGH SKETCH</span>')
+    lead = P.title('Why ST Green', 'What a cheaper quote leaves out', right=sketch)
+    parts = (f'<div style="display: flex; gap: 12px; align-items: stretch">'
+             + part_card('Photo: our ZAM structure on a roof', 'Structure', 'JSW ZAM coated steel', gold('25 year warranty', 12.5),
+                         [('Zinc, aluminium and magnesium coat', False), ('Seals its own cut edges against rust', False),
+                          ('160 mm wide sections', False)], 'plain GI or painted iron')
+             + part_card('Photo: our stainless steel nut and bolt, close up', 'Nuts and bolts', 'Stainless steel', '',
+                         [('Do not rust in rain or heat', False), ('Still open after years, when a panel needs service', False),
+                          ('No rust marks running down your roof', False)], 'GI or iron bolts that rust')
+             + '</div>')
+    care = (f'<div style="display: flex; gap: 12px; align-items: stretch">'
+            + care_card('helmet', 'How we install', [('Fitted by our own trained team', True),
+                                                      ('Three earthing pits and a lightning arrester', False),
+                                                      ('Checked by a second person before handover', True)])
+            + care_card('shield', 'After we install', [('Service from us for 5 years', True), ('Warranty claims handled by us', False),
+                                                        (f'One number for any problem: <span style="white-space: nowrap">{D.OFFICE["phone"]}</span>', True)])
+            + '</div>')
+    ask = (f'<div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 16px; background: {CREAM}; '
+           f'border: 1px solid {CREAM_LINE}">{P.ic("search", 40)}<div><div style="font-size: 16px; font-weight: 600; color: {INK}">Comparing quotes?</div>'
+           f'<div style="font-size: 14px; color: {INK2}">Ask each vendor what the structure and the nuts and bolts are made of.</div></div></div>')
+
+    def air(weight, least=22):
+        return f'<div style="flex: {weight} 0 {least}px"></div>'
+    blocks = lead + air(0.6) + parts + air(1) + care + air(1) + ask
+    body = f'<div style="flex: 1; display: flex; flex-direction: column; padding: 24px {M}px 24px">{blocks}</div>'
+    return P.page(head2() + body, 3, total=3)
 
 
 PAGES = [('Simple1', page1), ('Simple1-C', page1_c), ('Simple2', page2)]
@@ -370,7 +446,7 @@ def build(sample='ongrid', out_name='simple', pages=None):
             pg.close()
 
         frame = f'display: block; border: 1px solid {LINE}; border-radius: 8px; box-shadow: 0 10px 30px rgba(23, 35, 27, 0.12)'
-        if len(pages) == len(PAGES):
+        if len(pages) >= len(PAGES):
             sheet('Simple-quote', ''.join(f'<img src="{n}.png" style="width: 680px; {frame}">' for n in ('Simple1', 'Simple2')), 1500)
         names = {'Simple1': 'Version A. Side by side', 'Simple1-C': 'Version C. The price inside the table'}
         sheet('Simple-versions', ''.join(f'<div><div style="font-size: 22px; font-weight: 600; color: {INK}; margin: 0 0 14px 4px">{names[k]}</div>'
@@ -380,6 +456,6 @@ def build(sample='ongrid', out_name='simple', pages=None):
 
 
 if __name__ == '__main__':
-    build()
+    build(pages=PAGES + [('Sketch3', page3_sketch)])
     build('hybrid', 'simple-hybrid')
     build('commercial', 'simple-commercial', PAGES[:2])   # the front page only, in both versions
