@@ -690,6 +690,19 @@ Request R70. Proposed; built after his yes.
 | --- | --- | --- | --- | --- |
 | 100 | The whole app | No Arka 2 for now: fix our Arka, analyze and fix the bugs, make new demo data for the updated app, work on the leads workflow and whatever I asked, and the update from the app is not working | Build 19 (`docs/build-19.md`): the update read through the server function `release` (the repository is private); the next action of sections 23 and 24 with the rules in the database; Hand back; Late with the team in place of the rescue flood (note 95); less on the screens (note 93); a new demo story | Built; his two steps for the update wait |
 
+## 1 Dec 2026, 10:41 am: the office pin, WhatsApp with the PDF, spot checks, the pointer, delete a quote, the front page
+
+| # | Where | What he said | What is done | State |
+| --- | --- | --- | --- | --- |
+| 101 | Attendance | The office is at latitude 27.198554, longitude 77.933763 (27°11'54.79" N, 77°56'1.55" E, accuracy about 13 m). Within 50 or 100 m of it is the office; farther is outside | | To do |
+| 102 | Quotes | Send on WhatsApp does not send the PDF, from the phone or from Windows. Sending on WhatsApp must send the PDF attached with the text | | To do |
+| 103 | My Day | The spot checks come first among the tasks, and they clutter My Day: a person gets overwhelmed. Give them their right priority | | To do |
+| 104 | Windows | The mouse pointer does not change (to the hand) on some places that can be clicked | | To do |
+| 105 | Every screen | Check the screens for responsive problems like the tabs that were cut | | To do |
+| 106 | Quotes | A quote cannot be deleted: there is no option for it | | To do |
+| 107 | Quote PDF | The commercial quote's design is not final: what to show on it and what not | | To decide with him |
+| 108 | Quote PDF | First in his order: the Sunlit quote's first page has too much to digest, the price and all on its face. A nicer front page | | In progress |
+
 ## Build 16: what to test (leads, the visit, quotes, the technical survey; 25 Nov 2026)
 
 Install the new "Latest test build" (Arka offers it on opening; on the PC unzip it as before). Logins:
