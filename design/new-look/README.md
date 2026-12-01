@@ -642,3 +642,55 @@ off-grid option and says when the draft is due; `QuoteFlow`'s three boxes are "E
 
 Open, for his word: the defaults (his own task today 7 pm, the office 24 hours, urgent 6 or 2 hours, hours that
 skip closed time) and the flow; then the build starts.
+
+## The simple quote: pages 1 and 2, final for now (1 Dec 2026, requests R73 to R85)
+
+On 1 Dec Bharat found the front page of the Sunlit quote too much to digest and asked for a simple quote. After
+twelve rounds he said at 3:56 pm: "finalize these 2 pages for the quote design for now". This design takes the
+place of the short quote above for a new quote. It is a design only: the app's PDF follows it when he says so.
+The pages are in `quote/simple/`, drawn by `quote/gen/qsimple.py` from the samples in `quote/gen/qdata.py`.
+
+| File | What it shows |
+| --- | --- |
+| `Simple1.png`, `Simple1-hybrid.png` | Page 1, version A (side by side), a home quote: on-grid and hybrid |
+| `Simple1-C.png`, `Simple1-C-hybrid.png` | Page 1, version C (the price inside the table) |
+| `Commercial1.png`, `Commercial1-C.png` | Page 1 for a commercial site, versions A and C: no subsidy, no picture |
+| `Simple2.png`, `Simple2-hybrid.png` | Page 2: the six steps, how he pays us, Ready to book, the terms |
+| `Simple-quote.png`, `Simple-versions.png`, `Commercial-versions.png` | Sheets: the two pages; the two versions side by side |
+| `Sketch3.png` | A rough sketch of the optional page 3 (not final: `docs/testing-notes.md`, note 136) |
+
+**Page 1**
+
+- The head: the S7 logo (`design/stg-logo-s7.svg`), QUOTATION, the number, the date and valid until.
+- The customer's name and area in dark type; at the right the kW in forest green with two soft tags, the kind
+  of system (On-grid, Hybrid) and the segment (Residential, Commercial). A home quote has the app's 3D home
+  beside the kW; a commercial quote has no picture.
+- What we install: one table, a forest head and rows that alternate. Every row in one order: the part, its make,
+  its specification, its quantity. Only parts, no services. JSW is the make of the ZAM and hot-dip structures;
+  the cables are "Havells and Polycab" and their quantity is "As needed" or the lengths typed, AC then DC;
+  "ACDB & DCDB" names one make, the quote's own; the earthing's make is the kind of rod.
+- Version A: under the table, the warranty at the left and the price at the right, two short lists in plain
+  type. Version C: the table ends with the price on cream, and the warranty is one line with the tick shield.
+  Which version a quote uses is a choice in the app (note 126).
+- The money words, a rule (note 124): "You pay us, with GST and fitting" is the full price and the strongest
+  figure; "Subsidy, comes back to your bank"; the net cost is on gold, named "Net cost after the subsidy", and is
+  never the bigger figure. With no subsidy the price is one figure on gold and the word subsidy is not on the page.
+
+**Page 2**
+
+- "You book. We do the rest." and the six step cards with the app's 3D pictures, as approved on 26 Nov.
+- How you pay us: three soft tiles under the three columns of steps, each with its 3D picture (coin, box, tick),
+  the share (35%, 50%, 15%) and when it is due. No amounts.
+- Ready to book: the person picked in the quote form (the sales executive's picture, name and number) or the
+  office number with the phone, and the Call and WhatsApp buttons.
+- The terms as small print: only what binds.
+
+**Rules he set on the way**
+
+- Sunlit's green on a quote is the Sunlit card's forest, #2E7D32, flat (rule 2 above).
+- Nothing that is filler: every row, line and picture must tell the customer something he needs
+  (`docs/HANDOVER.md`, section 9). No sentences under figures, no lists of papers, no drawings of our own.
+- The step cards of page 2 keep their size.
+
+Open: page 2 for a commercial site (its steps name the PM Surya Ghar registration and the subsidy); whether a
+commercial quote shows the GST apart; the earthing rod's maker; the hot-dip structure's warranty years; page 3.

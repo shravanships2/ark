@@ -341,73 +341,69 @@ def page2():
     return P.page(head2() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
 
 
-# ---- page 3, a rough sketch (request R84): what makes ST Green different from a low quote -------------------------
+# ---- page 3, a rough sketch (requests R84 and R85): what makes ST Green different from a low quote ----------------
 # The optional page on the JSW ZAM structure, the stainless steel nuts and bolts, the installation and the service.
-# A sketch to settle the flow and the words: the photos are boxes until his own photos come, and a line marked
+# Second sketch, after the SolarSquare brochure he shared (R85). What it does well, taken as ways of showing and not
+# as words or pictures: one real photo of the structure with the points marked on it; the customer's own question as
+# the heading; a side by side with the low-cost choice, our column marked. Everything said here is ST Green's own.
+# A sketch to settle the flow and the words: the photo is a box until his own photo comes, and a line marked
 # "to confirm" is a draft that waits for his yes. Nothing here is on a customer's quote yet.
 
-TICK = (f'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="{FOREST}" stroke-width="2.6" stroke-linecap="round" '
-        f'stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 3px"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
 CONFIRM = (f'<span style="font-size: 10.5px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px dashed {GOLD_LINE}; '
            f'border-radius: 99px; padding: 0 7px; line-height: 1.6; white-space: nowrap; margin-left: 6px">to confirm</span>')
 
 
-def point(text, confirm=False):
-    return (f'<div style="display: flex; gap: 9px; font-size: 14px; line-height: 1.5; color: {INK2}">{TICK}'
-            f'<span>{text}{CONFIRM if confirm else ""}</span></div>')
+def marked_photo():
+    # One photo of our own structure, wide, with the points marked on it: a dot on the part and its words beside it.
+    def mark(left, top, words, extra=''):
+        return (f'<div style="position: absolute; left: {left}%; top: {top}%; display: flex; align-items: center; gap: 8px">'
+                f'<span style="flex: none; width: 12px; height: 12px; border-radius: 50%; background: {GOLD}; box-shadow: 0 0 0 4px rgba(249, 178, 51, 0.3)"></span>'
+                f'<span style="display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 99px; background: #fff; '
+                f'box-shadow: 0 3px 10px rgba(23, 35, 27, 0.14); font-size: 13.5px; font-weight: 600; color: {INK}; white-space: nowrap">{words}{extra}</span></div>')
+    return (f'<div style="position: relative; height: 300px; border: 1.5px dashed #C3CEC5; border-radius: 16px; background: #F7F9F7">'
+            f'<div style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: {INK3}">'
+            f'Photo: one of our own ZAM structures, taken from below, with a joint and its bolts in view</div>'
+            + mark(7, 14, 'JSW ZAM coated steel', gold('25 year warranty', 12))
+            + mark(47, 40, 'Stainless steel nuts and bolts')
+            + mark(16, 62, '160 mm wide sections') + '</div>')
 
 
-def photo_box(words, height=150):
-    return (f'<div style="height: {height}px; border: 1.5px dashed #C3CEC5; border-radius: 12px; background: #F7F9F7; display: flex; '
-            f'align-items: center; justify-content: center; text-align: center; padding: 0 22px; font-size: 13px; color: {INK3}">{words}</div>')
-
-
-def part_card(photo, label, name, tag, points, instead):
-    pts = ''.join(point(t, c) for t, c in points)
-    return (f'<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 14px 0; border: 1px solid {LINE}; '
-            f'border-radius: 16px; background: #fff; overflow: hidden; {LIFT}">{photo_box(photo)}'
-            f'<div style="padding: 14px 4px 14px">'
-            f'<div style="display: flex; align-items: center; justify-content: space-between; height: 22px">{cap(label, FOREST, 11.5)}{tag}</div>'
-            f'<div style="font-size: 19px; font-weight: 600; line-height: 1.3; color: {INK}; margin-top: 3px">{name}</div>'
-            f'<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 9px">{pts}</div></div>'
-            f'<div style="margin: auto -14px 0; padding: 9px 18px 10px; background: #F4F5F2; font-size: 12.5px; color: {INK2}">'
-            f'<span style="font-weight: 600; color: {INK}">A low quote often has:</span> {instead}</div></div>')
-
-
-def care_card(picture, name, points):
-    pts = ''.join(point(t, c) for t, c in points)
-    return (f'<div style="flex: 1; min-width: 0; padding: 16px 18px 17px; border-radius: 16px; background: {SOFT}">'
-            f'<div style="display: flex; align-items: center; gap: 10px">{P.ic(picture, 34)}'
-            f'<span style="font-size: 17px; font-weight: 600; color: {INK}">{name}</span></div>'
-            f'<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 10px">{pts}</div></div>')
+def side_by_side():
+    # ST Green beside a low quote, row by row, our column marked. The marks are the tick and the cross of the app's 3D set.
+    cols = 'grid-template-columns: 124px 1fr 1fr'
+    rows = [
+        ('Structure', 'JSW ZAM coated steel: a zinc, aluminium and magnesium coat that seals its own cut edges', False,
+         'Plain GI or painted iron', False),
+        ('Nuts and bolts', 'Stainless steel: no rust, and they still open after years', False, 'GI or iron bolts that rust', False),
+        ('Installation', 'Our own trained team, and a second person checks it before handover', True, 'Hired labour, nobody checks', True),
+        ('Service', 'Service from us for 5 years, and we handle the warranty claims', True, 'No service promise', True),
+    ]
+    out = (f'<div style="display: grid; {cols}">'
+           f'<div style="padding: 12px 18px; background: #fff"></div>'
+           f'<div style="padding: 12px 16px; background: {FOREST}">{cap("ST Green", "#FFFFFF", 11.5)}</div>'
+           f'<div style="padding: 12px 16px; background: #EEF0EC">{cap("A low quote often has", INK2, 11.5)}</div></div>')
+    for i, (what, ours, c1, theirs, c2) in enumerate(rows):
+        line = f'border-top: 1px solid {LINE};' if i else ''
+        out += (f'<div style="display: grid; {cols}; font-size: 14px; line-height: 1.45">'
+                f'<div style="padding: 13px 18px; font-weight: 600; color: {INK}; {line}">{what}</div>'
+                f'<div style="display: flex; gap: 10px; padding: 13px 16px; background: {SOFT}; color: {INK}; {line}">'
+                f'<span style="flex: none; display: flex; margin-top: 1px">{P.ic("done", 20)}</span><span>{ours}{CONFIRM if c1 else ""}</span></div>'
+                f'<div style="display: flex; gap: 10px; padding: 13px 16px; color: {INK2}; {line}">'
+                f'<span style="flex: none; display: flex; margin-top: 1px">{P.ic("no", 20)}</span><span>{theirs}{CONFIRM if c2 else ""}</span></div></div>')
+    return f'<div style="border: 1px solid {LINE}; border-radius: 14px; overflow: hidden; background: #fff; {LIFT}">{out}</div>'
 
 
 def page3_sketch():
     sketch = (f'<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; color: #fff; background: {INK2}; border-radius: 99px; '
               f'padding: 3px 11px">ROUGH SKETCH</span>')
-    lead = P.title('Why ST Green', 'What a cheaper quote leaves out', right=sketch)
-    parts = (f'<div style="display: flex; gap: 12px; align-items: stretch">'
-             + part_card('Photo: our ZAM structure on a roof', 'Structure', 'JSW ZAM coated steel', gold('25 year warranty', 12.5),
-                         [('Zinc, aluminium and magnesium coat', False), ('Seals its own cut edges against rust', False),
-                          ('160 mm wide sections', False)], 'plain GI or painted iron')
-             + part_card('Photo: our stainless steel nut and bolt, close up', 'Nuts and bolts', 'Stainless steel', '',
-                         [('Do not rust in rain or heat', False), ('Still open after years, when a panel needs service', False),
-                          ('No rust marks running down your roof', False)], 'GI or iron bolts that rust')
-             + '</div>')
-    care = (f'<div style="display: flex; gap: 12px; align-items: stretch">'
-            + care_card('helmet', 'How we install', [('Fitted by our own trained team', True),
-                                                      ('Three earthing pits and a lightning arrester', False),
-                                                      ('Checked by a second person before handover', True)])
-            + care_card('shield', 'After we install', [('Service from us for 5 years', True), ('Warranty claims handled by us', False),
-                                                        (f'One number for any problem: <span style="white-space: nowrap">{D.OFFICE["phone"]}</span>', True)])
-            + '</div>')
+    lead = P.title('Why ST Green', 'What holds your panels up for 25 years?', right=sketch)
     ask = (f'<div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 16px; background: {CREAM}; '
            f'border: 1px solid {CREAM_LINE}">{P.ic("search", 40)}<div><div style="font-size: 16px; font-weight: 600; color: {INK}">Comparing quotes?</div>'
            f'<div style="font-size: 14px; color: {INK2}">Ask each vendor what the structure and the nuts and bolts are made of.</div></div></div>')
 
     def air(weight, least=22):
         return f'<div style="flex: {weight} 0 {least}px"></div>'
-    blocks = lead + air(0.6) + parts + air(1) + care + air(1) + ask
+    blocks = lead + air(0.6) + marked_photo() + air(1) + side_by_side() + air(1) + ask
     body = f'<div style="flex: 1; display: flex; flex-direction: column; padding: 24px {M}px 24px">{blocks}</div>'
     return P.page(head2() + body, 3, total=3)
 
