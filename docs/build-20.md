@@ -24,14 +24,30 @@ reasons are Sick, Personal, Family and Out of town, up to 15 days in one request
 | O | Remove an option never sent, or withdraw a sent one with a reason (`quote_option_remove`, note 106) | Done (a09e350) |
 | C | The lead code: AG and a running number (`leads.code`, setting `crm.lead_code_letters`), searched by its number alone (note 151) | Done (6d89968) |
 | V | After the visit (section 25): the feedback call (`visit_feedback`, Went well, Has a concern, Did not happen, No answer), the brief and the two views on the lead, Talked today before a call, Ask for a cover call (in place of Hand back), cover calls by themselves for follow-ups 2 working days late, Give up the lead, the concern and the disputed visit on Needs attention, the scorecard (covers, given up, not done), spot checks for typed talks only, Settings, Sales (After the visit, the lead code). The feedback call is never the lead's next action | Done (8efac75, b636d1a) |
-| L | Leave: Ask for leave and Put on leave, the approval, On leave in attendance and the pickers, the cover from the morning, the visits of those days listed at approval, Anjali's leave to the CEO | |
-| Q | The quote PDF and form in the simple design: pages 1 (versions A and C, home and commercial) and 2; the contact on the quote; ACDB & DCDB of one make with a default and a list in Settings; cable lengths; earthing GI or copper bonded at 1, 2 or 3 m; residential or commercial; the front page version in Settings and the form; the page order and which pages show; the new logo; hot dip 15 years | |
+| L | Leave: Ask for leave and Put on leave, the approval, On leave in attendance and the pickers, the cover from the morning, the visits of those days listed at approval, Anjali's leave to the CEO | Done (5380d9d, 9a18e6f, ef2db16) |
+| Q | The quote PDF and form in the simple design: pages 1 (versions A and C, home and commercial) and 2; the contact on the quote; ACDB & DCDB of one make with a default and a list in Settings; cable lengths; earthing GI or copper bonded at 1, 2 or 3 m; residential or commercial; the front page version in Settings and the form; the page order and which pages show; the new logo; hot dip 15 years | Done (1174dac, b258abb, ded5bfd) |
 | R | The responsive pass: no tab or label cut on narrow screens (note 105) | |
 | G | Live location, Step 1 (the base: a location service of its own with its restarts, a key made on the phone, one position every 10 minutes, the phone check, the mocked flag and the battery) and Step 2 (live for the CEO only: the right `location.live`, the Live location switch, the map from the design system, the 7 boards of `design/new-look/live/`) | |
 | X | Merge, release, the Build 20 test list, reload the demo data on the test database | |
 
 **Not in this build:** page 3 of the quote (waits for his points and photos); whether the app's green moves to the
 quote's forest green (note 123, his choice); Google Maps location sharing (not app work); the pair model and rows 1 to 3
-of section 22; Arka 2. Off-grid (note 117) is decided once the quote code is read.
+of section 22; Arka 2. Off-grid (note 117), decided once the quote code was read: it stays greyed with "Being built" in
+the quote form, as since 26 Nov, because an off-grid system needs parts (batteries sized for backup, a charge
+controller or an off-grid inverter) and steps (no net meter, no subsidy) that the quote maker does not have yet.
 
-**Checks so far:** database tests 1163 pass; `rpc_check.py` 159 calls, 0 problems.
+**How Q was built (2 Dec):** Short is now the simple quote of 1 Dec (`design/new-look/quote/simple`): page 1 (the S7
+logo, the customer, the kW with On-grid or Hybrid and Residential or Commercial, the 3D home on a home quote, What we
+install as one table, then version A, the warranty and the price side by side, or version C, the price as the table's
+last line and the warranty as one line), page 2 (You book, we do the rest; the six steps; how you pay us as three tiles;
+Ready to book with the contact; the terms). Full keeps its five pages. The quote form adds Residential or Commercial
+(a commercial site takes no subsidy; a new quote starts commercial when the bill's connection says so), Contact on the
+quote (the office number or anyone who works leads, with his phone from People; by default the lead's executive; a
+person with no phone in People puts the office number on the quote) and The PDF (Short or Full, the front page, the
+pages with their order and a switch each); the ACDB & DCDB picker takes one make (the default make first), the cables
+take their metres (AC, then DC), the earthing takes 1, 2 or 3 m. Settings, Quote Maker, PDF holds the default front page
+and the pages of each kind. In the database (`20261202140000_build20_quote.sql`): the settings `front` and `pages`,
+JSW the make and the default of the ZAM and hot-dip structures, hot-dip 15 years, earthing rods of 1 m. The won sheet's
+segment follows the quote's.
+
+**Checks so far:** database tests 1206 pass; `rpc_check.py` 165 calls, 0 problems; the app's Check (analyzer, unit tests, screenshots) passes.
