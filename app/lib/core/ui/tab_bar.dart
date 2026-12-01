@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// One of the five tabs at the bottom of the phone.
@@ -50,7 +51,7 @@ class ArkaTabBar extends StatelessWidget {
                 button: true,
                 selected: i == index,
                 label: tabs[i].label,
-                child: GestureDetector(
+                child: ArkaTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onTap(i),
                   // the glyph, its gap and the label, top aligned; the row is tall enough for all three

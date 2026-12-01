@@ -713,7 +713,7 @@ class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
             Row(children: [
               Expanded(child: Text(e.value.$1, style: ArkaType.caption)),
               if (_words[e.key]!.text != e.value.$2)
-                GestureDetector(onTap: () => setState(() => _words[e.key]!.text = e.value.$2), child: Text('Reset to default', style: ArkaType.caption.copyWith(color: ArkaColors.tint))),
+                ArkaTap(onTap: () => setState(() => _words[e.key]!.text = e.value.$2), child: Text('Reset to default', style: ArkaType.caption.copyWith(color: ArkaColors.tint))),
             ]),
             const SizedBox(height: 4),
             ArkaInput(hint: e.value.$2, controller: _words[e.key], onChanged: (_) => setState(() {})),

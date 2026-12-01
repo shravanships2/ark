@@ -323,7 +323,7 @@ class TrailNote extends StatelessWidget {
       _ => null,
     };
     if (words == null) return const SizedBox.shrink();
-    return GestureDetector(
+    return ArkaTap(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ArkaNote(icon: LucideIcons.mapPinOff, kind: ArkaNoteKind.gold, strong: words.$1, text: words.$2),

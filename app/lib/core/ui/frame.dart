@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import 'icons.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// Which frame a screen is in: the phone (tab bar, 390 wide boards) or Windows (sidebar, 1366 wide
@@ -225,7 +226,7 @@ class ArkaSectionHeader extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Expanded(child: Text(title, style: ArkaType.sectionTitle)),
         if (action != null)
-          GestureDetector(
+          ArkaTap(
             behavior: HitTestBehavior.opaque,
             onTap: onAction,
             child: Text(action!, style: ArkaType.sectionAction),
@@ -261,7 +262,7 @@ class ArkaLabel extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Expanded(child: Text(text.toUpperCase(), style: style)),
         if (action != null)
-          GestureDetector(
+          ArkaTap(
             behavior: HitTestBehavior.opaque,
             onTap: onAction,
             child: Text(action!, style: ArkaType.labelAction),

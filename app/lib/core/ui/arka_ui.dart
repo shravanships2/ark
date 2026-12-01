@@ -20,5 +20,6 @@ export 'sidebar.dart';
 export 'status.dart';
 export 'stepper.dart';
 export 'tab_bar.dart';
+export 'tap.dart';
 export 'type.dart';
 export 'windows.dart';

@@ -587,7 +587,7 @@ class _QuoteScreenState extends ConsumerState<QuoteScreen> {
         if (!out && base != null && p != null && p['typed'] != true && base['product_id'] != null && base['product_id'] != p['product_id'])
           const QuoteMark('Changed', kind: QuoteMarkKind.green),
       ];
-      return GestureDetector(
+      return ArkaTap(
         onLongPress: () => _holdPart(key),
         child: QuotePartRow(
           picture: partPicture(key),
@@ -895,7 +895,7 @@ class _TypeSegments extends StatelessWidget {
     Widget seg(String key, String label, {String? under, bool enabled = true}) {
       final on = key == selected;
       return Expanded(
-        child: GestureDetector(
+        child: ArkaTap(
           onTap: enabled ? () => onSelect(key) : null,
           child: Container(
             margin: const EdgeInsets.all(2),

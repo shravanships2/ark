@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import 'icons.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// Where a stage stands (.si): next (gray), done (mint with a small green tick), now (soft gold with
@@ -192,7 +193,7 @@ class ArkaCheck extends StatelessWidget {
       ArkaCheckState.part => (ArkaColors.goldSoft, ArkaColors.gold, const Icon(ArkaIcons.clock, size: 14, color: ArkaColors.goldInk)),
       ArkaCheckState.warn => (ArkaColors.custBg, ArkaColors.tileYellow, const Icon(ArkaIcons.warning, size: 14, color: ArkaColors.cust)),
     };
-    return GestureDetector(
+    return ArkaTap(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(

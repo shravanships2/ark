@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// The decoration of a text field that sits inside an Arka box (.inp, .fld, .ta, .sf, .search): no line of
@@ -229,7 +230,7 @@ class ArkaSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       toggled: value,
-      child: GestureDetector(
+      child: ArkaTap(
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => onChanged!(!value),
         child: AnimatedContainer(
