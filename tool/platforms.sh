@@ -176,6 +176,114 @@ if (System.getenv("ARKA_KEYSTORE")) {
 GROOVY
 fi
 
+# Build 20 (note 102): WhatsApp with the PDF. Arka's channel arka/whatsapp opens the customer's chat in WhatsApp
+# Business (or WhatsApp) with the file attached and the message as its caption, even for a number not saved on the
+# phone; the file goes out through Arka's own file provider. MainActivity carries the channel.
+activity=$(find android/app/src/main -name MainActivity.kt | head -1)
+if [ -n "$activity" ] && ! grep -q 'arka/whatsapp' "$activity"; then
+  cat > "$activity" <<'KT'
+package `in`.stgreenenergy.arka
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+// Arka (Build 20, note 102): sendFile opens a chat in WhatsApp Business, else WhatsApp, with a file attached and the
+// message as its caption. "jid" names the chat, so the number need not be saved on the phone.
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "arka/whatsapp").setMethodCallHandler { call, result ->
+            if (call.method != "sendFile") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val path = call.argument<String>("path")
+            val text = call.argument<String>("text") ?: ""
+            val phone = call.argument<String>("phone") ?: ""
+            val mime = call.argument<String>("mime") ?: "application/pdf"
+            if (path == null || !File(path).exists()) {
+                result.success("failed")
+                return@setMethodCallHandler
+            }
+            val uri = try {
+                FileProvider.getUriForFile(this, "$packageName.arka_files", File(path))
+            } catch (e: IllegalArgumentException) {
+                result.success("failed")
+                return@setMethodCallHandler
+            }
+            for (pkg in listOf("com.whatsapp.w4b", "com.whatsapp")) {
+                if (!installed(pkg)) continue
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    setPackage(pkg)
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    if (text.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, text)
+                    if (phone.isNotEmpty()) putExtra("jid", "$phone@s.whatsapp.net")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(send)
+                    result.success(if (pkg == "com.whatsapp.w4b") "business" else "whatsapp")
+                    return@setMethodCallHandler
+                } catch (e: ActivityNotFoundException) {
+                    continue
+                }
+            }
+            result.success("no_whatsapp")
+        }
+    }
+
+    private fun installed(pkg: String): Boolean = try {
+        packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+}
+
+// The files Arka hands to WhatsApp, from its cache folder (res/xml/arka_files.xml).
+class ArkaFileProvider : FileProvider()
+KT
+fi
+if ! grep -q 'ArkaFileProvider' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+block = '''        <provider android:name=".ArkaFileProvider"
+            android:authorities="${applicationId}.arka_files"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/arka_files"/>
+        </provider>
+'''
+text = text.replace('</application>', block + '    </application>', 1)
+# Android 11 and later: Arka may look for the two WhatsApp apps
+packages = '''        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
+'''
+text = text.replace('</queries>', packages + '    </queries>', 1)
+open(path, 'w').write(text)
+PY
+fi
+cat > android/app/src/main/res/xml/arka_files.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="arka_cache" path="."/>
+</paths>
+XML
+if [ -f "$gradle" ] && ! grep -q 'androidx.core:core-ktx' "$gradle"; then
+  printf '\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n}\n' >> "$gradle"
+fi
+if [ -f "$gradle_groovy" ] && ! grep -q 'androidx.core:core-ktx' "$gradle_groovy"; then
+  printf '\ndependencies {\n    implementation "androidx.core:core-ktx:1.13.1"\n}\n' >> "$gradle_groovy"
+fi
+
 runner=windows/runner/main.cpp
 [ -f "$runner" ] && sed -i 's/L"arka"/L"Arka"/' "$runner"
 

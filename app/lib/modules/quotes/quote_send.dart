@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../../core/whatsapp_file.dart';
 import '../leads/leads_models.dart';
 import '../leads/leads_repository.dart';
 import '../settings/settings_models.dart' show CompanyDetails;
@@ -24,9 +25,9 @@ import 'quote_rules.dart';
 import 'quote_words.dart';
 
 /// Preview and send (solution section 20; section 19, Part 5, stage 1): the PDF as the customer gets it, Short or
-/// Full; its file name; the message, filled in by Arka and changeable for this send; Send on WhatsApp, which hands
-/// the PDF and the message to WhatsApp Business on the phone, and on the PC saves the PDF, copies the message and
-/// opens the customer's chat. Back in Arka, "Did it go?" and Yes, sent starts the follow-ups. Pops with the words to
+/// Full; its file name; the message, filled in by Arka and changeable for this send; Send on WhatsApp, which opens
+/// the customer's chat in WhatsApp Business on the phone with the PDF attached and the message under it, and on the
+/// PC puts the PDF on the clipboard as a file and opens his chat with the message typed in (Ctrl+V attaches it). Back in Arka, "Did it go?" and Yes, sent starts the follow-ups. Pops with the words to
 /// show, or null.
 
 /// The pages of a PDF as pictures, for the preview. Tests put their own in (no platform to draw on there).
@@ -185,12 +186,26 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       final text = _message.text.trim();
       final phone = lead.phones.isEmpty ? '' : lead.phones.first.replaceAll(RegExp(r'\D'), '');
       final wa = phone.length == 10 ? '91$phone' : phone;
+      final first = lead.name.split(' ').first;
+      String line;
       if (!kIsWeb && Platform.isAndroid) {
+        // his chat in WhatsApp Business (or WhatsApp) with the PDF and the message as its caption (note 102); the
+        // share list only when neither app is there, the number is missing, or "Share another way"
         final file = await _file(name);
-        await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf', name: name)], text: text, subject: name.replaceAll('.pdf', ''));
+        final how = whatsapp && wa.isNotEmpty ? await WhatsAppFile.androidSend(path: file.path, text: text, phone: wa) : 'share';
+        if (how == 'business' || how == 'whatsapp') {
+          line = '$first\'s chat opened in ${how == 'business' ? 'WhatsApp Business' : 'WhatsApp'} with the PDF and the message under it. Say Yes once you tapped Send there.';
+        } else {
+          await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf', name: name)], text: text, subject: name.replaceAll('.pdf', ''));
+          line = 'Arka cannot see WhatsApp. Say Yes once you tapped Send there.';
+        }
       } else {
+        // the PC: the PDF on the clipboard as a file and his chat open with the message typed in, so Ctrl+V attaches
+        // the PDF with the message (note 102); if Windows will not take the file, the old way: the PDF in
+        // Documents, Arka Quotes, the message copied
         final file = await _file(name, keep: true);
-        await Clipboard.setData(ClipboardData(text: text));
+        final copied = whatsapp && await WhatsAppFile.windowsCopyFile(file.path);
+        if (!copied) await Clipboard.setData(ClipboardData(text: text));
         if (whatsapp && wa.isNotEmpty) {
           final app = Uri.parse('whatsapp://send?phone=$wa&text=${Uri.encodeComponent(text)}');
           var opened = false;
@@ -201,23 +216,20 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
           }
           if (!opened) await launchUrl(Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
         }
-        if (!kIsWeb && Platform.isWindows) {
+        if (!copied && !kIsWeb && Platform.isWindows) {
           try {
             await Process.run('explorer.exe', ['/select,', file.path]);
           } catch (_) {}
         }
+        line = copied
+            ? '$first\'s chat is open with the message typed in. Press Ctrl+V there: the PDF attaches with the message. Then Enter.'
+            : 'The PDF is in Documents, Arka Quotes, and the message is copied. Drop the PDF into $first\'s chat, paste the message (Ctrl+V), then Enter.';
       }
       if (!mounted) return;
-      final first = lead.name.split(' ').first;
       final went = await showQuoteSheet<bool>(
         context,
         builder: (ctx) => ArkaSheet(children: [
-          SheetHead(
-            'Did it go to $first?',
-            line: !kIsWeb && Platform.isAndroid
-                ? 'Arka cannot see WhatsApp. Say Yes once you tapped Send there.'
-                : 'The PDF is in Documents, Arka Quotes, and the message is copied. Drop the PDF into $first\'s chat, paste the message (Ctrl+V), then Enter.',
-          ),
+          SheetHead('Did it go to $first?', line: line),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Row(children: [
@@ -357,7 +369,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
         ArkaCell(
           leading: const ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
           title: '${lead.name}${phone.isEmpty ? '' : ' · $phone'}',
-          subtitle: !kIsWeb && Platform.isAndroid ? 'Opens his chat in WhatsApp Business' : 'Opens his chat; the PDF waits in Documents, Arka Quotes',
+          subtitle: !kIsWeb && Platform.isAndroid ? 'Opens his chat in WhatsApp Business with the PDF' : 'Opens his chat; Ctrl+V there attaches the PDF',
         ),
       ]),
       if (q.isEstimate) const ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: 'Estimate, roof not seen: the visit had no photos.'),
