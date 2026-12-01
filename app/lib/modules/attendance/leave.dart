@@ -572,15 +572,16 @@ class _LeaveSectionState extends ConsumerState<LeaveSection> {
     final waiting = [for (final l in all) if (l.pending && !l.toDay.isBefore(today)) l];
     final onLeave = [for (final l in all) if (l.approved && !l.toDay.isBefore(today)) l];
 
-    Widget? trailing(Leave l) {
+    Widget? trailing(Leave l, {bool wrap = false}) {
       if (_busy.contains(l.id)) return const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: ArkaColors.tint));
       if (l.staffId == meId) return const ArkaTag('Yours', small: true);
       if (!approves) return const ArkaTag('Waiting', small: true);
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        ArkaButton('Decline', kind: ArkaButtonKind.gray, small: true, onPressed: () => _decide(l, nameOf(l.staffId), approve: false)),
-        const SizedBox(width: 8),
-        ArkaButton('Approve', small: true, onPressed: () => _decide(l, nameOf(l.staffId), approve: true)),
-      ]);
+      final decline = ArkaButton('Decline', kind: ArkaButtonKind.gray, small: true, onPressed: () => _decide(l, nameOf(l.staffId), approve: false));
+      final approve = ArkaButton('Approve', small: true, onPressed: () => _decide(l, nameOf(l.staffId), approve: true));
+      // under the request on the phone the two wrap, so a small phone keeps them whole
+      return wrap
+          ? Wrap(spacing: 8, runSpacing: 6, children: [decline, approve])
+          : Row(mainAxisSize: MainAxisSize.min, children: [decline, const SizedBox(width: 8), approve]);
     }
 
     String line(Leave l) => [leaveReasons[l.reason] ?? l.reason, if ((l.note ?? '').trim().isNotEmpty) l.note!.trim()].join(' · ');
@@ -622,7 +623,7 @@ class _LeaveSectionState extends ConsumerState<LeaveSection> {
             title: nameOf(l.staffId),
             subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text('${l.dayWords} · ${line(l)}', style: ArkaType.sub),
-              if (approves && l.staffId != meId) ...[const SizedBox(height: 8), trailing(l)!],
+              if (approves && l.staffId != meId) ...[const SizedBox(height: 8), trailing(l, wrap: true)!],
             ]),
             trailing: approves && l.staffId != meId ? null : trailing(l),
           ),

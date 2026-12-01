@@ -119,11 +119,10 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
             style: ArkaType.sub,
           ),
           const SizedBox(height: 10),
-          Row(children: [
+          // the options tag goes under the number when a small phone has no room beside it
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const ArkaPicture('quote', size: 26),
-            const SizedBox(width: 8),
             Text(lead.quoteFileNo ?? 'No quote number yet', style: ArkaType.title.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(width: 8),
             if (lines.isNotEmpty) ArkaTag('${lines.length} ${lines.length == 1 ? 'option' : 'options'}', small: true),
           ]),
         ]),

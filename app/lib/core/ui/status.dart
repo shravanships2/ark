@@ -108,11 +108,14 @@ class ArkaVerified extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = verified ? ArkaType.verified : ArkaType.notVerified;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(verified ? ArkaIcons.badgeCheck : ArkaIcons.warning, size: 13, color: style.color),
-      const SizedBox(width: 3),
-      Text(text ?? (verified ? 'Verified' : 'Not verified'), style: style),
-    ]);
+    // one line of text with the mark inside it: in a narrow place it wraps rather than spilling over
+    return Text.rich(TextSpan(children: [
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(padding: const EdgeInsets.only(right: 3), child: Icon(verified ? ArkaIcons.badgeCheck : ArkaIcons.warning, size: 13, color: style.color)),
+      ),
+      TextSpan(text: text ?? (verified ? 'Verified' : 'Not verified'), style: style),
+    ]));
   }
 }
 

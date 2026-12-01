@@ -429,7 +429,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ArkaButton(_busy ? 'Opening WhatsApp' : 'Send on WhatsApp', icon: ArkaIcons.whatsapp, block: true, onPressed: _busy || _bytes == null ? null : () => _send(lead, name)),
           const SizedBox(height: 4),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Wrap(alignment: WrapAlignment.spaceEvenly, children: [
             ArkaButton('Share another way', kind: ArkaButtonKind.plain, small: true, onPressed: _busy || _bytes == null ? null : () => _send(lead, name, whatsapp: false)),
             ArkaButton('Save for later', kind: ArkaButtonKind.plain, small: true, onPressed: _busy ? null : _later),
           ]),

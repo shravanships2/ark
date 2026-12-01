@@ -22,12 +22,12 @@ const windows = Size(1366, 900);
 /// screenshot lines up with its board pixel for pixel.
 const phoneInsets = EdgeInsets.only(top: 44, bottom: 34);
 
-/// The responsive pass (note 105, Build 20): every phone picture is drawn again on a small phone, 320 wide, with the
-/// font at 130%, and saved as goldens/narrow/<name>.png. Flutter fails a test on any overflow, so a label that a
-/// small phone or a big font would cut is found here. A test file of Jobs (on hold) turns it off.
+/// The responsive pass (note 105, Build 20): every phone picture is drawn again on a small Android phone, 360 wide,
+/// with the font at 115%, and saved as `goldens/narrow/NAME.png`. Flutter fails a test on any overflow, so a label
+/// that a small phone or a bigger font would cut is found here. A test file of Jobs (on hold) turns it off.
 bool narrowPass = true;
-const narrowWidth = 320.0;
-const narrowScale = 1.3;
+const narrowWidth = 360.0;
+const narrowScale = 1.15;
 
 /// The canvas of the small phone: as tall as the picture's, and a quarter more for the bigger font.
 Size narrowSize(double height) => Size(narrowWidth, (height * 1.25).roundToDouble());

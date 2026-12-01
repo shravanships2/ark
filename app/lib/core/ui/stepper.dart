@@ -127,7 +127,8 @@ class ArkaStepper extends StatelessWidget {
       child: Stack(alignment: Alignment.center, children: [
         const Positioned(left: 18, right: 18, child: SizedBox(height: 2, child: ColoredBox(color: ArkaColors.stepLine))),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final s in steps) ArkaStepIcon(icon: s.icon, state: s.state, size: size, ring: ring),
+          // on a small phone the icons shrink to fit rather than spilling over
+          for (final s in steps) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: ArkaStepIcon(icon: s.icon, state: s.state, size: size, ring: ring))),
         ]),
       ]),
     );

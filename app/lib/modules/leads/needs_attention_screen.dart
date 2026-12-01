@@ -268,7 +268,6 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
 
   List<Widget> _decideButtons(_Row r) => [
         ArkaButton('It happened', kind: ArkaButtonKind.tint, small: true, onPressed: () => _decide(r, happened: true)),
-        const SizedBox(width: 8),
         ArkaButton('Not done', kind: ArkaButtonKind.white, small: true, onPressed: () => _decide(r, happened: false)),
       ];
 
@@ -341,7 +340,7 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
                 subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(r.line, style: ArkaType.sub),
                   const SizedBox(height: 8),
-                  Row(children: _decideButtons(r)),
+                  Wrap(spacing: 8, runSpacing: 6, children: _decideButtons(r)),
                 ]),
                 onTap: r.path == null ? null : () => _go(r),
               )
@@ -401,7 +400,7 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
                 title: r.title,
                 subtitle: r.line,
                 trailing: r.feedbackId != null
-                    ? Row(mainAxisSize: MainAxisSize.min, children: _decideButtons(r))
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [_decideButtons(r)[0], const SizedBox(width: 8), _decideButtons(r)[1]])
                     : (r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true)),
                 onTap: r.path == null ? null : () => _go(r),
               ),
