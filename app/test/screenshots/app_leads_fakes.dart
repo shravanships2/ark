@@ -51,13 +51,14 @@ Future<void> shootApp(
   tester.view.padding = FakeViewPadding(top: insets.top * ratio, bottom: insets.bottom * ratio);
   addTearDown(tester.view.reset);
   await precacheAllPictures(tester);
+  final scale = ValueNotifier(1.0);
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
       child: MaterialApp(
         theme: buildArkaTheme(),
         debugShowCheckedModeBanner: false,
-        builder: (context, child) => ProviderScope(overrides: [clockProvider.overrideWithValue(() => now)], child: child!),
+        builder: (context, child) => scaledText(context, scale, ProviderScope(overrides: [clockProvider.overrideWithValue(() => now)], child: child!)),
         home: screen,
       ),
     ),
@@ -72,6 +73,7 @@ Future<void> shootApp(
   await precachePictures(tester);
   await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+  if (size == phone) await shootNarrowView(tester, name, height, scale);
 }
 
 String _iso(DateTime t) => t.toUtc().toIso8601String();

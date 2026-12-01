@@ -70,6 +70,9 @@ Future<void> _after(
 }
 
 void main() {
+  // Jobs are on hold: no responsive pass for their screens
+  narrowPass = false;
+
   testWidgets('loan job, phone (Shravan): the bank approval waiting on the branch, a small issue, the team', (tester) async {
     await shoot(
       tester,

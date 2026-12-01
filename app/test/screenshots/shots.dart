@@ -22,6 +22,16 @@ const windows = Size(1366, 900);
 /// screenshot lines up with its board pixel for pixel.
 const phoneInsets = EdgeInsets.only(top: 44, bottom: 34);
 
+/// The responsive pass (note 105, Build 20): every phone picture is drawn again on a small phone, 320 wide, with the
+/// font at 130%, and saved as goldens/narrow/<name>.png. Flutter fails a test on any overflow, so a label that a
+/// small phone or a big font would cut is found here. A test file of Jobs (on hold) turns it off.
+bool narrowPass = true;
+const narrowWidth = 320.0;
+const narrowScale = 1.3;
+
+/// The canvas of the small phone: as tall as the picture's, and a quarter more for the bigger font.
+Size narrowSize(double height) => Size(narrowWidth, (height * 1.25).roundToDouble());
+
 bool _fontsLoaded = false;
 
 /// Inter from the app's assets, the Lucide icons from their package and the Material icons from the
@@ -96,7 +106,48 @@ Future<void> shoot(
   await precachePictures(tester);
   await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+  if (!narrowPass || size != phone) return;
+  // the same screen, in the same state, on a small phone with a big font
+  final small = narrowSize(height ?? size.height);
+  tester.view.physicalSize = small * ratio;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        theme: theme ?? buildArkaTheme(),
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: MediaQueryData(size: small, devicePixelRatio: ratio, padding: padding, textScaler: const TextScaler.linear(narrowScale)),
+          child: screen,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(settle);
+  await precachePictures(tester);
+  await tester.pump();
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/narrow/$name.png'));
 }
+
+/// The responsive pass for a picture drawn with the view's own size ([shootApp] and the like): the view becomes the
+/// small phone and [scale] takes the font to 130%, through the MaterialApp's builder the helper made with it.
+Future<void> shootNarrowView(WidgetTester tester, String name, double height, ValueNotifier<double> scale) async {
+  if (!narrowPass) return;
+  tester.view.physicalSize = narrowSize(height) * 2.0;
+  scale.value = narrowScale;
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await precachePictures(tester);
+  await tester.pump();
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/narrow/$name.png'));
+}
+
+/// The MaterialApp builder of a helper that can be drawn again with a big font: [scale] is the font's size.
+Widget scaledText(BuildContext context, ValueNotifier<double> scale, Widget child) => ValueListenableBuilder<double>(
+      valueListenable: scale,
+      builder: (context, s, _) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(s)), child: child),
+    );
 
 
 /// Decodes every image on the screen (the 3D pictures are PNG assets), so a screenshot shows them. Rows that
