@@ -13,7 +13,7 @@ import 'assign_page.dart';
 import 'book_visit_page.dart';
 import 'close_lead.dart';
 import 'help_ask_page.dart';
-import 'lead_cant_today.dart' show openHandBack, handBackName;
+import 'lead_after_visit.dart' show confirmTalkedToday, openGiveUp;
 import 'lead_close_sheet.dart';
 import 'lead_icons.dart';
 import 'lead_location_ui.dart' show askLocationAtBooking;
@@ -69,6 +69,8 @@ Future<void> callLead(BuildContext context, LeadPage page, {LeadTask? task, Stri
     leadToast(context, noNumberWords);
     return;
   }
+  // Build 20 (section 25): someone else spoke to the customer today; say so first, with Call anyway
+  if (!await confirmTalkedToday(context, page) || !context.mounted) return;
   final tracker = ProviderScope.containerOf(context, listen: false).read(callTrackerProvider);
   final callTask = task ?? (page.nextTask?.isCall == true ? page.nextTask : null);
   final ok = await tracker.dial(phone: number, leadId: page.lead.id, taskId: callTask?.id);
@@ -398,9 +400,9 @@ Future<void> openLeadMenu(BuildContext context, LeadPage page, {required LeadRig
       (ArkaIcons.rupee, ArkaTileColor.yellow, 'Booking amount received', 'Make the job: the price, how they pay, the receipt photo', () => openWon(context, page)),
       (ArkaIcons.clock, ArkaTileColor.softGray, lead.isNurture ? 'Change the Nurture date' : 'Nurture until a date', 'No calls until then; one call on the date', () => openLater(context, page)),
       (ArkaIcons.close, ArkaTileColor.softRed, 'Lost or Disqualified', 'With the reason', () => openLost(context, page)),
-      // Build 19 (solution, section 24): Hand back in place of Help
-      if (page.openHelp == null && lead.isOpen)
-        (ArkaIcons.handOver, ArkaTileColor.softBlue, 'Hand back to ${handBackName(lead, meId: meId)}', 'Take it, or try once', () => openHandBack(context, page)),
+      // Build 20 (section 25): Give up the lead in place of Hand back; a single call is a cover call (Can't today)
+      if (meId != null && (lead.ownerId == meId || page.tasks.any((t) => t.ownerId == meId && (t.canCover || t.kind == 'meeting'))))
+        (ArkaIcons.close, ArkaTileColor.softGray, 'Give up the lead', 'It goes to the office, with the reason', () => openGiveUp(context, page)),
       (ArkaIcons.build, ArkaTileColor.softOrange, 'Ask for a technical check', "When the roof needs an installer's eye", () => openSiteCheck(context, page)),
       (ArkaIcons.list, ArkaTileColor.soft, 'Add a requirement line', 'What the customer wants, one quote per line', () => openRequirement(context, page)),
       (ArkaIcons.quotes, ArkaTileColor.indigo, 'Make the quote', 'The requirement, the quote with its file, then send', () {

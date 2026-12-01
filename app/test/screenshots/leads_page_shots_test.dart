@@ -4,8 +4,10 @@ library;
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/clock.dart';
 import 'package:arka/core/theme/theme.dart';
-import 'package:arka/core/ui/arka_ui.dart' show ArkaSwitch;
+import 'package:arka/core/ui/arka_ui.dart' show ArkaIconButton, ArkaSwitch;
 import 'package:arka/modules/leads/lead_screen.dart';
+import 'package:arka/modules/leads/leads_models.dart';
+import 'package:arka/modules/leads/leads_repository.dart' show leadPageProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +62,51 @@ Future<void> shootLead(
 }
 
 const Widget _ritu = AppShell(location: '/leads/ritu', child: LeadScreen(leadId: 'ritu'));
+
+/// Build 20 (section 25): Ritu after the visit. [open]: Anjali's feedback call waits; else it found a concern of price,
+/// beside Aryan's pick (Comparing other installers).
+LeadPage _withFeedback({required bool open}) {
+  final p = rituPage();
+  final task = LeadTask(id: 't-vf', kind: 'visit_feedback', title: 'Visit feedback', dueAt: ist(11, 2, 19, 0), status: 'open', ownerId: 'anjali', leadId: rituId);
+  final said = TimelineLine(
+    id: 40,
+    at: ist(10, 31, 12, 31),
+    kind: 'visit',
+    summary: 'Site visit by Aryan',
+    tags: const [],
+    detail: const {'said': 'comparing'},
+    result: 'met',
+    byStaff: 'aryan',
+    leadId: rituId,
+  );
+  final feedback = VisitFeedback(
+    id: 'f-ritu',
+    leadId: rituId,
+    callerId: 'anjali',
+    madeAt: ist(10, 31, 12, 30),
+    dueAt: ist(10, 31, 19, 0),
+    executiveId: 'aryan',
+    taskId: open ? 't-vf' : null,
+    result: open ? null : 'concern',
+    concern: open ? null : 'price',
+    note: open ? null : 'Thinks ZAM costs too much',
+    doneAt: open ? null : ist(10, 31, 18, 10),
+  );
+  return LeadPage(
+    lead: p.lead,
+    tasks: [...p.tasks, if (open) task],
+    visits: p.visits,
+    checks: p.checks,
+    lines: p.lines,
+    quotes: p.quotes,
+    timeline: [said, ...p.timeline]..sort(TimelineLine.newestFirst),
+    help: p.help,
+    helperIds: p.helperIds,
+    jobs: p.jobs,
+    surveys: p.surveys,
+    feedback: [feedback],
+  );
+}
 
 void main() {
   testWidgets('lead page, phone (Aryan): design/boards/LeadPage.png', (tester) async {
@@ -144,24 +191,84 @@ void main() {
     );
   });
 
-  testWidgets('Hand back, phone (Aryan): Build 19, why and how (Take it, Try once)', (tester) async {
+  testWidgets('Ask for a cover call, phone (Aryan): Build 20, section 25: why and by when; the lead stays his', (tester) async {
     await shootLead(
       tester,
-      'lead_hand_back_phone',
+      'lead_cover_ask_phone',
       _ritu,
-      height: 1240,
+      height: 1000,
       now: rituNextNow,
       overrides: [...demoOverrides(), ...rituOverrides()],
       act: (tester) async {
         await tester.tap(find.text("Can't today").first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.textContaining('Hand back to').first);
+        await tester.tap(find.text('Ask for a cover call').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.text("Can't reach them"));
+        await tester.tap(find.text('At a site all day'));
         await tester.pump();
       },
+    );
+  });
+
+  testWidgets('Give up the lead, phone (Aryan): Build 20, section 25: the reason, to the office', (tester) async {
+    await shootLead(
+      tester,
+      'lead_give_up_phone',
+      _ritu,
+      height: 1000,
+      now: rituNextNow,
+      overrides: [...demoOverrides(), ...rituOverrides()],
+      act: (tester) async {
+        await tester.tap(find.byWidgetPredicate((w) => w is ArkaIconButton && w.label == 'More').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Give up the lead').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Too far'));
+        await tester.pump();
+      },
+    );
+  });
+
+  testWidgets('Visit feedback, phone (Anjali): Build 20, section 25: the result as tiles, the concern as picks', (tester) async {
+    await shootLead(
+      tester,
+      'lead_visit_feedback_phone',
+      const AppShell(location: '/leads/ritu', child: LeadScreen(leadId: 'ritu', feedbackTask: 't-vf')),
+      height: 1000,
+      now: rituNextNow,
+      overrides: [
+        ...demoOverrides(me: demoAnjali, rights: const {'leads.new', 'leads.assign', 'leads.watch', 'tasks.watch'}),
+        leadPageProvider(rituId).overrideWith((ref) async => _withFeedback(open: true)),
+        ...rituOverrides().skip(1),
+      ],
+      act: (tester) async {
+        await tester.tap(find.text('Has a concern'));
+        await tester.pump();
+        await tester.tap(find.text('Price').last);
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).last, 'Thinks ZAM costs too much');
+        await tester.pump();
+        FocusManager.instance.primaryFocus?.unfocus();
+      },
+    );
+  });
+
+  testWidgets('lead page with a concern, phone (Aryan): Build 20, section 25: the brief and the two views', (tester) async {
+    await shootLead(
+      tester,
+      'lead_concern_phone',
+      _ritu,
+      height: 1400,
+      now: rituNow,
+      overrides: [
+        ...demoOverrides(),
+        leadPageProvider(rituId).overrideWith((ref) async => _withFeedback(open: false)),
+        ...rituOverrides().skip(1),
+      ],
     );
   });
 

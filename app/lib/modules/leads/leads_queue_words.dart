@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'leads_queue_models.dart';
+import 'leads_words.dart' show concernWords;
 
 // The words of the Leads queues, Add a lead and Needs attention, with the Build 14 glossary: Nurture (status
 // later), Disqualified (not_a_fit), Lead score (dots), Next action (next step), Tentative (pencilled). The
@@ -119,6 +120,14 @@ String dateWords(DateTime day, DateTime now) {
 }
 
 /// How late: "25 min late", "1 h late", "1 day late", "3 days late".
+/// "Open 2 days": how long a concern or a dispute has waited (Build 20, section 25).
+String openWords(int minutes) {
+  final h = (minutes < 1 ? 1 : minutes) ~/ 60;
+  if (h < 24) return h < 1 ? 'Open now' : 'Open $h h';
+  final d = h ~/ 24;
+  return d == 1 ? 'Open 1 day' : 'Open $d days';
+}
+
 String lateWords(int minutes) {
   final m = minutes < 1 ? 1 : minutes;
   if (m < 60) return '$m min late';
@@ -457,6 +466,8 @@ String matchLine(PhoneMatch m) {
 const attentionTitles = {
   'first_call_late': 'First calls late',
   'hot_quiet': 'Hot leads not touched',
+  'visit_disputed': 'Visits disputed',
+  'concern_open': 'Concerns still open',
   'attempt_overdue': 'Follow-ups overdue',
   'outcome_missing': 'Calls waiting for an outcome',
   'survey_unassigned': 'Surveys without an executive',
@@ -483,6 +494,15 @@ String attentionLine(AttentionItem i, DateTime now) {
       if (due != null) 'closed by Arka ${sameOfficeDay(due, now) ? 'at ${compactClock(due)}' : dayWord(due, now)}',
       'give its result',
     ]);
+  }
+  // Build 20 (section 25): fixed short labels, the kind only
+  if (i.kind == 'concern_open') {
+    final c = i.concern;
+    return _join([if (i.ownerName != null) 'with ${i.ownerName}', 'Concern: ${(concernWords[c] ?? c ?? 'other').toLowerCase()}']);
+  }
+  if (i.kind == 'visit_disputed') {
+    final due = i.dueAt;
+    return _join([if (i.ownerName != null) 'visit by ${i.ownerName}', if (due != null) dayWord(due, now), 'Disputed']);
   }
   if (i.kind == 'hot_quiet') {
     final t = i.touchedAt;

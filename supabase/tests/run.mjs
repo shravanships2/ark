@@ -4315,6 +4315,14 @@ console.log('\nBuild 20: after the visit, the feedback call, cover calls, Give u
   ok('a meeting that ends makes one feedback call for the telecaller, labelled Visit feedback', f1.caller_id === who.Anjali.staff
     && t1.kind === 'visit_feedback' && t1.owner_id === who.Anjali.staff && t1.title === 'Visit feedback' && /^Visit by Aryan, /.test(t1.reason), JSON.stringify([f1, t1.title, t1.reason]));
   ok('ended before 4 pm: due the same working day', (await ist(f1.due_at)) === 'Mon 19:00', await ist(f1.due_at));
+  {
+    const ns = await one(`select l.next_step, private.next_action_owner(l.id) as who from public.leads l where l.id = $1`, [F1.id]);
+    const gs = await asOne('Aryan', `select next_kind from public.lead_summary($1)`, [F1.id]);
+    const gm = await asOne('Aryan', `select next_owner_name from public.lead_more($1)`, [F1.id]);
+    ok('the feedback call is never the lead\'s next action: its next step, the Leads list and a reminder skip it',
+      ns.next_step !== 'Visit feedback' && ns.who !== who.Anjali.staff && gs.next_kind !== 'visit_feedback' && gm.next_owner_name !== 'Anjali',
+      JSON.stringify([ns, gs, gm]));
+  }
   const F2 = await Lx('Feedback Two', '9811940002', 'Aryan', Mo('09:00'));
   const f2 = await meet(F2, Mo('17:10'));
   ok('ended after 4 pm: due by 1 pm the next working day', (await ist(f2.due_at)) === 'Tue 13:00', await ist(f2.due_at));

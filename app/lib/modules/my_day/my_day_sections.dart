@@ -19,7 +19,7 @@ const Map<DaySection, String> sectionWords = {
   DaySection.late: 'Late',
   DaySection.now: 'Now',
   DaySection.later: 'Later today',
-  DaySection.covering: 'Covering today',
+  DaySection.covering: 'Cover calls',
   DaySection.tomorrow: 'Tomorrow',
   DaySection.trying: 'Help asked',
   DaySection.done: 'Done today',
@@ -125,7 +125,7 @@ List<DayGroup> boardGroups(List<DayGroup> groups) {
 /// [names] are the staff names by id; [helper] is who tries on the waiting calls, when only one does.
 String groupLabel(DayGroup g, {Map<String, String> names = const {}, String? helper}) => switch (g.section) {
       DaySection.now || DaySection.later => 'Today',
-      DaySection.covering => g.coverFor != null && names[g.coverFor] != null ? 'Covering for ${names[g.coverFor]} today' : 'Covering today',
+      DaySection.covering => g.coverFor != null && names[g.coverFor] != null ? 'Cover calls for ${names[g.coverFor]}' : 'Cover calls',
       DaySection.trying => helper == null ? 'Help asked, your calls wait' : '$helper is trying',
       _ => sectionWords[g.section]!,
     };
@@ -227,6 +227,8 @@ String? routeFor(DayTask t) {
   if (!t.canOpen) return null;
   if (t.kind == 'site_check' && t.refId != null) return '/my-day/site-check/${t.refId}';
   if (t.kind == 'help_request' && t.refId != null) return '/my-day/help/${t.refId}';
+  // Build 20 (section 25): the feedback call opens its sheet on the lead page
+  if (t.kind == 'visit_feedback' && t.leadId != null) return '/leads/${t.leadId}?feedback=${t.id}';
   if (t.jobId != null) return jobRouteFor(t);
   if (t.leadId != null) return '/leads/${t.leadId}';
   return null;

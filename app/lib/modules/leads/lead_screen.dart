@@ -11,6 +11,7 @@ import '../attendance/attendance_repository.dart';
 import '../calls/call_tracker.dart';
 import '../people/people_repository.dart';
 import 'lead_actions.dart';
+import 'lead_after_visit.dart';
 import 'lead_icons.dart';
 import 'lead_location_ui.dart' show lastLeadOpenProvider;
 import 'lead_outcome_sheet.dart';
@@ -36,13 +37,16 @@ enum LeadTab { activity, quotes, visits, details }
 /// two columns. Live: a change on any phone or PC shows by itself. After a call the outcome sheet opens:
 /// the call the tracker hands over while the page is open, or the one in `?call=`.
 class LeadScreen extends ConsumerStatefulWidget {
-  const LeadScreen({super.key, required this.leadId, this.callId, this.initialTab = LeadTab.activity});
+  const LeadScreen({super.key, required this.leadId, this.callId, this.feedbackTask, this.initialTab = LeadTab.activity});
 
   final String leadId;
 
   /// `call_records.id` from `/leads/<id>?call=<id>`: the call whose outcome sheet opens with the page (a
   /// notification, My Day's calls to log).
   final String? callId;
+
+  /// Build 20 (section 25): `/leads/<id>?feedback=<task>`, from My Day: the visit feedback sheet opens once.
+  final String? feedbackTask;
 
   /// The tab the page opens on.
   final LeadTab initialTab;
@@ -74,6 +78,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       } else {
         _onPending();
       }
+      if (widget.feedbackTask != null) _openRouteFeedback();
     });
   }
 
@@ -149,7 +154,30 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
       final page = await _page();
       if (page == null || !mounted) return;
       final task = call.taskId == null ? null : firstOr(page.tasks, (t) => t.id == call.taskId);
+      // Build 20 (section 25): a call made for a visit feedback takes the feedback sheet, with the call
+      if (task != null && feedbackOf(page, task) != null) {
+        await openVisitFeedback(context, page, task, callId: call.callId, afterCall: call.afterCall);
+        return;
+      }
       await openOutcome(context, page, call, task: task);
+    } finally {
+      _sheetOpen = false;
+    }
+  }
+
+  /// The visit feedback of `?feedback=<task>`, its sheet once.
+  Future<void> _openRouteFeedback() async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    try {
+      final page = await _page();
+      if (page == null || !mounted) return;
+      final task = firstOr(page.tasks, (t) => t.id == widget.feedbackTask);
+      if (task == null) {
+        leadToast(context, 'This visit feedback is done already.');
+        return;
+      }
+      await openVisitFeedback(context, page, task);
     } finally {
       _sheetOpen = false;
     }
@@ -267,6 +295,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         const ArkaGap(12),
         MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
       ],
+      FeedbackDueRow(page),
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), NextActionCard(v)],
       if (!siteOnly && lead.status != 'won') ...[const ArkaGap(12), StageCard(v)],
       if (!siteOnly && lead.status != 'won') RatingCard(v),
@@ -355,6 +384,8 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
             Text(ownerWords(v), style: ArkaType.winSub),
             if (!lead.isOpen) ArkaTag(leadStatusTag(v).text, status: leadStatusTag(v).status, small: true),
           ]),
+          // Build 20 (section 25): the brief, two lines under the facts
+          LeadBrief(v.page, wide: true),
           MissingLine(v, wide: true),
         ]),
       ),
@@ -380,6 +411,7 @@ class _LeadScreenState extends ConsumerState<LeadScreen> {
         ),
       if (lead.status != 'won' && visitToday(v) != null) VisitStepsCard(v, visitToday(v)!, waitMinutes: v.settings.visitWaitMinutes),
       if (lead.status != 'won' && visitToday(v) == null && meetingLeftOpen(v) != null) MeetingLeftOpenCard(v, meetingLeftOpen(v)!),
+      if (myFeedbackTask(page, meId: v.meId) != null) FeedbackDueRow(page, wide: true),
       if (lead.status == 'won') LeadStatusCard(v, wide: true) else NextActionCard(v, wide: true),
       if (lead.status != 'won') StageCard(v, wide: true),
       if (lead.status != 'won' && lead.hasRating && ratingWord(lead.rating) != null && lead.rating != 'not_fit') RatingCard(v, wide: true),

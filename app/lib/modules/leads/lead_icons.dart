@@ -102,6 +102,14 @@ class LeadTile {
         return const LeadTile(ArkaIcons.handOver, ArkaTileColor.orange);
       case 'help':
         return const LeadTile(LeadIcons.help, ArkaTileColor.blue);
+      // Build 20 (section 25): the feedback call after a visit, and the CEO's decision on a disputed visit
+      case 'feedback':
+        return switch (l.result) {
+          'went_well' => const LeadTile(ArkaIcons.check, ArkaTileColor.green),
+          'concern' => const LeadTile(ArkaIcons.warning, ArkaTileColor.yellow),
+          'not_happened' => const LeadTile(ArkaIcons.close, ArkaTileColor.red),
+          _ => const LeadTile(LeadIcons.callMissed, ArkaTileColor.softGray),
+        };
       case 'stage':
         return const LeadTile(LeadIcons.stage, ArkaTileColor.yellow);
       case 'won':

@@ -123,6 +123,11 @@ const Map<String, dynamic> crmDefaults = {
   },
   // Build 16 (solution section 16): a pasted location farther than this from the office gets a warning
   'location': {'far_km': 60},
+  // Build 20 (R89, note 151): the letters of the lead code, before its running number (AG1042)
+  'lead_code_letters': 'AG',
+  // Build 20 (section 25): the feedback call after a visit, and the cover calls
+  'visit_feedback': {'on': true, 'due_before': '16:00', 'next_day_by': '13:00', 'tries': 3, 'try_days': 2, 'concern_days': 2},
+  'cover': {'per_day': 3, 'asked_open': 2},
 };
 
 /// A setting's values read by path with their defaults filled in, and the patch for settings_update that
@@ -170,6 +175,13 @@ class SalesSettings extends SettingValues {
   String? get defaultTelecaller {
     final v = raw['default_telecaller'];
     return v is String && v.isNotEmpty ? v : null;
+  }
+
+  /// The letters before a lead's number (AG in AG1042); new leads only.
+  String get leadCodeLetters {
+    final v = raw['lead_code_letters'];
+    final t = v is String ? v.toUpperCase().replaceAll(RegExp('[^A-Z]'), '') : '';
+    return t.isEmpty ? 'AG' : (t.length > 3 ? t.substring(0, 3) : t);
   }
 
   String template(String key) {

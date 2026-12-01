@@ -44,7 +44,8 @@ class DayTask {
   factory DayTask.fromMap(Map<String, dynamic> m) => DayTask(
         id: m['task_id'] as String,
         kind: m['kind'] as String,
-        filterGroup: m['filter_group'] as String? ?? 'other',
+        // a visit feedback is a call (Build 20); the database's generated group predates it
+        filterGroup: m['kind'] == 'visit_feedback' ? 'calls' : m['filter_group'] as String? ?? 'other',
         title: words(m['title']) ?? '',
         reason: words(m['reason']),
         dueAt: DateTime.parse(m['due_at'] as String),
@@ -162,7 +163,7 @@ class DayTask {
 
 /// The action of a task kind, for rows from a database without the action column and for job tasks.
 String actionOfKind(String kind) => switch (kind) {
-      'first_call' || 'understand_call' || 'follow_up' || 'call_back' || 'call_before_visit' => 'call',
+      'first_call' || 'understand_call' || 'follow_up' || 'call_back' || 'call_before_visit' || 'visit_feedback' => 'call',
       'whatsapp' => 'whatsapp',
       'visit' || 'assign_visit' || 'site_check' => 'site_visit',
       'meeting' => 'office_meeting',
@@ -531,6 +532,8 @@ const Map<String, String> kindWords = {
   'check': 'Check',
   'message': 'Message',
   'collect_booking': 'Collect the booking',
+  // Build 20 (section 25): the office's call after a visit
+  'visit_feedback': 'Visit feedback',
   'other': 'Task',
 };
 

@@ -9,9 +9,10 @@ import '../leads/lead_sheets.dart';
 import '../leads/leads_repository.dart' show LeadsRepository;
 import 'my_day_time.dart';
 
-/// Build 18 (solution, section 21): every Monday Arka picks Connected calls and visits of each person at
-/// random; the one who watches the sales team calls those customers and records what they said. These are
-/// the ones waiting for the signed-in person (spot_checks_open).
+/// Build 18 (solution, section 21): every Monday Arka picks talks of each person at random; the one who watches
+/// the sales team calls those customers and records what they said. Since Build 20 (section 25) only typed talks
+/// (a WhatsApp call typed in) are picked: visits have their feedback call. These are the ones waiting for the
+/// signed-in person (spot_checks_open).
 class SpotCheck {
   const SpotCheck({
     required this.id,

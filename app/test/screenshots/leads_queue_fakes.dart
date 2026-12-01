@@ -247,8 +247,11 @@ final List<QueueLead> demoPipelineLeads = [
 final List<AttentionItem> demoAttention = [
   AttentionItem(kind: 'first_call_late', leadId: 'l-vikas', leadName: 'Vikas Jain', ownerId: 'anjali', ownerName: 'Anjali', dueAt: ist(10, 30, 9, 0), lateMinutes: 65),
   AttentionItem(kind: 'attempt_overdue', leadId: 'l-kamlesh', leadName: 'Kamlesh Tomar', ownerId: 'gaurav', ownerName: 'Gaurav', dueAt: ist(10, 29, 16, 0), lateMinutes: 1145),
-  // Build 19: 2 working days late, on the watcher's list Late with the team (Take back, Remind)
-  AttentionItem(kind: 'attempt_overdue', leadId: 'l-geeta', leadName: 'Geeta Devi Sharma', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 27, 11, 0), lateMinutes: 3 * 24 * 60, detail: const {'take_back': true}),
+  // Build 19: 2 working days late, on the watcher's list Late with the team; Build 20: a cover call is on it
+  AttentionItem(kind: 'attempt_overdue', leadId: 'l-geeta', leadName: 'Geeta Devi Sharma', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 27, 11, 0), lateMinutes: 3 * 24 * 60, detail: const {'take_back': true, 'covered': true}),
+  // Build 20 (section 25): a visit the customer says did not happen, and a concern still open after 2 working days
+  AttentionItem(kind: 'visit_disputed', leadId: 'l-neeraj', leadName: 'Neeraj Goyal', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 29, 12, 40), lateMinutes: 21 * 60, detail: const {'feedback_id': 'f-neeraj'}),
+  AttentionItem(kind: 'concern_open', leadId: 'l-shree', leadName: 'Shree Balaji Traders', ownerId: 'gaurav', ownerName: 'Gaurav', dueAt: ist(10, 27, 15, 10), lateMinutes: 3 * 24 * 60, detail: const {'feedback_id': 'f-shree', 'concern': 'price'}),
   AttentionItem(kind: 'attempt_overdue', leadId: 'l-sunita', leadName: 'Sunita Gupta', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 30, 7, 50), lateMinutes: 135),
   AttentionItem(kind: 'outcome_missing', leadId: 'l-ritu', leadName: 'Ritu Agrawal', callId: 'c1', ownerId: 'aryan', ownerName: 'Aryan', dueAt: ist(10, 30, 9, 20), lateMinutes: 45),
   AttentionItem(kind: 'survey_unassigned', leadId: 'l-sanjay', leadName: 'Sanjay Mittal', ownerId: 'anjali', ownerName: 'Anjali', dueAt: ist(10, 29, 19, 0), lateMinutes: 905),

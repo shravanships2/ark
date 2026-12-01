@@ -254,6 +254,7 @@ class LeadWords {
     'assign_visit': 'visit to assign',
     'quote': 'quote',
     'collect_booking': 'booking to collect',
+    'visit_feedback': 'visit feedback',
   };
 
   /// Why a next action moves (task_move's reason, or the reason on lead_log's p_next). Build 18 (solution,
@@ -587,3 +588,37 @@ class MeetingWords {
     'cancelled': 'Called off',
   };
 }
+
+// Build 20 (docs/leads-visits-quotes.md, section 25): after the visit.
+
+/// The kinds of concern, in their order on the sheet.
+const concernWords = <String, String>{
+  'price': 'Price',
+  'trust': 'Trust',
+  'money': 'Loan or money',
+  'family': 'Family to decide',
+  'technical': 'Technical',
+  'other': 'Other',
+};
+
+/// Why an executive asks for a cover call.
+const coverWhy = <String, String>{
+  'at_site': 'At a site all day',
+  'no_pickup': 'Does not pick up my calls',
+  'asked_office': 'Asked for the office',
+};
+
+/// Why a lead is given up.
+const giveUpWhy = <String, String>{
+  'too_far': 'Too far',
+  'wants_other': 'The customer wants someone else',
+  'long_leave': 'On long leave',
+  'other': 'Something else',
+};
+
+/// What to ask on a feedback call: three lines, shown only on a tap.
+const feedbackAsk = [
+  'Thank them for their time.',
+  'Was the system and the price explained clearly?',
+  'Is anything holding them back?',
+];

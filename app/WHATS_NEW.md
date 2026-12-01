@@ -1,7 +1,10 @@
 # What is new in this build: one plain line each, newest first. The release notes and the update popup show them.
-- Arka plans the next step from how the call went; the card has the step's button and Can't today
-- Can't today: the customer's own day after a talk, my day is full once, waiting on our side, or hand back
-- Hand back to Anjali: take it, or try once. Anjali takes back or reminds from Late with the team
-- A call under 20 seconds is a try, not a talk; a typed visit is a note
-- Shorter lists: the name in full, the next step in a few words, late in a word
-- Updates now arrive inside the app once the update token is set in GitHub
+- After a visit Anjali calls the customer: Went well, Has a concern, Did not happen or No answer
+- Can't today asks for a cover call: the office calls once and the lead stays yours
+- Every lead has a code, such as AG1042: search by its number alone
+- A concern shows on the lead beside the executive's view; his next call comes by the next working day
+- Give up the lead, under More, sends it to the office with the reason
+- Before a call Arka says who spoke to the customer today
+- Remove a quote option never sent, or withdraw a sent one with a reason
+- WhatsApp sends the quote PDF with the message
+- My Day puts the day's work first; on the PC every tap shows the hand pointer

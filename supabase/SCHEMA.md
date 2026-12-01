@@ -1917,6 +1917,11 @@ working days; `detail.feedback_id`) and `visit_disputed` (`detail.feedback_id`, 
 only, and `detail.covered` on `attempt_overdue`. The weekly spot checks pick only typed talks (a call typed in, never a
 call from the call log or a visit), still `spot_checks_per_week` (2) for each person.
 
+Migration `20261202120000_build20_feedback_not_next.sql`: the feedback call is never the lead's next action.
+`private.lead_next_step` (the lead's `next_step`), `lead_summary` (the Leads list's next action), `lead_more` (its
+person), `private.next_action_owner` (who gets a repeat enquiry or a missed call) and `lead_remind` all skip a
+`visit_feedback` task. The signatures are unchanged.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,

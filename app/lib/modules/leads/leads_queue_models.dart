@@ -745,6 +745,14 @@ class AttentionItem {
   /// Build 19 (solution, section 24): 2 working days late, on the watcher's list Late with the team.
   bool get takeBack => kind == 'attempt_overdue' && detail['take_back'] == true;
 
+  /// Build 20 (section 25): a cover call is on the follow-up now (the office calls once; the lead stays the owner's).
+  bool get covered => detail['covered'] == true;
+
+  /// For concern_open and visit_disputed (Build 20, section 25): the feedback call, its concern and her note.
+  String? get feedbackId => _text(detail['feedback_id']);
+  String? get concern => _text(detail['concern']);
+  String? get note => _text(detail['note']);
+
   String? get path {
     final id = leadId;
     if (id == null) return null;
@@ -758,6 +766,9 @@ const attentionKinds = [
   'first_call_late',
   // Build 16: a Hot lead nobody touched for a working day
   'hot_quiet',
+  // Build 20 (section 25): a visit the customer says did not happen (the CEO decides), a concern still open
+  'visit_disputed',
+  'concern_open',
   'attempt_overdue',
   'outcome_missing',
   'survey_unassigned',

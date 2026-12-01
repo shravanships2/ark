@@ -47,6 +47,7 @@ class SalesSettingsScreen extends ConsumerWidget {
 
     void open(SettingItem item) => openSettingsSheet(context, (_) => SettingSheet(item: item, canEdit: canEdit));
     void openTelecaller() => openSettingsSheet(context, (_) => TelecallerSheet(canEdit: canEdit));
+    void openLeadCode() => openSettingsSheet(context, (_) => LeadCodeSheet(canEdit: canEdit));
     void openTemplate(String key) => openSettingsSheet(context, (_) => TemplateSheet(templateKey: key, canEdit: canEdit));
 
     String telecallerWords() {
@@ -60,6 +61,8 @@ class SalesSettingsScreen extends ConsumerWidget {
 
     const telecallerTitle = 'Default telecaller';
     const telecallerLine = 'New leads that someone without New leads adds go here first';
+    const codeTitle = 'Lead code';
+    final codeLine = '${s.leadCodeLetters} and a running number';
     const messagesCaption = 'The fields in braces, such as {name}, fill in when a message opens. Nothing is sent until the person taps Send in WhatsApp.';
 
     if (wide) {
@@ -89,6 +92,12 @@ class SalesSettingsScreen extends ConsumerWidget {
                   subtitle: telecallerLine,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(telecallerWords(), style: ArkaType.small), const SizedBox(width: 6), const ArkaChevron()]),
                   onTap: openTelecaller,
+                ),
+                ArkaRow(
+                  title: codeTitle,
+                  subtitle: codeLine,
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text('${s.leadCodeLetters}1042', style: ArkaType.small), const SizedBox(width: 6), const ArkaChevron()]),
+                  onTap: openLeadCode,
                 ),
               ]),
             ]),
@@ -129,6 +138,7 @@ class SalesSettingsScreen extends ConsumerWidget {
         const ArkaLabel('New leads'),
         ArkaGroup(inset: ArkaInset.none, children: [
           ArkaCell(title: telecallerTitle, subtitle: telecallerLine, value: telecallerWords(), chevron: true, onTap: openTelecaller),
+          ArkaCell(title: codeTitle, subtitle: codeLine, value: '${s.leadCodeLetters}1042', chevron: true, onTap: openLeadCode),
         ]),
         const ArkaLabel('WhatsApp messages'),
         ArkaGroup(children: [

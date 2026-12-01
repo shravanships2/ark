@@ -506,6 +506,8 @@ Set<ActivityFilter> _filters(TimelineLine l, List<TimelineLine> all) {
     case 'site_check':
     case 'office_visit':
       return {ActivityFilter.key, ActivityFilter.visits};
+    case 'feedback':
+      return l.result == 'no_answer' ? {ActivityFilter.calls} : {ActivityFilter.key, ActivityFilter.calls};
     case 'stage':
       return _coincides(l, all) ? {ActivityFilter.changes} : {ActivityFilter.key, ActivityFilter.changes};
     case 'assigned':
@@ -681,6 +683,17 @@ TimelineLine? lastContact(List<TimelineLine> timeline) => firstOr(
         l.kind == 'whatsapp' ||
         (l.kind == 'survey' && l.refTable == 'surveys'));
 
+/// What [staffId] last picked as where the customer stands (the said of a call or a visit), in words.
+String? saidBy(LeadPage page, String? staffId) {
+  if (staffId == null) return null;
+  for (final t in [...page.timeline]..sort(TimelineLine.newestFirst)) {
+    if (t.byStaff != staffId) continue;
+    final s = t.detail['said'];
+    if (s is String && LeadWords.said.containsKey(s)) return LeadWords.said[s];
+  }
+  return null;
+}
+
 List<StandLine> whereItStands(LeadPage page, {required DateTime now, required String Function(String? id) name}) {
   final lead = page.lead;
   final out = <StandLine>[];
@@ -700,6 +713,20 @@ List<StandLine> whereItStands(LeadPage page, {required DateTime now, required St
     out.add(const StandLine('Last contact', 'Not reached yet', 'wait'));
   }
   if (!lead.isOpen) return out;
+  // Build 20 (section 25): the two views when the feedback call found a concern ("Aryan: thinking it over" beside
+  // "To the office: price"), and a visit the customer says did not happen, until the CEO decides
+  final concern = page.openConcern;
+  if (concern != null) {
+    final pick = saidBy(page, concern.executiveId);
+    if (pick != null) out.add(StandLine(name(concern.executiveId).split(' ').first, pick, 'ok'));
+    final what = concernWords[concern.concern] ?? 'Concern';
+    final note = (concern.note ?? '').trim();
+    out.add(StandLine('To the office', note.isEmpty ? what : '$what: $note', 'cust'));
+  }
+  final disputed = firstOr(page.feedback, (f) => f.disputed);
+  if (disputed != null) {
+    out.add(StandLine('Disputed', 'Visit ${OfficeTime.shortDay(disputed.madeAt)} · ${lead.firstName} says it did not happen', 'late'));
+  }
   final help = page.openHelp;
   final check = page.openCheck;
   final tentative = firstOr(page.visits, (v) => v.status == 'pencilled');

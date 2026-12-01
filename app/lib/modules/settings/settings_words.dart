@@ -318,6 +318,13 @@ const _fuAsks = ['follow_ups', 'customer_asks_risk'];
 const _rHotQuote = ['rating', 'hot_quote_days'];
 const _rColdQuote = ['rating', 'cold_quote_days'];
 const _farKm = ['location', 'far_km'];
+const _vfDue = ['visit_feedback', 'due_before'];
+const _vfNext = ['visit_feedback', 'next_day_by'];
+const _vfTries = ['visit_feedback', 'tries'];
+const _vfDays = ['visit_feedback', 'try_days'];
+const _vfConcern = ['visit_feedback', 'concern_days'];
+const _coverDay = ['cover', 'per_day'];
+const _coverAsked = ['cover', 'asked_open'];
 
 /// The sales settings page, in its groups (Settings, Sales settings). The default telecaller and the WhatsApp
 /// messages have sheets of their own.
@@ -502,15 +509,15 @@ final List<SettingGroup> salesGroups = [
     ),
     SettingItem(
       title: 'The rescue call',
-      help: 'A follow-up this many working days past its due day: the one who watches the sales team gets a call to make for it, and '
-          'its owner is told. Her own late ones go to the CEO.',
+      help: 'A follow-up this many working days past its due day: its owner is told, and it becomes a cover call by itself '
+          '(After the visit, Cover calls). The rest stay on Needs attention.',
       parts: const [SettingPart(_fuRescue, 'Late by', SettingPartKind.one, [1, 2, 3, 5], unit: 'days')],
       summary: (s) => 'After ${unitWords(s.number(_fuRescue), 'days')} late',
     ),
     SettingItem(
       title: 'Spot checks',
-      help: 'Every Monday Arka picks this many Connected calls or visits of each person at random, and the one who watches the sales '
-          'team calls those customers. 0 turns them off.',
+      help: 'Every Monday Arka picks this many typed talks (a WhatsApp call typed in) of each person at random, and the one who '
+          'watches the sales team calls those customers. Visits have their feedback call instead. 0 turns them off.',
       parts: const [SettingPart(_fuSpot, 'Each week', SettingPartKind.one, [0, 1, 2, 3, 5])],
       summary: (s) => s.number(_fuSpot) == 0 ? 'Off' : '${s.number(_fuSpot)} a week for each person',
     ),
@@ -525,6 +532,44 @@ final List<SettingGroup> salesGroups = [
       help: 'The customer asking for another day this many times shows as a risk on the lead.',
       parts: const [SettingPart(_fuAsks, 'Asked', SettingPartKind.one, [2, 3, 4, 5])],
       summary: (s) => 'A risk after ${s.number(_fuAsks)} times',
+    ),
+  ]),
+  // Build 20 (section 25): the feedback call after a visit, and the cover calls
+  SettingGroup('After the visit', [
+    SettingItem(
+      title: 'Visit feedback',
+      help: 'The office calls the customer after every meeting that ended without a booking. A meeting that ends before the '
+          'first time is called the same day; a later one by the second time on the next working day.',
+      parts: const [
+        SettingPart(_vfDue, 'Same day when it ends before', SettingPartKind.clock, ['14:00', '15:00', '16:00', '17:00']),
+        SettingPart(_vfNext, 'Else the next working day by', SettingPartKind.clock, ['11:00', '12:00', '13:00', '14:00', '15:00']),
+      ],
+      summary: (s) => 'Same day before ${clockWords(s.clock(_vfDue))}, else next day by ${clockWords(s.clock(_vfNext))}',
+    ),
+    SettingItem(
+      title: 'Feedback: no answer',
+      help: 'With no answer the call comes back in 2 office hours. After these tries, or these working days, it closes as Not reached.',
+      parts: const [
+        SettingPart(_vfTries, 'Tries', SettingPartKind.one, [1, 2, 3, 4, 5, 6], unit: 'tries'),
+        SettingPart(_vfDays, 'Within', SettingPartKind.one, [1, 2, 3, 4, 5], unit: 'days'),
+      ],
+      summary: (s) => '${unitWords(s.number(_vfTries), 'tries')} within ${unitWords(s.number(_vfDays), 'days')}',
+    ),
+    SettingItem(
+      title: 'A concern still open',
+      help: 'A concern the feedback call found, with no Connected talk since, shows on the CEO\'s Needs attention after these working days.',
+      parts: const [SettingPart(_vfConcern, 'After', SettingPartKind.one, [1, 2, 3, 5, 7, 10], unit: 'days')],
+      summary: (s) => 'On Needs attention after ${unitWords(s.number(_vfConcern), 'days')}',
+    ),
+    SettingItem(
+      title: 'Cover calls',
+      help: 'A follow-up late by the rescue days becomes a cover call by itself: the office calls once and the lead stays its owner\'s. '
+          'At most this many a day for each executive, and this many asked by him and still open. 0 turns either off.',
+      parts: const [
+        SettingPart(_coverDay, 'By themselves, a day', SettingPartKind.one, [0, 1, 2, 3, 4, 5]),
+        SettingPart(_coverAsked, 'Asked, open at a time', SettingPartKind.one, [0, 1, 2, 3, 4]),
+      ],
+      summary: (s) => '${s.number(_coverDay)} a day by themselves, ${s.number(_coverAsked)} asked at a time',
     ),
   ]),
   // Build 16 (solution section 16): the check of a pasted location

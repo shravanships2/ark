@@ -15,9 +15,9 @@ import 'shots.dart';
 
 const _rows = [
   ScoreRow(staffId: 'aryan', name: 'Aryan', due: 18, onTime: 15, movedByUs: 2, lateNow: 1, calls: 46, typed: 3, firstCalls: 4,
-      firstCallMinutes: 12, visits: 5, closedLost: 1, closedLater: 2, spotChecked: 2, spotFlagged: 1),
+      firstCallMinutes: 12, visits: 5, closedLost: 1, closedLater: 2, spotChecked: 2, spotFlagged: 1, coversAsked: 1, coversLate: 2, visitsDisputed: 1),
   ScoreRow(staffId: 'gaurav', name: 'Gaurav', due: 14, onTime: 13, movedByUs: 1, calls: 39, typed: 1, firstCalls: 3,
-      firstCallMinutes: 9, visits: 4, closedLater: 1, spotChecked: 2),
+      firstCallMinutes: 9, visits: 4, closedLater: 1, spotChecked: 2, handedBack: 1),
   ScoreRow(staffId: 'anjali', name: 'Anjali', due: 31, onTime: 29, calls: 112, typed: 6, firstCalls: 21, firstCallMinutes: 7,
       closedLost: 3, closedLater: 4),
 ];

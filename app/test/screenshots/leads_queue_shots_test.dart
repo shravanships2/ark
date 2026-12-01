@@ -86,7 +86,7 @@ void main() {
       tester,
       'needs_attention_phone',
       const AppShell(location: '/leads/attention', child: NeedsAttentionScreen()),
-      height: 1100,
+      height: 1400,
       overrides: queueOverrides(me: demoShravan, rights: demoOwnerQueueRights, now: demoQueueNow, attention: demoAttention),
     );
   });

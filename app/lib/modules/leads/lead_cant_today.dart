@@ -6,7 +6,7 @@ import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_repository.dart' show meProvider;
 import '../people/people_repository.dart' show myRightsProvider;
 import 'lead_actions.dart';
-import 'lead_icons.dart';
+import 'lead_after_visit.dart' show coverName, openCoverAsk;
 import 'lead_sheets.dart';
 import 'leads_models.dart';
 import 'leads_repository.dart';
@@ -14,8 +14,8 @@ import 'leads_time.dart';
 
 // Build 19 (solution, section 24): Arka plans, people report. The next action's own button does the step; when
 // it cannot be done today, Can't today offers only the honest levers: the customer asked for another day (after a
-// talk), my day is full (once), waiting on our side (only with our work open), and Hand back. The CEO (leads.all)
-// may still change the step, counted.
+// talk), my day is full (once), waiting on our side (only with our work open), and, since Build 20 (section 25),
+// Ask for a cover call in place of Hand back. The CEO (leads.all) may still change the step, counted.
 
 /// A talk with the customer in the last 24 hours, as the lead page shows it: a Connected or call-back call, the
 /// visit met, an office visit while checked in at the office, or the customer's WhatsApp. The database decides.
@@ -35,23 +35,6 @@ bool talkedLately(LeadPage page, {required DateTime now}) {
   return false;
 }
 
-/// Whom a lead goes back to: its telecaller (Anjali), else the office.
-String handBackName(LeadRow lead, {String? meId}) {
-  final name = (lead.telecallerName ?? '').trim();
-  if (name.isEmpty || lead.telecallerId == meId) return 'the office';
-  return name.split(' ').first;
-}
-
-/// The reasons to hand a lead back, in their order on the sheet.
-const handBackReasons = <String, String>{
-  'cant_reach': "Can't reach them",
-  'wants_other': 'The customer wants someone else',
-  'language': 'Language',
-  'too_far': 'Too far',
-  'too_busy': 'Too busy',
-  'other': 'Something else',
-};
-
 /// Can't today, from the next action card.
 Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) async {
   final container = ProviderScope.containerOf(context, listen: false);
@@ -68,7 +51,8 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
   final due = OfficeTime.wall(task.dueAt);
   final mineAt = OfficeTime.at(tomorrow, due.hour < 10 || due.hour > 18 ? 11 : due.hour, due.hour < 10 || due.hour > 18 ? 0 : due.minute);
   final lateFrom = task.dueDay.isBefore(now) ? ' It stays late from ${OfficeTime.shortDay(task.dueDay)}.' : '';
-  final to = handBackName(lead, meId: meId);
+  final to = coverName(lead, meId: meId);
+  final covered = task.coveredAt(now);
 
   final picked = await showLeadSheet<String>(
     context,
@@ -89,7 +73,7 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
             leading: ArkaTile(icon: ArkaIcons.clock, color: usedMine ? ArkaTileColor.softGray : ArkaTileColor.yellow),
             title: 'My day is full',
             titleStyle: ArkaType.titleSmall,
-            subtitle: usedMine ? 'Used once already. Call, or hand it back.' : '${OfficeTime.dayAndTime(mineAt, now: now)}, once.$lateFrom',
+            subtitle: usedMine ? 'Used once already. Call, or ask for a cover call.' : '${OfficeTime.dayAndTime(mineAt, now: now)}, once.$lateFrom',
             trailing: usedMine ? null : const ArkaChevron(),
             onTap: usedMine ? null : () => Navigator.pop(sheet, 'mine'),
           ),
@@ -102,14 +86,15 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
             trailing: const ArkaChevron(),
             onTap: () => Navigator.pop(sheet, 'waiting'),
           ),
-        ArkaCell(
-          leading: const ArkaTile(icon: ArkaIcons.handOver, color: ArkaTileColor.softBlue),
-          title: 'Hand back to $to',
-          titleStyle: ArkaType.titleSmall,
-          subtitle: 'Take it, or try once',
-          trailing: const ArkaChevron(),
-          onTap: () => Navigator.pop(sheet, 'hand_back'),
-        ),
+        if (task.canCover)
+          ArkaCell(
+            leading: ArkaTile(icon: ArkaIcons.handOver, color: covered ? ArkaTileColor.softGray : ArkaTileColor.softBlue),
+            title: covered ? 'Cover call asked' : 'Ask for a cover call',
+            titleStyle: ArkaType.titleSmall,
+            subtitle: covered ? '$to calls by ${OfficeTime.dayAndTime(task.coverUntil ?? task.dueAt, now: now)}' : '$to calls once. The lead stays yours.',
+            trailing: covered ? null : const ArkaChevron(),
+            onTap: covered ? null : () => Navigator.pop(sheet, 'cover'),
+          ),
         if (rights.seesAll)
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.edit, color: ArkaTileColor.softGray),
@@ -123,7 +108,7 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
     ]),
   );
   if (picked == null || !context.mounted) return;
-  // the repository is read only for a move (Call, Hand back and Change open their own flows)
+  // the repository is read only for a move (Call, the cover call and Change open their own flows)
   LeadsRepository repo() => container.read(leadsRepositoryProvider);
   try {
     switch (picked) {
@@ -141,8 +126,8 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
       case 'waiting':
         await repo().moveTask(task.id, now.add(const Duration(hours: 1)), 'Waiting on our side', kind: 'waiting');
         if (context.mounted) leadToast(context, 'Waiting on our side. It comes back when the work is done.');
-      case 'hand_back':
-        await openHandBack(context, page);
+      case 'cover':
+        await openCoverAsk(context, page, task);
         return;
       case 'change':
         await changeNextAction(context, page);
@@ -151,108 +136,5 @@ Future<void> openCantToday(BuildContext context, LeadPage page, LeadTask task) a
     refreshAfterAction(container, lead.id);
   } catch (e) {
     if (context.mounted) leadToast(context, LeadsRepository.explain(e));
-  }
-}
-
-/// Hand back to Anjali: why, and how (Take it, or Try once).
-Future<void> openHandBack(BuildContext context, LeadPage page) async {
-  final saved = await showLeadSheet<String>(context, builder: (_) => HandBackSheet(page: page));
-  if (saved != null && context.mounted) leadToast(context, saved);
-}
-
-class HandBackSheet extends ConsumerStatefulWidget {
-  const HandBackSheet({super.key, required this.page});
-
-  final LeadPage page;
-
-  @override
-  ConsumerState<HandBackSheet> createState() => _HandBackSheetState();
-}
-
-class _HandBackSheetState extends ConsumerState<HandBackSheet> {
-  String? _reason;
-  final _note = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save(String how, String to) async {
-    final note = _note.text.trim();
-    if (_reason == null) {
-      setState(() => _error = 'Pick why.');
-      return;
-    }
-    if (_reason == 'other' && note.isEmpty) {
-      setState(() => _error = 'Say why in a few words.');
-      return;
-    }
-    final container = ProviderScope.containerOf(context, listen: false);
-    final navigator = Navigator.of(context);
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref.read(leadsRepositoryProvider).handBack(widget.page.lead.id, _reason!, how: how, note: note.isEmpty ? null : note);
-      refreshAfterAction(container, widget.page.lead.id);
-      navigator.pop(how == 'take' ? 'Handed back. ${widget.page.lead.firstName} is with $to now.' : '$to will try once. What she gets comes back to you.');
-    } catch (e) {
-      if (mounted) setState(() => _error = LeadsRepository.explain(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lead = widget.page.lead;
-    final to = handBackName(lead, meId: ref.watch(meProvider).valueOrNull?.id);
-    return LeadSheetBody(children: [
-      LeadSheetTitle(title: 'Hand back to $to', line: lead.name),
-      const ArkaLabel('Why'),
-      ArkaGroup(children: [
-        for (final e in handBackReasons.entries)
-          ArkaCell(
-            leading: ArkaCheck(state: _reason == e.key ? ArkaCheckState.done : ArkaCheckState.open),
-            title: e.value,
-            titleStyle: ArkaType.titleSmall,
-            dense: true,
-            onTap: () => setState(() {
-              _reason = e.key;
-              _error = null;
-            }),
-          ),
-      ]),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        child: ArkaTextArea(hint: _reason == 'other' ? 'Why, in a few words' : 'A few words for $to, if you like', controller: _note, lines: 2),
-      ),
-      const ArkaLabel('How'),
-      ArkaGroup(children: [
-        ArkaCell(
-          leading: const ArkaTile(icon: ArkaIcons.handOver, color: ArkaTileColor.blue),
-          title: 'Take it',
-          titleStyle: ArkaType.titleSmall,
-          subtitle: 'The lead is $to\'s now. Your follow-ups on it close.',
-          trailing: const ArkaChevron(),
-          onTap: _busy ? null : () => _save('take', to),
-        ),
-        ArkaCell(
-          leading: const ArkaTile(icon: LeadIcons.history, color: ArkaTileColor.softGreen),
-          title: 'Try once',
-          titleStyle: ArkaType.titleSmall,
-          subtitle: '$to makes one round of calls. The lead stays yours, and what she gets comes back to you.',
-          trailing: const ArkaChevron(),
-          onTap: _busy ? null : () => _save('try', to),
-        ),
-      ]),
-      if (_error != null) ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: _error!),
-      const ArkaCaption('Handing back is counted on the scorecard.'),
-    ]);
   }
 }

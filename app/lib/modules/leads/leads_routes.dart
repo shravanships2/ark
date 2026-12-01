@@ -35,6 +35,7 @@ final List<RouteBase> leadsRoutes = [
         builder: (context, state) => LeadScreen(
           leadId: state.pathParameters['id'] ?? '',
           callId: state.uri.queryParameters['call'],
+          feedbackTask: state.uri.queryParameters['feedback'],
         ),
         routes: [
           // Build 17: the customer's quote file, `?line=<option>` to open one, `?how=visit` from a meeting
