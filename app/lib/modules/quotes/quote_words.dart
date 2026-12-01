@@ -247,3 +247,6 @@ const pdfWordDefaults = <String, (String, String)>{
   'system_label': ('System page, label', 'What you get'),
   'tagline': ('The tagline', 'Solar Done Right'),
 };
+
+/// Why a sent option is withdrawn (quote_option_remove): picks, never typed (section 25, On the screens).
+const withdrawReasons = ['Wrong details on it', 'The customer asked', 'A better option was sent', 'The price changed'];

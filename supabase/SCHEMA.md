@@ -1857,6 +1857,15 @@ office on 1 Dec 2026: `lat` 27.198554, `lng` 77.933763, `radius_m` 100, `name` "
 check-out within 100 m reads "Office, Shastripuram"; farther, "Away, ... km from the office". 100 m and not 50: a
 phone indoors often reads 20 to 50 m off. Settings changes it as before (`office_set`).
 
+### Remove or withdraw an option of the quote file (request R73, note 106)
+
+Migration `20261201110000_build20_remove_option.sql`. `requirement_lines` gains `removed_at`, `removed_by`,
+`removed_reason`; a removed option is `active = false` and its letter is never given again.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `quote_option_remove(p_line uuid, p_reason text = null)` | jsonb {line, letter, how} | those working the lead (`private.lead_for_work`) | Never sent (`how` `removed`): the option leaves the file and its unsent draft is deleted. Sent (`how` `withdrawn`): `p_reason` is a must (`reason_required`), the sent quote closes as `lost` with the note "Withdrawn: reason", and the option leaves the file. A booked option cannot go (`quote_booked`). An open quote request for it is called off with its tasks. One timeline line says what went, by whom and why |
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
@@ -1899,6 +1908,7 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `next_step_in_past` | the next step time has passed |
 | `note_required` | a note needs words or a tag |
 | `reason_required` | a reason is needed |
+| `quote_booked` | a booked option cannot be removed or withdrawn: the job stands on it (Build 20) |
 | `help_already_open` | the lead already has an open help request |
 | `help_not_open` | the help request is closed |
 | `date_in_past` | the day or time has passed |

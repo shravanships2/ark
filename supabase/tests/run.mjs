@@ -4221,5 +4221,47 @@ console.log('\nBuild 19: the next action, Arka plans, people report (request R72
     [who.Aryan.staff, H1.id])) && /permission denied/.test(await err('Aryan', `select private.spoke_proven_since($1, now())`, [H1.id])));
 }
 
+// ================================================================ Build 20: remove or withdraw an option of the quote file
+console.log('\nBuild 20: remove an option never sent, withdraw a sent one (request R73, note 106)');
+{
+  const R = await Lx('Remove Option Lead', '9811920001', 'Aryan', null, { monthly_bill: 3000, sanctioned_kw: 3, phase: 'single' });
+  const save = (data, line = null) => asOne('Aryan', `select * from public.requirement_save($1, $2, $3::jsonb, 'visit')`, [R.id, line, JSON.stringify(data)]);
+  const prod = async (cat, where) => one(`select p.*, b.name as brand from public.products p join public.product_brands b on b.id = p.brand_id
+                                           where p.category = $1 and ${where} limit 1`, [cat]);
+  const part = (p, extra = {}) => ({ product_id: p.id, brand: p.brand, label: p.label, ...p.specs, ...extra });
+  const pan = await prod('panel', `(p.specs->>'watt')::int = 580 and b.name = 'Waaree'`);
+  const inv3 = await prod('inverter', `b.name = 'Deye' and p.specs->>'type' = 'on_grid' and (p.specs->>'kw')::numeric = 3 and p.specs->>'phase' = 'single'`);
+  const hdg = await prod('structure', `p.specs->>'material' = 'hdg' and p.is_default`);
+  const parts = { panel: part(pan, { count: 6 }), inverter: part(inv3, { auto: true }), structure: part(hdg, { height: '6x8' }),
+    cable: { makes: ['Havells', 'Polycab'], sqmm: 4, scope: 'acdc' }, box: { makes: ['Havells'] }, earthing: { rod: 'copper', length_m: 2, pits: 3 } };
+  const A = await save({ system_type: 'on_grid', system_kw: 3, price: 180000, parts });
+  const B = await save({ copy_of: A.id, system_kw: 4, price: 230000 });
+  const C = await save({ copy_of: A.id, system_kw: 5, price: 280000 });
+  const qB = await asOne('Aryan', `select * from public.quote_issue($1)`, [B.id]);
+  ok('only those working the lead remove an option', /not_allowed/.test(await err('Gaurav', `select public.quote_option_remove($1)`, [B.id])));
+  const rb = await asOne('Aryan', `select public.quote_option_remove($1) as r`, [B.id]);
+  const lb = await one(`select active, removed_by, removed_reason from public.requirement_lines where id = $1`, [B.id]);
+  ok('never sent: Remove takes the option out of the file and its draft goes', rb.r.how === 'removed' && rb.r.letter === 'B' && lb.active === false
+    && lb.removed_by === who.Aryan.staff && (await one(`select count(*)::int as n from public.quotes where id = $1`, [qB.id])).n === 0, JSON.stringify([rb.r, lb]));
+  ok('a removed option cannot go twice', /not_found/.test(await err('Aryan', `select public.quote_option_remove($1)`, [B.id])));
+  const qA = await asOne('Aryan', `select * from public.quote_issue($1)`, [A.id]);
+  await asOne('Aryan', `select * from public.quote_mark_sent($1, null, 'whatsapp')`, [qA.id]);
+  ok('sent: Withdraw needs the reason', /reason_required/.test(await err('Aryan', `select public.quote_option_remove($1, '  ')`, [A.id])));
+  const ra = await asOne('Aryan', `select public.quote_option_remove($1, 'Wrong panel make') as r`, [A.id]);
+  const qa = await one(`select status, note from public.quotes where id = $1`, [qA.id]);
+  ok('sent: Withdraw keeps the quote on record, closed with the reason, and takes the option out of the file', ra.r.how === 'withdrawn'
+    && qa.status === 'lost' && qa.note === 'Withdrawn: Wrong panel make'
+    && (await one(`select active from public.requirement_lines where id = $1`, [A.id])).active === false, JSON.stringify([ra.r, qa]));
+  const tl = await one(`select summary from public.timeline where lead_id = $1 and kind = 'quote' order by id desc limit 1`, [R.id]);
+  ok('the lead\'s timeline says what went, by whom and why', tl.summary === 'Option A, 3 kW on-grid, withdrawn by Aryan: Wrong panel make', tl.summary);
+  const D = await save({ copy_of: C.id, system_kw: 6, price: 320000 });
+  ok('a removed option\'s letter is not given again', D.letter === 'D', D.letter);
+  const qC = await asOne('Aryan', `select * from public.quote_issue($1)`, [C.id]);
+  await one(`update public.quotes set status = 'booked' where id = $1`, [qC.id]);
+  ok('a booked option cannot go', /quote_booked/.test(await err('Aryan', `select public.quote_option_remove($1, 'changed mind')`, [C.id])));
+  ok('the new private function is closed to staff', /permission denied/.test(await err('Aryan', `select private.quote_option_remove($1, now(), $2)`,
+    [who.Aryan.staff, D.id])));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

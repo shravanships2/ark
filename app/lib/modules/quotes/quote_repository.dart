@@ -128,6 +128,11 @@ class QuoteRepository {
   Future<QuoteRow> markSent(String quote, {String how = 'whatsapp'}) async =>
       QuoteRow.fromMap(await _call('quote_mark_sent', {'p_quote': quote, 'p_how': how}));
 
+  /// Takes an option out of the quote file (quote_option_remove, note 106): never sent, it goes with its draft;
+  /// sent, it is withdrawn with [reason], and the quote stays on record, closed. A booked option cannot go.
+  Future<Map<String, dynamic>> removeOption(String line, {String? reason}) =>
+      _call('quote_option_remove', {'p_line': line, 'p_reason': reason});
+
   /// Finish later: [who] me (with [dueAt]) or office (with [dueHours], a note, who sends).
   Future<Map<String, dynamic>> finishLater(String lead, Map<String, dynamic> data) => _call('quote_finish_later', {'p_lead': lead, 'p_data': data});
 
@@ -159,6 +164,7 @@ class QuoteRepository {
     'name_required': 'Give the make its name.',
     'label_required': 'Give the model its words, or its size.',
     'date_in_past': 'That time has passed. Pick a later one.',
+    'quote_booked': 'This option is booked: the job stands on it, so it stays.',
   };
 }
 
