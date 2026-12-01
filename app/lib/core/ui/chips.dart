@@ -4,6 +4,7 @@ import '../theme/tokens.dart';
 import 'icons.dart';
 import 'inputs.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// The state of a chip (.chip): plain white, on (green, for a filter that is active), or sel (mint with
@@ -42,11 +43,22 @@ class ArkaChip extends StatelessWidget {
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
-              Text(label, style: ArkaType.chip.copyWith(color: fg, fontWeight: weight)),
-              if (trailing != null) ...[const SizedBox(width: 6), Icon(trailing, size: 14, color: fg)],
-            ]),
+            // one line of text with the icons inside it: with less room than the words need (a small phone, a big
+            // font) it ends in an ellipsis rather than spilling over the chip
+            child: Align(
+              widthFactor: 1,
+              child: Text.rich(
+                TextSpan(children: [
+                  if (icon != null)
+                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 6), child: Icon(icon, size: 16, color: fg))),
+                  TextSpan(text: label, style: ArkaType.chip.copyWith(color: fg, fontWeight: weight)),
+                  if (trailing != null)
+                    WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(left: 6), child: Icon(trailing, size: 14, color: fg))),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ),
       ),
@@ -111,7 +123,7 @@ class ArkaSegmented<T> extends StatelessWidget {
       final button = Semantics(
         button: true,
         selected: on,
-        child: GestureDetector(
+        child: ArkaTap(
           behavior: HitTestBehavior.opaque,
           onTap: () => onSelect(item.value),
           child: Container(

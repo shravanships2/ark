@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
+import '../../core/whatsapp_file.dart';
 import '../leads/leads_models.dart';
 import '../leads/leads_repository.dart';
 import '../settings/settings_models.dart' show CompanyDetails;
@@ -24,9 +25,9 @@ import 'quote_rules.dart';
 import 'quote_words.dart';
 
 /// Preview and send (solution section 20; section 19, Part 5, stage 1): the PDF as the customer gets it, Short or
-/// Full; its file name; the message, filled in by Arka and changeable for this send; Send on WhatsApp, which hands
-/// the PDF and the message to WhatsApp Business on the phone, and on the PC saves the PDF, copies the message and
-/// opens the customer's chat. Back in Arka, "Did it go?" and Yes, sent starts the follow-ups. Pops with the words to
+/// Full; its file name; the message, filled in by Arka and changeable for this send; Send on WhatsApp, which opens
+/// the customer's chat in WhatsApp Business on the phone with the PDF attached and the message under it, and on the
+/// PC puts the PDF on the clipboard as a file and opens his chat with the message typed in (Ctrl+V attaches it). Back in Arka, "Did it go?" and Yes, sent starts the follow-ups. Pops with the words to
 /// show, or null.
 
 /// The pages of a PDF as pictures, for the preview. Tests put their own in (no platform to draw on there).
@@ -52,10 +53,15 @@ QuoteDoc quoteDocOf({
   String? execName,
   String? execPhone,
   String? kind,
+  bool contactOffice = false,
+  String? contactRole,
 }) {
   final f = figuresOf(draft, monthlyUnits: lead.monthlyUnits?.toDouble(), monthlyBill: lead.monthlyBill?.toDouble(), sanctionedKw: lead.sanctionedKw, settings: settings);
   final made = madeAt ?? now;
   final phones = company.phone.split(RegExp(r'[,/;]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  final k = kind ?? draft.pdfKind ?? settings.pdf;
+  // a person with no phone in People cannot be called from the quote: the office number goes on it
+  final office = contactOffice || execPhone == null || execPhone.trim().isEmpty;
   return QuoteDoc(
     quoteNo: quoteNo ?? 'Draft',
     date: made,
@@ -64,8 +70,8 @@ QuoteDoc quoteDocOf({
     place: _place(lead),
     draft: draft,
     figures: f,
-    execName: execName ?? 'ST Green',
-    execPhone: execPhone,
+    execName: office ? 'ST Green office' : (execName ?? 'ST Green'),
+    execPhone: office ? null : execPhone,
     discom: lead.discom,
     connection: lead.sanctionedKw == null ? null : '${kwText(lead.sanctionedKw!)} kW, ${phaseWord(lead.phase)}',
     monthlyBill: lead.monthlyBill?.toDouble(),
@@ -74,9 +80,25 @@ QuoteDoc quoteDocOf({
     companyPhones: phones,
     gstin: company.gstin,
     words: settings.words,
-    kind: kind ?? draft.pdfKind ?? settings.pdf,
+    kind: k,
+    front: frontOf(draft, settings),
+    pages: pagesOf(draft, settings, k),
+    segment: draft.segment,
+    contactOffice: office,
+    contactRole: office ? null : contactRole,
   );
 }
+
+/// Whom the customer calls from a quote (note 118): the person picked in the quote form, or the office (null); by
+/// default the lead's executive, else the office.
+String? contactIdOf(QuoteDraft d, LeadRow lead) {
+  final c = d.terms['contact'];
+  if (c is Map) return c['kind'] == 'person' && c['staff_id'] is String ? c['staff_id'] as String : null;
+  return lead.ownerId;
+}
+
+/// A person's work in a word on the quote: "sales executive" for an executive; anyone else is "ST Green".
+String? contactRoleOf(StaffMember? m) => m != null && m.isExecutive ? 'sales executive' : null;
 
 /// Where the customer lives, as page 1 says it: "Kamla Nagar, Agra".
 String _place(LeadRow lead) {
@@ -185,12 +207,26 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       final text = _message.text.trim();
       final phone = lead.phones.isEmpty ? '' : lead.phones.first.replaceAll(RegExp(r'\D'), '');
       final wa = phone.length == 10 ? '91$phone' : phone;
+      final first = lead.name.split(' ').first;
+      String line;
       if (!kIsWeb && Platform.isAndroid) {
+        // his chat in WhatsApp Business (or WhatsApp) with the PDF and the message as its caption (note 102); the
+        // share list only when neither app is there, the number is missing, or "Share another way"
         final file = await _file(name);
-        await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf', name: name)], text: text, subject: name.replaceAll('.pdf', ''));
+        final how = whatsapp && wa.isNotEmpty ? await WhatsAppFile.androidSend(path: file.path, text: text, phone: wa) : 'share';
+        if (how == 'business' || how == 'whatsapp') {
+          line = '$first\'s chat opened in ${how == 'business' ? 'WhatsApp Business' : 'WhatsApp'} with the PDF and the message under it. Say Yes once you tapped Send there.';
+        } else {
+          await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf', name: name)], text: text, subject: name.replaceAll('.pdf', ''));
+          line = 'Arka cannot see WhatsApp. Say Yes once you tapped Send there.';
+        }
       } else {
+        // the PC: the PDF on the clipboard as a file and his chat open with the message typed in, so Ctrl+V attaches
+        // the PDF with the message (note 102); if Windows will not take the file, the old way: the PDF in
+        // Documents, Arka Quotes, the message copied
         final file = await _file(name, keep: true);
-        await Clipboard.setData(ClipboardData(text: text));
+        final copied = whatsapp && await WhatsAppFile.windowsCopyFile(file.path);
+        if (!copied) await Clipboard.setData(ClipboardData(text: text));
         if (whatsapp && wa.isNotEmpty) {
           final app = Uri.parse('whatsapp://send?phone=$wa&text=${Uri.encodeComponent(text)}');
           var opened = false;
@@ -201,23 +237,20 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
           }
           if (!opened) await launchUrl(Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
         }
-        if (!kIsWeb && Platform.isWindows) {
+        if (!copied && !kIsWeb && Platform.isWindows) {
           try {
             await Process.run('explorer.exe', ['/select,', file.path]);
           } catch (_) {}
         }
+        line = copied
+            ? '$first\'s chat is open with the message typed in. Press Ctrl+V there: the PDF attaches with the message. Then Enter.'
+            : 'The PDF is in Documents, Arka Quotes, and the message is copied. Drop the PDF into $first\'s chat, paste the message (Ctrl+V), then Enter.';
       }
       if (!mounted) return;
-      final first = lead.name.split(' ').first;
       final went = await showQuoteSheet<bool>(
         context,
         builder: (ctx) => ArkaSheet(children: [
-          SheetHead(
-            'Did it go to $first?',
-            line: !kIsWeb && Platform.isAndroid
-                ? 'Arka cannot see WhatsApp. Say Yes once you tapped Send there.'
-                : 'The PDF is in Documents, Arka Quotes, and the message is copied. Drop the PDF into $first\'s chat, paste the message (Ctrl+V), then Enter.',
-          ),
+          SheetHead('Did it go to $first?', line: line),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Row(children: [
@@ -256,12 +289,19 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final now = ref.watch(clockProvider)();
     final line = page?.lines.where((l) => l.id == widget.lineId).firstOrNull;
-    final contactA = ref.watch(staffContactProvider(page?.lead.ownerId));
-    final contact = contactA.valueOrNull;
     final q = _quote;
-    // the executive's name and phone go on the PDF and in the message: wait for them (or their error)
-    final waiting = !contactA.hasValue && !contactA.hasError;
-    if (page == null || settings == null || bits == null || line == null || q == null || waiting) {
+    final draft0 = q == null || line == null
+        ? null
+        : (q.parts == null
+            ? QuoteDraft.fromLine(line.raw)
+            : QuoteDraft.fromLine({...line.raw, 'parts': q.parts, 'terms': q.terms ?? line.raw['terms'], 'price': q.price, 'discount': q.discount, 'system_kw': q.systemKw}));
+    final contactId = draft0 == null || page == null ? null : contactIdOf(draft0, page.lead);
+    final contactA = ref.watch(staffContactProvider(contactId));
+    final contact = contactA.valueOrNull;
+    final staff = ref.watch(leadStaffProvider).valueOrNull;
+    // the contact's name and phone go on the PDF and in the message: wait for them (or their error)
+    final waiting = contactId != null && !contactA.hasValue && !contactA.hasError;
+    if (page == null || settings == null || bits == null || line == null || q == null || draft0 == null || waiting) {
       return ArkaPage(
         navBar: const ArkaNavBar(back: 'Option', title: 'Preview'),
         children: [
@@ -270,7 +310,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       );
     }
     final lead = page.lead;
-    final draft = q.parts == null ? QuoteDraft.fromLine(line.raw) : QuoteDraft.fromLine({...line.raw, 'parts': q.parts, 'terms': q.terms ?? line.raw['terms'], 'price': q.price, 'discount': q.discount, 'system_kw': q.systemKw});
+    final draft = draft0;
     final kind = _kind ?? q.pdfKind ?? draft.pdfKind ?? settings.pdf;
     final doc = quoteDocOf(
       lead: lead,
@@ -282,9 +322,11 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       quoteNo: q.quoteNo,
       madeAt: q.madeAt,
       validUntil: q.validUntil,
-      execName: contact?.name ?? ref.watch(leadStaffProvider).valueOrNull?.nameOf(lead.ownerId, nobody: 'ST Green'),
+      execName: contact?.name ?? staff?.nameOf(contactId, nobody: 'ST Green'),
       execPhone: contact?.phone,
       kind: kind,
+      contactOffice: contactId == null,
+      contactRole: contactRoleOf(staff?.byId(contactId)),
     );
     if (_bytes == null && _error == null && (_kind == null || _kind == kind)) {
       _kind = kind;
@@ -296,17 +338,30 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
       _messageSet = true;
       _message.text = fillMessage(
         settings.message(msgKind),
-        messageValues(lead: lead, draft: draft, f: doc.figures, quoteNo: q.quoteNo ?? '', validUntil: doc.validUntil, staff: doc.execName, staffPhone: doc.phone, company: doc.companyName, changes: q.changes),
+        messageValues(
+          lead: lead,
+          draft: draft,
+          f: doc.figures,
+          quoteNo: q.quoteNo ?? '',
+          validUntil: doc.validUntil,
+          // with the office on the quote, the message still names the person who talks to him
+          staff: doc.contactOffice ? (staff?.nameOf(lead.ownerId, nobody: doc.companyName) ?? doc.companyName) : doc.execName,
+          staffPhone: doc.phone,
+          company: doc.companyName,
+          changes: q.changes,
+        ),
       );
     }
     final first = lead.name.split(' ').first;
-    final pageCount = kind == 'full' ? 5 : 3;
+    final pageCount = doc.pageList.length;
     final phone = lead.phones.isEmpty ? '' : lead.phones.first;
     final wide = ArkaFrame.isWide(context);
     final children = <Widget>[
       const ArkaGap(8),
       ArkaSegmented<String>(
-        items: const [ArkaSegment('short', 'Short · 3 pages'), ArkaSegment('full', 'Full · 5 pages')],
+        items: [
+          for (final k in const ['short', 'full']) ArkaSegment(k, '${pdfKindWord(k)} · ${pagesWord(pagesOf(draft, settings, k).length)}'),
+        ],
         selected: kind,
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onSelect: (k) => setState(() {
@@ -357,7 +412,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
         ArkaCell(
           leading: const ArkaTile(icon: ArkaIcons.whatsapp, color: ArkaTileColor.teal),
           title: '${lead.name}${phone.isEmpty ? '' : ' · $phone'}',
-          subtitle: !kIsWeb && Platform.isAndroid ? 'Opens his chat in WhatsApp Business' : 'Opens his chat; the PDF waits in Documents, Arka Quotes',
+          subtitle: !kIsWeb && Platform.isAndroid ? 'Opens his chat in WhatsApp Business with the PDF' : 'Opens his chat; Ctrl+V there attaches the PDF',
         ),
       ]),
       if (q.isEstimate) const ArkaNote(icon: ArkaIcons.info, kind: ArkaNoteKind.gold, text: 'Estimate, roof not seen: the visit had no photos.'),
@@ -374,7 +429,7 @@ class _QuoteSendPageState extends ConsumerState<QuoteSendPage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ArkaButton(_busy ? 'Opening WhatsApp' : 'Send on WhatsApp', icon: ArkaIcons.whatsapp, block: true, onPressed: _busy || _bytes == null ? null : () => _send(lead, name)),
           const SizedBox(height: 4),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          Wrap(alignment: WrapAlignment.spaceEvenly, children: [
             ArkaButton('Share another way', kind: ArkaButtonKind.plain, small: true, onPressed: _busy || _bytes == null ? null : () => _send(lead, name, whatsapp: false)),
             ArkaButton('Save for later', kind: ArkaButtonKind.plain, small: true, onPressed: _busy ? null : _later),
           ]),
@@ -436,8 +491,10 @@ class _LiveQuotePdfState extends ConsumerState<LiveQuotePdf> {
     final settings = ref.watch(quoteSettingsProvider).valueOrNull;
     final bits = ref.watch(quoteSalesBitsProvider).valueOrNull;
     final d = widget.draft;
-    final contactA = page == null ? null : ref.watch(staffContactProvider(page.lead.ownerId));
-    final contactReady = contactA != null && (contactA.hasValue || contactA.hasError);
+    final contactId = page == null || d == null ? null : contactIdOf(d, page.lead);
+    final contactA = ref.watch(staffContactProvider(contactId));
+    final staff = ref.watch(leadStaffProvider).valueOrNull;
+    final contactReady = contactId == null || contactA.hasValue || contactA.hasError;
     if (page != null && settings != null && bits != null && d != null && contactReady && _drawn != widget.version) {
       final contact = contactA.valueOrNull;
       final doc = quoteDocOf(
@@ -448,8 +505,10 @@ class _LiveQuotePdfState extends ConsumerState<LiveQuotePdf> {
         validDays: bits.validDays,
         now: ref.watch(clockProvider)(),
         quoteNo: page.lead.quoteFileNo == null ? null : '${page.lead.quoteFileNo}${d.letter == null ? '' : '-${d.letter}'}',
-        execName: contact?.name,
+        execName: contact?.name ?? staff?.nameOf(contactId, nobody: 'ST Green'),
         execPhone: contact?.phone,
+        contactOffice: contactId == null,
+        contactRole: contactRoleOf(staff?.byId(contactId)),
       );
       _drawn = widget.version;
       WidgetsBinding.instance.addPostFrameCallback((_) => _schedule(doc));

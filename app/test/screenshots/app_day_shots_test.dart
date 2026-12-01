@@ -56,6 +56,28 @@ Future<void> _after(
   await precachePictures(tester);
   await tester.pump();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+  if (!narrowPass) return;
+  // the same screen, its sheet still open, on a small phone with a big font
+  final small = narrowSize(height);
+  tester.view.physicalSize = small * 2.0;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        theme: buildArkaTheme(),
+        debugShowCheckedModeBanner: false,
+        home: MediaQuery(
+          data: MediaQueryData(size: small, devicePixelRatio: 2.0, padding: phoneInsets, textScaler: const TextScaler.linear(narrowScale)),
+          child: screen,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await precachePictures(tester);
+  await tester.pump();
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/narrow/$name.png'));
 }
 
 void main() {

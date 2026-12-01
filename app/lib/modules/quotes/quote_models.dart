@@ -225,6 +225,25 @@ class TypedPart {
   final String? lastBy;
 }
 
+/// The pages a quote's PDF can show, by its kind, in their usual order (notes 111 and 114): the short quote is the
+/// simple quote of 1 Dec (the parts and the price; the steps and how to pay), the full quote its five pages.
+const quotePageOrder = <String, List<String>>{
+  'short': ['front', 'steps'],
+  'full': ['offer', 'system', 'savings', 'price', 'next'],
+};
+
+/// The pages of a list that a quote of [kind] can show, each once, in the list's order; none, all of them.
+List<String> cleanPages(String kind, Object? pages) {
+  final known = quotePageOrder[kind] ?? quotePageOrder['short']!;
+  final out = <String>[];
+  if (pages is List) {
+    for (final p in pages) {
+      if (p is String && known.contains(p) && !out.contains(p)) out.add(p);
+    }
+  }
+  return out.isEmpty ? List.of(known) : out;
+}
+
 /// Settings, Quote Maker (the settings key `quote`), with the defaults of the migration.
 class QuoteSettings {
   const QuoteSettings(this.raw);
@@ -240,6 +259,13 @@ class QuoteSettings {
   String? get nextFy => readText(_obj('numbers')['next_fy']);
   int? get next => readInt(_obj('numbers')['next']);
   String get pdf => readText(raw['pdf']) ?? 'short';
+
+  /// The front page of a short quote (note 126): a, the warranty and the price side by side under the table; c, the
+  /// price as the table's last line.
+  String get front => readText(raw['front']) == 'c' ? 'c' : 'a';
+
+  /// The pages a quote of [kind] shows, in their order (notes 111 and 114).
+  List<String> pages(String kind) => cleanPages(kind, _obj('pages')[kind]);
   String get earthRod => readText(_obj('earthing')['rod']) ?? 'copper';
   double get earthLength => readNum(_obj('earthing')['length_m']) ?? 2;
   int get earthPits => readInt(_obj('earthing')['pits']) ?? 3;
@@ -357,6 +383,9 @@ class QuoteDraft {
   int version;
 
   bool get isHybrid => systemType == 'hybrid';
+
+  /// Residential or commercial (note 117): a commercial site takes no subsidy.
+  String get segment => terms['segment'] == 'commercial' ? 'commercial' : 'residential';
 
   Map<String, dynamic>? part(String key) => parts[key] is Map ? Map<String, dynamic>.from(parts[key] as Map) : null;
   List<Map<String, dynamic>> get extras =>

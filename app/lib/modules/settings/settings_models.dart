@@ -123,6 +123,11 @@ const Map<String, dynamic> crmDefaults = {
   },
   // Build 16 (solution section 16): a pasted location farther than this from the office gets a warning
   'location': {'far_km': 60},
+  // Build 20 (R89, note 151): the letters of the lead code, before its running number (AG1042)
+  'lead_code_letters': 'AG',
+  // Build 20 (section 25): the feedback call after a visit, and the cover calls
+  'visit_feedback': {'on': true, 'due_before': '16:00', 'next_day_by': '13:00', 'tries': 3, 'try_days': 2, 'concern_days': 2},
+  'cover': {'per_day': 3, 'asked_open': 2},
 };
 
 /// A setting's values read by path with their defaults filled in, and the patch for settings_update that
@@ -172,6 +177,13 @@ class SalesSettings extends SettingValues {
     return v is String && v.isNotEmpty ? v : null;
   }
 
+  /// The letters before a lead's number (AG in AG1042); new leads only.
+  String get leadCodeLetters {
+    final v = raw['lead_code_letters'];
+    final t = v is String ? v.toUpperCase().replaceAll(RegExp('[^A-Z]'), '') : '';
+    return t.isEmpty ? 'AG' : (t.length > 3 ? t.substring(0, 3) : t);
+  }
+
   String template(String key) {
     final w = raw['whatsapp'];
     final t = w is Map ? w[key] : null;
@@ -193,6 +205,9 @@ const Map<String, dynamic> attendanceDefaults = {
   'weekly_off': [0],
   'notice_after_late_days': 3,
   'alert_after_late_days': 5,
+  // Build 20 (piece G): a position every 10 minutes; Live location off (changed only with live_switch)
+  'trail_minutes': 10,
+  'live_on': false,
 };
 
 /// `settings.attendance` with its defaults, read by path: the office hours, the late rule and the days off.
@@ -211,6 +226,12 @@ class AttendanceSettings extends SettingValues {
 
   /// The weekly days off, 0 Sunday to 6 Saturday, as the database numbers them.
   List<int> get daysOff => numbers(const ['weekly_off']);
+
+  /// Build 20 (piece G): the trail's step, a position every so many minutes (5 to 60).
+  int get trailMinutes => number(const ['trail_minutes']);
+
+  /// Build 20: Live location, the CEO's switch (live_switch).
+  bool get liveOn => at(const ['live_on']) == true;
 
   @override
   Map<String, dynamic> patch(Map<List<String>, Object?> edits) => patchWith(raw, edits, defaults: attendanceDefaults);

@@ -145,6 +145,86 @@ void main() {
     });
   });
 
+  group('the simple quote (design/new-look/quote/simple; notes 109 to 133)', () {
+    QuoteDraft full({String type = 'on_grid', String? segment, Map<String, dynamic> extra = const {}}) {
+      final d = _draft(type: type, kw: type == 'hybrid' ? 5 : 3, panels: type == 'hybrid' ? 9 : 6);
+      d.parts
+        ..['panel'] = {...d.part('panel')!, 'bifacial': false, 'warranty_years': 12, 'power_years': 30}
+        ..['inverter'] = {...d.part('inverter')!, 'warranty_years': 10}
+        ..['structure'] = {'brand': 'ST Green', 'material': 'zam', 'width_mm': 160, 'height': '6x8', 'warranty_years': 25}
+        ..['cable'] = {'makes': ['Havells', 'Polycab'], 'sqmm': 4, 'scope': 'acdc'}
+        ..['box'] = {'make': 'Havells'}
+        ..['earthing'] = {'rod': 'copper', 'length_m': 2, 'pits': 3}
+        ..addAll(extra);
+      if (type == 'hybrid') d.parts['battery'] = {'brand': 'Deye', 'kwh': 5.12, 'chem': 'lithium', 'count': 1};
+      if (segment != null) d.terms['segment'] = segment;
+      return d;
+    }
+
+    test('one row a part, the make first: JSW for ZAM, the one box make, the rod as the make', () {
+      expect(simpleRows(full()), [
+        ('Solar panels', 'Waaree', '580 W, TOPCon, DCR', '6'),
+        ('Inverter', 'Deye', '3 kW on-grid, single phase', '1'),
+        ('Structure', 'JSW', 'ZAM coated steel, 160 mm wide, legs 6 ft and 8 ft', '1 set'),
+        ('Cables', 'Havells and Polycab', '4 sq mm pure copper, AC and DC', 'As needed'),
+        ('ACDB & DCDB', 'Havells', 'Breakers and surge protection', '1 each'),
+        ('Earthing', 'Copper bonded', '2 m rods, lightning arrester', '3 pits'),
+      ]);
+      final h = simpleRows(full(type: 'hybrid'));
+      expect(h[2], ('Battery', 'Deye', '5.12 kWh, Lithium (LFP)', '1'));
+      expect(h[1].$3, '5 kW hybrid, single phase');
+    });
+
+    test('the cables: the lengths typed, AC then DC, else As needed (note 128)', () {
+      expect(cableQty({'scope': 'acdc', 'ac_m': 25, 'dc_m': 60}), '25 m, 60 m');
+      expect(cableQty({'scope': 'acdc', 'dc_m': 60}), '60 m DC');
+      expect(cableQty({'scope': 'ac', 'ac_m': 25, 'dc_m': 60}), '25 m');
+      expect(cableQty({'scope': 'acdc'}), 'As needed');
+    });
+
+    test('a quote made before names its two box makes with or; a part he brings says so', () {
+      expect(boxMake({'makes': ['Havells', 'Waaree']}), 'Havells or Waaree');
+      final d = full()..parts['left_out'] = ['earthing'];
+      expect(simpleRows(d).last, ('Earthing', '', 'By the customer', ''));
+    });
+
+    test('the warranties: the panels two, the inverter, JSW ZAM 25 or hot-dip 15', () {
+      expect(simpleWarranties(full()), [('Panel performance', 30.0), ('Panel product', 12.0), ('Inverter', 10.0), ('JSW ZAM structure', 25.0)]);
+      final hdg = full(extra: {'structure': {'material': 'hdg', 'warranty_years': 15}});
+      expect(simpleWarranties(hdg).last, ('JSW hot-dip structure', 15.0));
+      expect(structureMake({'material': 'pregi', 'brand': 'ST Green'}), 'Pre-GI');
+    });
+
+    test('a commercial site takes no subsidy (note 129)', () {
+      expect(subsidyOn(full()), isTrue);
+      expect(subsidyOn(full(segment: 'commercial')), isFalse);
+      expect(figuresOf(full(segment: 'commercial')).central, 0);
+    });
+
+    test('the front page and the pages: the quote\'s own, else Settings (notes 111, 114 and 126)', () {
+      const s = QuoteSettings({'front': 'c', 'pages': {'short': ['steps', 'front', 'steps', 'savings']}});
+      final d = full();
+      expect(frontOf(d, s), 'c');
+      expect(pagesOf(d, s, 'short'), ['steps', 'front']);
+      expect(pagesOf(d, s, 'full'), ['offer', 'system', 'savings', 'price', 'next']);
+      d.terms
+        ..['front'] = 'a'
+        ..['pages'] = {'short': ['front']};
+      expect(frontOf(d, s), 'a');
+      expect(pagesOf(d, s, 'short'), ['front']);
+      expect(cleanPages('short', const []), ['front', 'steps']);
+      expect(const QuoteSettings({}).front, 'a');
+    });
+
+    test('a bill on a commercial connection starts a commercial quote', () {
+      LeadRow lead(String? c) => LeadRow.fromMap({'id': 'l', 'name': 'A', 'phones': const ['9811977701'], 'connection_type': c});
+      expect(segmentFor(lead('LMV-2 Non domestic')), 'commercial');
+      expect(segmentFor(lead('Commercial')), 'commercial');
+      expect(segmentFor(lead('LMV-1 Domestic')), 'residential');
+      expect(segmentFor(lead(null)), 'residential');
+    });
+  });
+
   group('Paste a list', () {
     test('panels, inverters and batteries read into a make and a model', () {
       final rows = readPastedList('1. Waaree 580 W TOPCon bifacial DCR\n- premier energies 550wp mono perc non-DCR\nDeye 5 kW hybrid three phase\nDeye 5.12 kWh lithium\nExide 12 V 150 Ah tubular',

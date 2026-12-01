@@ -150,7 +150,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
           sub: !s.leads.hasValue ? null : '$open open, $due due now',
           trailing: s.rights.canAdd ? ArkaRoundButton(icon: ArkaIcons.add, label: 'Add a lead', onPressed: () => context.push('/leads/new')) : null,
         ),
-        ArkaSearchField(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
+        ArkaSearchField(hint: 'Name, phone, area or code', controller: _search, onChanged: _typed),
         const ArkaGap(12),
         ArkaChips(scroll: true, children: [
           for (final q in s.queues) QueueChip(queueWords[q]!, count: s.leads.hasValue ? counts[q] : null, on: q == s.queue && _query.isEmpty, onTap: () => _pick(q)),
@@ -266,7 +266,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
   }
 
   (String, String) _emptyWords(_Loaded s, List<QueueLead> all) {
-    if (_query.isNotEmpty) return ('No lead matches', 'Search by name, area or phone number. Lost, Disqualified and Won leads show too.');
+    if (_query.isNotEmpty) return ('No lead matches', 'Search by name, area, phone number or the lead code. Lost, Disqualified and Won leads show too.');
     switch (s.queue) {
       case LeadQueue.dueNow:
         final next = [
@@ -368,7 +368,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
             selected: _view,
             onSelect: (v) => setState(() => _view = v),
           ),
-          ArkaWinSearch(hint: 'Name, phone or area', controller: _search, onChanged: _typed),
+          ArkaWinSearch(hint: 'Name, phone, area or code', controller: _search, onChanged: _typed),
           if (s.rights.canAdd) ArkaButton('Add lead', icon: ArkaIcons.add, small: true, onPressed: () => context.push('/leads/new')),
         ]),
         // one count strip with its bar, in place of the number tiles (the LeadsWindows board)
@@ -403,7 +403,7 @@ class _LeadsScreenState extends ConsumerState<LeadsScreen> {
           _WinWords(LeadsQueueRepository.explain(s.leads.error!), onRetry: _refresh)
         else if (isList)
           (rows.isEmpty
-              ? _WinWords(_query.isEmpty ? _emptyLine(s, all) : 'No lead matches. Search by name, area or phone number.')
+              ? _WinWords(_query.isEmpty ? _emptyLine(s, all) : 'No lead matches. Search by name, area, phone number or the lead code.')
               : QueueTable(
                   leads: rows,
                   now: s.now,

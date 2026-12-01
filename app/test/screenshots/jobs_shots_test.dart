@@ -50,6 +50,9 @@ Future<void> shootAfter(WidgetTester tester, String name, Widget screen, {requir
 }
 
 void main() {
+  // Jobs are on hold: no responsive pass for their screens
+  narrowPass = false;
+
   testWidgets('jobs, windows (Shravan): design/boards/Jobs.png', (tester) async {
     await shoot(
       tester,

@@ -268,7 +268,7 @@ class LeadPhotoThumb extends StatelessWidget {
       child: const Icon(ArkaIcons.camera, size: 22, color: ArkaColors.ink3),
     );
     final u = url;
-    return GestureDetector(
+    return ArkaTap(
       onTap: onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(ArkaRadius.panel),
@@ -281,7 +281,7 @@ class LeadPhotoThumb extends StatelessWidget {
 /// One photo, large, over the page.
 Future<void> showLeadPhoto(BuildContext context, String url) => showDialog<void>(
       context: context,
-      builder: (dialog) => GestureDetector(
+      builder: (dialog) => ArkaTap(
         onTap: () => Navigator.pop(dialog),
         child: Center(child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain))),
       ),

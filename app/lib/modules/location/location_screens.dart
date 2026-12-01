@@ -4,17 +4,20 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../core/clock.dart';
-import '../../core/contact.dart';
 import '../../core/data/live.dart';
 import '../../core/ui/arka_ui.dart';
 import '../my_day/my_day_time.dart';
 import '../people/people_photo.dart';
-import 'location_models.dart';
+import 'live_models.dart';
+import 'live_screens.dart';
 import 'location_repository.dart';
 import 'location_trail.dart';
 
+export 'live_screens.dart' show DayStopsScreen, LiveSettingsScreen;
+
 /// The location trail for the CEO and those who see attendance (note 46): one "last seen" line per tracked
-/// person, and a person's day as a list of stops with times, not a live map. Read only.
+/// person, and a person's day as a list of stops with times. Read only. Build 20 (piece G): Last seen has List and
+/// Map, and a person's day opens with the map (live_screens.dart).
 
 /// The words of a person's last seen line and its tag.
 ({String line, String tag, ArkaStatus status}) lastSeenWords(LastSeen p, DateTime now) {
@@ -54,28 +57,37 @@ String dayWord(DateTime day, DateTime now) {
   return OfficeTime.date(day);
 }
 
-Future<void> _openStop(DayStop s) async {
-  if (s.lat == null || s.lng == null) return;
-  await openMaps(lat: s.lat, lng: s.lng, query: s.placeName);
-}
+/// /location: where each tracked person was last seen today, as a list or on the map (Build 20). [back] is the
+/// page it was opened from on the phone (More or Home).
+class LastSeenScreen extends ConsumerStatefulWidget {
+  const LastSeenScreen({super.key, this.back = 'Home'});
 
-/// /location: where each tracked person was last seen today.
-class LastSeenScreen extends ConsumerWidget {
-  const LastSeenScreen({super.key});
+  final String back;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LastSeenScreen> createState() => _LastSeenScreenState();
+}
+
+class _LastSeenScreenState extends ConsumerState<LastSeenScreen> {
+  /// The view chosen on this page; the CEO with Live location on starts on the map.
+  bool? _map;
+
+  @override
+  Widget build(BuildContext context) {
     final now = ref.watch(clockProvider)();
     final seen = ref.watch(teamLastSeenProvider);
     final rows = seen.valueOrNull;
     final wide = ArkaFrame.isWide(context);
+    final live = liveNow(ref);
+    final onMap = _map ?? live;
     Future<void> refresh() async {
       ref.read(liveHubProvider).resync();
       ref.invalidate(teamLastSeenProvider);
+      ref.invalidate(livePinsProvider);
       await Future<void>.delayed(const Duration(milliseconds: 450));
     }
 
-    void open(LastSeen p) => context.push('/location/${p.staffId}?name=${Uri.encodeQueryComponent(p.name)}');
+    void open(String staffId, String name) => context.push('/location/$staffId?name=${Uri.encodeQueryComponent(name)}');
     final inCount = rows?.where((p) => p.checkedIn).length;
     final silent = rows?.where((p) => p.silent).length ?? 0;
     final sub = [
@@ -83,9 +95,15 @@ class LastSeenScreen extends ConsumerWidget {
       if (rows != null) '$inCount of ${rows.length} checked in',
       if (silent > 0) silent == 1 ? '1 silent' : '$silent silent',
     ].join(' · ');
-    const caption = 'Only people marked as tracked, only from check-in to check-out. Each phone sends where it '
-        'stopped (5 minutes or more in one place) every 15 minutes; Silent means a checked-in phone has sent '
-        'nothing for 20 minutes. Stops are kept 7 days.';
+    const caption = 'Office phones are tracked at any hour; those who see attendance see the day from check-in to '
+        'check-out. Each phone sends a position every 10 minutes and its stops (5 minutes or more in one place); Silent '
+        'means a checked-in phone has sent nothing for 20 minutes. Kept 7 days.';
+    final views = ArkaSegmented<bool>(
+      compact: wide,
+      items: const [ArkaSegment(false, 'List'), ArkaSegment(true, 'Map')],
+      selected: onMap,
+      onSelect: (v) => setState(() => _map = v),
+    );
 
     Widget cell(LastSeen p) {
       final w = lastSeenWords(p, now);
@@ -96,7 +114,7 @@ class LastSeenScreen extends ConsumerWidget {
         subtitleStyle: p.silent ? ArkaType.subRed : null,
         trailing: ArkaTag(w.tag, status: w.status, small: true),
         chevron: true,
-        onTap: () => open(p),
+        onTap: () => open(p.staffId, p.name),
       );
     }
 
@@ -107,31 +125,54 @@ class LastSeenScreen extends ConsumerWidget {
         title: p.name,
         subtitleWidget: Text(w.line, style: p.silent ? ArkaType.subRed : ArkaType.small),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [ArkaTag(w.tag, status: w.status, small: true), const SizedBox(width: 10), const ArkaChevron()]),
-        onTap: () => open(p),
+        onTap: () => open(p.staffId, p.name),
       );
     }
 
     if (wide) {
+      final pins = ref.watch(livePinsProvider).valueOrNull;
+      final mapSub = [
+        pins == null ? null : (pins.length == 1 ? '1 office phone' : '${pins.length} office phones'),
+        '${OfficeTime.longDate(now)}, ${OfficeTime.clock(now)}',
+      ].whereType<String>().join(' · ');
       return ArkaWinPage(onRefresh: refresh, children: [
         const ArkaCrumb(first: 'Home', firstPath: '/home', name: 'Last seen'),
-        ArkaTop(title: 'Last seen', sub: sub),
-        ArkaWinCard(children: [
-          ArkaRows(children: [
-            if (seen.hasError && rows == null)
-              ArkaRow(leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray), title: 'Last seen could not load', subtitle: LocationRepository.explain(seen.error!)),
-            if (rows == null && !seen.hasError) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.softGray), title: 'Looking at the team'),
-            if (rows != null && rows.isEmpty) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.soft), title: 'Nobody is marked as tracked'),
-            for (final p in rows ?? const <LastSeen>[]) row(p),
-          ]),
+        ArkaTop(title: 'Last seen', sub: onMap ? mapSub : sub, actions: [
+          if (live && onMap) const ArkaLiveTag(),
+          views,
         ]),
-        Text(caption, style: ArkaType.tiny),
+        if (onMap)
+          const LastSeenWinMap()
+        else ...[
+          ArkaWinCard(children: [
+            ArkaRows(children: [
+              if (seen.hasError && rows == null)
+                ArkaRow(leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray), title: 'Last seen could not load', subtitle: LocationRepository.explain(seen.error!)),
+              if (rows == null && !seen.hasError) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.softGray), title: 'Looking at the team'),
+              if (rows != null && rows.isEmpty) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.soft), title: 'Nobody is marked as tracked'),
+              for (final p in rows ?? const <LastSeen>[]) row(p),
+            ]),
+          ]),
+          Text(caption, style: ArkaType.tiny),
+        ],
       ]);
     }
+    final navBar = ArkaNavBar(title: 'Last seen', back: widget.back, onBack: () => context.canPop() ? context.pop() : context.go('/home'));
+    if (onMap) {
+      return ArkaPage.fill(
+        navBar: navBar,
+        body: Column(children: [
+          Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: views),
+          Expanded(child: LastSeenMapView(onOpen: (LivePin p) => open(p.staffId, p.name))),
+        ]),
+      );
+    }
     return ArkaPage(
-      navBar: ArkaNavBar(title: 'Last seen', back: 'Home', onBack: () => context.canPop() ? context.pop() : context.go('/home')),
+      navBar: navBar,
       onRefresh: refresh,
       children: [
-        ArkaLabel(OfficeTime.longDate(now), first: true, trailing: rows == null ? null : Text('$inCount of ${rows.length} in', style: ArkaType.label)),
+        Padding(padding: const EdgeInsets.only(top: 8), child: views),
+        ArkaLabel(OfficeTime.longDate(now), trailing: rows == null ? null : Text('$inCount of ${rows.length} in', style: ArkaType.label)),
         ArkaGroup(inset: ArkaInset.avatar, children: [
           if (seen.hasError && rows == null)
             ArkaCell(leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray), title: 'Last seen could not load', subtitle: LocationRepository.explain(seen.error!)),
@@ -145,146 +186,32 @@ class LastSeenScreen extends ConsumerWidget {
   }
 }
 
-/// /location/:staff?name=&day=: a person's day as a list of stops with times, for the last 7 days.
-class DayStopsScreen extends ConsumerStatefulWidget {
-  const DayStopsScreen({super.key, required this.staffId, this.name, this.day});
-
-  final String staffId;
-  final String? name;
-
-  /// The office day, "yyyy-mm-dd"; null for today.
-  final String? day;
-
-  @override
-  ConsumerState<DayStopsScreen> createState() => _DayStopsScreenState();
-}
-
-class _DayStopsScreenState extends ConsumerState<DayStopsScreen> {
-  String? _day;
-
-  @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = ref.watch(clockProvider)();
-    final days = trailDays(now);
-    final day = _day ?? OfficeTime.isoDay(days.first);
-    final stops = ref.watch(locationDayProvider((staffId: widget.staffId, day: day)));
-    final rows = stops.valueOrNull;
-    final wide = ArkaFrame.isWide(context);
-    final who = widget.name ?? 'Their';
-    final title = widget.name == null ? 'The day of stops' : "$who's day";
-    final shownDay = days.firstWhere((d) => OfficeTime.isoDay(d) == day, orElse: () => days.first);
-    final total = rows?.fold<Duration>(Duration.zero, (s, x) => s + x.length);
-    final sub = [
-      dayWord(shownDay, now),
-      if (rows != null) rows.length == 1 ? '1 stop' : '${rows.length} stops',
-      if (total != null && total > Duration.zero) '${stayWords(total)} at stops',
-    ].join(' · ');
-    Future<void> refresh() async {
-      ref.invalidate(locationDayProvider((staffId: widget.staffId, day: day)));
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-    }
-
-    final chips = [
-      for (final d in days)
-        ArkaChip(
-          dayWord(d, now),
-          state: OfficeTime.isoDay(d) == day ? ArkaChipState.selected : ArkaChipState.plain,
-          onTap: () => setState(() => _day = OfficeTime.isoDay(d)),
-        ),
-    ];
-    const caption = 'A stop is 5 minutes or more within about 100 m, named from the places Arka knows (the office, '
-        'customers\' sites, the DISCOM offices, bank branches), else the area. Tap a stop to see it on the map.';
-    final empty = dayWord(shownDay, now) == 'Today' ? 'No stop yet today' : 'No stops that day';
-
-    if (wide) {
-      return ArkaWinPage(onRefresh: refresh, children: [
-        ArkaCrumb(first: 'Last seen', firstPath: '/location', name: widget.name ?? 'Day of stops'),
-        ArkaTop(title: title, sub: sub),
-        ArkaChips(padding: EdgeInsets.zero, children: chips),
-        ArkaWinCard(children: [
-          ArkaRows(children: [
-            if (stops.hasError && rows == null)
-              ArkaRow(leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray), title: 'The stops could not load', subtitle: LocationRepository.explain(stops.error!)),
-            if (rows == null && !stops.hasError) const ArkaRow(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.softGray), title: 'Looking at the day'),
-            if (rows != null && rows.isEmpty) ArkaRow(leading: const ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.soft), title: empty),
-            for (final s in rows ?? const <DayStop>[])
-              Builder(builder: (context) {
-                final (icon, color) = stopLook(s);
-                return ArkaRow(
-                  leading: ArkaTile(icon: icon, color: color),
-                  title: s.placeName ?? 'A place without a name',
-                  subtitle: stopTimes(s),
-                  trailing: Text(stayWords(s.length), style: ArkaType.small.copyWith(fontFeatures: ArkaType.tabular)),
-                  onTap: s.lat == null ? null : () => _openStop(s),
-                );
-              }),
-          ]),
-        ]),
-        Text(caption, style: ArkaType.tiny),
-      ]);
-    }
-    return ArkaPage(
-      navBar: ArkaNavBar(title: title, back: 'Last seen', onBack: () => context.canPop() ? context.pop() : context.go('/location')),
-      onRefresh: refresh,
-      children: [
-        const ArkaGap(8),
-        ArkaChips(children: chips),
-        ArkaLabel(dayWord(shownDay, now) == 'Today' ? OfficeTime.longDate(now) : dayWord(shownDay, now), trailing: Text(rows == null ? '' : (rows.length == 1 ? '1 stop' : '${rows.length} stops'), style: ArkaType.label)),
-        ArkaGroup(children: [
-          if (stops.hasError && rows == null)
-            ArkaCell(leading: const ArkaTile(icon: ArkaIcons.offline, color: ArkaTileColor.softGray), title: 'The stops could not load', subtitle: LocationRepository.explain(stops.error!)),
-          if (rows == null && !stops.hasError) const ArkaCell(leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.softGray), title: 'Looking at the day', dense: true),
-          if (rows != null && rows.isEmpty) ArkaCell(leading: const ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.soft), title: empty, dense: true),
-          for (final s in rows ?? const <DayStop>[])
-            Builder(builder: (context) {
-              final (icon, color) = stopLook(s);
-              return ArkaCell(
-                leading: ArkaTile(icon: icon, color: color),
-                title: s.placeName ?? 'A place without a name',
-                subtitle: stopTimes(s),
-                value: stayWords(s.length),
-                onTap: s.lat == null ? null : () => _openStop(s),
-              );
-            }),
-        ]),
-        const ArkaCaption(caption),
-      ],
-    );
-  }
-}
-
-/// The short why before Android's own question for the location (note 46): stops, not a trail; only from
-/// check-in to check-out; who sees it; and "Allow all the time" so it keeps going with Arka in a pocket.
+/// The short why before Android's own question for the location (note 46; Build 20, R89): an office phone shares
+/// its location at any hour; who sees what; and "Allow all the time" so it keeps going with Arka closed.
 /// Returns true when the person said Allow (Android asks next).
 Future<bool> showTrailWhy(BuildContext context, {required bool always}) async {
   final allow = await showArkaSheet<bool>(
     context,
     builder: (sheet) => ArkaSheet(
-      title: 'Location while you are checked in',
+      title: 'Location on this office phone',
       subtitle: always ? 'Android asks next: choose Allow all the time.' : 'Android asks next: allow the location for Arka.',
       children: [
         const ArkaGap(14),
         const ArkaGroup(children: [
           ArkaCell(
             leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.green),
-            title: 'Stops, not a trail',
-            subtitle: 'Where you stopped for 5 minutes or more, with the times. No dots in between, and no live map.',
+            title: 'A position every 10 minutes',
+            subtitle: 'Where this phone is, at any hour, as the company rule on office phones says, and where you stopped while checked in.',
           ),
           ArkaCell(
             leading: ArkaTile(icon: ArkaIcons.clock, color: ArkaTileColor.blue),
-            title: 'Only while checked in',
-            subtitle: 'It starts at check-in and stops at check-out. The notification shows while it runs.',
+            title: 'Always shown',
+            subtitle: "Android shows Arka's notice and the location mark the whole time. Nothing is hidden.",
           ),
           ArkaCell(
             leading: ArkaTile(icon: ArkaIcons.team, color: ArkaTileColor.orange),
             title: 'Who sees it',
-            subtitle: 'Shravan and those who see attendance, for 7 days. Then it is deleted.',
+            subtitle: 'Those who see attendance see your day from check-in to check-out; only Shravan sees the rest, and the map live. Kept 7 days.',
           ),
         ]),
         if (always)
@@ -292,7 +219,7 @@ Future<bool> showTrailWhy(BuildContext context, {required bool always}) async {
             icon: ArkaIcons.info,
             kind: ArkaNoteKind.mint,
             strong: 'All the time',
-            text: 'keeps it going while Arka is in your pocket; it still runs only between check-in and check-out.',
+            text: 'keeps it going while Arka is closed or the phone is in a pocket.',
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -307,7 +234,7 @@ Future<bool> showTrailWhy(BuildContext context, {required bool always}) async {
   return allow == true;
 }
 
-/// The note on a phone whose trail cannot run while checked in: the location is off, or Arka may not use it.
+/// The note on an office phone whose location cannot be shared: the location is off, or Arka may not use it.
 /// A tap asks again.
 class TrailNote extends StatelessWidget {
   const TrailNote({super.key, required this.state, this.onTap});
@@ -318,12 +245,12 @@ class TrailNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = switch (state) {
-      TrailState.serviceOff => ('Location is off on this phone.', 'Turn it on: while you are checked in, Arka keeps where you stopped.'),
-      TrailState.needsPermission => ('Arka may not use the location.', 'Tap to allow it: while you are checked in, Arka keeps where you stopped.'),
+      TrailState.serviceOff => ('Location is off on this phone.', "Turn it on: Arka shares this office phone's location."),
+      TrailState.needsPermission => ('Arka may not use the location.', "Tap to allow it: Arka shares this office phone's location."),
       _ => null,
     };
     if (words == null) return const SizedBox.shrink();
-    return GestureDetector(
+    return ArkaTap(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ArkaNote(icon: LucideIcons.mapPinOff, kind: ArkaNoteKind.gold, strong: words.$1, text: words.$2),

@@ -7,6 +7,7 @@ import '../../core/ui/arka_ui.dart' show ArkaSegment, ArkaSegmented;
 import '../../core/widgets/grouped.dart';
 import '../../core/widgets/marks.dart';
 import '../attendance/attendance_repository.dart';
+import '../attendance/leave.dart' show LeaveAhead, confirmOnLeave, leavesAheadProvider, onLeaveOn;
 import '../people/people_repository.dart';
 import 'lead_actions.dart';
 import 'lead_widgets.dart';
@@ -196,6 +197,7 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
       suggested = sorted.first.id;
     }
     final chosen = staff.byId(_exec);
+    final ahead = ref.watch(leavesAheadProvider).valueOrNull ?? const <LeaveAhead>[];
     final chosenName = _exec == meId ? 'you' : (chosen?.name ?? 'them');
 
     return Scaffold(
@@ -259,7 +261,12 @@ class _BookVisitPageState extends ConsumerState<BookVisitPage> {
                   inSlot: load(p.id),
                   perSlot: settings.visitsPerSlot,
                   visits: [for (final v in others) if (v.executiveId == p.id) v]..sort((a, b) => a.visitAt.compareTo(b.visitAt)),
-                  onTap: () => setState(() => _exec = p.id),
+                  onLeave: onLeaveOn(ahead, p.id, _day),
+                  onTap: () async {
+                    // Build 20: on leave that day: one warning, then it goes ahead
+                    if (onLeaveOn(ahead, p.id, _day) && !await confirmOnLeave(context, name: p.name, words: 'On leave ${DateFormat('EEE d MMM').format(_day)}')) return;
+                    if (mounted) setState(() => _exec = p.id);
+                  },
                 ),
               if (rights.canAssign)
                 _ExecRow(
@@ -325,10 +332,14 @@ class _ExecRow extends StatelessWidget {
     required this.perSlot,
     required this.visits,
     required this.onTap,
+    this.onLeave = false,
   });
 
   /// Null: nobody yet, the executive is picked later.
   final StaffMember? person;
+
+  /// Build 20: on leave on the visit's day.
+  final bool onLeave;
   final bool isMe;
   final bool on;
   final bool suggested;
@@ -343,7 +354,9 @@ class _ExecRow extends StatelessWidget {
     final full = inSlot >= perSlot;
     final words = p == null
         ? 'The visit waits on the board; pick the executive by the deadline'
-        : full
+        : onLeave
+            ? 'On leave this day'
+            : full
             ? '$inSlot in this slot already. One more is allowed: ${isMe ? 'you accept' : 'he accepts'} it on the phone.'
             : (inSlot == 0 ? 'Free in this slot' : '$inSlot in this slot, room for ${perSlot - inSlot} more');
     return Material(
@@ -365,7 +378,7 @@ class _ExecRow extends StatelessWidget {
                   ),
                   if (suggested) const Pill('Suggested', fg: ArkaColors.goldInk, bg: ArkaColors.goldSoft),
                 ]),
-                Padding(padding: const EdgeInsets.only(top: 2), child: SubLine(words, color: full ? ArkaColors.cust : ArkaColors.ink2)),
+                Padding(padding: const EdgeInsets.only(top: 2), child: SubLine(words, color: full || onLeave ? ArkaColors.cust : ArkaColors.ink2)),
                 for (final v in visits)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),

@@ -11,11 +11,13 @@ import 'quote_models.dart';
 import 'quote_rules.dart';
 import 'quote_words.dart';
 
-/// The quote PDF, drawn by Arka in the approved Sunlit design (design/new-look/quote; requests R44 to R49): Short,
-/// three pages (the offer; every part with the warranty band; the six steps with how he pays), the default; Full,
-/// five pages (the offer; the system and why each part; the savings; the price and payment; the next steps and the
-/// terms). The same on the phone and the PC, with no network. The design's sizes are pixels of an A4 page 794 wide;
-/// [_u] turns them into the PDF's points.
+/// The quote PDF, drawn by Arka in the approved Sunlit design: Short, the simple quote of 1 Dec (design/new-look/quote/
+/// simple; requests R73 to R86), two pages (the customer, what we install as one table, the warranty and the price, in
+/// version A or C; the six steps, how he pays us, Ready to book with the contact picked, the terms), the default; Full,
+/// five pages (design/new-look/quote; requests R44 to R49: the offer; the system and why each part; the savings; the
+/// price and payment; the next steps and the terms). A quote can leave out pages or put them in another order (notes
+/// 111 and 114). The same on the phone and the PC, with no network. The design's sizes are pixels of an A4 page 794
+/// wide; [_u] turns them into the PDF's points.
 
 /// Everything a quote's PDF prints, gathered from the option, the lead and Settings.
 class QuoteDoc {
@@ -38,6 +40,11 @@ class QuoteDoc {
     this.gstin = '',
     this.words = const {},
     this.kind = 'short',
+    this.front = 'a',
+    this.pages,
+    this.segment = 'residential',
+    this.contactOffice = false,
+    this.contactRole,
   });
 
   final String quoteNo;
@@ -58,6 +65,23 @@ class QuoteDoc {
   final String gstin;
   final Map<String, String> words;
   final String kind;
+
+  /// The short quote's front page (note 126): a, the warranty and the price side by side; c, the price inside the table.
+  final String front;
+
+  /// The pages, in their order (notes 111 and 114); null, every page of the kind.
+  final List<String>? pages;
+
+  /// residential or commercial (note 117): a commercial quote has no picture of a home and no subsidy.
+  final String segment;
+
+  /// Whom the customer calls (note 118): the person in [execName] and [execPhone], or the office number.
+  final bool contactOffice;
+
+  /// The person's work in a word, "sales executive", printed after his name.
+  final String? contactRole;
+
+  List<String> get pageList => cleanPages(kind, pages);
 
   String word(String key, [Map<String, String> fill = const {}]) {
     var w = words[key] ?? pdfWordDefaults[key]?.$2 ?? '';
@@ -82,7 +106,7 @@ class QuotePdfAssets {
   static const _pictures = [
     'logo', 'part-panel', 'part-inverter', 'part-structure', 'part-cable', 'part-dbbox', 'part-earth', 'part-battery', 'part-executive',
     'icon-coin', 'icon-calendar', 'icon-sun', 'icon-shield', 'icon-search', 'icon-clipboard', 'icon-bolt', 'icon-helmet', 'icon-swap',
-    'icon-bank', 'icon-house', 'icon-phone',
+    'icon-bank', 'icon-house', 'icon-phone', 'logo-s7', 'icon-box', 'icon-done',
   ];
 
   static Future<QuotePdfAssets> load() async {
@@ -116,6 +140,15 @@ final _brown = PdfColor.fromHex('#6B4700');
 final _heroLine = PdfColor.fromHex('#CFE8D0');
 final _goldWord = PdfColor.fromHex('#FFD98A');
 final _white = PdfColors.white;
+final _rowTint = PdfColor.fromHex('#F3F8F3');
+final _softTag = PdfColor.fromHex('#E6F2E7');
+final _onGreen = PdfColor.fromHex('#DFF0E0');
+final _goldLine = PdfColor.fromHex('#F0CF7E');
+
+/// The money words of the short quote (note 124): what he pays us is the strongest figure; the net cost is marked on
+/// gold and named after the subsidy, never the bigger figure.
+const _subsidyWords = 'Subsidy, comes back to your bank';
+const _netWords = 'Net cost after the subsidy';
 
 const _tickSvg = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="#2E7D32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const _arrowSvg = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="#2E7D32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -140,14 +173,16 @@ double _fit(List<String> texts, double room, double biggest) {
   return size < biggest ? size : biggest;
 }
 
-/// Builds the PDF of [doc]: Short or Full as [QuoteDoc.kind] says.
+/// Builds the PDF of [doc]: its pages, Short or Full as [QuoteDoc.kind] says, in the order [QuoteDoc.pages] gives.
 Future<Uint8List> buildQuotePdf(QuoteDoc doc) async {
   final a = await QuotePdfAssets.load();
   final b = _Builder(doc, a);
   final pdf = pw.Document(title: 'ST Green quote ${quoteNoShort(doc.quoteNo)}', author: doc.companyName, creator: 'Arka');
-  final pages = doc.kind == 'full' ? [b.offer(full: true), b.system(), b.savings(), b.price(), b.next(full: true)] : [b.offer(), b.parts(), b.next()];
+  final pages = doc.pageList;
   for (var i = 0; i < pages.length; i++) {
-    final n = i + 1, body = pages[i];
+    final n = i + 1, key = pages[i];
+    // the short quote's pages share the room down to the footer between their blocks, as the design does
+    final fills = key == 'front' || key == 'steps';
     pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
       margin: pw.EdgeInsets.zero,
@@ -155,8 +190,7 @@ Future<Uint8List> buildQuotePdf(QuoteDoc doc) async {
       build: (ctx) => pw.Container(
         color: _white,
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          body,
-          pw.Spacer(),
+          if (fills) pw.Expanded(child: b.page(key)) else ...[b.page(key), pw.Spacer()],
           b.foot(n, pages.length, gst: n == pages.length),
         ]),
       ),
@@ -176,6 +210,16 @@ class _Builder {
   bool get hybrid => d.isHybrid;
   bool get subsidy => f.subsidy > 0;
   String get firstName => doc.execName.split(' ').first;
+
+  pw.Widget page(String key) => switch (key) {
+        'front' => simpleFront(),
+        'steps' => simpleSteps(),
+        'system' => system(),
+        'savings' => savings(),
+        'price' => price(),
+        'next' => _nextFull(),
+        _ => offer(full: true),
+      };
 
   pw.TextStyle t(double px, {int w = 400, PdfColor? color, double? spacing}) => pw.TextStyle(
         font: w >= 600 ? a.bold : (w == 500 ? a.medium : a.regular),
@@ -457,13 +501,13 @@ class _Builder {
           height: _u(face),
           alignment: pw.Alignment.center,
           decoration: pw.BoxDecoration(color: _white, shape: pw.BoxShape.circle, border: pw.Border.all(color: _creamLine, width: 0.75)),
-          child: img('part-executive', face - 10),
+          child: img(doc.contactOffice ? 'icon-phone' : 'part-executive', face - 10),
         ),
         pw.SizedBox(width: _u(12)),
         pw.Expanded(
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            text(doc.execName, short ? 19.5 : 18, w: 600),
-            text('Your sales executive', short ? 14 : 13.5, color: _ink2),
+            text(doc.contactOffice ? 'ST Green office' : doc.execName, short ? 19.5 : 18, w: 600),
+            text(doc.contactOffice ? 'Call us any day' : (doc.contactRole == 'sales executive' ? 'Your sales executive' : 'At ST Green'), short ? 14 : 13.5, color: _ink2),
           ]),
         ),
         callButton(),
@@ -511,136 +555,419 @@ class _Builder {
     ]);
   }
 
-  // ------------------------------------------------------------------ short page 2: the parts
   List<String> get _partKeys => [for (final k in quotePartOrder) if (k != 'battery' || hybrid) k];
 
-  pw.Widget parts() {
-    final keys = _partKeys;
-    final tight = keys.length > 6;
-    final art = tight ? 48.0 : 52.0, pad = tight ? 10.0 : 13.0;
-    pw.Widget cols(pw.Widget a1, pw.Widget b1, pw.Widget c1) => pw.Row(children: [
-          pw.SizedBox(width: _u(60), child: pw.Center(child: a1)),
-          pw.SizedBox(width: _u(18)),
-          pw.SizedBox(width: _u(190), child: b1),
-          pw.SizedBox(width: _u(18)),
-          pw.Expanded(child: c1),
-        ]);
-    final rows = <pw.Widget>[
-      pw.Container(
-        padding: pw.EdgeInsets.symmetric(horizontal: _u(20), vertical: _u(11)),
-        // the pdf package draws a radius only with a border on every side: the line under the head is its own
-        decoration: pw.BoxDecoration(
-          color: _soft,
-          borderRadius: pw.BorderRadius.only(topLeft: pw.Radius.circular(_u(18)), topRight: pw.Radius.circular(_u(18))),
-        ),
-        child: cols(pw.SizedBox(), cap('The part', color: _ink3, px: 12), cap('What we fit', color: _ink3, px: 12)),
-      ),
-      pw.Container(height: 0.75, color: _line),
-    ];
-    for (var i = 0; i < keys.length; i++) {
-      final (line, detail) = partLines(d, keys[i]);
-      rows.add(pw.Container(
-        padding: pw.EdgeInsets.symmetric(horizontal: _u(20), vertical: _u(pad)),
-        decoration: pw.BoxDecoration(border: i == keys.length - 1 ? null : pw.Border(bottom: pw.BorderSide(color: _line, width: 0.75))),
-        child: cols(
-          img('part-${partPicture(keys[i])}', art),
-          text(partName(keys[i]), 16, w: 600, color: _forest),
-          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            text(line, 18, w: 600),
-            if (detail.isNotEmpty) text(detail, 14, color: _ink2),
-          ]),
-        ),
-      ));
-    }
-    final table = pw.Container(
-      decoration: pw.BoxDecoration(borderRadius: pw.BorderRadius.circular(_u(18)), border: pw.Border.all(color: _line, width: 0.75)),
-      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: rows),
+  // ------------------------------------------------------------------ the short quote (design/new-look/quote/simple)
+  /// Air between the blocks of a short quote's page: at least [least], and a share of what is left ([flex]).
+  List<pw.Widget> _air(int flex, double least) => [pw.SizedBox(height: _u(least)), pw.Expanded(flex: flex, child: pw.SizedBox())];
+
+  pw.Widget _section(String title, {pw.Widget? right}) => pw.SizedBox(
+        height: _u(20),
+        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+          cap(title),
+          if (right != null) right,
+        ]),
+      );
+
+  String _day(DateTime t) => DateFormat('d MMM yyyy').format(t);
+
+  /// A phone number's last ten digits, for a tel: or wa.me link.
+  String _ten(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    return digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+  }
+
+  /// The net cost, or the one price of a quote with no subsidy, marked on gold (Sunlit, rule 2).
+  pw.Widget _goldMark(String figure, double px) => pw.Container(
+        padding: pw.EdgeInsets.symmetric(horizontal: _u(11), vertical: _u(2)),
+        decoration: pw.BoxDecoration(color: _gold, borderRadius: pw.BorderRadius.circular(_u(9))),
+        child: text(figure, px, w: 700),
+      );
+
+  /// The discount as a small tag beside the price, or nothing.
+  pw.Widget? _offTag(double px) {
+    if (f.discount <= 0) return null;
+    final h = (px * 1.75).roundToDouble();
+    return pw.Container(
+      height: _u(h),
+      padding: pw.EdgeInsets.symmetric(horizontal: _u(8)),
+      decoration: pw.BoxDecoration(color: _paleGold, border: pw.Border.all(color: _goldLine, width: 0.75), borderRadius: pw.BorderRadius.circular(_u(h / 2))),
+      child: pw.Align(widthFactor: 1, child: text('${inr(f.discount)} off', px, w: 600, color: _brown)),
     );
+  }
+
+  pw.Widget _payWords(double px, {pw.TextAlign? align}) => pw.RichText(
+        textAlign: align ?? pw.TextAlign.left,
+        text: pw.TextSpan(children: [
+          pw.TextSpan(text: 'You pay us', style: t(px, w: 600)),
+          pw.TextSpan(text: ', with GST and fitting', style: t(px, color: _ink2)),
+        ]),
+      );
+
+  /// Page 1 of the short quote: the customer and his system, what we install, then the warranty and the price in
+  /// version A (side by side) or C (the price as the table's last line).
+  pw.Widget simpleFront() {
+    final inTable = doc.front == 'c';
     return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      head(),
-      body([
-        title(doc.word('parts_label'), doc.word('parts_title')),
-        table,
-        _warrantyBand(),
-        _strip(),
-        _compare(keys.length),
-      ], gapPx: 22, top: 24),
+      _topbar(),
+      pw.Expanded(
+        child: pw.Padding(
+          padding: pw.EdgeInsets.fromLTRB(_u(48), _u(4), _u(48), _u(24)),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: inTable
+                ? [_who(), ..._air(10, 28), _table(foot: _tableFoot()), gap(26), _warrantyLine(), ..._air(16, 8)]
+                : [_who(), ..._air(10, 28), _table(), ..._air(17, 28), _closeA()],
+          ),
+        ),
+      ),
     ]);
   }
 
-  pw.Widget _warrantyBand() {
-    final cells = <(String, String?, String)>[
-      ('Solar panels', _years(warrantyYears(d, 'panel', power: true)), [
-        if (warrantyYears(d, 'panel', power: true) != null) 'on power',
-        if (warrantyYears(d, 'panel') != null) '${kwText(warrantyYears(d, 'panel')!)} on the product',
-      ].join(', ')),
-      ('Inverter', _years(warrantyYears(d, 'inverter')), '${d.part('inverter')?['brand'] ?? 'The maker'}\'s own warranty'),
-      ('Structure', _years(warrantyYears(d, 'structure')), 'on the ${materialShort(d.part('structure')?['material'] as String?)} structure'),
-      if (hybrid) ('Battery', _years(warrantyYears(d, 'battery')), 'on the ${d.part('battery')?['brand'] ?? ''} battery'),
-    ].where((c) => c.$2 != null).toList();
-    if (cells.isEmpty) return pw.SizedBox();
-    final narrow = cells.length > 3;
-    final edge = PdfColor.fromHex('#EBD9A5');
+  pw.Widget _topbar() => pw.Padding(
+        padding: pw.EdgeInsets.fromLTRB(_u(48), _u(26), _u(48), _u(14)),
+        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+          pw.Image(a.images['logo-s7']!, height: _u(80)),
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            cap('Quotation', color: _ink2),
+            gap(2),
+            text(doc.quoteNo, doc.quoteNo.length > 22 ? 17 : 20, w: 700),
+            text('${_day(doc.date)} · valid until ${_day(doc.validUntil)}', 13, color: _ink2),
+          ]),
+        ]),
+      );
+
+  /// The customer and his system in dark type on white: his name and where he lives; the size, beside the app's 3D
+  /// home on a home quote, with the kind of system and the segment as two soft tags.
+  pw.Widget _who() {
+    final home = doc.segment != 'commercial';
+    final kw = kwText(f.kwp > 0 ? f.kwp : (d.systemKw ?? 0));
+    final nameSize = doc.customer.length <= 24 ? 30.0 : (doc.customer.length <= 34 ? 26.0 : 23.0);
+    pw.Widget tag(String s) => pw.Container(
+          height: _u(22),
+          padding: pw.EdgeInsets.symmetric(horizontal: _u(10)),
+          decoration: pw.BoxDecoration(color: _softTag, borderRadius: pw.BorderRadius.circular(_u(11))),
+          child: pw.Align(widthFactor: 1, child: text(s, 12, w: 600, color: _deep)),
+        );
+    final size = pw.Column(crossAxisAlignment: home ? pw.CrossAxisAlignment.start : pw.CrossAxisAlignment.end, children: [
+      pw.RichText(
+        text: pw.TextSpan(children: [
+          pw.TextSpan(text: kw, style: t(42, w: 700, color: _forest)),
+          pw.TextSpan(text: ' kW', style: t(19, w: 600, color: _forest)),
+        ]),
+      ),
+      gap(9),
+      pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [tag(systemTypeWord(d.systemType)), pw.SizedBox(width: _u(6)), tag(segmentWord(doc.segment))]),
+    ]);
     return pw.Container(
-      padding: pw.EdgeInsets.fromLTRB(_u(16), _u(14), _u(6), _u(14)),
-      decoration: pw.BoxDecoration(color: _paleGold, borderRadius: pw.BorderRadius.circular(_u(18)), border: pw.Border.all(color: PdfColor.fromHex('#F3D48A'), width: 0.75)),
+      padding: pw.EdgeInsets.only(top: _u(10), bottom: _u(26)),
+      decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: _line, width: 0.75))),
       child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
-        pw.SizedBox(
-          width: _u(narrow ? 104 : 122),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [img('icon-shield', 34), gap(4), cap('Warranty', color: _brown)]),
+        pw.Expanded(
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            text(doc.customer, nameSize, w: 600),
+            if (doc.place.isNotEmpty) ...[gap(4), text(doc.place, 15, color: _ink2)],
+          ]),
         ),
-        for (final c in cells)
-          pw.Expanded(
-            child: pw.Container(
-              padding: pw.EdgeInsets.fromLTRB(_u(narrow ? 12 : 16), _u(1), _u(narrow ? 12 : 16), 0),
-              decoration: pw.BoxDecoration(border: pw.Border(left: pw.BorderSide(color: edge, width: 0.75))),
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                text(c.$1, 13.5, w: 600, color: _brown),
-                text(c.$2!, 23, w: 700),
-                text(c.$3, 12.5, color: _ink2),
-              ]),
-            ),
-          ),
+        pw.SizedBox(width: _u(20)),
+        if (home) ...[img('icon-house', 78), pw.SizedBox(width: _u(12))],
+        size,
       ]),
     );
   }
 
-  String? _years(double? y) => y == null || y <= 0 ? null : '${kwText(y)} years';
+  /// What we install: one table, a forest head and rows that alternate; the part, its make, its specification, its
+  /// quantity. Version C ends it with the price ([foot]).
+  pw.Widget _table({pw.Widget? foot}) {
+    final rows = simpleRows(d);
+    final pad = rows.length <= 6 ? 18.0 : (rows.length == 7 ? 16.0 : 14.0);
+    pw.Widget line(List<pw.Widget> c, double v, {PdfColor? color}) => pw.Container(
+          color: color,
+          padding: pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(v)),
+          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            pw.SizedBox(width: _u(120), child: c[0]),
+            pw.SizedBox(width: _u(14)),
+            pw.SizedBox(width: _u(158), child: c[1]),
+            pw.SizedBox(width: _u(14)),
+            pw.Expanded(child: c[2]),
+            pw.SizedBox(width: _u(14)),
+            pw.SizedBox(width: _u(88), child: pw.Align(alignment: pw.Alignment.centerRight, child: c[3])),
+          ]),
+        );
+    final head = line([
+      cap('Part', color: _white, px: 11.5),
+      cap('Make', color: _white, px: 11.5),
+      cap('Specification', color: _white, px: 11.5),
+      cap('Qty', color: _white, px: 11.5),
+    ], 13, color: _forest);
+    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      _section('What we install'),
+      gap(9),
+      pw.Container(
+        foregroundDecoration: pw.BoxDecoration(borderRadius: pw.BorderRadius.circular(_u(14)), border: pw.Border.all(color: _line, width: 0.75)),
+        child: pw.ClipRRect(
+          horizontalRadius: _u(14),
+          verticalRadius: _u(14),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+            head,
+            for (var i = 0; i < rows.length; i++)
+              line([
+                text(rows[i].$1, 14.5, w: 500),
+                text(rows[i].$2, 14.5, w: 700),
+                text(rows[i].$3, 14.5, color: _ink2),
+                text(rows[i].$4, 14.5, w: 600, align: pw.TextAlign.right),
+              ], pad, color: i.isOdd ? _rowTint : null),
+            if (foot != null) foot,
+          ]),
+        ),
+      ),
+    ]);
+  }
 
-  pw.Widget _strip() => pw.Container(
-        padding: pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(14)),
-        decoration: pw.BoxDecoration(color: _deep, borderRadius: pw.BorderRadius.circular(_u(18))),
-        child: pw.Row(children: [
-          pw.Container(width: _u(52), height: _u(52), alignment: pw.Alignment.center, decoration: pw.BoxDecoration(color: _white, shape: pw.BoxShape.circle), child: img('icon-helmet', 36)),
-          pw.SizedBox(width: _u(14)),
-          pw.Expanded(
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              text(doc.word('strip_title'), 17.5, w: 600, color: _white),
-              gap(1),
-              text(doc.word('strip_sub'), 13.5, color: _heroLine),
-            ]),
-          ),
-          pw.SizedBox(width: _u(14)),
-          text(doc.word('tagline'), 14, w: 600, color: _goldWord),
+  /// Version A: under the table, the warranty at the left and the price at the right, two short lists in plain type.
+  pw.Widget _closeA() {
+    final ws = simpleWarranties(d);
+    pw.Widget row(pw.Widget label, pw.Widget value) => pw.Padding(
+          padding: pw.EdgeInsets.symmetric(vertical: _u(5)),
+          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [pw.Expanded(child: label), pw.SizedBox(width: _u(12)), value]),
+        );
+    final off = _offTag(12);
+    final price = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      _section('Your price', right: off),
+      gap(9),
+      if (!subsidy) ...[
+        // one figure: what he pays us, on gold, with its words under it; the word subsidy is not on the page
+        gap(6),
+        pw.Align(alignment: pw.Alignment.centerLeft, child: _goldMark(inr(f.pay), 20)),
+        gap(8),
+        _payWords(14),
+      ] else ...[
+        row(_payWords(14), text(inr(f.pay), 16, w: 700)),
+        row(text(_subsidyWords, 14, color: _ink2), text(inr(f.subsidy), 14, w: 600)),
+        pw.Padding(padding: pw.EdgeInsets.symmetric(vertical: _u(5)), child: pw.Container(height: 0.75, color: _line)),
+        row(text(_netWords, 14, color: _ink2), _goldMark(inr(f.net), 16)),
+      ],
+    ]);
+    return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Expanded(
+        flex: 100,
+        child: ws.isEmpty
+            ? pw.SizedBox()
+            : pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                _section('Warranty'),
+                gap(9),
+                for (final (what, years) in ws) row(text(what, 14, color: _ink2), text('${kwText(years)} years', 14, w: 600)),
+              ]),
+      ),
+      pw.SizedBox(width: _u(48)),
+      pw.Expanded(flex: 122, child: price),
+    ]);
+  }
+
+  /// Version C: the price as the table's last line, on cream, each figure with its words under it.
+  pw.Widget _tableFoot() {
+    final deco = pw.BoxDecoration(color: _cream, border: pw.Border(top: pw.BorderSide(color: _creamLine, width: 0.75)));
+    final off = _offTag(11.5);
+    if (!subsidy) {
+      // one line, as the total of a bill: the words at the left, what he pays us on gold at the right
+      return pw.Container(
+        padding: pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(15)),
+        decoration: deco,
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+          pw.Expanded(child: _payWords(14.5)),
+          if (off != null) ...[off, pw.SizedBox(width: _u(10))],
+          _goldMark(inr(f.pay), 19),
         ]),
       );
+    }
+    pw.Widget cell(pw.Widget figure, pw.Widget words, {bool last = false}) => pw.Column(
+          crossAxisAlignment: last ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start,
+          children: [
+            pw.SizedBox(height: _u(32), child: pw.Align(alignment: last ? pw.Alignment.centerRight : pw.Alignment.centerLeft, child: figure)),
+            gap(3),
+            words,
+          ],
+        );
+    return pw.Container(
+      padding: pw.EdgeInsets.fromLTRB(_u(18), _u(15), _u(18), _u(16)),
+      decoration: deco,
+      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        cell(pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [text(inr(f.pay), 21, w: 700), if (off != null) ...[pw.SizedBox(width: _u(10)), off]]), _payWords(12.5)),
+        pw.SizedBox(width: _u(40)),
+        cell(text(inr(f.subsidy), 18, w: 600), text(_subsidyWords, 12.5, color: _ink2)),
+        pw.Spacer(),
+        cell(_goldMark(inr(f.net), 18), text(_netWords, 12.5, color: _ink2), last: true),
+      ]),
+    );
+  }
 
-  pw.Widget _compare(int count) => pw.Container(
-        padding: pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(12)),
-        decoration: pw.BoxDecoration(color: _cream, borderRadius: pw.BorderRadius.circular(_u(16)), border: pw.Border.all(color: _creamLine, width: 0.75)),
-        child: pw.Row(children: [
-          img('icon-search', 40),
-          pw.SizedBox(width: _u(14)),
-          pw.Expanded(
-            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-              text(doc.word('compare_title'), 16, w: 600),
-              text(doc.word('compare_text', {'count': _countWord(count)}), 13.5, color: _ink2),
+  /// Version C: under the table, the warranty as one quiet line with the tick shield.
+  pw.Widget _warrantyLine() {
+    final ws = simpleWarranties(d);
+    if (ws.isEmpty) return pw.SizedBox();
+    final spans = <pw.InlineSpan>[pw.TextSpan(text: 'Warranty: ', style: t(14, w: 600))];
+    for (var i = 0; i < ws.length; i++) {
+      final (what, years) = ws[i];
+      spans
+        ..add(pw.TextSpan(text: '${what.startsWith('JSW') ? what : what.toLowerCase()} ', style: t(14, color: _ink2)))
+        ..add(pw.TextSpan(text: '${kwText(years)} years', style: t(14, w: 700)))
+        ..add(pw.TextSpan(text: i == ws.length - 1 ? '.' : ', ', style: t(14, color: _ink2)));
+    }
+    return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+      img('icon-shield', 34),
+      pw.SizedBox(width: _u(12)),
+      pw.Expanded(child: pw.RichText(text: pw.TextSpan(children: spans))),
+    ]);
+  }
+
+  /// Page 2 of the short quote: You book, we do the rest; the six steps; how he pays us; Ready to book; the terms.
+  pw.Widget simpleSteps() => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        _head2(),
+        pw.Expanded(
+          child: pw.Padding(
+            padding: pw.EdgeInsets.fromLTRB(_u(48), _u(24), _u(48), _u(24)),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+              title(doc.word('next_label'), doc.word('next_title')),
+              ..._air(55, 24),
+              _steps(),
+              ..._air(100, 24),
+              _payTiles(),
+              ..._air(100, 24),
+              _readyBar(),
+              ..._air(100, 24),
+              _simpleTerms(),
             ]),
           ),
-        ]),
-      );
+        ),
+      ]);
 
-  String _countWord(int n) => const {5: 'five', 6: 'six', 7: 'seven', 8: 'eight'}[n] ?? '$n';
+  pw.Widget _head2() => pw.Column(children: [
+        pw.Padding(
+          padding: pw.EdgeInsets.fromLTRB(_u(48), _u(22), _u(48), _u(14)),
+          child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            pw.Image(a.images['logo-s7']!, height: _u(62)),
+            pw.RichText(
+              text: pw.TextSpan(children: [
+                pw.TextSpan(text: quoteNoShort(doc.quoteNo), style: t(13.5, w: 600)),
+                pw.TextSpan(text: ' · ${doc.customer}', style: t(13.5, color: _ink2)),
+              ]),
+            ),
+          ]),
+        ),
+        pw.Padding(padding: side, child: pw.Container(height: 0.75, color: _line)),
+      ]);
+
+  /// How he pays us, in shares only (request R77): a soft tile for each stage with its 3D picture, the share and
+  /// when it is due.
+  pw.Widget _payTiles() {
+    final steps = f.steps;
+    String art(String key) => switch (key) { 'dispatch' => 'icon-box', 'after' => 'icon-done', 'bank' => 'icon-bank', _ => 'icon-coin' };
+    String when(String key) => switch (key) {
+          'booking' => 'At booking',
+          'dispatch' => 'Before dispatch',
+          'after' => 'After installation',
+          'bank' => 'From the bank loan',
+          'own' => 'Your own share',
+          _ => '',
+        };
+    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      _section(doc.word('pay_label'), right: text('UPI, bank transfer or cheque', 13, color: _ink2)),
+      gap(9),
+      pw.Row(children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) pw.SizedBox(width: _u(12)),
+          pw.Expanded(
+            child: pw.Container(
+              padding: pw.EdgeInsets.symmetric(horizontal: _u(16), vertical: _u(13)),
+              decoration: pw.BoxDecoration(color: _soft, borderRadius: pw.BorderRadius.circular(_u(16))),
+              child: pw.Row(children: [
+                img(art(steps[i].key), 44),
+                pw.SizedBox(width: _u(14)),
+                pw.Expanded(
+                  child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                    text('${steps[i].pct}%', 25, w: 700, color: _deep),
+                    text(when(steps[i].key), 14, w: 500),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    ]);
+  }
+
+  /// Ready to book, with whom to call (note 118): the person picked in the quote form, his picture beside his name
+  /// and number, or the office number beside a phone. The number is printed for a quote that is printed; the
+  /// buttons work in the PDF.
+  pw.Widget _readyBar() {
+    final phone = doc.phone;
+    final ten = _ten(phone);
+    final who = doc.contactOffice ? 'ST Green office' : '$firstName, ${doc.contactRole ?? 'ST Green'}';
+    pw.Widget button(pw.Widget child, String? url, pw.EdgeInsets pad) {
+      final box = pw.Container(padding: pad, decoration: pw.BoxDecoration(color: _white, borderRadius: pw.BorderRadius.circular(_u(12))), child: child);
+      return url == null ? box : pw.UrlLink(destination: url, child: box);
+    }
+
+    final hello = Uri.encodeComponent('Hello, I want to talk about quote ${quoteNoShort(doc.quoteNo)}');
+    return pw.Container(
+      padding: pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(16)),
+      decoration: pw.BoxDecoration(color: _forest, borderRadius: pw.BorderRadius.circular(_u(16))),
+      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+        pw.Container(
+          width: _u(52),
+          height: _u(52),
+          alignment: pw.Alignment.center,
+          decoration: pw.BoxDecoration(color: _white, shape: pw.BoxShape.circle),
+          child: img(doc.contactOffice ? 'icon-phone' : 'part-executive', 42),
+        ),
+        pw.SizedBox(width: _u(14)),
+        pw.Expanded(
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            text(doc.word('book_title'), 20, w: 600, color: _white),
+            gap(2),
+            pw.RichText(
+              text: pw.TextSpan(children: [
+                pw.TextSpan(text: phone.isEmpty ? who : '$who · ', style: t(14, color: _onGreen)),
+                if (phone.isNotEmpty) pw.TextSpan(text: phone, style: t(14, w: 600, color: _white)),
+              ]),
+            ),
+          ]),
+        ),
+        pw.SizedBox(width: _u(14)),
+        button(
+          pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+            pw.SvgImage(svg: _phoneSvg('#2E7D32'), width: _u(17), height: _u(17)),
+            pw.SizedBox(width: _u(8)),
+            text('Call', 15, w: 600, color: _forest),
+          ]),
+          ten.isEmpty ? null : 'tel:+91$ten',
+          pw.EdgeInsets.symmetric(horizontal: _u(18), vertical: _u(11)),
+        ),
+        pw.SizedBox(width: _u(14)),
+        button(
+          pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [img('whatsapp', 28), pw.SizedBox(width: _u(8)), text('WhatsApp', 15, w: 600)]),
+          ten.isEmpty ? null : 'https://wa.me/91$ten?text=$hello',
+          pw.EdgeInsets.fromLTRB(_u(9), _u(7), _u(16), _u(7)),
+        ),
+      ]),
+    );
+  }
+
+  /// The terms as small print: only what binds, nothing the pages already say.
+  pw.Widget _simpleTerms() {
+    final discom = (doc.discom == null || doc.discom!.isEmpty) ? 'The DISCOM' : doc.discom!;
+    return pw.RichText(
+      text: pw.TextSpan(children: [
+        pw.TextSpan(text: 'Terms. ', style: t(12, w: 600)),
+        pw.TextSpan(
+          text: 'Valid until ${_day(doc.validUntil)}. ${subsidy ? 'The subsidy is decided and paid by the government. ' : ''}'
+              '$discom\'s own fees for a higher load or a name change are extra. Warranties are given by the makers; we help you claim them.',
+          style: t(12, color: _ink2),
+        ),
+      ]),
+    );
+  }
 
   // ------------------------------------------------------------------ the six steps and how he pays
   pw.Widget _steps({bool roomy = true}) {
@@ -705,97 +1032,22 @@ class _Builder {
         _ => '',
       };
 
-  pw.Widget _payBand() {
-    final steps = f.steps;
-    final size = _fit([for (final s in steps) inr(s.amount)], 184, 30);
-    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        cap(doc.word('pay_label')),
-        text('${inr(f.pay)} in ${steps.length == 2 ? 'two' : 'three'} payments', 13.5, color: _ink2),
-      ]),
-      gap(12),
-      pw.Container(
-        padding: pw.EdgeInsets.symmetric(vertical: _u(21)),
-        decoration: pw.BoxDecoration(color: _soft, borderRadius: pw.BorderRadius.circular(_u(18))),
-        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          for (var i = 0; i < steps.length; i++)
-            pw.Expanded(
-              child: pw.Container(
-                padding: pw.EdgeInsets.fromLTRB(_u(i == 0 ? 15 : 20.5), _u(1), _u(15), _u(2)),
-                decoration: i == 0 ? null : pw.BoxDecoration(border: pw.Border(left: pw.BorderSide(color: PdfColor.fromHex('#D5E5D6'), width: 0.75))),
-                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                  pw.RichText(text: pw.TextSpan(children: [
-                    pw.TextSpan(text: '${steps[i].pct}%', style: t(14.5, w: 600)),
-                    pw.TextSpan(text: ' ${_stepWord(steps[i].key)}', style: t(14.5, color: _ink2)),
-                  ])),
-                  gap(3),
-                  text(inr(steps[i].amount), size, w: 700),
-                ]),
-              ),
-            ),
-        ]),
-      ),
-    ]);
-  }
-
-  pw.Widget _bookBar({String? sub}) => pw.Container(
+  pw.Widget _bookBar({required String sub}) => pw.Container(
+        padding: pw.EdgeInsets.fromLTRB(_u(15), _u(16), _u(16), _u(16)),
         decoration: pw.BoxDecoration(color: _deep, borderRadius: pw.BorderRadius.circular(_u(18))),
-        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          pw.Padding(
-            padding: pw.EdgeInsets.fromLTRB(_u(15), _u(16), _u(16), _u(16)),
-            child: pw.Row(children: [
-              pw.Expanded(
-                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                  text(doc.word('book_title'), 20, w: 600, color: _white),
-                  text(sub ?? doc.word('book_sub', {'name': firstName}), 13.5, color: _heroLine),
-                ]),
-              ),
-              pw.SizedBox(width: _u(14)),
-              callButton(dark: false),
-              pw.SizedBox(width: _u(14)),
-              waButton(border: _white),
+        child: pw.Row(children: [
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              text(doc.word('book_title'), 20, w: 600, color: _white),
+              text(sub, 13.5, color: _heroLine),
             ]),
           ),
-          if (sub == null)
-            pw.Container(
-              padding: pw.EdgeInsets.fromLTRB(_u(15), _u(10), _u(15), _u(11)),
-              decoration: pw.BoxDecoration(
-                color: PdfColor.fromHex('#174F1B'),
-                borderRadius: pw.BorderRadius.only(bottomLeft: pw.Radius.circular(_u(18)), bottomRight: pw.Radius.circular(_u(18))),
-              ),
-              child: pw.RichText(text: pw.TextSpan(children: [
-                pw.TextSpan(text: '${doc.word('papers_label')}   ', style: t(13.5, w: 600, color: _goldWord)),
-                pw.TextSpan(text: doc.word('papers_line'), style: t(13.5, color: PdfColor.fromHex('#EAF6EA'))),
-              ])),
-            ),
+          pw.SizedBox(width: _u(14)),
+          callButton(dark: false),
+          pw.SizedBox(width: _u(14)),
+          waButton(border: _white),
         ]),
       );
-
-  String get _terms {
-    final discom = (doc.discom == null || doc.discom!.isEmpty) ? 'the DISCOM' : doc.discom!;
-    return 'This quote is valid until ${DateFormat('d MMM yyyy').format(doc.validUntil)}, for the system and the site described in it. '
-        'Savings, units and payback are estimates, not guarantees. '
-        '${subsidy ? 'The subsidy is decided and paid by the government. We file the claim for you. ' : ''}'
-        '$discom\'s own fees for a higher load or a name change are extra, as charged. '
-        'Pay by UPI, bank transfer or cheque. You get a receipt for every payment.';
-  }
-
-  pw.Widget next({bool full = false}) {
-    if (full) return _nextFull();
-    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-      head(),
-      body([
-        title(doc.word('next_label'), doc.word('next_title'), lead: doc.word('next_lead')),
-        _steps(),
-        _payBand(),
-        _bookBar(),
-        pw.RichText(text: pw.TextSpan(children: [
-          pw.TextSpan(text: 'Terms. ', style: t(12.5, w: 600, color: _ink2)),
-          pw.TextSpan(text: _terms, style: t(12.5, color: _ink3)),
-        ])),
-      ], gapPx: 46, top: 24),
-    ]);
-  }
 
   // ------------------------------------------------------------------ full page 2: the system
   pw.Widget system() {
@@ -929,7 +1181,8 @@ class _Builder {
       case 'battery':
         return p?['chem'] == 'lead_acid' ? 'Tubular, deep-cycle: made for daily charging and long backup.' : 'Lithium, not tubular: many more charge cycles, no water to top up, and a fraction of the space.';
       case 'box':
-        return '${(p?['makes'] as List?)?.join(' or ') ?? 'Havells or Waaree'} only. Two boxes, not one: the panel side and the house side each get their own.';
+        final make = boxMake(p);
+        return '${make.isEmpty ? 'Havells' : make} only. Two boxes, not one: the panel side and the house side each get their own.';
       case 'earthing':
         final len = kwText((p?['length_m'] as num?) ?? 2);
         return 'Separate pits with $len m ${rodWord(p?['rod'] as String?)} rods, done by the Boghi process: one each for the panels, the inverter and the lightning arrester.';

@@ -7,13 +7,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../app/access.dart' show seesJobsAttention, seesLeadsAttention;
+import '../../app/access.dart' show seesJobsAttention, seesLastSeen, seesLeadsAttention;
 import '../../app/env.dart';
 import '../../core/clock.dart';
 import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_requests.dart';
+import '../attendance/leave.dart';
 import '../my_day/my_day_time.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
@@ -62,10 +63,17 @@ class MoreScreen extends ConsumerWidget {
         ? 'Today\'s check-ins and the requests'
         : (forMe == 1 ? '1 request waiting for you' : '$forMe requests waiting for you');
 
+    // Build 20: leave, for everyone: asked here, decided on the Attendance page
+    final myLeaves = [for (final l in ref.watch(leavesProvider).valueOrNull ?? const <Leave>[]) if (l.staffId == me?.id) l];
+
     final work = <_Setting>[
+      _Setting(ArkaIcons.calendarCheck, ArkaTileColor.teal, 'Leave', myLeaveLine(myLeaves, now), () => openMyLeave(context)),
       _Setting(ArkaIcons.person, ArkaTileColor.green, 'Customers', 'Everyone who booked: their jobs, money and service', () => open('/customers', '/customers')),
       _Setting(ArkaIcons.directions, ArkaTileColor.orange, 'Outside work', 'Tasks at the DISCOM offices, the banks and the portals', () => open('/outside', '/outside')),
       if (seesAttendance) _Setting(ArkaIcons.attendance, ArkaTileColor.teal, 'Attendance', attendanceLine, () => open('/attendance', '/attendance'), badge: forMe),
+      // Build 20 (piece G): Last seen, as a list or on the map
+      if (seesLastSeen(rights))
+        _Setting(ArkaIcons.place, ArkaTileColor.blue, 'Last seen', 'Where each office phone is, as a list or on the map', () => open('/location?from=more', '/location')),
       // Build 16 (Step 2 C): the quote desk, for whoever makes quotes or holds the desk
       if (rights.contains('quotes.desk') || rights.contains('quotes.make') || seesAll)
         _Setting(ArkaIcons.quotes, ArkaTileColor.indigo, 'Quote desk', 'Quote requests from the field, with their due times', () => open('/quotes', '/quotes')),
@@ -91,7 +99,7 @@ class MoreScreen extends ConsumerWidget {
         ),
       if (onAndroid)
         _Setting(ArkaIcons.calls, ArkaTileColor.green, 'Calls on this phone', 'The call log, the office SIM and notifications', () => context.push('/calls/setup')),
-      if (tracked) const _Setting(ArkaIcons.place, ArkaTileColor.green, 'Location', 'On during work hours, from check-in to check-out', null),
+      if (tracked) const _Setting(ArkaIcons.place, ArkaTileColor.green, 'Location', "Shared at any hour on this office phone, as Android's notice shows", null),
       _Setting(ArkaIcons.logOut, ArkaTileColor.gray, 'Log out', null, () => Supabase.instance.client.auth.signOut(), red: true),
     ];
 

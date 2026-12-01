@@ -1114,7 +1114,7 @@ class _WindowsHome extends ConsumerWidget {
         ArkaWinCard(
           title: 'Team today',
           trailing: see.lastSeen
-              ? GestureDetector(
+              ? ArkaTap(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => context.go('/location'),
                   child: Text('Last seen', style: ArkaType.labelAction),

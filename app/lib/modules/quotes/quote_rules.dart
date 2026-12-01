@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../leads/leads_models.dart' show QuoteRow;
+import '../leads/leads_models.dart' show LeadRow, QuoteRow;
 import 'quote_engine.dart';
 import 'quote_models.dart';
 import 'quote_words.dart';
@@ -111,8 +111,19 @@ void fillAuto(QuoteDraft d, ProductList list, {String? phase, QuoteSettings sett
     cable['sqmm_auto'] = true;
   }
   d.parts['cable'] = cable;
-  // the boxes: the makes of the list (Havells or Waaree)
-  d.parts['box'] ??= {'makes': [for (final b in list.brandsOf('box')) b.name]};
+  // the boxes: one make (note 127), the list's default make; a quote that named two keeps the default among them, or
+  // the first
+  final box = d.part('box');
+  final boxDefault = list.defaultBrand('box')?.name;
+  if (box == null) {
+    d.parts['box'] = {if (boxDefault != null) 'make': boxDefault};
+  } else if (box['make'] == null && box['makes'] is List && (box['makes'] as List).isNotEmpty) {
+    final makes = [for (final m in box['makes'] as List) m.toString()];
+    box
+      ..['make'] = makes.contains(boxDefault) ? boxDefault : makes.first
+      ..remove('makes');
+    d.parts['box'] = box;
+  }
   // the earthing: the rod, its length and the pits from Settings, done by the Boghi process
   if (d.part('earthing') == null) {
     final match = list.productsOf('earthing').where((p) => p.rod == settings.earthRod && (p.lengthM ?? 0) == settings.earthLength).firstOrNull
@@ -166,8 +177,26 @@ void applyKit(QuoteDraft d, QuoteKit k, ProductList list, {String? phase, QuoteS
   fillAuto(d, list, phase: phase, settings: settings);
 }
 
-/// Whether the quote takes the subsidy: a home quote with DCR panels, unless switched off for it.
-bool subsidyOn(QuoteDraft d) => d.terms['subsidy'] != 'none' && d.part('panel')?['dcr'] != false && d.systemType != 'off_grid';
+/// Whether the quote takes the subsidy: a home quote with DCR panels, unless switched off for it. A commercial site
+/// never does (note 129).
+bool subsidyOn(QuoteDraft d) =>
+    d.terms['subsidy'] != 'none' && d.part('panel')?['dcr'] != false && d.systemType != 'off_grid' && d.segment != 'commercial';
+
+/// The segment a new quote starts with (note 117): commercial when the bill's connection says so.
+String segmentFor(LeadRow lead) =>
+    RegExp(r'commercial|non.?domestic|lmv.?2\b', caseSensitive: false).hasMatch(lead.connectionType ?? '') ? 'commercial' : 'residential';
+
+/// The front page a quote prints (note 126): as set on this quote, else Settings.
+String frontOf(QuoteDraft d, QuoteSettings s) {
+  final f = d.terms['front'];
+  return f == 'a' || f == 'c' ? f as String : s.front;
+}
+
+/// The pages a quote of [kind] prints, in their order (notes 111 and 114): as set on this quote, else Settings.
+List<String> pagesOf(QuoteDraft d, QuoteSettings s, String kind) {
+  final own = d.terms['pages'];
+  return own is Map && own[kind] is List ? cleanPages(kind, own[kind]) : s.pages(kind);
+}
 
 /// What the check line names as still to do, in the order of the screen.
 List<String> missing(QuoteDraft d) => [
@@ -306,14 +335,126 @@ double? warrantyYears(QuoteDraft d, String part, {bool power = false}) {
       // ST Green fits both makes of cable, so the quote says "Havells and Polycab" (27 Nov, request R56)
       final makes = (p['makes'] as List?)?.join(' and ') ?? '';
       if (p['scope'] == 'none') return ('By the customer', 'Wiring not in this quote');
-      return ('${p['sqmm'] ?? 4} sq mm pure copper', '${scopeWord(p['scope'] as String?)}, $makes');
+      final qty = cableQty(p);
+      return ('${p['sqmm'] ?? 4} sq mm pure copper', '${scopeWord(p['scope'] as String?)}, $makes${qty == 'As needed' ? '' : ', $qty'}');
     case 'box':
-      final makes = (p['makes'] as List?)?.join(' or ') ?? '';
-      return (makes.isEmpty ? 'ACDB and DCDB' : makes, 'Breakers and surge guards');
+      final make = boxMake(p);
+      return (make.isEmpty ? 'ACDB & DCDB' : make, 'Breakers and surge guards');
     case 'earthing':
       return ('${p['pits'] ?? 3} ${rodWord(p['rod'] as String?)} pits', '${kwText((p['length_m'] as num?) ?? 2)} m rods, with a lightning arrester');
   }
   return (p['label']?.toString() ?? '', '');
+}
+
+/// The make of the ACDB & DCDB on a quote (note 127): one make; a quote made before names its makes with "or".
+String boxMake(Map<String, dynamic>? p) {
+  final make = p?['make'];
+  if (make is String && make.isNotEmpty) return make;
+  final makes = p?['makes'];
+  return makes is List ? makes.join(' or ') : '';
+}
+
+/// The cables' quantity (note 128): the lengths typed, AC then DC, or As needed.
+String cableQty(Map<String, dynamic>? p) {
+  final scope = (p?['scope'] as String?) ?? 'acdc';
+  String? m(String k) {
+    final v = p?[k];
+    return v is num && v > 0 ? '${kwText(v)} m' : null;
+  }
+
+  final ac = scope == 'dc' ? null : m('ac_m'), dc = scope == 'ac' ? null : m('dc_m');
+  if (ac != null && dc != null) return '$ac, $dc';
+  if (scope == 'acdc' && ac != null) return '$ac AC';
+  if (scope == 'acdc' && dc != null) return '$dc DC';
+  return ac ?? dc ?? 'As needed';
+}
+
+/// The make of a structure on the PDF: JSW for ZAM and hot-dip, what ST Green fits (request R74); else its make in
+/// the list, or its material.
+String structureMake(Map<String, dynamic>? p) {
+  final m = p?['material'] as String?;
+  if (m == 'zam' || m == 'hdg') return 'JSW';
+  final b = (p?['brand'] as String?)?.trim() ?? '';
+  return b.isNotEmpty && b != 'ST Green' ? b : materialShort(m);
+}
+
+/// One row of the short quote's table: the part, its make, its specification, its quantity.
+typedef SimpleRow = (String part, String make, String spec, String qty);
+
+/// The parts in the order of the short quote's table: what makes the power, then what holds and joins it.
+const simplePartOrder = ['panel', 'inverter', 'battery', 'structure', 'cable', 'box', 'earthing'];
+
+/// The rows of the short quote's table (design/new-look/quote/simple; note 109), in [simplePartOrder]. Only parts:
+/// the paperwork is in the steps. The make is the material where a part has none (the earthing's rod).
+List<SimpleRow> simpleRows(QuoteDraft d, {String? phase}) {
+  final rows = <SimpleRow>[];
+  int n(Object? v, [int or = 1]) => v is num ? v.toInt() : or;
+  for (final key in simplePartOrder) {
+    if (key == 'battery' && !d.isHybrid) continue;
+    final p = d.part(key);
+    final name = partName(key);
+    if (d.leftOut.contains(key) || (key == 'cable' && p?['scope'] == 'none')) {
+      rows.add((name, '', 'By the customer', ''));
+      continue;
+    }
+    if (p == null) continue;
+    if (p['typed'] == true) {
+      rows.add((name, '${p['text'] ?? ''}', '', '${n(p['count'])}'));
+      continue;
+    }
+    switch (key) {
+      case 'panel':
+        final cell = cellWord(p['cell'] as String?);
+        final dcr = p['dcr'] == true ? 'DCR' : (p['dcr'] == false ? 'non-DCR' : '');
+        rows.add((
+          name,
+          '${p['brand'] ?? ''}',
+          ['${p['watt'] ?? ''} W', if (cell.isNotEmpty) '$cell${p['bifacial'] == true ? ' bifacial' : ''}', if (dcr.isNotEmpty) dcr].join(', '),
+          '${n(p['count'], 0)}',
+        ));
+      case 'inverter':
+        final ph = (p['phase'] as String?) ?? phase;
+        final type = inverterTypeWord(p['type'] as String?).toLowerCase();
+        rows.add((name, '${p['brand'] ?? ''}', ['${kwText((p['kw'] as num?) ?? 0)} kW${type.isEmpty ? '' : ' $type'}', if (ph != null) phaseWord(ph)].join(', '), '${n(p['count'])}'));
+      case 'battery':
+        final chem = chemWord(p['chem'] as String?);
+        rows.add((name, '${p['brand'] ?? ''}', ['${kwText((p['kwh'] as num?) ?? 0)} kWh', if (chem.isNotEmpty) chem].join(', '), '${n(p['count'])}'));
+      case 'structure':
+        final width = p['width_mm'];
+        final h = p['height'] as String?;
+        final legs = h == 'custom' ? 'legs as measured' : (legsWord(h).isEmpty ? '' : 'legs ${legsWord(h)}');
+        rows.add((
+          name,
+          structureMake(p),
+          [materialLong(p['material'] as String?), if (p['mounting'] == 'elevated') 'raised', if (width != null) '$width mm wide', if (legs.isNotEmpty) legs].join(', '),
+          '1 set',
+        ));
+      case 'cable':
+        rows.add((name, (p['makes'] as List?)?.join(' and ') ?? '', '${p['sqmm'] ?? 4} sq mm pure copper, ${scopeWord(p['scope'] as String?)}', cableQty(p)));
+      case 'box':
+        rows.add((name, boxMake(p), 'Breakers and surge protection', '1 each'));
+      case 'earthing':
+        final pits = n(p['pits'], 3);
+        rows.add((name, rodWordCap(p['rod'] as String?), '${kwText((p['length_m'] as num?) ?? 2)} m rods, lightning arrester', '$pits ${pits == 1 ? 'pit' : 'pits'}'));
+    }
+  }
+  for (final e in d.extras) {
+    final count = (e['count'] as num?) ?? 1;
+    final brand = e['typed'] == true ? '' : ((e['brand'] as String?) ?? '');
+    final unit = switch (e['unit']) { 'm' => ' m', 'set' => count == 1 ? ' set' : ' sets', _ => '' };
+    rows.add(('Extra', brand == 'ST Green' ? '' : brand, '${e['typed'] == true ? e['text'] ?? '' : e['label'] ?? ''}', '${kwText(count)}$unit'));
+  }
+  return rows;
+}
+
+/// The warranties the short quote prints (design/new-look/quote/simple): the panels' two, the inverter's, and the
+/// structure's where it has one (JSW ZAM 25 years; hot-dip 15 for now, request R86).
+List<(String, double)> simpleWarranties(QuoteDraft d) {
+  final structure = switch (d.part('structure')?['material']) { 'zam' => 'JSW ZAM structure', 'hdg' => 'JSW hot-dip structure', _ => 'Structure' };
+  return [
+    for (final (what, part, power) in [('Panel performance', 'panel', true), ('Panel product', 'panel', false), ('Inverter', 'inverter', false), (structure, 'structure', false)])
+      if (!d.leftOut.contains(part) && (warrantyYears(d, part, power: power) ?? 0) > 0) (what, warrantyYears(d, part, power: power)!),
+  ];
 }
 
 /// Which WhatsApp text goes with a quote (request R55): the first quote to the customer gets Quote Maker's caption

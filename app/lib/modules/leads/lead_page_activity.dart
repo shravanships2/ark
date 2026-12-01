@@ -235,6 +235,21 @@ LineWords lineWords(TimelineLine l, LeadView v, {TimelineLine? merged}) {
     case 'stage':
       final to = readText(l.detail['to']);
       return LineWords(title: to == null ? LeadWords.glossary(l.summary) : 'Stage: ${LeadWords.of(LeadWords.stages, to)}', who: by);
+    // Build 20 (section 25): the feedback call after a visit, and the CEO's decision on a disputed visit
+    case 'feedback':
+      final concern = concernWords[readText(l.detail['concern'])];
+      return LineWords(
+        title: switch (l.result) {
+          'went_well' => 'Visit feedback: went well',
+          'concern' => 'Visit feedback: concern, ${(concern ?? 'other').toLowerCase()}',
+          'no_answer' => 'Visit feedback: no answer',
+          'not_reached' => 'Visit feedback: not reached',
+          'not_happened' => 'Visit marked as not done',
+          _ => LeadWords.glossary(l.summary),
+        },
+        quote: l.note,
+        who: by,
+      );
     default:
       return LineWords(title: LeadWords.glossary(l.summary), quote: l.note, sub: _tagWords(l.tags), who: by);
   }

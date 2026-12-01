@@ -51,10 +51,13 @@ class AttendanceDay {
 
 /// One person's line on Team today.
 class TeamDay {
-  const TeamDay({required this.name, required this.day});
+  const TeamDay({required this.name, required this.day, this.staffId});
 
   final String name;
   final AttendanceDay? day;
+
+  /// Build 20: whose day it is, for the On leave tag.
+  final String? staffId;
 }
 
 /// One person's month so far, for the three numbers on the profile.

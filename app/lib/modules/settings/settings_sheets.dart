@@ -300,6 +300,96 @@ class _TelecallerSheetState extends ConsumerState<TelecallerSheet> {
   }
 }
 
+/// Build 20 (R89, note 151): the letters before a lead's running number (AG1042). New leads take them; a lead
+/// is always found by its number alone, so a change of letters loses nothing.
+class LeadCodeSheet extends ConsumerStatefulWidget {
+  const LeadCodeSheet({super.key, required this.canEdit, this.initial});
+
+  final bool canEdit;
+  final SalesSettings? initial;
+
+  @override
+  ConsumerState<LeadCodeSheet> createState() => _LeadCodeSheetState();
+}
+
+class _LeadCodeSheetState extends ConsumerState<LeadCodeSheet> {
+  final _text = TextEditingController();
+  bool _ready = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// The letters as saved: A to Z only, at most 3.
+  static String letters(String typed) {
+    final t = typed.toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
+    return t.length > 3 ? t.substring(0, 3) : t;
+  }
+
+  Future<void> _save(SalesSettings s) async {
+    final navigator = Navigator.of(context);
+    final v = letters(_text.text);
+    if (v == s.leadCodeLetters) {
+      navigator.pop();
+      return;
+    }
+    if (v.isEmpty) {
+      setState(() => _error = 'One to three letters.');
+      return;
+    }
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _busy = true);
+    try {
+      await saveSetting(ref, container, 'crm', s.patch({const ['lead_code_letters']: v}));
+      navigator.pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = SettingsRepository.explain(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.initial ?? ref.watch(salesSettingsProvider).valueOrNull ?? SalesSettings(const {});
+    if (!_ready) {
+      _ready = true;
+      _text.text = s.leadCodeLetters;
+    }
+    final v = letters(_text.text);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ArkaSheet(
+        title: 'Lead code',
+        subtitle: 'Letters, then a running number: ${v.isEmpty ? 'AG' : v}1042.',
+        children: [
+          const ArkaGap(14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ArkaInput(
+              hint: 'AG',
+              controller: _text,
+              enabled: widget.canEdit,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() => _error = null),
+            ),
+          ),
+          const ArkaCaption('New leads only. A lead is found by its number alone.'),
+          if (_error != null) SheetProblem(_error!),
+          SheetButtons(canEdit: widget.canEdit, busy: _busy, onSave: () => _save(s)),
+        ],
+      ),
+    );
+  }
+}
+
 /// The people in the team who take new leads (a role of theirs ticks New leads).
 List<Person> newLeadTakers(List<Person> people, List<Role> roles) {
   final ids = {for (final r in roles) if (r.rights.contains('leads.new')) r.id};

@@ -1,6 +1,7 @@
 import 'package:arka/core/data/offline.dart';
 import 'package:arka/modules/home/home_attention.dart';
 import 'package:arka/modules/home/home_feed.dart';
+import 'package:arka/modules/location/live_models.dart';
 import 'package:arka/modules/location/location_repository.dart';
 import 'package:arka/modules/my_day/my_day_models.dart';
 import 'package:arka/modules/my_day/my_day_repository.dart';
@@ -129,6 +130,14 @@ final List<DayStop> dayStops = [
   DayStop(id: 's4', arrivedAt: at(15, 5), placeName: 'Shahganj', placeKind: 'area', lat: 27.1702, lng: 77.9811),
 ];
 
+/// Build 20: Pankaj's pin as the CEO sees it without Live location (Last seen), and his 10-minute positions.
+final List<LivePin> dayPins = [
+  LivePin(staffId: 'pankaj', name: 'Pankaj', phone: '9811100002', at: _ago(6), lat: 27.2003, lng: 78.0121, checkedIn: true, placeName: 'Torrent office, Sanjay Place'),
+];
+final List<TrailPoint> dayTrail = [
+  for (var i = 0; i < 6; i++) TrailPoint(at: at(8, 50).add(Duration(minutes: i * 10)), lat: 27.1967 + i * 0.0007, lng: 78.0079 + i * 0.0008),
+];
+
 /// A controller with Build 16 out and this app at Build 15.
 UpdateController dayUpdate({UpdateStep step = UpdateStep.ready}) {
   final c = UpdateController(installed: '15', device: false);
@@ -156,6 +165,8 @@ List<Override> dayOverrides({List<OutboxItem> waiting = const [], UpdateControll
       homeJobAttentionProvider.overrideWith((ref) async => dayJobAttention),
       teamLastSeenProvider.overrideWith((ref) async => dayLastSeen),
       locationDayProvider((staffId: 'pankaj', day: '2026-10-30')).overrideWith((ref) async => dayStops),
+      livePinsProvider.overrideWith((ref) async => dayPins),
+      trailPointsProvider((staffId: 'pankaj', day: '2026-10-30')).overrideWith((ref) async => dayTrail),
       outboxWaitingProvider.overrideWithValue(waiting),
       if (update != null) updateControllerProvider.overrideWithValue(update),
     ];

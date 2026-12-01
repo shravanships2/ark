@@ -116,7 +116,7 @@ class AttendanceRepository {
     final staff = await _db.from('staff').select('id, name').eq('tracked', true).eq('active', true).order('name');
     final days = await _db.from('attendance_days').select().eq('day', _day.format(DateTime.now()));
     final byStaff = {for (final d in days) d['staff_id'] as String: AttendanceDay.fromMap(d)};
-    return [for (final s in staff) TeamDay(name: s['name'] as String, day: byStaff[s['id'] as String])];
+    return [for (final s in staff) TeamDay(name: s['name'] as String, day: byStaff[s['id'] as String], staffId: s['id'] as String)];
   }
 
   /// The requests waiting for a decision, and those decided since [since]: everyone's for a holder of

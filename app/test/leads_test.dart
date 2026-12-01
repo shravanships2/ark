@@ -101,6 +101,17 @@ void main() {
       expect(l.matches('5555'), isFalse);
       expect(l.matches(''), isTrue);
     });
+
+    test('the lead code finds the lead, with its letters or by the number alone (Build 20, note 151)', () {
+      final l = LeadRow.fromMap({'id': 'l4', 'name': 'Pooja Verma', 'phones': ['9837011111'], 'code': 'AG1042', 'source': 'call', 'stage': 'new', 'status': 'open'});
+      expect(l.code, 'AG1042');
+      expect(l.matches('AG1042'), isTrue);
+      expect(l.matches('ag 1042'), isTrue);
+      expect(l.matches('1042'), isTrue);
+      expect(l.matches('AG1043'), isFalse);
+      expect(leadCodeMatches('AG1042', '104'), isFalse);
+      expect(leadCodeMatches(null, '1042'), isFalse);
+    });
   });
 
   group('a timeline row', () {

@@ -170,7 +170,7 @@ class DuplicateCard extends StatelessWidget {
         for (final o in others)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: GestureDetector(
+            child: ArkaTap(
               behavior: HitTestBehavior.opaque,
               onTap: o.canOpen && onOpenOther != null ? () => onOpenOther!(o) : null,
               child: Text.rich(

@@ -180,7 +180,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
   Widget _largeTitle(DateTime now, String? meId, String? myName) => ArkaLargeTitle(
         eyebrow: OfficeTime.longDate(now),
         title: 'My Day',
-        trailing: GestureDetector(
+        trailing: ArkaTap(
           behavior: HitTestBehavior.opaque,
           onTap: () => context.go('/more'),
           child: Semantics(button: true, label: 'My profile', child: PersonAvatar(staffId: meId, name: myName ?? '', me: true)),
@@ -224,7 +224,6 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           const ArkaGap(14),
           ArkaGroup(children: [CallsToLogCell(calls: calls, onTap: () => _open('/calls/to-log'))]),
         ],
-        if (_spotChecks.isNotEmpty) SpotChecksGroup(checks: _spotChecks),
         if (v.groups.isEmpty)
           // My Day done: the moment of the empty list (solution, section 14); a filter with nothing stays a row
           v.filter == null && !_watched
@@ -237,6 +236,8 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
           ArkaLabel(groupLabel(g, names: d.names, helper: _helper(g, d)), color: _labelColor(g.section), trailing: _count(g)),
           ArkaGroup(inset: ArkaInset.none, children: [for (final t in g.tasks) _row(t, g, d, now, act: act)]),
         ],
+        // note 103: the spot checks after the day's work, as one row
+        if (_spotChecks.isNotEmpty) SpotChecksRow(checks: _spotChecks),
         if (team.isNotEmpty) ...[
           const ArkaLabel('The sales team today'),
           ArkaGroup(inset: ArkaInset.avatar, children: [
@@ -413,7 +414,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
             ]),
           ],
         ),
-      if (_spotChecks.isNotEmpty) SpotChecksGroup(checks: _spotChecks, wide: true),
+      if (_spotChecks.isNotEmpty) SpotChecksRow(checks: _spotChecks, wide: true),
       if (team.isNotEmpty)
         ArkaWinCard(
           title: 'The sales team today',

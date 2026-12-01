@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clock.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/grouped.dart';
 import '../../core/widgets/marks.dart';
+import '../attendance/leave.dart' show LeaveAhead, confirmOnLeave, leavesAheadProvider, onLeaveWords;
 import 'lead_actions.dart';
 import 'lead_widgets.dart';
 import 'leads_models.dart';
@@ -90,6 +92,8 @@ class _AssignPageState extends ConsumerState<AssignPage> {
     final staff = ref.watch(leadStaffProvider).valueOrNull ?? StaffDirectory(const []);
     final people = [...staff.executives, ...staff.leadWorkers.where((p) => !p.isExecutive)];
     final picked = staff.byId(_to);
+    final ahead = ref.watch(leavesAheadProvider).valueOrNull ?? const <LeaveAhead>[];
+    final now = ref.watch(clockProvider)();
     final known = [
       if (lead.ownHouse == true) 'Own house',
       if (lead.ownHouse == false) 'Rented',
@@ -129,7 +133,7 @@ class _AssignPageState extends ConsumerState<AssignPage> {
             ),
             const SectionLabel('Who'),
             Group(children: [
-              for (final p in people) _person(p, lead),
+              for (final p in people) _person(p, lead, leave: onLeaveWords(ahead, p.id, now)),
             ]),
             const SectionLabel('First task'),
             Group(children: [
@@ -162,11 +166,13 @@ class _AssignPageState extends ConsumerState<AssignPage> {
     );
   }
 
-  Widget _person(StaffMember p, LeadRow lead) {
+  Widget _person(StaffMember p, LeadRow lead, {String? leave}) {
     final now = lead.ownerId == p.id;
     final visits = _today.where((v) => v.executiveId == p.id).toList()..sort((a, b) => a.visitAt.compareTo(b.visitAt));
     final open = _openLeads[p.id] ?? 0;
     final facts = [
+      // Build 20: On leave first; picking them still works, after one warning
+      if (leave != null) leave,
       if (p.isExecutive) '${visits.length} ${visits.length == 1 ? 'visit' : 'visits'} today',
       '$open open ${open == 1 ? 'lead' : 'leads'}',
       if (visits.isNotEmpty && (visits.first.area ?? '').isNotEmpty) 'in ${visits.first.area} at ${OfficeTime.clock(OfficeTime.wall(visits.first.visitAt))}',
@@ -177,7 +183,12 @@ class _AssignPageState extends ConsumerState<AssignPage> {
       title: p.name,
       subtitle: facts.join(' · '),
       leading: Initials(p.name, size: 30),
-      onTap: now ? null : () => setState(() => _to = p.id),
+      onTap: now
+          ? null
+          : () async {
+              if (leave != null && !await confirmOnLeave(context, name: p.name, words: leave)) return;
+              if (mounted) setState(() => _to = p.id);
+            },
     );
   }
 }

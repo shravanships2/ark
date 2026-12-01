@@ -15,9 +15,9 @@ import 'shots.dart';
 
 const _rows = [
   ScoreRow(staffId: 'aryan', name: 'Aryan', due: 18, onTime: 15, movedByUs: 2, lateNow: 1, calls: 46, typed: 3, firstCalls: 4,
-      firstCallMinutes: 12, visits: 5, closedLost: 1, closedLater: 2, spotChecked: 2, spotFlagged: 1),
+      firstCallMinutes: 12, visits: 5, closedLost: 1, closedLater: 2, spotChecked: 2, spotFlagged: 1, coversAsked: 1, coversLate: 2, visitsDisputed: 1),
   ScoreRow(staffId: 'gaurav', name: 'Gaurav', due: 14, onTime: 13, movedByUs: 1, calls: 39, typed: 1, firstCalls: 3,
-      firstCallMinutes: 9, visits: 4, closedLater: 1, spotChecked: 2),
+      firstCallMinutes: 9, visits: 4, closedLater: 1, spotChecked: 2, handedBack: 1),
   ScoreRow(staffId: 'anjali', name: 'Anjali', due: 31, onTime: 29, calls: 112, typed: 6, firstCalls: 21, firstCallMinutes: 7,
       closedLost: 3, closedLater: 4),
 ];
@@ -77,6 +77,28 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('Not happy'));
+      },
+    );
+  });
+
+  testWidgets('the spot checks list, phone (Anjali): one row on My Day opens it; a check opens over it (note 103)', (tester) async {
+    await shootApp(
+      tester,
+      'spot_check_list_phone',
+      _Opener(openSpotCheckList),
+      height: 844,
+      now: demoNow,
+      overrides: [
+        ...demoOverrides(me: demoAnjali),
+        spotChecksProvider.overrideWith((ref) async => [
+              _check,
+              SpotCheck(id: 'spot-2', leadId: 'manoj', leadName: 'Manoj Tiwari', staffName: 'Gaurav', what: 'call', happenedAt: DateTime.utc(2026, 11, 27, 9)),
+            ]),
+      ],
+      act: (tester) async {
+        await tester.tap(find.text('Open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
       },
     );
   });

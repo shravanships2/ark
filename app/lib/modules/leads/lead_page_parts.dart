@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/ui/arka_ui.dart';
 import 'lead_actions.dart';
+import 'lead_after_visit.dart' show LeadBrief;
 import 'lead_cant_today.dart';
 import 'lead_icons.dart';
 import 'lead_progress.dart';
@@ -109,10 +110,11 @@ class MissingLine extends StatelessWidget {
   }
 }
 
-/// "Sikandra · 4 kW on-grid · since 29 Oct".
+/// "AG1042 · Sikandra · 4 kW on-grid · since 29 Oct": the lead code first (Build 20, note 151).
 String leadFacts(LeadView v) {
   final lead = v.lead;
   return [
+    if ((lead.code ?? '').isNotEmpty) lead.code!,
     if ((lead.area ?? '').isNotEmpty) lead.area!,
     if (systemWords(v.page) != null) systemWords(v.page)!,
     if (lead.createdAt != null) 'since ${OfficeTime.date(OfficeTime.wall(lead.createdAt!), now: v.now)}',
@@ -191,6 +193,7 @@ class LeadHeader extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(lead.name, style: nameStyle),
             Text(leadFacts(v), style: ArkaType.sub),
+            LeadBrief(v.page),
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               PayWayMark(lead),

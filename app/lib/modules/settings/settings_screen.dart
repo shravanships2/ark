@@ -85,6 +85,13 @@ class SettingsScreen extends ConsumerWidget {
       (ArkaIcons.document, ArkaTileColor.purple, 'Company details', 'The name, address, phone, email and GSTIN on receipts', '$base/company'),
       (LucideIcons.uploadCloud, ArkaTileColor.indigo, 'Google Drive', 'Whether the connection is set up, and a test upload', '$base/drive'),
       (
+        ArkaIcons.place,
+        ArkaTileColor.green,
+        'Location',
+        attendanceLocationLine(hours),
+        '$base/location',
+      ),
+      (
         ArkaIcons.quotes,
         ArkaTileColor.yellow,
         'Quote Maker',

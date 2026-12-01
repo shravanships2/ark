@@ -49,6 +49,8 @@ class LeadsRepository {
       _rows(() async => await _db.rpc('lead_jobs', params: {'p_lead': id})),
       _rows(() async => await _db.from('surveys').select().eq('lead_id', id).order('done_at', ascending: false)),
       _rows(() async => await _db.from('documents').select().eq('lead_id', id).order('received_at', ascending: false)),
+      // Build 20 (section 25): the feedback calls after the visits; an older database has no such table
+      _rows(() async => await _db.from('visit_feedback').select().eq('lead_id', id).order('made_at', ascending: false)),
     ]);
     final timeline = [for (final m in r[5]) TimelineLine.fromMap(m)]..sort(TimelineLine.newestFirst);
     return LeadPage(
@@ -64,6 +66,7 @@ class LeadsRepository {
       jobs: [for (final m in r[8]) if (m['job_id'] is String || m['id'] is String) JobLink.fromLeadJobs(m)],
       surveys: [for (final m in r[9]) if (m['id'] is String) SurveyFacts.fromMap(m)],
       documents: [for (final m in r[10]) if (m['id'] is String) LeadDocument.fromMap(m)],
+      feedback: [for (final m in r[11]) if (m['id'] is String) VisitFeedback.fromMap(m)],
     );
   }
 
@@ -535,11 +538,22 @@ class LeadsRepository {
     return LeadTask.fromMap(row);
   }
 
-  /// Build 19 (solution section 24): Hand back to Anjali. [how] `take` (the lead is hers at once) or `try` (she
-  /// makes one round of calls; it stays yours). [reason] `cant_reach` `wants_other` `language` `too_far`
-  /// `too_busy` `other` (with a [note]).
-  Future<void> handBack(String lead, String reason, {String how = 'take', String? note}) =>
-      _call('lead_hand_back', {'p_lead': lead, 'p_reason': reason, 'p_how': how, 'p_note': note});
+  /// Build 20 (section 25): the result of the feedback call after a visit (visit_feedback_record). [result]
+  /// went_well, concern (with [concern] and an optional [note]), did_not_happen, no_answer; [callId] the call from
+  /// the call log, logged with it.
+  Future<void> feedbackRecord(String feedback, String result, {String? concern, String? note, String? callId}) =>
+      _call('visit_feedback_record', {'p_feedback': feedback, 'p_result': result, 'p_concern': concern, 'p_note': note, 'p_call': callId});
+
+  /// The CEO decides a visit the customer says did not happen (visit_dispute_decide).
+  Future<void> disputeDecide(String feedback, {required bool happened, String? note}) =>
+      _call('visit_dispute_decide', {'p_feedback': feedback, 'p_happened': happened, 'p_note': note});
+
+  /// Ask for a cover call (cover_ask): the office calls once, by [until], with why; the lead stays his.
+  Future<void> coverAsk(String task, String why, DateTime until) =>
+      _call('cover_ask', {'p_task': task, 'p_why': why, 'p_until': until.toUtc().toIso8601String()});
+
+  /// Give up the lead (lead_give_up): with the office caller, to give to another executive; the CEO is told.
+  Future<void> giveUp(String lead, String reason, {String? note}) => _call('lead_give_up', {'p_lead': lead, 'p_reason': reason, 'p_note': note});
 
   /// A reminder to whoever owns the next action (once an hour per person and lead).
   Future<void> remind(String lead, {String? note}) => _call('lead_remind', {'p_lead': lead, 'p_note': note});
@@ -668,6 +682,11 @@ class LeadsRepository {
     'next_step_in_past': 'That time has passed. Pick a later time.',
     'note_required': 'Write a few words or pick a tag.',
     'reason_required': 'Give the reason.',
+    'feedback_done': 'This feedback is saved already.',
+    'concern_required': 'Pick the concern.',
+    'decided_already': 'This visit is decided already.',
+    'covered_already': 'The office is calling this one already.',
+    'covers_full': 'Two cover calls are open already. Wait for one to be done.',
     'help_already_open': 'Someone is already helping on this lead. That request has to close first.',
     'help_not_open': 'That help request is already closed.',
     'date_in_past': 'That day or time has passed. Pick a later one.',
@@ -754,7 +773,7 @@ final leadListProvider = FutureProvider.autoDispose.family<List<LeadRow>, String
 });
 
 /// The tables the lead page shows (docs/build-14.md, 5.1), with the lead's documents (Build 15).
-const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records', 'documents', 'requirement_lines', 'quote_requests'};
+const leadPageTables = {'leads', 'tasks', 'timeline', 'survey_bookings', 'site_checks', 'quotes', 'help_requests', 'call_records', 'documents', 'requirement_lines', 'quote_requests', 'visit_feedback'};
 
 /// One lead with everything on it; null when it is not there or not the person's to see. Live: a change
 /// to this lead on any phone or PC reloads it.

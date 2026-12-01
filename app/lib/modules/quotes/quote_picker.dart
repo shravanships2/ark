@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ui/arka_ui.dart';
+import '../leads/leads_models.dart' show StaffMember;
 import 'product_paste.dart';
 import 'quote_engine.dart' show kwText;
 import 'quote_models.dart';
@@ -394,33 +395,77 @@ class _MakesPicker extends StatefulWidget {
 class _MakesPickerState extends State<_MakesPicker> {
   late final Map<String, dynamic> _p = widget.draft.part(widget.part) ?? {};
   late final Set<String> _makes = {for (final m in (_p['makes'] as List? ?? const [])) m.toString()};
+  // the boxes are one make (note 127): the quote's own, else the list's default
+  late String? _make = (_p['make'] as String?) ?? (_makes.isNotEmpty ? _makes.first : widget.list.defaultBrand('box')?.name);
   late String _scope = (_p['scope'] as String?) ?? 'acdc';
+  late final _ac = TextEditingController(text: _len('ac_m'));
+  late final _dc = TextEditingController(text: _len('dc_m'));
+
+  String _len(String key) => _p[key] is num && (_p[key] as num) > 0 ? kwText(_p[key] as num) : '';
+
+  num? _metres(TextEditingController c) {
+    final v = num.tryParse(c.text.trim().replaceAll(',', ''));
+    return v == null || v <= 0 ? null : v;
+  }
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    _dc.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic> _result(List<ProductBrand> brands) {
+    if (widget.part != 'cable') return {..._p, 'make': _make}..remove('makes');
+    final ac = _scope == 'dc' || _scope == 'none' ? null : _metres(_ac), dc = _scope == 'ac' || _scope == 'none' ? null : _metres(_dc);
+    return {
+      ..._p,
+      'makes': [for (final b in brands) if (_makes.contains(b.name)) b.name],
+      'scope': _scope,
+      'ac_m': ac,
+      'dc_m': dc,
+    }..removeWhere((k, v) => (k == 'ac_m' || k == 'dc_m') && v == null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final brands = widget.list.brandsOf(widget.part);
     final cable = widget.part == 'cable';
     return ArkaSheet(children: [
-      SheetHead(partName(widget.part), line: cable ? 'Pure copper. The size is worked out from the phase and the kW.' : 'Breakers and surge guards'),
-      const ArkaLabel('The makes on the quote'),
+      SheetHead(partName(widget.part), line: cable ? 'Pure copper. The size is worked out from the phase and the kW.' : 'Breakers and surge protection'),
+      ArkaLabel(cable ? 'The makes on the quote' : 'The make on the quote'),
       ArkaChips(children: [
         for (final b in brands)
-          ArkaChip(b.name, state: _makes.contains(b.name) ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() {
-                if (!_makes.remove(b.name)) _makes.add(b.name);
+          ArkaChip(b.name, state: (cable ? _makes.contains(b.name) : _make == b.name) ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() {
+                if (!cable) {
+                  _make = b.name;
+                } else if (!_makes.remove(b.name)) {
+                  _makes.add(b.name);
+                }
               })),
       ]),
-      const ArkaCaption('Two makes read as "Havells or Polycab" on the PDF.'),
       if (cable) ...[
+        const ArkaCaption('Two makes read as "Havells and Polycab" on the PDF.'),
         const ArkaLabel('What the quote has'),
         ArkaChips(children: [
           for (final s in const ['acdc', 'ac', 'dc', 'none']) ArkaChip(scopeWord(s), state: _scope == s ? ArkaChipState.on : ArkaChipState.plain, onTap: () => setState(() => _scope = s)),
         ]),
+        if (_scope != 'none') ...[
+          const ArkaLabel('Metres, if measured'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              if (_scope != 'dc') Expanded(child: ArkaInput(hint: 'AC metres', controller: _ac, keyboardType: TextInputType.number)),
+              if (_scope == 'acdc') const SizedBox(width: 10),
+              if (_scope != 'ac') Expanded(child: ArkaInput(hint: 'DC metres', controller: _dc, keyboardType: TextInputType.number)),
+            ]),
+          ),
+          const ArkaCaption('Left empty, the quote says As needed.'),
+        ],
       ],
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: ArkaButton('Use these', block: true, onPressed: _makes.isEmpty && _scope != 'none'
-            ? null
-            : () => Navigator.pop(context, <String, dynamic>{..._p, 'makes': [for (final b in brands) if (_makes.contains(b.name)) b.name], if (cable) 'scope': _scope})),
+        child: ArkaButton('Use these', block: true, onPressed: (cable ? _makes.isEmpty && _scope != 'none' : _make == null) ? null : () => Navigator.pop(context, _result(brands))),
       ),
     ]);
   }
@@ -460,7 +505,7 @@ class _EarthPickerState extends State<_EarthPicker> {
       ),
       const ArkaLabel('Its length'),
       ArkaSegmented<double>(
-        items: const [ArkaSegment(2.0, '2 m'), ArkaSegment(3.0, '3 m')],
+        items: const [ArkaSegment(1.0, '1 m'), ArkaSegment(2.0, '2 m'), ArkaSegment(3.0, '3 m')],
         selected: _len,
         onSelect: (v) => setState(() => _len = v),
         margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -474,6 +519,157 @@ class _EarthPickerState extends State<_EarthPicker> {
         child: ArkaButton('Use $_pits ${rodWord(_rod)} pits', block: true,
             onPressed: () => Navigator.pop(context, <String, dynamic>{if (match != null) 'product_id': match.id, 'rod': _rod, 'length_m': _len, 'pits': _pits})),
       ),
+    ]);
+  }
+}
+
+/// Whom the customer calls from the quote (note 118): the office number, or anyone in the team with his own phone
+/// from People. Pops with the contact to keep in the quote's terms, or null.
+Future<Map<String, dynamic>?> pickContact(
+  BuildContext context, {
+  required String? currentId,
+  required List<StaffMember> people,
+  required Map<String, String?> phones,
+  required String officePhone,
+}) =>
+    showQuoteSheet<Map<String, dynamic>>(
+      context,
+      builder: (ctx) {
+        Widget? tick(bool on) => on ? const Icon(ArkaIcons.check, color: ArkaColors.tint, size: 20) : null;
+        return ArkaSheet(children: [
+          const SheetHead('Contact on the quote', line: 'Whom the customer calls from the quote'),
+          ArkaGroup(inset: ArkaInset.avatar, children: [
+            ArkaCell(
+              leading: const ArkaPicture('phone', size: 34),
+              title: 'ST Green office',
+              subtitle: officePhone.isEmpty ? 'The office number' : officePhone,
+              trailing: tick(currentId == null),
+              onTap: () => Navigator.pop(ctx, <String, dynamic>{'kind': 'office'}),
+            ),
+            for (final p in people)
+              ArkaCell(
+                leading: ArkaAvatar(p.name),
+                title: p.name,
+                subtitle: (phones[p.id] ?? '').trim().isEmpty ? 'No phone in People' : phones[p.id]!,
+                trailing: tick(currentId == p.id),
+                onTap: () => Navigator.pop(ctx, <String, dynamic>{'kind': 'person', 'staff_id': p.id}),
+              ),
+          ]),
+          const ArkaCaption('A person with no phone in People: the office number goes on the quote.'),
+        ]);
+      },
+    );
+
+/// The PDF of one quote (notes 111, 114 and 126): Short or Full, the short quote's front page, and the pages of each
+/// in their order. Pops with the choice, or null.
+Future<QuotePdfChoice?> pickPdf(BuildContext context, {required QuoteDraft draft, required QuoteSettings settings}) =>
+    showQuoteSheet<QuotePdfChoice>(context, builder: (ctx) => _PdfPicker(draft: draft, settings: settings));
+
+typedef QuotePdfChoice = ({String kind, String front, Map<String, List<String>> pages});
+
+class _PdfPicker extends StatefulWidget {
+  const _PdfPicker({required this.draft, required this.settings});
+
+  final QuoteDraft draft;
+  final QuoteSettings settings;
+
+  @override
+  State<_PdfPicker> createState() => _PdfPickerState();
+}
+
+class _PdfPickerState extends State<_PdfPicker> {
+  late String _kind = widget.draft.pdfKind ?? widget.settings.pdf;
+  late String _front = frontOf(widget.draft, widget.settings);
+  late final _pages = {for (final k in quotePageOrder.keys) k: pagesOf(widget.draft, widget.settings, k)};
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return ArkaSheet(children: [
+      const SheetHead('The PDF', line: 'For this quote'),
+      ArkaSegmented<String>(
+        items: [for (final k in quotePageOrder.keys) ArkaSegment(k, '${pdfKindWord(k)} · ${pagesWord(_pages[k]!.length)}')],
+        selected: _kind,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        onSelect: (k) => setState(() => _kind = k),
+      ),
+      if (_kind == 'short') ...[
+        const ArkaLabel('The front page'),
+        ArkaSegmented<String>(
+          items: [for (final f in const ['a', 'c']) ArkaSegment(f, frontWord(f))],
+          selected: _front,
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          onSelect: (f) => setState(() => _front = f),
+        ),
+      ],
+      const ArkaLabel('The pages'),
+      QuotePagesEditor(kind: _kind, pages: _pages[_kind]!, onChanged: (p) => setState(() => _pages[_kind] = p)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: ArkaButton('Use these', block: true, onPressed: () => Navigator.pop(context, (kind: _kind, front: _front, pages: _pages))),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+        child: ArkaButton(
+          'As in the settings',
+          kind: ArkaButtonKind.plain,
+          block: true,
+          onPressed: () => Navigator.pop(context, (kind: s.pdf, front: s.front, pages: {for (final k in quotePageOrder.keys) k: s.pages(k)})),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// The pages of a quote in their order, each with a switch; the arrows move a page up or down (notes 111 and 114).
+/// One page at least stays on.
+class QuotePagesEditor extends StatelessWidget {
+  const QuotePagesEditor({super.key, required this.kind, required this.pages, required this.onChanged, this.enabled = true});
+
+  final String kind;
+
+  /// The pages shown, in their order.
+  final List<String> pages;
+  final ValueChanged<List<String>> onChanged;
+  final bool enabled;
+
+  void _move(int i, int by) {
+    final p = [...pages];
+    final x = p.removeAt(i);
+    p.insert(i + by, x);
+    onChanged(p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = [for (final p in quotePageOrder[kind] ?? const <String>[]) if (!pages.contains(p)) p];
+    Widget number(String n, {bool on = true}) => SizedBox(
+          width: 26,
+          child: Text(n, style: ArkaType.body.copyWith(fontWeight: FontWeight.w700, color: on ? ArkaColors.tint : ArkaColors.ink3)),
+        );
+    Widget arrow(IconData icon, VoidCallback? onTap) =>
+        ArkaIconButton(icon: icon, size: 18, color: onTap == null ? ArkaColors.ink3 : ArkaColors.tint, onPressed: onTap);
+    return ArkaGroup(inset: ArkaInset.none, children: [
+      for (var i = 0; i < pages.length; i++)
+        ArkaCell(
+          dense: true,
+          leading: number('${i + 1}'),
+          title: pageName(pages[i]),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            arrow(ArkaIcons.moveUp, !enabled || i == 0 ? null : () => _move(i, -1)),
+            arrow(ArkaIcons.moveDown, !enabled || i == pages.length - 1 ? null : () => _move(i, 1)),
+            const SizedBox(width: 4),
+            ArkaSwitch(value: true, onChanged: !enabled || pages.length == 1 ? null : (_) => onChanged([...pages]..removeAt(i))),
+          ]),
+        ),
+      for (final p in hidden)
+        ArkaCell(
+          dense: true,
+          leading: number('·', on: false),
+          title: pageName(p),
+          titleStyle: ArkaType.body.copyWith(color: ArkaColors.ink3),
+          trailing: ArkaSwitch(value: false, onChanged: !enabled ? null : (_) => onChanged([...pages, p])),
+        ),
     ]);
   }
 }

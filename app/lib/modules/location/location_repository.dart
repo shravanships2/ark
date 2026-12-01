@@ -6,11 +6,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/data/live.dart';
 import '../attendance/attendance_repository.dart';
 import '../my_day/my_day_time.dart';
+import 'live_models.dart';
 import 'location_models.dart';
 
 /// What the location trail asks of the database (docs/build-15.md, 4.1): location_sync sends your own
 /// closed stops and where you are now, only while you are checked in and tracked; location_day and
 /// team_last_seen read them for those who see everyone's attendance or everything.
+///
+/// Build 20 (piece G, live location): the phone's key (device_key_register), its phone check (location_push with
+/// the state), the map's pins (location_latest), a day's points (location_trail), the office phones' setup
+/// (office_phones), and the CEO's switch and two-minute request (live_switch, live_watch, live_unwatch).
 
 /// One line of team_last_seen: where a tracked person was last seen today.
 class LastSeen {
@@ -116,12 +121,67 @@ class LocationRepository {
     ];
   }
 
+  /// Build 20: this phone's key now signs for you (the key made on the phone; only its hash is kept).
+  Future<void> registerKey(String key) async {
+    await _db().rpc('device_key_register', params: {'p_key': key});
+  }
+
+  /// Build 20: what the phone says of itself (location on, allowed all the time, the battery setting, notices).
+  Future<void> reportPhone(String key, PhoneCheck check) async {
+    await _db().rpc('location_push', params: {'p_key': key, 'p_state': check.toJson()});
+  }
+
+  /// Build 20: each office phone's pin (location_latest).
+  Future<List<LivePin>> latest() async {
+    final rows = await _db().rpc('location_latest');
+    return [
+      for (final r in rows as List)
+        if (r is Map) LivePin.fromMap(Map<String, dynamic>.from(r)),
+    ];
+  }
+
+  /// Build 20: a person's points of an office day, in order (location_trail).
+  Future<List<TrailPoint>> trail(String staffId, DateTime day) async {
+    final rows = await _db().rpc('location_trail', params: {'p_staff': staffId, 'p_day': OfficeTime.isoDay(day)});
+    return [
+      for (final r in rows as List)
+        if (r is Map) TrailPoint.fromMap(Map<String, dynamic>.from(r)),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+  }
+
+  /// Build 20: each tracked person's phone and whether it is set up (office_phones).
+  Future<List<OfficePhone>> officePhones() async {
+    final rows = await _db().rpc('office_phones');
+    return [
+      for (final r in rows as List)
+        if (r is Map) OfficePhone.fromMap(Map<String, dynamic>.from(r)),
+    ];
+  }
+
+  /// Build 20: Live location on or off (location.live).
+  Future<void> liveSwitch(bool on) async {
+    await _db().rpc('live_switch', params: {'p_on': on});
+  }
+
+  /// Build 20: the map's request, each minute while it is open: [staffId] (null: every office phone) is watched
+  /// two more minutes, and the quiet phones are woken.
+  Future<void> liveWatch(String? staffId) async {
+    await _db().rpc('live_watch', params: {'p_staff': staffId});
+  }
+
+  /// Build 20: the map closed.
+  Future<void> liveUnwatch(String? staffId) async {
+    await _db().rpc('live_unwatch', params: {'p_staff': staffId});
+  }
+
   /// The database answers with short codes; these are the words people see.
   static String explain(Object error) {
     final text = error is PostgrestException ? error.message : error.toString();
     const words = {
       'not_tracked': 'Location is not kept for this person.',
       'not_checked_in': 'Not checked in now, so nothing is kept.',
+      'live_off': 'Live location is off in Settings, Location: the map shows the trail.',
+      'invalid_value': 'The phone sent something Arka could not read. It tries again by itself.',
       'not_allowed': 'Your role does not see where the team is.',
       'not_staff': 'This login is not linked to anyone in the team yet. Ask Shravan.',
     };
@@ -169,4 +229,29 @@ final locationDayProvider = FutureProvider.autoDispose.family<List<DayStop>, ({S
   await ref.watch(meProvider.future);
   final day = DateTime.parse(key.day);
   return ref.watch(locationRepositoryProvider).day(key.staffId, day);
+});
+
+/// Build 20: each office phone's pin on the map (location_latest), silent first. Reloads as live positions come
+/// (only the CEO's, while his map watches), on a check-in or check-out, on a resync and every 2 minutes.
+final livePinsProvider = FutureProvider.autoDispose<List<LivePin>>((ref) async {
+  watchLive(ref, {'live_positions', 'attendance_days', 'staff'}, wait: const Duration(milliseconds: 700));
+  _every(ref, const Duration(minutes: 2));
+  await ref.watch(meProvider.future);
+  final rows = await ref.watch(locationRepositoryProvider).latest();
+  return rows..sort(livePinOrder);
+});
+
+/// Build 20: one person's points of one office day ("yyyy-mm-dd"), for the dotted path. Today's reloads every
+/// 2 minutes.
+final trailPointsProvider = FutureProvider.autoDispose.family<List<TrailPoint>, ({String staffId, String day})>((ref, key) async {
+  if (key.day == OfficeTime.isoDay(OfficeTime.dayOf(DateTime.now()))) _every(ref, const Duration(minutes: 2));
+  await ref.watch(meProvider.future);
+  return ref.watch(locationRepositoryProvider).trail(key.staffId, DateTime.parse(key.day));
+});
+
+/// Build 20: the office phones and their setup, for Settings, Location.
+final officePhonesProvider = FutureProvider.autoDispose<List<OfficePhone>>((ref) async {
+  watchLive(ref, {'staff'});
+  await ref.watch(meProvider.future);
+  return ref.watch(locationRepositoryProvider).officePhones();
 });

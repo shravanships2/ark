@@ -7,7 +7,7 @@ import '../people/people_repository.dart' show myRightsProvider;
 import 'product_paste.dart';
 import 'quote_engine.dart' show kwText;
 import 'quote_models.dart';
-import 'quote_picker.dart' show SheetHead, showQuoteSheet;
+import 'quote_picker.dart' show QuotePagesEditor, SheetHead, showQuoteSheet;
 import 'quote_repository.dart';
 import 'quote_words.dart';
 
@@ -51,7 +51,7 @@ String _tabShort(QuoteSettingsTab t) => switch (t) {
 String _tabLine(QuoteSettingsTab t) => switch (t) {
       QuoteSettingsTab.products => 'Makes and models in every dropdown',
       QuoteSettingsTab.kits => 'One tap fills every part',
-      QuoteSettingsTab.pdf => 'Short or Full, and the words on it',
+      QuoteSettingsTab.pdf => 'Short or Full, its pages and words',
       QuoteSettingsTab.message => 'The four texts sent with the PDF',
       QuoteSettingsTab.numbers => 'STG/Q/26-27/0124, and where it starts',
       QuoteSettingsTab.calculations => 'The subsidy, the units, the earthing',
@@ -678,6 +678,8 @@ class _PdfPane extends ConsumerStatefulWidget {
 
 class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
   String? _kind;
+  String? _front;
+  Map<String, List<String>>? _pages;
   final _words = <String, TextEditingController>{};
 
   @override
@@ -693,18 +695,33 @@ class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
     final s = ref.watch(quoteSettingsProvider).valueOrNull;
     if (s == null) return const SizedBox();
     final kind = _kind ?? s.pdf;
+    final front = _front ?? s.front;
+    final pages = _pages ??= {for (final k in quotePageOrder.keys) k: s.pages(k)};
     for (final e in pdfWordDefaults.entries) {
       _words.putIfAbsent(e.key, () => TextEditingController(text: s.words[e.key] ?? e.value.$2));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const ArkaLabel('Every quote makes'),
       ArkaSegmented<String>(
-        items: const [ArkaSegment('short', 'Short, 3 pages'), ArkaSegment('full', 'Full, 5 pages')],
+        items: [for (final k in quotePageOrder.keys) ArkaSegment(k, '${pdfKindWord(k)}, ${pagesWord(pages[k]!.length)}')],
         selected: kind,
         margin: const EdgeInsets.symmetric(horizontal: 16),
         onSelect: (k) => setState(() => _kind = k),
       ),
       const ArkaCaption('One quote can still be switched, such as the full one for a bank loan file.'),
+      // the short quote's front page (note 126): one quote can still change it, at the end of the quote form
+      const ArkaLabel('The short quote\'s front page'),
+      ArkaSegmented<String>(
+        items: [for (final f in const ['a', 'c']) ArkaSegment(f, frontWord(f))],
+        selected: front,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        onSelect: (f) => setState(() => _front = f),
+      ),
+      // the pages of each and their order (notes 111 and 114)
+      for (final k in quotePageOrder.keys) ...[
+        ArkaLabel('${pdfKindWord(k)} quote, its pages'),
+        QuotePagesEditor(kind: k, pages: pages[k]!, enabled: _canEditSettings(ref), onChanged: (p) => setState(() => pages[k] = p)),
+      ],
       const ArkaLabel('The words on the PDF'),
       for (final e in pdfWordDefaults.entries)
         Padding(
@@ -713,7 +730,7 @@ class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
             Row(children: [
               Expanded(child: Text(e.value.$1, style: ArkaType.caption)),
               if (_words[e.key]!.text != e.value.$2)
-                GestureDetector(onTap: () => setState(() => _words[e.key]!.text = e.value.$2), child: Text('Reset to default', style: ArkaType.caption.copyWith(color: ArkaColors.tint))),
+                ArkaTap(onTap: () => setState(() => _words[e.key]!.text = e.value.$2), child: Text('Reset to default', style: ArkaType.caption.copyWith(color: ArkaColors.tint))),
             ]),
             const SizedBox(height: 4),
             ArkaInput(hint: e.value.$2, controller: _words[e.key], onChanged: (_) => setState(() {})),
@@ -721,6 +738,8 @@ class _PdfPaneState extends _SettingsPaneState<_PdfPane> {
         ),
       saveButton(() => save({
             'pdf': kind,
+            'front': front,
+            'pages': {for (final k in quotePageOrder.keys) k: pages[k]},
             'words': {for (final e in pdfWordDefaults.entries) if (_words[e.key]!.text.trim() != e.value.$2 && _words[e.key]!.text.trim().isNotEmpty) e.key: _words[e.key]!.text.trim()},
           })),
     ]);

@@ -5,7 +5,8 @@
 -- outcome, unanswered tries, a missed call) and a repeat enquiry; and the workflow of Build 18 and 19: where the
 -- customer stands (ready to book with Collect the booking, comparing, waiting on family or money, thinking it over),
 -- a follow-up moved once because "my day is full" and two follow-ups 2 working days late (Anjali's Late with the
--- team), a lead handed back to Anjali (Take it) and one she tries once (Try once), and the week's spot checks.
+-- team), a lead handed back to Anjali (Take it) and one she tries once (Try once), and the week's spot checks. Build 20
+-- adds a feedback call waiting and a concern of price after two visits, and two leaves (one asked, one put).
 -- Names, numbers and addresses are made up; phone numbers are 98370100xx (never the test logins 9000000001 to
 -- 9000000003). Everything is made through the same functions the app calls, at times relative to now
 -- (Asia/Kolkata), so the data obeys every rule. Safe to run again: it first deletes what an earlier run made
@@ -37,6 +38,9 @@ begin
     or (n.ref_table = 'site_checks' and not exists (select 1 from public.site_checks x where x.id = n.ref_id))
     or (n.ref_table = 'survey_bookings' and not exists (select 1 from public.survey_bookings x where x.id = n.ref_id))
     or (n.ref_table = 'job_cancellations' and not exists (select 1 from public.job_cancellations x where x.id = n.ref_id)));
+  -- Build 20: the demo's two leaves (known by their notes), and their notices
+  delete from public.leaves where note in ('Cousin''s wedding in Mathura', 'Stock count at the Firozabad store');
+  delete from public.notifications n where n.ref_table = 'leaves' and not exists (select 1 from public.leaves x where x.id = n.ref_id);
 end
 $demo$;
 
@@ -349,13 +353,35 @@ begin
     end if;
   end loop;
 
-  -- Build 19: Hand back (in place of Help). Kavita Verma has not answered Aryan for two days: he hands her back to
-  -- Anjali to try once; the lead stays his, and what Anjali gets comes back to him.
+  -- Build 19: Hand back (in place of Help); since Build 20 (section 25) Try once is a cover call and Take it gives the
+  -- lead up. Kavita Verma has not answered Aryan for two days: Anjali makes one cover call; the lead stays his, and
+  -- what Anjali gets comes back to him.
   perform private.lead_hand_back(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
             'cant_reach', 'try', '4 tries in two days');
-  -- Gaurav has three visits today: he hands Prakash Chandra Sharma back to Anjali to take it.
+  -- Gaurav has three visits today: he gives Prakash Chandra Sharma up; the lead is Anjali's, to give to Aryan or keep.
   perform private.lead_hand_back(gaurav, now() - interval '2 hours', (select id from public.leads where phones[1] = '9837010005' and form_answers->>'demo' = 'true'),
             'too_busy', 'take', 'Three visits today; he wants a call before 5 pm');
+
+  -- Build 20 (section 25): after the visit. Pooja Mittal's meeting ended this morning: Anjali has her Visit feedback.
+  -- Manoj Tiwari's ended yesterday, and he told Anjali the price is high: the concern is on his lead for Gaurav.
+  update public.survey_bookings set meeting_started_at = now() - interval '3 hours', meeting_ended_at = now() - interval '2 hours'
+   where lead_id = (select id from public.leads where phones[1] = '9837010013' and form_answers->>'demo' = 'true')
+     and status in ('met', 'done') and meeting_ended_at is null;
+  update public.survey_bookings set meeting_started_at = now() - interval '1 day 4 hours', meeting_ended_at = now() - interval '1 day 3 hours'
+   where lead_id = (select id from public.leads where phones[1] = '9837010012' and form_answers->>'demo' = 'true')
+     and status in ('met', 'done') and meeting_ended_at is null;
+  perform private.visit_feedback_record(f.caller_id, now() - interval '20 hours', f.id, 'concern', 'price',
+            'Says ZAM costs more than the quote he has')
+     from public.visit_feedback f join public.leads x on x.id = f.lead_id
+    where x.phones[1] = '9837010012' and x.form_answers->>'demo' = 'true' and f.result is null;
+
+  -- Build 20 (leave, R89): Saurav asks for a day off the day after tomorrow, waiting for an approver; the Operations
+  -- manager has put Pankaj on leave for two days next week, so his name says On leave wherever a person is picked.
+  perform private.leave_ask(saurav, now() - interval '1 hour', private.working_day_from(d0 + 2), private.working_day_from(d0 + 2),
+            'family', 'full', 'Cousin''s wedding in Mathura');
+  perform private.leave_put(mgr, now() - interval '30 minutes', pankaj, private.working_day_from(d0 + 5),
+            private.working_day_from(private.working_day_from(d0 + 5) + 1), 'personal', 'full', 'Stock count at the Firozabad store')
+   where mgr is distinct from pankaj;
 
   -- Build 18: where the customer stands, after a Connected call. Ashok Kumar Rathore is ready to book: Collect the
   -- booking tomorrow evening at his house, closed only by Won with the booking amount and its receipt.

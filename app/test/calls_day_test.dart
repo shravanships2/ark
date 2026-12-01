@@ -413,8 +413,8 @@ void main() {
       expect(groups.map((g) => '${g.section.name}:${g.coverFor ?? ''}:${g.tasks.map((t) => t.id).join()}'),
           ['help::e', 'later::a', 'covering:gaurav:bc', 'covering:akansha:d']);
       const names = {'gaurav': 'Gaurav'};
-      expect(groupLabel(groups[2], names: names), 'Covering for Gaurav today');
-      expect(groupLabel(groups[3], names: names), 'Covering today');
+      expect(groupLabel(groups[2], names: names), 'Cover calls for Gaurav');
+      expect(groupLabel(groups[3], names: names), 'Cover calls');
       expect(countDay(day, now).toDo, 5);
     });
 

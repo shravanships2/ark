@@ -44,6 +44,8 @@ class NeedsAttentionScreen extends ConsumerStatefulWidget {
 (IconData, ArkaTileColor) attentionTile(String kind) => switch (kind) {
       'first_call_late' => (ArkaIcons.addPerson, ArkaTileColor.red),
       'hot_quiet' => (ArkaIcons.hot, ArkaTileColor.orange),
+      'visit_disputed' => (ArkaIcons.close, ArkaTileColor.red),
+      'concern_open' => (ArkaIcons.warning, ArkaTileColor.yellow),
       'attempt_overdue' => (ArkaIcons.call, ArkaTileColor.orange),
       'outcome_missing' => (ArkaIcons.call, ArkaTileColor.yellow),
       'survey_unassigned' => (ArkaIcons.calendarCheck, ArkaTileColor.blue),
@@ -73,7 +75,8 @@ int attentionLate(AttentionItem i, DateTime now) {
 }
 
 /// Build 19 (solution, section 24): Late with the team, for the one who watches the sales team: the team's
-/// follow-ups 2 working days late (take_back), not her own, the most late first.
+/// follow-ups 2 working days late (take_back), not her own, the most late first. Since Build 20 (section 25) a row
+/// only opens its lead, tagged Cover call when the office calls once by itself (Take back and Remind are gone).
 List<AttentionItem> teamLate(List<AttentionItem>? items, String? me) =>
     [for (final i in items ?? const <AttentionItem>[]) if (i.takeBack && i.ownerId != null && i.ownerId != me) i]
       ..sort((a, b) => b.lateMinutes.compareTo(a.lateMinutes));
@@ -95,7 +98,7 @@ List<AttentionSide> attentionSides(QueueRights r) => [
 
 /// One row of either side, as the page draws it.
 class _Row {
-  const _Row({required this.icon, required this.color, required this.title, required this.line, this.tag, this.ownerId, this.ownerName, this.path});
+  const _Row({required this.icon, required this.color, required this.title, required this.line, this.tag, this.ownerId, this.ownerName, this.path, this.feedbackId});
 
   final IconData icon;
   final ArkaTileColor color;
@@ -105,6 +108,9 @@ class _Row {
   final String? ownerId;
   final String? ownerName;
   final String? path;
+
+  /// A disputed visit (Build 20, section 25): the CEO decides on the row, It happened or Not done.
+  final String? feedbackId;
 }
 
 class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
@@ -203,10 +209,15 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
               color: attentionTile(g.key).$2,
               title: i.kind == 'unlogged_calls' ? (i.ownerName ?? 'Someone') : (i.leadName ?? 'A lead'),
               line: attentionLine(i, now),
-              tag: i.kind == 'unlogged_calls' ? null : lateWords(attentionLate(i, now)),
+              tag: switch (i.kind) {
+                'unlogged_calls' => null,
+                'concern_open' || 'visit_disputed' => openWords(attentionLate(i, now)),
+                _ => lateWords(attentionLate(i, now)),
+              },
               ownerId: i.ownerId,
               ownerName: i.ownerName,
               path: i.path,
+              feedbackId: i.kind == 'visit_disputed' ? i.feedbackId : null,
             ),
         ]),
     ];
@@ -234,39 +245,31 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
 
   String _emptyWords(AttentionSide side) => side == AttentionSide.jobs
       ? 'Every step is in time, no wait is past its days and no issue is open.'
-      : 'Every first call, follow-up, call outcome, quote and technical check is in time, and every Hot lead was touched.';
+      : 'Every first call, follow-up, call outcome, quote and technical check is in time, every Hot lead was touched and no concern waits.';
 
   String _limitsWords(AttentionSide side) => side == AttentionSide.jobs
       ? 'A step past its due day, a wait past its expected days, an issue still open, each in its owner\'s name. Each row opens its job.'
       : 'The time limits are in Settings, Sales: the first call, a try that is overdue, a call left without its outcome, a quote, a technical check and a Hot lead nobody touched. Each row opens its lead.';
 
-  /// Take back: the lead is hers, with a call to understand what the customer wants (lead_assign).
-  Future<void> _takeBack(AttentionItem i) async {
-    final me = ref.read(meProvider).valueOrNull?.id;
-    final lead = i.leadId;
-    if (me == null || lead == null) return;
+  /// A visit the customer says did not happen (Build 20, section 25): the CEO decides. It happened puts the
+  /// visit back on the record; Not done counts on the executive's scorecard.
+  Future<void> _decide(_Row r, {required bool happened}) async {
+    final id = r.feedbackId;
+    if (id == null) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(leadsRepositoryProvider).assign(lead, me, firstTask: 'understand_call', note: 'Taken back: late since ${shortDayWords(i.dueAt)}');
+      await ref.read(leadsRepositoryProvider).disputeDecide(id, happened: happened);
       ref.invalidate(needsAttentionProvider);
-      messenger.showSnackBar(SnackBar(content: Text('${i.leadName ?? 'The lead'} is yours now, with a call within the hour.')));
+      messenger.showSnackBar(SnackBar(content: Text(happened ? 'Saved: it happened.' : 'Saved: not done. ${r.ownerName ?? 'The executive'} sees it now.')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(LeadsRepository.explain(e))));
     }
   }
 
-  /// Remind: a reminder on the owner's My Day (once an hour at most).
-  Future<void> _remind(AttentionItem i) async {
-    final lead = i.leadId;
-    if (lead == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(leadsRepositoryProvider).remind(lead, note: 'Late since ${shortDayWords(i.dueAt)}');
-      messenger.showSnackBar(SnackBar(content: Text('Reminder sent to ${i.ownerName ?? 'the owner'}.')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(LeadsRepository.explain(e))));
-    }
-  }
+  List<Widget> _decideButtons(_Row r) => [
+        ArkaButton('It happened', kind: ArkaButtonKind.tint, small: true, onPressed: () => _decide(r, happened: true)),
+        ArkaButton('Not done', kind: ArkaButtonKind.white, small: true, onPressed: () => _decide(r, happened: false)),
+      ];
 
   void _go(_Row r) {
     final path = r.path;
@@ -289,19 +292,12 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
       children.add(ArkaLabel('Late with the team', first: segments == null, trailing: LabelHint('${team.length}')));
       children.add(ArkaGroup(children: [
         for (final i in team)
-          // the name and the line whole, the two buttons under them
           ArkaCell(
             leading: const ArkaTile(icon: ArkaIcons.call, color: ArkaTileColor.red),
             title: i.leadName ?? 'A lead',
-            subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(teamLateLine(i, now), style: ArkaType.sub),
-              const SizedBox(height: 8),
-              Row(children: [
-                ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
-                const SizedBox(width: 8),
-                ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
-              ]),
-            ]),
+            subtitle: teamLateLine(i, now),
+            trailing: i.covered ? const ArkaTag('Cover call', status: ArkaStatus.out, small: true) : null,
+            chevron: i.path != null,
             onTap: i.path == null ? null : () => context.push(i.path!),
           ),
       ]));
@@ -336,14 +332,27 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
         children.add(ArkaLabel(groups[g].key, first: g == 0 && segments == null, trailing: LabelHint('${rows.length}')));
         children.add(ArkaGroup(children: [
           for (final r in rows)
-            ArkaCell(
-              leading: ArkaTile(icon: r.icon, color: r.color),
-              title: r.title,
-              subtitle: r.line,
-              trailing: r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true),
-              chevron: r.path != null,
-              onTap: r.path == null ? null : () => _go(r),
-            ),
+            if (r.feedbackId != null)
+              // the name and the line whole, the two buttons under them
+              ArkaCell(
+                leading: ArkaTile(icon: r.icon, color: r.color),
+                title: r.title,
+                subtitleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(r.line, style: ArkaType.sub),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 6, children: _decideButtons(r)),
+                ]),
+                onTap: r.path == null ? null : () => _go(r),
+              )
+            else
+              ArkaCell(
+                leading: ArkaTile(icon: r.icon, color: r.color),
+                title: r.title,
+                subtitle: r.line,
+                trailing: r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true),
+                chevron: r.path != null,
+                onTap: r.path == null ? null : () => _go(r),
+              ),
         ]));
       }
     }
@@ -390,7 +399,9 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
                 leading: ArkaTile(icon: r.icon, color: r.color),
                 title: r.title,
                 subtitle: r.line,
-                trailing: r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true),
+                trailing: r.feedbackId != null
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [_decideButtons(r)[0], const SizedBox(width: 8), _decideButtons(r)[1]])
+                    : (r.tag == null ? null : ArkaTag(r.tag!, status: ArkaStatus.late, small: true)),
                 onTap: r.path == null ? null : () => _go(r),
               ),
           ]),
@@ -433,11 +444,7 @@ class _NeedsAttentionScreenState extends ConsumerState<NeedsAttentionScreen> {
                     title: i.leadName ?? 'A lead',
                     subtitle: teamLateLine(i, now),
                     onTap: i.path == null ? null : () => context.push(i.path!),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      ArkaButton('Take back', kind: ArkaButtonKind.tint, small: true, onPressed: () => _takeBack(i)),
-                      const SizedBox(width: 8),
-                      ArkaButton('Remind', kind: ArkaButtonKind.white, small: true, onPressed: () => _remind(i)),
-                    ]),
+                    trailing: i.covered ? const ArkaTag('Cover call', status: ArkaStatus.out, small: true) : null,
                   ),
               ]),
             ],

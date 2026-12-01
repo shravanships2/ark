@@ -189,7 +189,11 @@ class ArkaCell extends StatelessWidget {
               ),
               if (value != null) ...[
                 const SizedBox(width: 14),
-                Text(value!, style: strongValue ? ArkaType.valueStrong : ArkaType.value, textAlign: TextAlign.right),
+                // at most about half the row: a long value wraps there rather than pushing the row over the edge
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.45),
+                  child: Text(value!, style: strongValue ? ArkaType.valueStrong : ArkaType.value, textAlign: TextAlign.right),
+                ),
               ],
               if (trailing != null) ...[const SizedBox(width: 14), trailing!],
               if (chevron) ...[const SizedBox(width: 14), const ArkaChevron()],

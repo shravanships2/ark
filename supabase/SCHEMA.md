@@ -1848,9 +1848,169 @@ Migration `20261129120000_build19_next_action.sql`. With `crm.follow_ups.on` off
 | `lead_hand_back(p_lead uuid, p_reason text, p_how text = 'take', p_note text = null)` | leads | the lead's owner, or who holds its open follow-up | `p_reason`: `cant_reach`, `wants_other`, `language`, `too_far`, `too_busy`, `other` (a note is a must: `reason_required`); `p_how`: `take` or `try` (`help_already_open`) |
 | `scorecard(p_from date = null, p_to date = null)` | table (as Build 18, then handed_back) | as before | Above |
 
+## Build 20 (Dec 2026): what is new
+
+### The office pin (request R73, note 101)
+
+Migration `20261201100000_build20_office_pin.sql` sets `settings.attendance.office` to the pin Bharat read in the
+office on 1 Dec 2026: `lat` 27.198554, `lng` 77.933763, `radius_m` 100, `name` "Office, Shastripuram". A check-in or
+check-out within 100 m reads "Office, Shastripuram"; farther, "Away, ... km from the office". 100 m and not 50: a
+phone indoors often reads 20 to 50 m off. Settings changes it as before (`office_set`).
+
+### Remove or withdraw an option of the quote file (request R73, note 106)
+
+Migration `20261201110000_build20_remove_option.sql`. `requirement_lines` gains `removed_at`, `removed_by`,
+`removed_reason`; a removed option is `active = false` and its letter is never given again.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `quote_option_remove(p_line uuid, p_reason text = null)` | jsonb {line, letter, how} | those working the lead (`private.lead_for_work`) | Never sent (`how` `removed`): the option leaves the file and its unsent draft is deleted. Sent (`how` `withdrawn`): `p_reason` is a must (`reason_required`), the sent quote closes as `lost` with the note "Withdrawn: reason", and the option leaves the file. A booked option cannot go (`quote_booked`). An open quote request for it is called off with its tasks. One timeline line says what went, by whom and why |
+
+### The lead code (request R89, note 151)
+
+Migration `20261202100000_build20_lead_code.sql`. `leads.code` (not null, unique): two letters and a running number,
+AG1042. The letters come from `settings.crm.lead_code_letters` (default `AG`, up to 3 letters; anything that is not a
+letter is dropped); the number is one series for every lead (`private.lead_code_seq`), so the number alone is unique
+too (`leads_code_number_key`). The trigger `leads_code` gives the code when a lead is made and keeps it if anything
+tries to change it. The leads there were on 2 Dec 2026 took AG1001 on, in the order they came. `lead_list` gains
+`code`. The app finds a lead by its code with or without the letters.
+
+`settings.crm` also gains the numbers of section 25 (docs/leads-visits-quotes.md): `visit_feedback` {on true,
+due_before `16:00`, next_day_by `13:00`, tries 3, try_days 2, concern_days 2} and `cover` {per_day 3, asked_open 2}.
+
+### After the visit: the feedback call, cover calls, Give up the lead (section 25, request R87)
+
+Migration `20261202110000_build20_after_visit.sql`. Task kind `visit_feedback`; timeline kind `feedback`.
+
+**`visit_feedback`** (one per visit): `id`, `booking_id` (unique), `lead_id`, `executive_id`, `caller_id`, `task_id`,
+`made_at`, `due_at`, `tries`, `result` (`went_well`, `concern`, `did_not_happen`, `not_reached`, `booked`, `closed`),
+`concern` (`price`, `trust`, `money`, `family`, `technical`, `other`), `note`, `call_id`, `done_by`, `done_at`,
+`concern_closed_at`, `decision` (`happened`, `not_happened`), `decided_by`, `decided_at`. Read by those who see the lead,
+except a visit the customer says did not happen: only the caller, the CEO (`leads.all`) and View everything see it until
+the CEO decides. In the live feed.
+
+- Made by the trigger `survey_bookings_feedback` when `meeting_ended_at` is set (End the meeting, or the 8:30 pm
+  close), for an open lead, with a `visit_feedback` task for the office caller (`private.office_caller`: the lead's
+  telecaller, else the one who takes new leads, else whoever watches the sales team, else the CEO; never the
+  executive). Due at the office's close the same working day when the meeting ended before `crm.visit_feedback.due_before`
+  (16:00), else at `next_day_by` (13:00) the next working day. The lead won (or closed) closes it (`booked`, `closed`).
+- A Connected call on the lead after the feedback closes its concern (`concern_closed_at`).
+
+**`tasks`** gains the cover's `cover_kind` (`leave`, `late`, `asked`), `cover_at`, `cover_by` (who asked) and
+`cover_reason` (`at_site`, `no_pickup`, `asked_office`). A covered follow-up is on the coverer's My Day
+(`my_day.cover_for`); her logged call closes it, and the next action goes back to the owner (`next_step_owner`).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `visit_feedback_record(p_feedback uuid, p_result text, p_concern text = null, p_note text = null, p_call uuid = null)` | visit_feedback | its caller (or coverer), or `leads.all` | `went_well`: one line. `concern` (`p_concern` a must, `concern_required`; `other` needs `p_note`, `note_required`): kept with its note, the executive's next follow-up due by 11:00 the next working day at the latest (or one made), a push to him. `did_not_happen`: no line on the lead, a push to the CEO. `no_answer`: a try, the call again in 2 office hours; after `tries` (3) or `try_days` (2) working days, `not_reached`. `p_call` and its conversation are logged. Once (`feedback_done`) |
+| `visit_dispute_decide(p_feedback uuid, p_happened boolean, p_note text = null)` | visit_feedback | `leads.all` | Not happened: one line on the lead, a push to the executive, counted on the scorecard. Once (`decided_already`) |
+| `cover_ask(p_task uuid, p_why text, p_until timestamptz)` | tasks | the task's owner, or `leads.all` | One open follow-up on the office caller's day until `p_until` (within 3 working days, `too_far`), with why; 2 open at a time for each executive (`crm.cover.asked_open`, `covers_full`); not one covered already (`covered_already`) |
+| `lead_give_up(p_lead uuid, p_reason text, p_note text = null)` | leads | the lead's owner, or who holds its open follow-up | `too_far`, `wants_other`, `long_leave`, `other` (a note, `reason_required`): his tasks on it close, the lead is the office caller's with a call "Give to an executive", the CEO is told |
+| `lead_hand_back(...)` | leads | as before | Old phones: `take` is `lead_give_up`; `try` is `cover_ask` on his open follow-up (`covered_already` if it is covered), or the help request of Build 19 when he has none |
+| `scorecard(...)` | as before, then `covers_asked`, `covers_late`, `visits_disputed` | as before | `handed_back` counts the leads given up too |
+
+Each working morning `private.follow_ups_rescue` (10:13 am) marks the follow-ups that turned 2 working days late, tells
+their owners, and `private.covers_late` puts up to `crm.cover.per_day` (3) of each executive's late follow-ups on the
+office caller's day as cover calls till midnight (oldest first, one never covered first), with one notice "Late with the
+team" to her; the rest stay on Needs attention. `needs_attention` adds `concern_open` (a concern open `concern_days` (2)
+working days; `detail.feedback_id`) and `visit_disputed` (`detail.feedback_id`, `detail.note`), both for `leads.all`
+only, and `detail.covered` on `attempt_overdue`. The weekly spot checks pick only typed talks (a call typed in, never a
+call from the call log or a visit), still `spot_checks_per_week` (2) for each person.
+
+Migration `20261202120000_build20_feedback_not_next.sql`: the feedback call is never the lead's next action.
+`private.lead_next_step` (the lead's `next_step`), `lead_summary` (the Leads list's next action), `lead_more` (its
+person), `private.next_action_owner` (who gets a repeat enquiry or a missed call) and `lead_remind` all skip a
+`visit_feedback` task. The signatures are unchanged.
+
+### Leave (docs/attendance-leave-and-live.md, section 1; request R89)
+
+Migration `20261202130000_build20_leave.sql`.
+
+**`leaves`**: `id`, `staff_id`, `from_day`, `to_day`, `part` (`full`, `first_half`, `second_half`; a half only for one
+day), `reason` (`sick`, `personal`, `family`, `out_of_town`), `note`, `status` (`pending`, `approved`, `declined`,
+`cancelled`), `asked_by`, `asked_at`, `decided_by`, `decided_at`, `cancelled_by`, `cancelled_at`. Read by the person, by
+those who approve or see everyone's attendance, and by View everything. In the live feed. Setting
+`attendance.leave_max_days` (15).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `leave_ask(p_from date, p_to date, p_reason text, p_part text = 'full', p_note text = null)` | leaves | anyone, for themselves | A request (`pending`), told to those who approve attendance. From today on (`date_in_past`), at most `leave_max_days` days (`leave_too_long`), a half only for one day (`half_one_day`), no other leave on those days (`leave_overlaps`; a first and a second half of one day may stand). Asked for a day that has begun: its cover starts at once |
+| `leave_put(p_staff uuid, p_from date, p_to date, p_reason text, p_part text = 'full', p_note text = null)` | leaves | `attendance.approve`, never for themselves | Approved at once; the person is told |
+| `leave_decide(p_leave uuid, p_approve boolean)` | leaves | `attendance.approve`, never their own | Once (`leave_not_pending`). Approved: the days already kept are counted again and today's cover starts. Declined: a cover already started stays for the day |
+| `leave_cancel(p_leave uuid)` | leaves | the person, or `attendance.approve` | Before it begins: `cancelled`. Once begun: shortened to yesterday (a day taken stays). Today's leave cover ends |
+| `leave_visits(p_leave uuid)` | booking_id, lead_id, lead_name, visit_at, status | the person, `attendance.approve`, View everything | The visits booked on those days, to move or give at the approval |
+| `leaves_ahead()` | staff_id, from_day, to_day, part | anyone | Approved leaves from today on, up to 30 days ahead, for the On leave tag where a person is picked; never the reason |
+| `attendance_month_report(...)` | as before, then `leave_days`, `half_leave_days` | as before | A full day of approved leave is never absent; it runs as the database and keeps its own row rule |
+
+An approved leave: nothing counts late or early on a full day; a first half starts that day's office hours at their
+middle (2:30 pm), a second half ends them there (`private.check_in`, `private.check_out`, `private.leave_recount`).
+`private.apply_cover`, every 15 minutes: the people on leave today (approved, or asked and not decided) have their calls
+due by the end of their leave that day covered from the start of the day (`cover_kind` `leave`), each to the person's
+backup in People, else the lead's office caller, else the CEO (`private.leave_coverer`); one notice "Cover calls for
+<name>" a day to each who covers. Then, as before, someone tracked with a backup, not on leave, not checked in an hour
+after the office opens. A check-in ends only an absence cover (`leave`, or none), never an asked or a late cover call.
+`private.office_caller` (now with `p_at`) and `private.lead_telecaller` skip anyone on leave; when everyone who takes new
+leads is on leave, a new lead goes to the default telecaller's backup, else the CEO (Anjali's backup is the CEO, R89).
+
+### The simple quote (piece Q, request R90; design/new-look/quote/simple)
+
+Migration `20261202140000_build20_quote.sql`. The PDF is drawn by the app; the database keeps what it reads.
+
+- Settings, Quote Maker: `front` (`a`, the warranty and the price side by side under the table; `c`, the price as the
+  table's last line) and `pages` {`short`, `full`}: the pages of each kind in their order, a value of the new kind
+  `pages` in `private.setting_check` (one page at least, each once, of the kind's own: short `front`, `steps`; full
+  `offer`, `system`, `savings`, `price`, `next`).
+- A quote's own `terms` (written by `requirement_save` as before, copied into the quote by `quote_issue`): `segment`
+  (`residential`, `commercial`: a commercial site takes no subsidy), `front`, `pages` {kind: [...]}, `contact`
+  ({`kind`: `office`} or {`kind`: `person`, `staff_id`}; none: the lead's executive). Its `parts`: `box.make` (one make;
+  a quote made before keeps `makes`, printed with "or") and `cable.ac_m`, `cable.dc_m` (the lengths, printed AC then DC,
+  else As needed).
+- The product list: the ZAM and hot-dip structures belong to the make `JSW`, the default structure make; the hot-dip
+  structure's warranty is 15 years for now (R86); earthing rods of 1 m, copper bonded and GI.
+
+### Live location (piece G, requests R88 to R90; docs/attendance-leave-and-live.md, sections 2 and 3)
+
+Migration `20261202150000_build20_live.sql`. Office phones are tracked at any hour (R89); only the CEO sees live
+location and what a phone sends after check-out (R88).
+
+- Right `location.live` (team), given to the owner role only; no function counts `view.all` or `attendance.view_all`
+  for it. Settings, `attendance`: `trail_minutes` (10, 5 to 60, `settings.edit`) and `live_on` (false; not in the
+  spec, changed only by `live_switch`).
+- **`device_keys`**: `id`, `staff_id`, `key_hash` (the SHA-256 of a key made on the phone; never readable from the
+  app), `made_at`, `used_at`, `revoked_at`, `state` (what the phone said of itself: `location_on`, `always`,
+  `battery_ok`, `notices`), `state_at`. One key a phone, moved to whoever signs in there; one key a person. Read by the
+  person, attendance, the CEO and View everything (not `key_hash`).
+- **`location_points`** (kind `track`, the 10-minute points) gains `speed`, `heading`, `mocked` (Android's flag for a
+  made-up position) and `after_hours` (taken outside the check-in: read only with `location.live`); one track point a
+  person a moment.
+- **`live_positions`**: one row a person, the newest position sent while watched (`at`, `lat`, `lng`, `accuracy_m`,
+  `speed`, `heading`, `battery`, `mocked`, `updated_at`); in the live feed; `location.live` only. **`live_watches`**:
+  who watched whom (null: every office phone) from when to when; no screen. **`live_wakes`**: the wakes the server
+  function `push` sends as data pushes (`why` `live` from his map, `quiet` after 15 quiet minutes); kept a day.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `device_key_register(p_key text)` | uuid | anyone signed in | The phone's key (32 to 200 characters, made on the phone) now signs for you; ends your key on any other phone; a key that signed for someone else moves to you |
+| `device_key_drop(p_key text)` | void | the key's person | Ends the key |
+| `location_push(p_key text, p_points jsonb = '[]', p_stops jsonb = '[]', p_live jsonb = null, p_state jsonb = null)` | jsonb {`live`, `until`, `step`, `checked_in`, `saved`, `stops`} | the phone's key, no session needed (`anon` may call it; `not_allowed` for a wrong or ended key, `not_tracked`) | The location service's call. Points `{lat, lng, at, acc, speed, heading, battery, mocked}` (at most 300, two days back to five minutes ahead) kept as `track` points, `after_hours` outside the check-in; the newest inside it is Last seen (`staff_location`, at the time it was taken). Stops as `location_sync` takes them, within today's check-in, cut at the check-out (so the last one may come late). `p_live`: the position now, kept only as the live row while he watches. `p_state`: a phone not ready while checked in gives one `phone_not_ready` notice a day to the CEO. A malformed call saves nothing (`invalid_value`, detail `p_points`, `p_points[i]`, `p_stops[i]`, `p_live`, `p_state`) |
+| `live_switch(p_on boolean)` | boolean | `location.live` | Live location on or off (in the activity log); off empties the live rows and ends the watches |
+| `live_watch(p_staff uuid = null)` | jsonb {`until`, `woken`} | `location.live`, with Live location on (`live_off`) | The map's request, renewed each minute: the person (null: every office phone) is watched two more minutes; a phone without a live position in the last minute gets a wake (one a minute), sent at once |
+| `live_unwatch(p_staff uuid = null)` | void | `location.live` | The map closed: the watch ends now |
+| `location_latest()` | table (`staff_id`, `name`, `phone`, `at`, `lat`, `lng`, `accuracy_m`, `speed`, `heading`, `battery`, `mocked`, `live`, `after_hours`, `checked_in`, `checked_out_at`, `silent`, `silent_since`, `place_name`, `here_since`, `missing`, `state_at`) | `location.live`, `attendance.view_all`, `view.all` | One pin a tracked person. Attendance: Last seen (inside the check-in, else the check-in). `location.live`: the newest position at any hour, the live one when newer (`live`: in the last two minutes) |
+| `location_trail(p_staff uuid, p_day date)` | table (`at`, `lat`, `lng`, `accuracy_m`, `speed`, `battery`, `mocked`, `after_hours`) | your own; others with `location.live`, `attendance.view_all`, `view.all` | The day's points in order, for the dotted path; inside the check-in only without `location.live` |
+| `office_phones()` | table (`staff_id`, `name`, `has_key`, `ready`, `missing`, `state_at`, `used_at`) | `location.live`, `attendance.view_all`, `view.all` | Each tracked person's phone: Ready, or what it lacks in words |
+| `push_due(p_token, p_limit)` | jsonb {`push`, `wake`} | the push function | As before, with the wakes due (`id`, `staff_id`, `tokens`) |
+| `push_done(p_token, p_ids, p_gone, p_wakes uuid[] = '{}')` | jsonb | the push function | As before; marks the wakes sent |
+
+`private.phone_silent_check`, every 10 minutes: first, at any hour, a wake for each tracked phone with a key that has
+sent nothing for 15 minutes (one each 15 minutes; `private.wake_quiet`); then, in office hours only, the silent notice
+of a checked-in phone, now one a phone a day (R89, decision 4). The nightly `private.trail_prune` also clears the
+wakes after a day and the live rows and watches older than the trail.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
-`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
+`numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `front` (`a`, `c`; Build 20),
+`pages` {short, full; Build 20}, `earthing` {rod, length_m,
 pits}, `payments` {booking, dispatch, after; 100 in all}, `loan` {bank, own; 100 in all}, `subsidy` {central_1kw,
 central_2kw, central_3kw, state_1kw, state_2kw}, `generation` {per_kwp_year}, `office_above_kw` (Arka suggests the
 office above it), `words` (the PDF's headlines and lines, by key, over the app's defaults), `messages` {new (the first quote to the customer),
@@ -1872,6 +2032,7 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `quote_not_found` | no such quote on this lead |
 | `not_a_lead_document` | the document is on a job, not kept on a lead |
 | `not_tracked` | the person's location is not tracked |
+| `live_off` | Live location is off in Settings: the map shows the trail only (Build 20) |
 | `not_checked_in` | the location trail is kept only while checked in |
 | `not_staff` | the login, or the person named, is not an active staff member |
 | `not_allowed` | the rights or role do not allow this, on this record |
@@ -1890,6 +2051,16 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `next_step_in_past` | the next step time has passed |
 | `note_required` | a note needs words or a tag |
 | `reason_required` | a reason is needed |
+| `feedback_done` | the visit feedback is recorded already (Build 20) |
+| `concern_required` | a concern needs its kind (Build 20) |
+| `decided_already` | the CEO decided this visit already (Build 20) |
+| `covered_already` | the follow-up is covered already (Build 20) |
+| `covers_full` | 2 cover calls asked are open already (Build 20) |
+| `quote_booked` | a booked option cannot be removed or withdrawn: the job stands on it (Build 20) |
+| `leave_too_long` | a leave in one request is at most `attendance.leave_max_days` days (Build 20) |
+| `half_one_day` | a half day of leave is one day (Build 20) |
+| `leave_overlaps` | another leave is asked or approved on those days (Build 20) |
+| `leave_not_pending` | the leave is decided, called off or over already (Build 20) |
 | `help_already_open` | the lead already has an open help request |
 | `help_not_open` | the help request is closed |
 | `date_in_past` | the day or time has passed |

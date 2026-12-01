@@ -160,6 +160,7 @@ class LeadRow {
     this.pinSetAt,
     this.pinConfirmedAt,
     this.quoteFileNo,
+    this.code,
     this.worry,
     this.createdBy,
     this.nextTaskId,
@@ -281,6 +282,7 @@ class LeadRow {
       pinSetAt: readMoment(m['pin_set_at']),
       pinConfirmedAt: readMoment(m['pin_confirmed_at']),
       quoteFileNo: readText(m['quote_file_no']),
+      code: readText(m['code']),
       worry: readText(m['worry']),
       createdBy: readText(m['created_by']),
       nextTaskId: readText(m['next_task_id']),
@@ -418,6 +420,9 @@ class LeadRow {
   /// Build 17: the customer's quote file, STG/Q/26-27/0124, given at the first save of an option.
   final String? quoteFileNo;
 
+  /// The lead code, AG1042 (Build 20, note 151).
+  final String? code;
+
   /// The customer's main worry, in the words of whoever asked ("How long the load enhancement takes").
   final String? worry;
   final String? createdBy;
@@ -544,6 +549,7 @@ class LeadRow {
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;
+    if (leadCodeMatches(code, q)) return true;
     final digits = q.replaceAll(RegExp(r'\D'), '');
     if (digits.length >= 3 && digits.length == q.replaceAll(RegExp(r'[\s+-]'), '').length) {
       final phone = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
@@ -648,6 +654,8 @@ class LeadTask {
     this.dueFirst,
     this.movedByUs = 0,
     this.waitsOn,
+    this.coverKind,
+    this.coverReason,
   });
 
   factory LeadTask.fromMap(Map<String, dynamic> m) => LeadTask(
@@ -677,7 +685,17 @@ class LeadTask {
         dueFirst: readMoment(m['due_first']),
         movedByUs: readInt(m['moved_by_us']) ?? 0,
         waitsOn: readText(m['waits_on']),
+        coverKind: readText(m['cover_kind']),
+        coverReason: readText(m['cover_reason']),
       );
+
+  /// Build 20 (section 25): why the task is covered (leave, late, asked) and why he asked (at_site, no_pickup,
+  /// asked_office). A covered follow-up is a cover call on the coverer's day.
+  final String? coverKind;
+  final String? coverReason;
+
+  /// Covered now: on someone else's day as a cover call.
+  bool coveredAt(DateTime now) => coverId != null && (coverUntil == null || coverUntil!.isAfter(now));
 
   final String id;
   final String kind;
@@ -736,6 +754,12 @@ class LeadTask {
   static const visitKinds = ['visit', 'call_before_visit', 'assign_visit'];
 
   bool get isCall => callKinds.contains(kind);
+
+  /// The kinds a cover call may take (Build 20, section 25): the follow-ups and Collect the booking amount, as
+  /// private.follow_up_kinds() plus collect_booking in the database.
+  static const coverKinds = ['first_call', 'understand_call', 'follow_up', 'call_back', 'whatsapp', 'find_number', 'collect_booking'];
+
+  bool get canCover => coverKinds.contains(kind);
 
   /// The next action type: the task's own action, else the one its kind stands for.
   String get actionKey => action ?? LeadTaskActions.forKind(kind);
@@ -1748,10 +1772,17 @@ class LeadPage {
     required this.jobs,
     this.surveys = const [],
     this.documents = const [],
+    this.feedback = const [],
   });
 
   final LeadRow lead;
   final List<LeadTask> tasks;
+
+  /// Build 20 (section 25): the feedback calls after the visits, newest first.
+  final List<VisitFeedback> feedback;
+
+  /// The concern a feedback call raised that no Connected talk has answered yet.
+  VisitFeedback? get openConcern => firstOr(feedback, (f) => f.result == 'concern' && f.concernClosedAt == null);
   final List<VisitBooking> visits;
   final List<SiteCheck> checks;
   final List<RequirementLine> lines;
@@ -1788,8 +1819,10 @@ class LeadPage {
       final t = firstOr(tasks, (t) => t.id == id);
       if (t != null) return t;
     }
-    if (tasks.isEmpty) return null;
-    return ([...tasks]..sort((a, b) => a.dueAt.compareTo(b.dueAt))).first;
+    // a feedback call after a visit is the office's, never the lead's next action (Build 20, section 25)
+    final own = [for (final t in tasks) if (t.kind != 'visit_feedback') t];
+    if (own.isEmpty) return null;
+    return (own..sort((a, b) => a.dueAt.compareTo(b.dueAt))).first;
   }
 
   /// The quote the customer is deciding on: the newest sent (or booked) one.
@@ -1969,4 +2002,77 @@ class QuoteRequest {
   bool get isOpen => state == 'asked' || state == 'making';
 
   bool isLate(DateTime now) => isOpen && dueAt.isBefore(now);
+}
+
+/// Whether [query] is this lead's code (Build 20, note 151): "AG1042", "ag 1042" or the number alone, "1042".
+bool leadCodeMatches(String? code, String query) {
+  if (code == null || code.isEmpty) return false;
+  final t = query.replaceAll(RegExp(r'[\s-]'), '').toLowerCase();
+  if (t.isEmpty) return false;
+  if (code.toLowerCase() == t) return true;
+  return RegExp(r'^\d+$').hasMatch(t) && code.replaceAll(RegExp(r'\D'), '') == t;
+}
+
+/// A feedback call after a visit (Build 20, section 25; table visit_feedback).
+class VisitFeedback {
+  const VisitFeedback({
+    required this.id,
+    required this.leadId,
+    required this.callerId,
+    required this.madeAt,
+    required this.dueAt,
+    this.bookingId,
+    this.executiveId,
+    this.taskId,
+    this.tries = 0,
+    this.result,
+    this.concern,
+    this.note,
+    this.doneAt,
+    this.concernClosedAt,
+    this.decision,
+  });
+
+  factory VisitFeedback.fromMap(Map<String, dynamic> m) => VisitFeedback(
+        id: m['id'] as String,
+        leadId: readText(m['lead_id']) ?? '',
+        callerId: readText(m['caller_id']) ?? '',
+        madeAt: readMoment(m['made_at']) ?? DateTime.now().toUtc(),
+        dueAt: readMoment(m['due_at']) ?? DateTime.now().toUtc(),
+        bookingId: readText(m['booking_id']),
+        executiveId: readText(m['executive_id']),
+        taskId: readText(m['task_id']),
+        tries: readInt(m['tries']) ?? 0,
+        result: readText(m['result']),
+        concern: readText(m['concern']),
+        note: readText(m['note']),
+        doneAt: readMoment(m['done_at']),
+        concernClosedAt: readMoment(m['concern_closed_at']),
+        decision: readText(m['decision']),
+      );
+
+  final String id;
+  final String leadId;
+  final String callerId;
+  final DateTime madeAt;
+  final DateTime dueAt;
+  final String? bookingId;
+  final String? executiveId;
+  final String? taskId;
+  final int tries;
+
+  /// went_well, concern, did_not_happen, not_reached, booked, closed; null while open.
+  final String? result;
+
+  /// price, trust, money, family, technical, other.
+  final String? concern;
+  final String? note;
+  final DateTime? doneAt;
+  final DateTime? concernClosedAt;
+
+  /// The CEO's decision on a visit the customer says did not happen: happened or not_happened.
+  final String? decision;
+
+  bool get isOpen => result == null;
+  bool get disputed => result == 'did_not_happen' && decision == null;
 }

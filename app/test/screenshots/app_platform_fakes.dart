@@ -118,7 +118,7 @@ final List<TeamDay> platformTeam = [
   TeamDay(name: 'Aryan', day: _att(9, 4, 'Office, Sanjay Place')),
   TeamDay(name: 'Gaurav', day: _att(9, 52, 'Away, Shahganj, 3.1 km from the office', away: true, status: 'pending')),
   TeamDay(name: 'Mukesh', day: _att(9, 40, 'Office, Sanjay Place')),
-  const TeamDay(name: 'Pankaj', day: null),
+  const TeamDay(name: 'Pankaj', day: null, staffId: 'pankaj'),
   TeamDay(name: 'Saurav', day: _att(8, 55, 'Away, Sikandra, 6.2 km from the office', away: true, status: 'approved')),
   TeamDay(name: 'Vishal', day: _att(9, 1, 'Away, Sikandra, 6.2 km from the office', away: true, status: 'approved')),
 ];

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
+import '../../core/ui/tap.dart';
 import '../../core/widgets/marks.dart';
 import 'my_day_models.dart';
 import 'my_day_time.dart';
@@ -175,7 +176,7 @@ class Seg<T> extends StatelessWidget {
             child: Semantics(
               button: true,
               selected: value == selected,
-              child: GestureDetector(
+              child: ArkaTap(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onSelect(value),
                 child: Container(

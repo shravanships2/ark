@@ -11,6 +11,7 @@ import 'quote_engine.dart';
 import 'quote_finish_sheet.dart';
 import 'quote_models.dart';
 import 'quote_picker.dart' show SheetHead, showQuoteSheet;
+import 'quote_repository.dart';
 import 'quote_rules.dart';
 import 'quote_screen.dart';
 import 'quote_send.dart';
@@ -118,11 +119,10 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
             style: ArkaType.sub,
           ),
           const SizedBox(height: 10),
-          Row(children: [
+          // the options tag goes under the number when a small phone has no room beside it
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             const ArkaPicture('quote', size: 26),
-            const SizedBox(width: 8),
             Text(lead.quoteFileNo ?? 'No quote number yet', style: ArkaType.title.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(width: 8),
             if (lines.isNotEmpty) ArkaTag('${lines.length} ${lines.length == 1 ? 'option' : 'options'}', small: true),
           ]),
         ]),
@@ -208,6 +208,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
             ),
           const SizedBox(height: 12),
           ArkaButton(q?.status == 'not_sent' ? 'Send' : 'Continue', block: true, onPressed: () => q?.status == 'not_sent' && left.isEmpty && !changed ? _send(context, l.id) : _open(context, lineId: l.id)),
+          Center(child: ArkaButton('Remove', kind: ArkaButtonKind.plain, small: true, onPressed: () => _remove(context, l, sent: false))),
         ] else ...[
           const SizedBox(height: 10),
           Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -215,6 +216,7 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
             if (q?.status != 'booked' && q?.status != 'lost') ...[
               ArkaButton('Revise', kind: ArkaButtonKind.plain, small: true, onPressed: () => _open(context, lineId: l.id)),
               ArkaButton('Send again', kind: ArkaButtonKind.plain, small: true, onPressed: () => _send(context, l.id)),
+              ArkaButton('Withdraw', kind: ArkaButtonKind.plain, small: true, onPressed: () => _remove(context, l, sent: true)),
             ],
           ]),
         ],
@@ -325,6 +327,13 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
               ]),
             ),
             if (open != null && !creating) ...[
+              if (_canRemove(page, open)) ...[
+                ArkaButton(_sentOf(page, open) ? 'Withdraw' : 'Remove', kind: ArkaButtonKind.plain, small: true, onPressed: () {
+                  final l = lines.where((x) => x.id == open).firstOrNull;
+                  if (l != null) _remove(context, l, sent: _sentOf(page, open));
+                }),
+                const SizedBox(width: 6),
+              ],
               ArkaButton('Finish later', kind: ArkaButtonKind.white, small: true, onPressed: () async {
                 final words = await showFinishLater(context, lead: lead, lineId: open, left: _live == null ? const [] : missing(_live!));
                 if (words != null && context.mounted) leadToast(context, words);
@@ -399,6 +408,40 @@ class _QuoteFileScreenState extends ConsumerState<QuoteFileScreen> {
         ]),
       ),
     );
+  }
+
+  bool _sentOf(LeadPage page, String lineId) => page.quotes.any((q) => q.lineId == lineId && q.status == 'sent');
+
+  /// A booked or lost option stays; any other can be removed (never sent) or withdrawn (sent).
+  bool _canRemove(LeadPage page, String lineId) =>
+      !page.quotes.any((q) => q.lineId == lineId && (q.status == 'booked' || (q.status == 'lost' && q.state != 'replaced')));
+
+  /// Remove (never sent: the option and its draft go) or Withdraw (sent: closed with a reason, kept on record).
+  Future<void> _remove(BuildContext context, RequirementLine l, {required bool sent}) async {
+    final letter = _letter(l);
+    final reason = await showQuoteSheet<String>(
+      context,
+      builder: (ctx) => ArkaSheet(children: [
+        SheetHead(sent ? 'Withdraw option $letter' : 'Remove option $letter', line: sent ? 'It closes, and stays on record' : 'It leaves the quote file'),
+        if (sent)
+          ArkaGroup(inset: ArkaInset.none, children: [
+            for (final r in withdrawReasons) ArkaCell(title: r, dense: true, chevron: true, onTap: () => Navigator.pop(ctx, r)),
+          ])
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ArkaButton('Remove option $letter', kind: ArkaButtonKind.red, block: true, onPressed: () => Navigator.pop(ctx, '')),
+          ),
+      ]),
+    );
+    if (reason == null || !context.mounted) return;
+    try {
+      await ref.read(quoteRepositoryProvider).removeOption(l.id, reason: sent ? reason : null);
+      if (_tab == l.id) setState(() => _tab = null);
+      if (context.mounted) leadToast(context, sent ? 'Option $letter withdrawn.' : 'Option $letter removed.');
+    } catch (e) {
+      if (context.mounted) leadToast(context, QuoteRepository.explain(e));
+    }
   }
 
   Future<void> _addWide(BuildContext context, List<RequirementLine> lines) async {

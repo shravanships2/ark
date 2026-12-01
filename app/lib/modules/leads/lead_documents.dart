@@ -112,7 +112,7 @@ Future<void> showLeadDocument(BuildContext context, LeadView v, LeadDocument d, 
           borderRadius: BorderRadius.circular(ArkaRadius.panel),
           child: url == null
               ? Container(height: 160, color: ArkaColors.card, alignment: Alignment.center, child: Text('The photo could not load.', style: ArkaType.sub))
-              : GestureDetector(onTap: () => showLeadPhoto(context, url), child: Image.network(url, fit: BoxFit.contain)),
+              : ArkaTap(onTap: () => showLeadPhoto(context, url), child: Image.network(url, fit: BoxFit.contain)),
         ),
       ),
       if (v.works && d.jobId == null)

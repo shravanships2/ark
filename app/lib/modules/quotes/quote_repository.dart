@@ -62,6 +62,12 @@ class QuoteRepository {
     return (name: readText(row['name']) ?? '', phone: readText(row['phone']));
   }
 
+  /// The phones of the team, for the contact on a quote (note 118).
+  Future<Map<String, String?>> staffPhones() async {
+    final rows = await _db.from('staff').select('id, phone').eq('active', true);
+    return {for (final r in rows) r['id'] as String: readText(r['phone'])};
+  }
+
   Future<List<TypedPart>> typedParts({int days = 7}) async {
     final rows = await _db.rpc('product_typed_list', params: {'p_days': days});
     return [for (final r in rows as List) TypedPart.fromMap(Map<String, dynamic>.from(r as Map))];
@@ -128,6 +134,11 @@ class QuoteRepository {
   Future<QuoteRow> markSent(String quote, {String how = 'whatsapp'}) async =>
       QuoteRow.fromMap(await _call('quote_mark_sent', {'p_quote': quote, 'p_how': how}));
 
+  /// Takes an option out of the quote file (quote_option_remove, note 106): never sent, it goes with its draft;
+  /// sent, it is withdrawn with [reason], and the quote stays on record, closed. A booked option cannot go.
+  Future<Map<String, dynamic>> removeOption(String line, {String? reason}) =>
+      _call('quote_option_remove', {'p_line': line, 'p_reason': reason});
+
   /// Finish later: [who] me (with [dueAt]) or office (with [dueHours], a note, who sends).
   Future<Map<String, dynamic>> finishLater(String lead, Map<String, dynamic> data) => _call('quote_finish_later', {'p_lead': lead, 'p_data': data});
 
@@ -159,6 +170,7 @@ class QuoteRepository {
     'name_required': 'Give the make its name.',
     'label_required': 'Give the model its words, or its size.',
     'date_in_past': 'That time has passed. Pick a later one.',
+    'quote_booked': 'This option is booked: the job stands on it, so it stays.',
   };
 }
 
@@ -195,4 +207,10 @@ final quoteDueTimesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
 final staffContactProvider = FutureProvider.autoDispose.family<({String name, String? phone})?, String?>((ref, id) async {
   watchLive(ref, {'staff'});
   return ref.watch(quoteRepositoryProvider).staffContact(id);
+});
+
+/// The team's phones, for the contact picker on a quote.
+final staffPhonesProvider = FutureProvider<Map<String, String?>>((ref) async {
+  watchLive(ref, {'staff'});
+  return ref.watch(quoteRepositoryProvider).staffPhones();
 });

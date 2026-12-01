@@ -175,7 +175,7 @@ class TodayFeedCard extends ConsumerWidget {
     if (wide) {
       return ArkaWinCard(
         title: 'Today',
-        trailing: GestureDetector(
+        trailing: ArkaTap(
           behavior: HitTestBehavior.opaque,
           onTap: all,
           child: Text(total == null || total == 0 ? 'Open' : 'See all $total', style: ArkaType.labelAction),

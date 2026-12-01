@@ -537,7 +537,7 @@ class QueueTable extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(l.name, style: ArkaType.tableName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text(_join([l.area, sourceShort(l.source)]), style: ArkaType.tableTiny, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(_join([l.code, l.area, sourceShort(l.source)]), style: ArkaType.tableTiny, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ]),
                   ),
                 ]),

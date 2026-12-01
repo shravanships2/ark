@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 import 'icons.dart';
 import 'picture.dart';
+import 'tap.dart';
 import 'type.dart';
 
 /// Which frame a screen is in: the phone (tab bar, 390 wide boards) or Windows (sidebar, 1366 wide
@@ -38,9 +39,18 @@ class ArkaPage extends StatelessWidget {
     this.bottom = 24,
     this.controller,
     this.backgroundColor = ArkaColors.bg,
-  });
+  }) : body = null;
+
+  /// A page whose body is not a list (the map of Last seen, Build 20): [body] fills the room under the bar and
+  /// does not scroll as a whole.
+  const ArkaPage.fill({super.key, required Widget this.body, this.navBar, this.backgroundColor = ArkaColors.bg})
+      : children = const [],
+        onRefresh = null,
+        bottom = 0,
+        controller = null;
 
   final List<Widget> children;
+  final Widget? body;
   final ArkaNavBar? navBar;
   final Future<void> Function()? onRefresh;
 
@@ -57,7 +67,7 @@ class ArkaPage extends StatelessWidget {
       body: SafeArea(
         top: navBar == null,
         bottom: false,
-        child: Builder(builder: (context) {
+        child: body ?? Builder(builder: (context) {
           final list = ListView(
             controller: controller,
             physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
@@ -171,9 +181,14 @@ class ArkaNavBar extends StatelessWidget implements PreferredSizeWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(width: 2), actions[i]],
-                  ]),
+                  // actions wider than their half (a small phone, a big font) get smaller rather than spilling over
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(width: 2), actions[i]],
+                    ]),
+                  ),
                 ),
               ),
             ]),
@@ -225,7 +240,7 @@ class ArkaSectionHeader extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Expanded(child: Text(title, style: ArkaType.sectionTitle)),
         if (action != null)
-          GestureDetector(
+          ArkaTap(
             behavior: HitTestBehavior.opaque,
             onTap: onAction,
             child: Text(action!, style: ArkaType.sectionAction),
@@ -261,7 +276,7 @@ class ArkaLabel extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Expanded(child: Text(text.toUpperCase(), style: style)),
         if (action != null)
-          GestureDetector(
+          ArkaTap(
             behavior: HitTestBehavior.opaque,
             onTap: onAction,
             child: Text(action!, style: ArkaType.labelAction),

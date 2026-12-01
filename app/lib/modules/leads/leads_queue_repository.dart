@@ -21,7 +21,7 @@ class LeadsQueueRepository {
       'next_step_at, next_step_owner, next_task_id, next_action, next_kind, next_reason, next_is_late, next_cadence, '
       'next_cadence_step, next_cadence_of, next_tries, enquiries, last_source, last_activity_at, visit_id, visit_at, '
       'visit_status, quote_no, quote_valid_until, access, revive_on, close_reason, won_at, created_at, updated_at, '
-      'next_owner_name, check_id, check_at, check_owner_name, check_late, rating, visit_state, quote_before_visit, last_talk_at';
+      'next_owner_name, check_id, check_at, check_owner_name, check_late, rating, visit_state, quote_before_visit, last_talk_at, code';
 
   static List<Map<String, dynamic>> _rows(Object? res) => res is List
       ? [
@@ -58,7 +58,11 @@ class LeadsQueueRepository {
     if (q.length < 2) return const [];
     final digits = q.replaceAll(RegExp(r'\D'), '');
     var filter = _db.from('lead_list').select(leadColumns).inFilter('status', const ['lost', 'not_a_fit', 'won']);
-    if (digits.length >= 10) {
+    final compact = q.replaceAll(RegExp(r'[\s-]'), '');
+    if (RegExp(r'^[A-Za-z]{0,3}\d{3,6}$').hasMatch(compact)) {
+      // a lead code (Build 20, note 151): AG1042, or its number alone
+      filter = filter.ilike('code', '%$digits');
+    } else if (digits.length >= 10) {
       filter = filter.contains('phones', [digits.substring(digits.length - 10)]);
     } else if (digits.length == q.replaceAll(RegExp(r'[\s+-]'), '').length) {
       return const []; // part of a number: only the leads on the phone can be searched by part
