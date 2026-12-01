@@ -128,6 +128,22 @@ String _phoneSvg(String color) => '<svg viewBox="0 0 24 24"><path d="M22 16.92v3
 /// How wide the bold figures of Poppins are, in ems, so a long amount keeps inside its box (from the design).
 const _boldEm = {'0': 0.652, '1': 0.376, '2': 0.571, '3': 0.605, '4': 0.677, '5': 0.65, '6': 0.637, '7': 0.535, '8': 0.648, '9': 0.615, ',': 0.287, '.': 0.282, ' ': 0.212, '%': 0.87, '₹': 0.635};
 
+/// [s] on two lines of about one length, broken between words: "Shri Ramesh Chandra" over "Saxena Agarwal Ji",
+/// not one word left alone on the second line.
+String _twoLines(String s) {
+  final words = s.trim().split(RegExp(r'\s+'));
+  if (words.length < 2) return s;
+  var best = 1, shortest = s.length;
+  for (var i = 1; i < words.length; i++) {
+    final longer = math.max(words.sublist(0, i).join(' ').length, words.sublist(i).join(' ').length);
+    if (longer < shortest) {
+      best = i;
+      shortest = longer;
+    }
+  }
+  return '${words.sublist(0, best).join(' ')}\n${words.sublist(best).join(' ')}';
+}
+
 /// How wide [t] is in bold figures, in ems.
 double _em(String t) => t.split('').fold(0.0, (w, ch) => w + (_boldEm[ch] ?? 0.66));
 
@@ -370,7 +386,7 @@ class _Builder {
     final name = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
       cap(doc.word('cover_label')),
       gap(7),
-      text(doc.customer, nameSize, w: 600),
+      text(twoLines ? _twoLines(doc.customer) : doc.customer, nameSize, w: 600),
       gap(5),
       text(doc.place, 16.5, color: _ink2),
     ]);

@@ -257,7 +257,7 @@ def name_block(on_green=False, room=698):
     word, sub = ('#FFD98A', '#CFE8D0') if on_green else (FOREST, INK2)
     color = '#fff' if on_green else INK
     return (f'<div>{cap("Solar quote for", word)}'
-            f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.12; margin-top: 7px; color: {color}">{c["name"]}</div>'
+            f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.12; margin-top: 7px; color: {color}; text-wrap: balance">{c["name"]}</div>'
             f'<div style="font-size: 16.5px; color: {sub}; margin-top: 5px">{c["area"]}, {c["city"]}</div></div>')
 
 
