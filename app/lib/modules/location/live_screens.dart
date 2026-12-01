@@ -874,7 +874,7 @@ Future<void> showPhoneSetup(BuildContext context, OfficePhone p, DateTime now) {
       children: [
         const ArkaGap(14),
         ArkaGroup(children: [
-          step('Arka of Build 20 signed in', p.hasKey ? 'This phone signs its positions with its own key' : 'Install the new Arka on the phone and sign in', p.hasKey),
+          step('The latest Arka, signed in', p.hasKey ? 'This phone signs its positions with its own key' : 'Install the latest test build on the phone and sign in', p.hasKey),
           step('Location on', 'In the phone\'s quick settings', known ? !lacks('Location is off') : null),
           step('Allowed all the time', 'Settings, Apps, Arka, Permissions, Location: Allow all the time', known ? !lacks('Location is not allowed all the time') : null),
           step('Battery: no restrictions', 'Settings, Apps, Arka, Battery: Unrestricted', known ? !lacks('Battery setting is restricted') : null),
