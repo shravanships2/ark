@@ -65,35 +65,62 @@ final spotChecksProvider = FutureProvider<List<SpotCheck>>((ref) async {
   }
 });
 
-/// The spot checks waiting, as one group on My Day: each customer to call, with whose call or visit it was.
-class SpotChecksGroup extends ConsumerWidget {
-  const SpotChecksGroup({super.key, required this.checks, this.wide = false});
+/// The spot checks waiting, as one quiet row after the day's work (request R73, note 103: the priority work first,
+/// nothing to wade through): how many customers to call; it opens the list.
+class SpotChecksRow extends StatelessWidget {
+  const SpotChecksRow({super.key, required this.checks, this.wide = false});
 
   final List<SpotCheck> checks;
   final bool wide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final rows = [
-      for (final c in checks)
-        ArkaCell(
-          leading: const ArkaTile(icon: ArkaIcons.calendarCheck, color: ArkaTileColor.indigo),
-          title: c.leadName,
-          subtitle: "${c.staffName}'s ${c.whatWords}, ${OfficeTime.date(c.happenedAt)}: was everything clear?",
-          chevron: true,
-          onTap: () => openSpotCheck(context, c),
-        ),
-    ];
+  Widget build(BuildContext context) {
+    final n = checks.length;
+    final line = '${n == 1 ? '1 customer' : '$n customers'} to call: was the call or visit clear?';
+    const tile = ArkaTile(icon: ArkaIcons.calendarCheck, color: ArkaTileColor.indigo);
     if (wide) {
-      return ArkaWinCard(
-        title: 'Spot checks',
-        trailing: Text(checks.length == 1 ? '1 to call' : '${checks.length} to call', style: ArkaType.small),
-        children: [ArkaRows(children: rows)],
-      );
+      return ArkaWinCard(children: [
+        ArkaRows(children: [
+          ArkaRow(leading: tile, title: 'Spot checks', subtitle: line, trailing: const ArkaChevron(), onTap: () => openSpotCheckList(context)),
+        ]),
+      ]);
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ArkaLabel('Spot checks', trailing: Text(checks.length == 1 ? '1 to call' : '${checks.length} to call', style: ArkaType.small)),
-      ArkaGroup(children: rows),
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: ArkaGroup(children: [
+        ArkaCell(leading: tile, title: 'Spot checks', subtitle: line, chevron: true, onTap: () => openSpotCheckList(context)),
+      ]),
+    );
+  }
+}
+
+/// The list of spot checks waiting: each customer to call, with whose call or visit it was. A check opens over the
+/// list, so they can be done one after another.
+Future<void> openSpotCheckList(BuildContext context) => showLeadSheet<void>(context, builder: (_) => const _SpotCheckList());
+
+class _SpotCheckList extends ConsumerWidget {
+  const _SpotCheckList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final checks = ref.watch(spotChecksProvider).valueOrNull ?? const <SpotCheck>[];
+    return LeadSheetBody(children: [
+      LeadSheetTitle(
+        title: 'Spot checks',
+        line: checks.isEmpty ? 'All done. Arka picks the next ones on Monday.' : 'Call each customer and ask if everything was clear.',
+      ),
+      if (checks.isNotEmpty)
+        ArkaGroup(children: [
+          for (final c in checks)
+            ArkaCell(
+              leading: const ArkaTile(icon: ArkaIcons.calendarCheck, color: ArkaTileColor.indigo),
+              title: c.leadName,
+              subtitle: "${c.staffName}'s ${c.whatWords}, ${OfficeTime.date(c.happenedAt)}",
+              chevron: true,
+              onTap: () => openSpotCheck(context, c),
+            ),
+        ]),
+      const ArkaGap(16),
     ]);
   }
 }
