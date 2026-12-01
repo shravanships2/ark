@@ -1878,6 +1878,45 @@ tries to change it. The leads there were on 2 Dec 2026 took AG1001 on, in the or
 `settings.crm` also gains the numbers of section 25 (docs/leads-visits-quotes.md): `visit_feedback` {on true,
 due_before `16:00`, next_day_by `13:00`, tries 3, try_days 2, concern_days 2} and `cover` {per_day 3, asked_open 2}.
 
+### After the visit: the feedback call, cover calls, Give up the lead (section 25, request R87)
+
+Migration `20261202110000_build20_after_visit.sql`. Task kind `visit_feedback`; timeline kind `feedback`.
+
+**`visit_feedback`** (one per visit): `id`, `booking_id` (unique), `lead_id`, `executive_id`, `caller_id`, `task_id`,
+`made_at`, `due_at`, `tries`, `result` (`went_well`, `concern`, `did_not_happen`, `not_reached`, `booked`, `closed`),
+`concern` (`price`, `trust`, `money`, `family`, `technical`, `other`), `note`, `call_id`, `done_by`, `done_at`,
+`concern_closed_at`, `decision` (`happened`, `not_happened`), `decided_by`, `decided_at`. Read by those who see the lead,
+except a visit the customer says did not happen: only the caller, the CEO (`leads.all`) and View everything see it until
+the CEO decides. In the live feed.
+
+- Made by the trigger `survey_bookings_feedback` when `meeting_ended_at` is set (End the meeting, or the 8:30 pm
+  close), for an open lead, with a `visit_feedback` task for the office caller (`private.office_caller`: the lead's
+  telecaller, else the one who takes new leads, else whoever watches the sales team, else the CEO; never the
+  executive). Due at the office's close the same working day when the meeting ended before `crm.visit_feedback.due_before`
+  (16:00), else at `next_day_by` (13:00) the next working day. The lead won (or closed) closes it (`booked`, `closed`).
+- A Connected call on the lead after the feedback closes its concern (`concern_closed_at`).
+
+**`tasks`** gains the cover's `cover_kind` (`leave`, `late`, `asked`), `cover_at`, `cover_by` (who asked) and
+`cover_reason` (`at_site`, `no_pickup`, `asked_office`). A covered follow-up is on the coverer's My Day
+(`my_day.cover_for`); her logged call closes it, and the next action goes back to the owner (`next_step_owner`).
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `visit_feedback_record(p_feedback uuid, p_result text, p_concern text = null, p_note text = null, p_call uuid = null)` | visit_feedback | its caller (or coverer), or `leads.all` | `went_well`: one line. `concern` (`p_concern` a must, `concern_required`; `other` needs `p_note`, `note_required`): kept with its note, the executive's next follow-up due by 11:00 the next working day at the latest (or one made), a push to him. `did_not_happen`: no line on the lead, a push to the CEO. `no_answer`: a try, the call again in 2 office hours; after `tries` (3) or `try_days` (2) working days, `not_reached`. `p_call` and its conversation are logged. Once (`feedback_done`) |
+| `visit_dispute_decide(p_feedback uuid, p_happened boolean, p_note text = null)` | visit_feedback | `leads.all` | Not happened: one line on the lead, a push to the executive, counted on the scorecard. Once (`decided_already`) |
+| `cover_ask(p_task uuid, p_why text, p_until timestamptz)` | tasks | the task's owner, or `leads.all` | One open follow-up on the office caller's day until `p_until` (within 3 working days, `too_far`), with why; 2 open at a time for each executive (`crm.cover.asked_open`, `covers_full`); not one covered already (`covered_already`) |
+| `lead_give_up(p_lead uuid, p_reason text, p_note text = null)` | leads | the lead's owner, or who holds its open follow-up | `too_far`, `wants_other`, `long_leave`, `other` (a note, `reason_required`): his tasks on it close, the lead is the office caller's with a call "Give to an executive", the CEO is told |
+| `lead_hand_back(...)` | leads | as before | Old phones: `take` is `lead_give_up`; `try` is `cover_ask` on his open follow-up (`covered_already` if it is covered), or the help request of Build 19 when he has none |
+| `scorecard(...)` | as before, then `covers_asked`, `covers_late`, `visits_disputed` | as before | `handed_back` counts the leads given up too |
+
+Each working morning `private.follow_ups_rescue` (10:13 am) marks the follow-ups that turned 2 working days late, tells
+their owners, and `private.covers_late` puts up to `crm.cover.per_day` (3) of each executive's late follow-ups on the
+office caller's day as cover calls till midnight (oldest first, one never covered first), with one notice "Late with the
+team" to her; the rest stay on Needs attention. `needs_attention` adds `concern_open` (a concern open `concern_days` (2)
+working days; `detail.feedback_id`) and `visit_disputed` (`detail.feedback_id`, `detail.note`), both for `leads.all`
+only, and `detail.covered` on `attempt_overdue`. The weekly spot checks pick only typed talks (a call typed in, never a
+call from the call log or a visit), still `spot_checks_per_week` (2) for each person.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `earthing` {rod, length_m,
@@ -1920,6 +1959,11 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `next_step_in_past` | the next step time has passed |
 | `note_required` | a note needs words or a tag |
 | `reason_required` | a reason is needed |
+| `feedback_done` | the visit feedback is recorded already (Build 20) |
+| `concern_required` | a concern needs its kind (Build 20) |
+| `decided_already` | the CEO decided this visit already (Build 20) |
+| `covered_already` | the follow-up is covered already (Build 20) |
+| `covers_full` | 2 cover calls asked are open already (Build 20) |
 | `quote_booked` | a booked option cannot be removed or withdrawn: the job stands on it (Build 20) |
 | `help_already_open` | the lead already has an open help request |
 | `help_not_open` | the help request is closed |

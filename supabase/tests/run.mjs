@@ -1031,8 +1031,8 @@ ok('demo: jobs across the stages after booking', (await one(`select count(distin
 ok('demo: open tasks due yesterday, today and tomorrow', ((await one(`select array_agg(distinct private.local_day(t.due_at) - private.local_day(now())) as d
   from public.tasks t left join public.jobs j on j.id = t.job_id join public.leads l on l.id = coalesce(t.lead_id, j.lead_id)
   where ${DEMO} and t.status = 'open'`)).d || []).filter(d => [-1, 0, 1].includes(d)).length === 3);
-ok('demo: Anjali has a help request on top and a visit to assign', (await all(`select kind, section from private.my_day($1, now()) where status = 'open' order by sort_order`, [who.Anjali.staff]))
-  .map(r => r.kind).filter(k => ['help_request', 'assign_visit'].includes(k)).join(',') === 'help_request,assign_visit',
+ok('demo: Anjali has a cover call, a visit feedback and a visit to assign (Build 20)', (await all(`select kind, cover_for from private.my_day($1, now()) where status = 'open' order by sort_order`, [who.Anjali.staff]))
+  .map(r => r.cover_for ? 'cover' : r.kind).filter(k => ['cover', 'visit_feedback', 'assign_visit'].includes(k)).sort().join(',') === 'assign_visit,cover,visit_feedback',
   JSON.stringify(await all(`select kind, section, title from private.my_day($1, now()) where status = 'open' order by sort_order`, [who.Anjali.staff])));
 const demoErr2 = await db.exec(demoSql).then(() => null, e => e.message);
 const dc2 = await demoCounts();
@@ -4205,18 +4205,17 @@ console.log('\nBuild 19: the next action, Arka plans, people report (request R72
   ok('only the one who works the lead hands it back', /not_allowed/.test(await err('Gaurav', `select public.lead_hand_back($1, 'too_busy')`, [H1.id])));
   const hb = await asOne('Aryan', `select * from public.lead_hand_back($1, 'cant_reach', 'take', 'Tried 4 times')`, [H1.id]);
   const ht = await openTask(H1, 'follow_up');
-  ok('Take it: the lead is Anjali\'s at once, with a call on her day and the reason; his tasks on it close', hb.owner_id === who.Anjali.staff
-    && ht && ht.owner_id === who.Anjali.staff && ht.reason === 'Handed back by Aryan: can\'t reach them: Tried 4 times' && (await openOf(H1, 'Aryan')) === 0,
+  ok('Take it (Build 20: Give up the lead): the lead is Anjali\'s at once, with a call on her day and the reason; his tasks on it close', hb.owner_id === who.Anjali.staff
+    && ht && ht.owner_id === who.Anjali.staff && ht.reason === 'Given up by Aryan: can\'t reach them: Tried 4 times' && (await openOf(H1, 'Aryan')) === 0,
     JSON.stringify(ht));
   const H2 = await Lx('Hand Two', '9811999906', 'Aryan', M('09:00'));
   const h2 = await asOne('Aryan', `select * from public.lead_hand_back($1, 'language', 'try')`, [H2.id]);
-  const rq = await one(`select * from public.help_requests where lead_id = $1 and status = 'open'`, [H2.id]);
-  ok('Try once: the lead stays his; Anjali gets one round of calls, and his follow-ups wait on her', h2.owner_id === who.Aryan.staff
-    && rq && rq.to_staff === who.Anjali.staff && rq.asks.includes('try_once') && rq.message.startsWith('Try once: language.')
-    && (await openOf(H2, 'Aryan')) === 0 && (await openOf(H2, 'Anjali')) === 1, JSON.stringify(rq));
-  ok('one at a time', /help_already_open/.test(await err('Aryan', `select public.lead_hand_back($1, 'language', 'try')`, [H2.id])));
+  const cv = await one(`select * from public.tasks where lead_id = $1 and status = 'open' and owner_id = $2`, [H2.id, who.Aryan.staff]);
+  ok('Try once (Build 20: a cover call): the lead stays his; his follow-up goes on Anjali\'s day', h2.owner_id === who.Aryan.staff
+    && cv && cv.cover_id === who.Anjali.staff && cv.cover_kind === 'asked', JSON.stringify(cv));
+  ok('one at a time', /covered_already/.test(await err('Aryan', `select public.lead_hand_back($1, 'language', 'try')`, [H2.id])));
   const hb1 = await handedBack();
-  ok('the scorecard counts the hand backs', hb1 === hb0 + 2, JSON.stringify([hb0, hb1]));
+  ok('the scorecard counts the lead given up as handed back (the cover call has its own column)', hb1 === hb0 + 1, JSON.stringify([hb0, hb1]));
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_hand_back($1, now(), $2, 'too_busy')`,
     [who.Aryan.staff, H1.id])) && /permission denied/.test(await err('Aryan', `select private.spoke_proven_since($1, now())`, [H1.id])));
 }
@@ -4284,6 +4283,171 @@ console.log('\nBuild 20: the lead code, AG and a running number (request R89, no
   await asOne('Shravan', `select public.settings_update('crm', '{"lead_code_letters": "AG"}') as v`);
   ok('the lead list carries the code', (await asOne('Aryan', `select code from public.lead_list where id = $1`, [L1.id])).code === L1.code);
   ok('the new private functions are closed to staff', /permission denied/.test(await err('Aryan', `select private.lead_code_letters()`)));
+}
+
+// ================================================================ Build 20: after the visit (section 25)
+console.log('\nBuild 20: after the visit, the feedback call, cover calls, Give up the lead (section 25, request R87)');
+{
+  const D = (d, t) => IST(d, t);
+  const Mo = (t) => D('2026-12-21', t), Tu = (t) => D('2026-12-22', t), We = (t) => D('2026-12-23', t), Th = (t) => D('2026-12-24', t);
+  const task = (id) => one(`select * from public.tasks where id = $1`, [id]);
+  const clear = (lead) => one(`update public.tasks set status = 'cancelled', outcome = 'Test' where lead_id = $1 and status = 'open'`, [lead.id]);
+  const fu = async (lead, due, owner = 'Aryan', at = Mo('09:00')) => (await one(
+    `select private.task_new($1, $2::timestamptz, 'follow_up', 'Call ' || $3, $4::timestamptz, $5, p_lead => $6) as id`,
+    [CEO, at, lead.name, due, who[owner].staff, lead.id])).id;
+  const meet = async (lead, ended, exec = 'Aryan') => {
+    const b = await one(`select * from private.survey_book($1, $2::timestamptz, $3, $4::date, 'morning', '11:00', $5)`,
+      [CEO, D('2026-12-20', '10:00'), lead.id, ended.slice(0, 10), who[exec].staff]);
+    await one(`update public.survey_bookings set meeting_started_at = $2::timestamptz - interval '40 minutes', status = 'confirmed' where id = $1`, [b.id, ended]);
+    await one(`update public.survey_bookings set meeting_ended_at = $2::timestamptz, status = 'met' where id = $1`, [b.id, ended]);
+    return one(`select * from public.visit_feedback where booking_id = $1`, [b.id]);
+  };
+  const rec = (name, f, at, result, concern = null, note = null, call = null) => one(
+    `select * from private.visit_feedback_record($1, $2::timestamptz, $3, $4, $5, $6, $7)`, [who[name].staff, at, f.id, result, concern, note, call]);
+  const recErr = (name, f, at, result, concern = null, note = null) => fails(
+    `select private.visit_feedback_record($1, $2::timestamptz, $3, $4, $5, $6)`, [who[name].staff, at, f.id, result, concern, note]);
+  const ist = async (ts) => (await one(`select to_char($1::timestamptz at time zone 'Asia/Kolkata', 'Dy HH24:MI') as t`, [ts])).t;
+
+  // Part 1: the feedback call
+  const F1 = await Lx('Feedback One', '9811940001', 'Aryan', Mo('09:00'));
+  const f1 = await meet(F1, Mo('11:30'));
+  const t1 = await task(f1.task_id);
+  ok('a meeting that ends makes one feedback call for the telecaller, labelled Visit feedback', f1.caller_id === who.Anjali.staff
+    && t1.kind === 'visit_feedback' && t1.owner_id === who.Anjali.staff && t1.title === 'Visit feedback' && /^Visit by Aryan, /.test(t1.reason), JSON.stringify([f1, t1.title, t1.reason]));
+  ok('ended before 4 pm: due the same working day', (await ist(f1.due_at)) === 'Mon 19:00', await ist(f1.due_at));
+  const F2 = await Lx('Feedback Two', '9811940002', 'Aryan', Mo('09:00'));
+  const f2 = await meet(F2, Mo('17:10'));
+  ok('ended after 4 pm: due by 1 pm the next working day', (await ist(f2.due_at)) === 'Tue 13:00', await ist(f2.due_at));
+  ok('only the caller (or the CEO) records it', /not_allowed/.test(await recErr('Gaurav', f1, Mo('12:00'), 'went_well')));
+  ok('a concern needs its kind', /concern_required/.test(await recErr('Anjali', f1, Mo('12:00'), 'concern')));
+  const r1 = await rec('Anjali', f1, Mo('12:05'), 'went_well');
+  const line1 = await one(`select summary, kind, result from public.timeline where lead_id = $1 and kind = 'feedback' order by id desc limit 1`, [F1.id]);
+  ok('Went well: one line, the task done', r1.result === 'went_well' && (await task(f1.task_id)).status === 'done'
+    && line1.summary === 'Visit feedback by Anjali: went well', JSON.stringify(line1));
+  ok('a feedback is recorded once', /feedback_done/.test(await recErr('Anjali', f1, Mo('12:10'), 'went_well')));
+
+  // a concern: pinned, the executive's next follow-up due the next working day at the latest, on Needs attention after 2 days
+  await clear(F2);
+  const later = await fu(F2, Th('11:00'));
+  const r2 = await rec('Anjali', f2, Tu('10:00'), 'concern', 'price', 'Thinks ZAM costs too much');
+  const moved = await task(later);
+  ok('Has a concern: kept with its words, and the follow-up comes to the next working day', r2.concern === 'price' && r2.note === 'Thinks ZAM costs too much'
+    && (await ist(moved.due_at)) === 'Wed 11:00' && moved.reason === 'Concern: price', JSON.stringify([await ist(moved.due_at), moved.reason]));
+  const na = (name, at) => one(`select coalesce(json_agg(n), '[]'::json) as rows from private.needs_attention($1, null, $2::timestamptz) n
+     where n.kind = 'concern_open' and n.lead_id = $3`, [who[name].staff, at, F2.id]);
+  ok('a concern open 2 working days is on the CEO\'s Needs attention, not the executive\'s', (await na('Shravan', Th('12:00'))).rows.length === 1
+    && (await na('Aryan', Th('12:00'))).rows.length === 0 && (await na('Shravan', We('12:00'))).rows.length === 0);
+  await one(`select private.log_event($1, $2::timestamptz, 'call', 'Call by Aryan: talked', p_lead => $3, p_result => 'talked')`, [who.Aryan.staff, We('15:00'), F2.id]);
+  ok('a Connected talk after it closes the concern', (await one(`select concern_closed_at from public.visit_feedback where id = $1`, [f2.id])).concern_closed_at !== null
+    && (await na('Shravan', Th('12:00'))).rows.length === 0);
+
+  // did not happen: to the CEO only, until he decides
+  const F3 = await Lx('Feedback Three', '9811940003', 'Aryan', Mo('09:00'));
+  const f3 = await meet(F3, Mo('12:00'));
+  await rec('Anjali', f3, Mo('15:00'), 'did_not_happen', null, 'Nobody came');
+  ok('Did not happen: no line on the lead', (await one(`select count(*)::int as n from public.timeline where lead_id = $1 and kind = 'feedback'`, [F3.id])).n === 0);
+  ok('the executive does not see it, the CEO does', (await asAll('Aryan', `select id from public.visit_feedback where id = $1`, [f3.id])).length === 0
+    && (await asAll('Shravan', `select id from public.visit_feedback where id = $1`, [f3.id])).length === 1);
+  const disp = await one(`select count(*)::int as n from private.needs_attention($1, null, $2::timestamptz) n where n.kind = 'visit_disputed'`, [CEO, Mo('16:00')]);
+  ok('it is on the CEO\'s Needs attention', disp.n === 1);
+  ok('only the CEO decides', /not_allowed/.test(await fails(`select private.visit_dispute_decide($1, now(), $2, false)`, [who.Anjali.staff, f3.id])));
+  await one(`select private.visit_dispute_decide($1, $2::timestamptz, $3, false, 'Checked with the customer')`, [CEO, Mo('17:00'), f3.id]);
+  ok('decided not done: one line on the lead, and the executive sees it now', (await one(`select summary from public.timeline where lead_id = $1 and kind = 'feedback'`, [F3.id])).summary
+    === 'Visit of Mon 21 Dec by Aryan marked as not done by Shravan' && (await asAll('Aryan', `select id from public.visit_feedback where id = $1`, [f3.id])).length === 1,
+    (await one(`select summary from public.timeline where lead_id = $1 and kind = 'feedback'`, [F3.id])).summary);
+  const sc = await one(`select visits_disputed from private.scorecard($1, $2::timestamptz, $3::timestamptz, $3::timestamptz) where staff_id = $4`,
+    [CEO, Mo('00:00'), Tu('00:00'), who.Aryan.staff]);
+  ok('the scorecard counts it once decided', sc.visits_disputed === 1, JSON.stringify(sc));
+
+  // no answer: a try; 3 tries, Not reached
+  const F4 = await Lx('Feedback Four', '9811940004', 'Aryan', Mo('09:00'));
+  const f4 = await meet(F4, Mo('11:00'));
+  const a1 = await rec('Anjali', f4, Mo('12:00'), 'no_answer');
+  ok('No answer is a try: the call comes back in 2 office hours', a1.tries === 1 && a1.result === null && (await ist((await task(f4.task_id)).due_at)) === 'Mon 14:00');
+  await rec('Anjali', f4, Mo('15:00'), 'no_answer');
+  const a3 = await rec('Anjali', f4, Tu('11:00'), 'no_answer');
+  ok('after 3 tries: Not reached, closed', a3.result === 'not_reached' && (await task(f4.task_id)).status === 'done');
+
+  // a booking needs no feedback call
+  const F5 = await Lx('Feedback Five', '9811940005', 'Aryan', Mo('09:00'));
+  const f5 = await meet(F5, Mo('11:00'));
+  await one(`update public.leads set status = 'won', won_at = $2::timestamptz where id = $1`, [F5.id, Mo('11:30')]);
+  ok('the lead won: the feedback call closes as Booked', (await one(`select result from public.visit_feedback where id = $1`, [f5.id])).result === 'booked'
+    && (await task(f5.task_id)).status === 'cancelled');
+
+  // Part 3: the cover call, asked
+  const C1 = await Lx('Cover One', '9811940011', 'Aryan', Mo('09:00'));
+  const C2 = await Lx('Cover Two', '9811940012', 'Aryan', Mo('09:00'));
+  const C3 = await Lx('Cover Three', '9811940013', 'Aryan', Mo('09:00'));
+  for (const c of [C1, C2, C3]) await clear(c);
+  const c1 = await fu(C1, Tu('11:00')), c2 = await fu(C2, Tu('12:00')), c3 = await fu(C3, Tu('13:00'));
+  const ask = (name, t, at, why, until) => one(`select * from private.cover_ask($1, $2::timestamptz, $3, $4, $5::timestamptz)`, [who[name].staff, at, t, why, until]);
+  ok('only the owner asks a cover call for his follow-up', /not_allowed/.test(await fails(`select private.cover_ask($1, $2::timestamptz, $3, 'at_site', $4::timestamptz)`,
+    [who.Gaurav.staff, Mo('10:00'), c1, Tu('18:00')])));
+  const k1 = await ask('Aryan', c1, Mo('10:00'), 'at_site', Tu('18:00'));
+  ok('asked: the follow-up goes on the office caller\'s day, the lead stays his', k1.cover_id === who.Anjali.staff && k1.cover_kind === 'asked'
+    && k1.cover_reason === 'at_site' && k1.owner_id === who.Aryan.staff && (await one(`select owner_id from public.leads where id = $1`, [C1.id])).owner_id === who.Aryan.staff);
+  await ask('Aryan', c2, Mo('10:05'), 'no_pickup', Tu('18:00'));
+  ok('2 asked covers open at a time', /covers_full/.test(await fails(`select private.cover_ask($1, $2::timestamptz, $3, 'asked_office', $4::timestamptz)`,
+    [who.Aryan.staff, Mo('10:10'), c3, Tu('18:00')])));
+  const md = await one(`select count(*)::int as n from private.my_day($1, $2::timestamptz) where task_id = $3 and cover_for = $4`, [who.Anjali.staff, Tu('09:00'), c1, who.Aryan.staff]);
+  ok('it is on her My Day, covering for him', md.n === 1);
+  const call1 = await one(`insert into public.call_records (staff_id, lead_id, phone, direction, started_at, seconds, source, device_id, status)
+     values ($1, $2, $3, 'outgoing', $4::timestamptz, 140, 'dialpad', $5, 'to_log') returning id`, [who.Anjali.staff, C1.id, C1.phones[0], Tu('11:00'), 'b20-' + randomUUID()]);
+  await logAt('Anjali', C1, Tu('11:03'), 'call', 'talked', { call: call1.id, task: c1, details: { said: 'thinking' },
+    next: { type: 'call', at: Th('11:00'), reason: 'Decides Thursday' } });
+  const after = await one(`select owner_id from public.tasks where lead_id = $1 and status = 'open' and kind = 'follow_up'`, [C1.id]);
+  ok('her call closes it and the next step goes back to the executive by itself', (await task(c1)).status === 'done' && after.owner_id === who.Aryan.staff, JSON.stringify(after));
+  const sca = await one(`select covers_asked from private.scorecard($1, $2::timestamptz, $3::timestamptz, $3::timestamptz) where staff_id = $4`,
+    [CEO, Mo('00:00'), Tu('00:00'), who.Aryan.staff]);
+  ok('the scorecard counts covers asked', sca.covers_asked === 2, JSON.stringify(sca));
+
+  // the cover call by itself: up to 3 a day for each executive, of follow-ups 2 working days late
+  await one(`update public.tasks set status = 'cancelled', outcome = 'Test' where owner_id = $1 and status = 'open'`, [who.Gaurav.staff]);
+  const G = [];
+  for (let i = 0; i < 4; i++) { const g = await Lx('Late Cover ' + i, '981194002' + i, 'Gaurav', D('2026-12-14', '09:00')); await clear(g); G.push(g); }
+  const gt = [];
+  for (const g of G) gt.push(await fu(g, D('2026-12-16', '11:00'), 'Gaurav', D('2026-12-15', '09:00')));
+  const nCov = (await one(`select private.covers_late($1::timestamptz) as n`, [Mo('10:30')])).n;
+  const covered = (await one(`select count(*)::int as n from public.tasks where id = any ($1::uuid[]) and cover_kind = 'late' and cover_id = $2`, [gt, who.Anjali.staff])).n;
+  ok('3 of his 4 late follow-ups become cover calls today; the 4th stays on Needs attention', nCov >= 3 && covered === 3, JSON.stringify([nCov, covered]));
+  ok('a second run the same day adds none for him', (await one(`select private.covers_late($1::timestamptz) as n`, [Mo('11:00')])).n === 0
+    || (await one(`select count(*)::int as n from public.tasks where id = any ($1::uuid[]) and cover_kind = 'late'`, [gt])).n === 3);
+  const lateNA = await one(`select coalesce(json_agg(n.detail->'covered'), '[]'::json) as c from private.needs_attention($1, null, $2::timestamptz) n
+     where n.kind = 'attempt_overdue' and n.task_id = any ($3::uuid[])`, [CEO, Mo('11:00'), gt]);
+  ok('Needs attention says which are covered', lateNA.c.filter(x => x === true).length === 3 && lateNA.c.filter(x => x === false).length === 1, JSON.stringify(lateNA.c));
+
+  // Part 4: Give up the lead, and Hand back for old phones
+  const U1 = await Lx('Give Up One', '9811940031', 'Aryan', Mo('09:00'));
+  await clear(U1);
+  await fu(U1, Tu('11:00'));
+  ok('Give up needs a reason from the list', /invalid_value/.test(await fails(`select private.lead_give_up($1, now(), $2, 'bored')`, [who.Aryan.staff, U1.id])));
+  const gu = await one(`select * from private.lead_give_up($1, $2::timestamptz, $3, 'too_far')`, [who.Aryan.staff, Mo('10:00'), U1.id]);
+  const gut = await one(`select title, reason, owner_id from public.tasks where lead_id = $1 and status = 'open'`, [U1.id]);
+  ok('given up: with the office caller, to give to another executive or keep', gu.owner_id === who.Anjali.staff && gut.title === 'Give to an executive'
+    && gut.reason === 'Given up by Aryan: too far' && gut.owner_id === who.Anjali.staff, JSON.stringify(gut));
+  ok('the CEO is told', (await one(`select count(*)::int as n from public.notifications where to_staff = $1 and title = 'Given up: Give Up One'`, [CEO])).n === 1);
+  const H1 = await Lx('Hand Back Try', '9811940032', 'Aryan', Mo('09:00'));
+  await clear(H1);
+  const h1 = await fu(H1, Tu('11:00'));
+  await one(`select * from private.lead_hand_back($1, $2::timestamptz, $3, 'cant_reach', 'try')`, [who.Aryan.staff, Mo('10:00'), H1.id]);
+  ok('old phones: Try once asks a cover call on the open follow-up', (await task(h1)).cover_kind === 'asked' && (await task(h1)).cover_reason === 'no_pickup');
+  const H2 = await Lx('Hand Back Take', '9811940033', 'Aryan', Mo('09:00'));
+  await one(`select * from private.lead_hand_back($1, $2::timestamptz, $3, 'too_far', 'take')`, [who.Aryan.staff, Mo('10:00'), H2.id]);
+  ok('old phones: Take it gives the lead up', (await one(`select owner_id from public.leads where id = $1`, [H2.id])).owner_id === who.Anjali.staff);
+
+  // spot checks only for typed talks
+  await one(`delete from public.spot_checks`);
+  const S1 = await Lx('Spot Typed', '9811940041', 'Gaurav', Mo('09:00'));
+  const S2 = await Lx('Spot Logged', '9811940042', 'Gaurav', Mo('09:00'));
+  await one(`select private.log_event($1, $2::timestamptz, 'call', 'Call by Gaurav: talked', p_lead => $3, p_result => 'talked', p_verified => false)`, [who.Gaurav.staff, Mo('11:00'), S1.id]);
+  await one(`select private.log_event($1, $2::timestamptz, 'call', 'Call by Gaurav: talked', p_lead => $3, p_result => 'talked', p_verified => true)`, [who.Gaurav.staff, Mo('11:05'), S2.id]);
+  await one(`select private.spot_checks_pick($1::timestamptz)`, [Mo('18:00')]);
+  const picked = (await db.query(`select lead_id from public.spot_checks where staff_id = $1`, [who.Gaurav.staff])).rows.map(r => r.lead_id);
+  ok('the weekly spot checks pick only typed talks', picked.includes(S1.id) && !picked.includes(S2.id), JSON.stringify(picked));
+
+  ok('the new private functions are closed to staff', /permission denied/.test(await err('Anjali', `select private.covers_late()`))
+    && /permission denied/.test(await err('Anjali', `select private.office_caller(null, null)`)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

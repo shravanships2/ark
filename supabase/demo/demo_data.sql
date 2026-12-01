@@ -349,13 +349,27 @@ begin
     end if;
   end loop;
 
-  -- Build 19: Hand back (in place of Help). Kavita Verma has not answered Aryan for two days: he hands her back to
-  -- Anjali to try once; the lead stays his, and what Anjali gets comes back to him.
+  -- Build 19: Hand back (in place of Help); since Build 20 (section 25) Try once is a cover call and Take it gives the
+  -- lead up. Kavita Verma has not answered Aryan for two days: Anjali makes one cover call; the lead stays his, and
+  -- what Anjali gets comes back to him.
   perform private.lead_hand_back(aryan, now() - interval '3 hours', (select id from public.leads where phones[1] = '9837010006' and form_answers->>'demo' = 'true'),
             'cant_reach', 'try', '4 tries in two days');
-  -- Gaurav has three visits today: he hands Prakash Chandra Sharma back to Anjali to take it.
+  -- Gaurav has three visits today: he gives Prakash Chandra Sharma up; the lead is Anjali's, to give to Aryan or keep.
   perform private.lead_hand_back(gaurav, now() - interval '2 hours', (select id from public.leads where phones[1] = '9837010005' and form_answers->>'demo' = 'true'),
             'too_busy', 'take', 'Three visits today; he wants a call before 5 pm');
+
+  -- Build 20 (section 25): after the visit. Pooja Mittal's meeting ended this morning: Anjali has her Visit feedback.
+  -- Manoj Tiwari's ended yesterday, and he told Anjali the price is high: the concern is on his lead for Gaurav.
+  update public.survey_bookings set meeting_started_at = now() - interval '3 hours', meeting_ended_at = now() - interval '2 hours'
+   where lead_id = (select id from public.leads where phones[1] = '9837010013' and form_answers->>'demo' = 'true')
+     and status in ('met', 'done') and meeting_ended_at is null;
+  update public.survey_bookings set meeting_started_at = now() - interval '1 day 4 hours', meeting_ended_at = now() - interval '1 day 3 hours'
+   where lead_id = (select id from public.leads where phones[1] = '9837010012' and form_answers->>'demo' = 'true')
+     and status in ('met', 'done') and meeting_ended_at is null;
+  perform private.visit_feedback_record(f.caller_id, now() - interval '20 hours', f.id, 'concern', 'price',
+            'Says ZAM costs more than the quote he has')
+     from public.visit_feedback f join public.leads x on x.id = f.lead_id
+    where x.phones[1] = '9837010012' and x.form_answers->>'demo' = 'true' and f.result is null;
 
   -- Build 18: where the customer stands, after a Connected call. Ashok Kumar Rathore is ready to book: Collect the
   -- booking tomorrow evening at his house, closed only by Won with the booking amount and its receipt.
