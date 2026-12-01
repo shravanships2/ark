@@ -947,3 +947,55 @@ Install "Latest test build" (the app calls it "Build 21"). The demo data is new:
 Not in this build: Share to Arka for WhatsApp chats, the phones' call log health, a backup for the Quote desk; the
 WhatsApp playbook on each step; the no-answer strip with Undo; hiding the Jobs sample tasks from My Day (his
 answer); the new logo on the quote PDF (which logo).
+
+## Build 20: what to test (after the visit, leave, the lead code, the simple quote, live location; 2 Dec 2026)
+
+Request R90; the contract is `docs/build-20.md`; the specs are notes 101 to 151 above, section 25 of
+`docs/leads-visits-quotes.md` and `docs/attendance-leave-and-live.md`. Install "Latest test build" (the app calls
+it "Build 24") by hand over the old app: it carries the ST Green key, as Build 22 did, so it installs over it and
+keeps the sign-in. Arka offers an update by itself only after his step B, the token `RELEASES_TOKEN`
+(`docs/ACCOUNTS.md`, 6b). The demo data was loaded again on 2 Dec at 3:41 am, so its days count from Wednesday
+2 Dec; on a later day, run "Load demo data (test database only)" first. Same logins as Build 16. Try WhatsApp only
+on a lead with your own number: the demo's numbers are made up and may be someone's.
+
+| # | As | Check |
+| --- | --- | --- |
+| 1 | Aryan (phone, at the office) | Check in at the office: it counts as the office (the pin at HIG/B-175 Shastripuram, 100 m around it). More than 100 m away it says Away with the distance and waits for approval |
+| 2 | Aryan (phone) | A quote, Send on WhatsApp: the customer's chat opens in WhatsApp Business (or WhatsApp) with the PDF attached and the message as its caption, also when his number is not saved in the phone. Tap Send there, then Yes, sent in Arka |
+| 3 | Gaurav (PC) | Send on WhatsApp: the chat opens with the message typed in and the PDF on the clipboard; Ctrl+V attaches it, then Enter |
+| 4 | Anjali | My Day: the day's calls and visits first; the spot checks, when there are any, are one row after them that opens their list |
+| 5 | Anyone (PC) | The hand pointer on every button, row, chip and tab |
+| 6 | Aryan | A quote file with two options: Remove option B (never sent): it leaves the file. A sent option has Withdraw option A instead: pick why; it closes and stays on record |
+| 7 | Anjali | Every lead has a code: the line under the name on the lead page starts with it (AG and a number). Leads search: the number alone (for AG1042, type 1042) finds the lead. Shravan: Settings, Sales, Lead code says AG and a running number |
+| 8 | Anjali | My Day: Visit feedback for Pooja Mittal (Aryan's meeting today). Open, Call; the result is four tiles: Went well, Has a concern, Did not happen, No answer. Pick Has a concern, Price, her words in one line, Save: Aryan sees "To the office: Price" on her lead under his own view, and his next call is due by the next working day |
+| 9 | Gaurav | Manoj Tiwari's lead: his own view and "To the office: Price: Says ZAM costs more than the quote he has" on the first card; the brief's two lines under the code line. With no Connected talk for 2 working days the concern shows on Shravan's Needs attention |
+| 10 | Aryan, Anjali | End the meeting of a new visit without a booking: Anjali gets its Visit feedback (same day before 4 pm, else next working day by 1 pm). No answer: it comes back in 2 office hours. Did not happen: Shravan's Needs attention shows the visit as Disputed with It happened and Not done |
+| 11 | Aryan | Can't today on a lead: Ask for a cover call (in place of Hand back): why and by when, Ask. The lead stays yours; Anjali's My Day has it under Cover calls for Aryan, and what she gets comes back to you |
+| 12 | Anjali | My Day: Cover calls for Aryan with Kavita Verma. A follow-up 2 working days late becomes a cover call by itself; the lead never changes hands |
+| 13 | Gaurav | A lead's More, Give up the lead: pick why, Give up: "Given up. (The first name) is with the office now"; the lead is Anjali's, to keep or give, as Prakash Chandra Sharma is in the demo |
+| 14 | Gaurav | Call Manoj Tiwari after Anjali had a Connected call with him today: Arka first says "Anjali spoke to Manoj at" the time, with Call anyway |
+| 15 | Shravan | Scorecard: the columns Not done, Given up and Cover calls. Settings, Sales, After the visit: Visit feedback, Feedback: no answer, A concern still open, Cover calls |
+| 16 | Saurav | More, Leave: Waiting, with Friday's date (the demo's day off). Ask for leave: the days, Full day or a half, why (Sick, Personal, Family, Out of town), a note: it waits for an approver |
+| 17 | Shravan | Attendance, Leave: Saurav's request with Approve and Decline. Approve lists the visits booked on those days, each to open and move or give. Nobody decides their own leave |
+| 18 | Shravan | Put on leave: Gaurav for tomorrow. His name says On leave wherever a person is picked (Give to, Book a visit), with one warning before it is picked anyway; Pankaj says On leave next Monday and Tuesday. On the leave's first morning his due follow-ups go to Anjali as cover calls |
+| 19 | Aryan | A new quote for Pooja Mittal (a home, with the subsidy), Preview: Short is two pages. Page 1: the new logo, her name and place, the kW with On-grid and Residential, the 3D home, What we install as one table with the make first on every row, then the warranty and the price side by side (You pay us, the subsidy, the net cost after the subsidy on gold). Page 2: the six steps, how you pay as three tiles, Ready to book with Aryan and his number, the terms |
+| 20 | Aryan | The quote form, The PDF: front page Price in the table: the price is the table's last line and the warranty one line. The pages: change their order or switch one off. Full still makes five pages |
+| 21 | Aryan | Residential or Commercial, Commercial: no subsidy anywhere, the price as one figure on gold, no 3D home. A lead whose bill says commercial starts there |
+| 22 | Aryan | Contact on the quote: the lead's executive by default, or the office number, or anyone who works leads; Ready to book shows the one picked |
+| 23 | Aryan, Shravan | ACDB & DCDB takes one make (Havells by default, or Waaree); the cables take AC metres and DC metres; earthing GI or copper bonded, 1, 2 or 3 m; the structure JSW, ZAM 25 years, hot dip 15. Shravan: Quote Maker, Products, a make: Make it the default make; Quote Maker, PDF: the default front page and the pages |
+| 24 | Anyone (phone) | A narrow phone, or a bigger font (the phone's Settings, Display, Font size): every tab, label and chip whole, nothing cut |
+| 25 | Aryan, Gaurav (office phones) | The setup, once a phone: install, sign in, check in. "Location on this office phone" says why; Android asks: Allow all the time, then notices, then no battery limit for Arka. On Xiaomi, Redmi, Poco, Oppo, Vivo and Realme also Autostart on and Arka locked in the recent apps. The notice "Arka is sharing this office phone's location" stays on the phone |
+| 26 | Shravan | Settings, Location: Live location (off), A position every 10 min, Office phones with each tracked person Ready or Fix; Fix lists what that phone still lacks |
+| 27 | Aryan (office phone) | Swipe Arka away from the recent apps: the notice stays. Restart the phone and do not open Arka: the notice is back a minute or two after unlocking. At the next build, the update brings it back by itself too |
+| 28 | Anjali | More, Last seen, List or Map: each checked-in office phone's last position, never older than 10 minutes; Silent after 20 minutes without one. Tap a person: the day's dotted trail, its stops, Other days. After check-out: Checked out at the day's last place. No live |
+| 29 | Shravan | Switch Live location on. Last seen opens on the Map: the office phones' pins, Live on those that answer within seconds; walk with one: its pin moves every few seconds. Tap it: the speed, battery, accuracy and since when, Open in Maps. After check-out the phones stay on his map. A fake GPS app shows Fake GPS |
+| 30 | Shravan | Turn the location off on one phone: within 20 minutes in office hours his map says Silent since, location off, with one notice (one a phone a day). A Force stop of Arka shows Silent with no reason |
+| 31 | Shravan | A phone that is not ready (location only while open, or the battery restricted) still checks in; he gets one notice a day naming what it lacks |
+| 32 | Shravan (PC) | Last seen: the list and the person's card on the left, the map on the right |
+
+Rely on live location only after two working days on the real office phones: each make, a swipe, a restart and an
+update (`docs/attendance-leave-and-live.md`, section 3).
+
+Not in this build: page 3 of the quote (it waits for his points and photos); whether the app's green moves to the
+quote's forest green (note 123); Google Maps location sharing (not app work); the pair model and rows 1 to 3 of
+section 22; Arka 2. Off-grid stays greyed with "Being built" in the quote form.
