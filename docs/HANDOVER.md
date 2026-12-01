@@ -3,7 +3,7 @@
 Read this first, before any work on Arka. It says where things stand, what comes next and how to work, so
 every thread continues the same plan instead of starting its own.
 
-- Last updated: 1 Dec 2026, 11:10 pm IST, by the continuation thread in the claude.ai project "STG Whole
+- Last updated: 1 Dec 2026, 11:30 pm IST, by the continuation thread in the claude.ai project "STG Whole
   workflow".
 - Code on `main`: Build 19, the next action of sections 23 and 24 (Arka plans, people report), Hand back, Late
   with the team, less on the screens, the update through the server and a new demo story (request R72), merged 29
