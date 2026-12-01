@@ -5,14 +5,17 @@
 # R76: "keep the table and the warranty; the price needs a new, smart and simple way; the header is too green and
 # cluttered". R77: "the table a little more spacious; the warranty smaller and less cluttered; rework the price and use
 # the room left at the bottom of page 1; How you pay us in percentages, not amounts; the contact is the executive on
-# the lead, else Anjali's number; no Keep ready line; no AI slop".
+# the lead, else Anjali's number; no Keep ready line; no AI slop". R78: "the bank line under the price is AI slop;
+# redesign the price; the person picture beside the contact, anyone picked in the quote form or the office number;
+# residential or commercial subtly under the system; the new logo with our whole name".
 #   Page 1: the customer's name and his system in dark type on white, with the app's 3D house; the parts as one table
-#           (the part, its make, its specification, its quantity); the warranties as one gold band; the price as one
-#           sum: what he pays us, minus the subsidy he gets back, equals his real cost, the answer on deep green.
+#           (the part, its make, its specification, its quantity); the warranties as one slim gold row; the price as
+#           two figures, what he pays us and his real cost on deep green, with the subsidy as the bridge between them.
 #   Page 2: the six steps with the app's approved 3D icons, how he pays us as three shares of one bar, Ready to book
-#           with the executive on the lead (else Anjali), the terms.
+#           with the person picked in the quote form (his picture, name and number) or the office number, the terms.
 # Depth from soft shadows and the 3D pictures, contrast from dark type; green only where it means something.
-# Pictures only where they were approved: the logo, the 3D house, the step icons, the WhatsApp mark.
+# Pictures only where they were approved: the new S7 logo, the 3D house, the step icons, the sales executive, the
+# WhatsApp mark.
 # python3 qsimple.py   writes the pages and a sheet of the two to QUOTE_OUT/simple (needs Chrome and Poppins).
 import os
 import sys
@@ -47,8 +50,8 @@ def section(title, right=''):
 
 def topbar():
     q = D.QUOTE
-    return (f'<div style="display: flex; align-items: center; justify-content: space-between; padding: 30px {M}px 18px">'
-            f'<img src="{A["logo"]}" alt="ST Green Solar" style="height: 48px; width: auto; display: block">'
+    return (f'<div style="display: flex; align-items: center; justify-content: space-between; padding: 26px {M}px 14px">'
+            f'<img src="{A["logo"]}" alt="ST Green Solar Energy" style="height: 80px; width: auto; display: block">'
             f'<div style="text-align: right">'
             f'<div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px">{SAMPLE}{cap("Quotation", INK2, 12.5)}</div>'
             f'<div style="font-size: 20px; font-weight: 700; line-height: 1.25; margin-top: 2px; color: {INK}">{q["no"]}</div>'
@@ -69,7 +72,8 @@ def who_row():
             f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{P.ic("house", 78)}'
             f'<div><div style="font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: {DEEP}">{r["kw"]:g}'
             f'<span style="font-size: 19px; font-weight: 600; margin-left: 5px">kW</span></div>'
-            f'<div style="font-size: 13.5px; color: {INK2}; margin-top: 6px">{kind} rooftop solar</div></div></div></div>')
+            f'<div style="font-size: 13.5px; color: {INK2}; margin-top: 6px">{kind} rooftop solar</div>'
+            f'<div style="font-size: 12.5px; color: {INK3}; margin-top: 1px">{s.get("segment", "Residential")}</div></div></div></div>')
 
 
 def structure_row():
@@ -135,54 +139,33 @@ def warranty_band():
             f'<div style="flex: none; width: 84px">{cap("Warranty", BROWN, 11.5)}</div>{body}</div>')
 
 
-def sign(kind):
-    # The minus and the equals of the sum, drawn as lines so the two have the same weight, in a white disc that sits
-    # on the line between two parts of the sum.
-    d = 'M6 12h12' if kind == 'minus' else 'M6 9h12M6 15h12'
-    return (f'<span style="position: absolute; left: -19px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; '
-            f'border-radius: 50%; background: #fff; border: 1px solid {LINE}; box-shadow: 0 4px 10px rgba(23, 35, 27, 0.14); display: flex; '
-            f'align-items: center; justify-content: center">'
-            f'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="{INK}" stroke-width="2.8" stroke-linecap="round" '
-            f'aria-hidden="true"><path d="{d}"/></svg></span>')
-
-
-def price_sum():
-    # The price as one sum the customer reads in a second (requests R76 and R77): what he pays us, minus the subsidy
-    # that comes back to his bank, equals what the system really costs him. Big figures; the answer on deep green, lit
-    # from the top left; under the sum one strip says when the subsidy comes. It closes page 1 and takes its room.
+def price_bridge():
+    # The price, redesigned (request R78): two big figures and the subsidy between them. On the left what he pays us;
+    # on the right, on deep green lit from the top left, what the system really costs him; the subsidy sits on the line
+    # between the two as a gold tag, the step from one to the other. Nothing under it.
     r = D.work_out()
-    amounts = [D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])]
-    big = P.fit_size(amounts[:2], 172, 36)
-    answer_size = P.fit_size(amounts[2:], 194, big + 8)
+    pay, sub, net = D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])
+    left_size, right_size = P.fit_size([pay], 226, 42), P.fit_size([net], 232, 54)
     off = D.PRICE.get('discount')
     tag = (f'<span style="font-size: 12px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
            f'border-radius: 99px; padding: 0 9px; line-height: 1.6; white-space: nowrap">{D.inr(off)} off</span>') if off else ''
-
-    def part(label, amount, sub, mark='', answer=False):
-        if answer:
-            bg = 'background: radial-gradient(130% 150% at 0% 0%, #2E7D32 0%, #1B5E20 62%)'
-            ink_label, ink_amount, ink_sub, size = '#D7ECD8', GOLD_WORD, '#D7ECD8', answer_size
-        else:
-            bg = 'background: #fff'
-            ink_label, ink_amount, ink_sub, size = INK2, INK, INK3, big
-        rule = f'border-left: 1px solid {LINE};' if mark and not answer else ''
-        pad = '24px 14px 22px 34px' if mark else '24px 14px 22px 24px'
-        return (f'<div style="position: relative; flex: {1.08 if answer else 1}; min-width: 0; padding: {pad}; {bg}; {rule}">'
-                f'{sign(mark) if mark else ""}'
-                f'<div style="display: flex; align-items: center; gap: 6px; height: 22px; font-size: 14px; font-weight: 600; color: {ink_label}">{label}</div>'
-                f'<div style="height: {big + 16}px; display: flex; align-items: center; margin-top: 6px; font-size: {size}px; font-weight: 700; '
-                f'color: {ink_amount}; white-space: nowrap">{amount}</div>'
-                f'<div style="font-size: 13px; line-height: 1.45; color: {ink_sub}; margin-top: 6px; text-wrap: balance">{sub}</div></div>')
-
-    body = (part(f'<span>You pay us</span>{tag}', amounts[0], 'with GST, fitting and the net meter work')
-            + part('Subsidy you get back', amounts[1], f'{D.inr(r["central"])} central and {D.inr(r["state"])} UP state', 'minus')
-            + part('Your real cost', amounts[2], 'after the subsidy', 'equals', True))
-    strip = (f'<div style="display: flex; align-items: center; gap: 12px; padding: 11px 24px; background: #F7F9F7; border-top: 1px solid {LINE}; '
-             f'font-size: 13px; color: {INK2}; white-space: nowrap">{P.ic("bank", 30)}'
-             f'<span>The subsidy comes to your bank account after the net meter is fitted. We file the claim.</span></div>')
+    figure = 'height: 64px; display: flex; align-items: center; font-weight: 700; white-space: nowrap; margin-top: 8px'
+    left = (f'<div style="flex: 1; min-width: 0; padding: 28px 86px 28px 26px; background: #fff; border-radius: 18px 0 0 18px">'
+            f'<div style="display: flex; align-items: center; gap: 8px; height: 22px; font-size: 14px; font-weight: 600; color: {INK2}">'
+            f'<span>You pay us</span>{tag}</div>'
+            f'<div style="{figure}; font-size: {left_size}px; color: {INK}">{pay}</div>'
+            f'<div style="font-size: 13px; line-height: 1.45; color: {INK3}; margin-top: 8px; text-wrap: balance">with GST, fitting and the net meter work</div></div>')
+    right = (f'<div style="flex: 1; min-width: 0; padding: 28px 26px 28px 86px; border-radius: 0 18px 18px 0; '
+             f'background: radial-gradient(130% 150% at 0% 0%, #2E7D32 0%, #1B5E20 62%)">'
+             f'<div style="display: flex; align-items: center; height: 22px; font-size: 14px; font-weight: 600; color: #D7ECD8">Your real cost</div>'
+             f'<div style="{figure}; font-size: {right_size}px; color: {GOLD_WORD}">{net}</div>'
+             f'<div style="font-size: 13px; line-height: 1.45; color: #D7ECD8; margin-top: 8px">after the subsidy reaches your bank</div></div>')
+    bridge = (f'<div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px 11px; '
+              f'border-radius: 16px; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; box-shadow: 0 6px 16px rgba(23, 35, 27, 0.16); '
+              f'text-align: center">{cap("Subsidy", BROWN, 11)}'
+              f'<div style="font-size: 20px; font-weight: 700; line-height: 1.2; color: {INK}; white-space: nowrap; margin-top: 2px">{sub}</div></div>')
     return (f'<div>{section("Your price")}'
-            f'<div style="border: 1px solid {LINE}; border-radius: 18px; overflow: hidden; {LIFT}">'
-            f'<div style="display: flex">{body}</div>{strip}</div></div>')
+            f'<div style="position: relative; display: flex; border: 1px solid {LINE}; border-radius: 19px; {LIFT}">{left}{right}{bridge}</div></div>')
 
 
 def fill(*blocks, least=22, top=4, bottom=24):
@@ -192,7 +175,7 @@ def fill(*blocks, least=22, top=4, bottom=24):
 
 
 def page1():
-    return P.page(topbar() + fill(who_row(), parts_table(), warranty_band(), price_sum(), least=20), 1, total=TOTAL)
+    return P.page(topbar() + fill(who_row(), parts_table(), warranty_band(), price_bridge(), least=20), 1, total=TOTAL)
 
 
 # ---- page 2 ------------------------------------------------------------------------------------------------------
@@ -200,6 +183,16 @@ def page1():
 def steps():
     # The six steps as before, with the app's approved 3D icons (request R75), lifted off the page.
     return P.steps_grid(True, big=True).replace(f'border: 1px solid {LINE}; border-radius: 16px;', f'border: 1px solid {LINE}; border-radius: 16px; {LIFT};')
+
+
+def head2():
+    # The head of page 2: the new logo, the quote's number and the customer's name, over a hairline.
+    c, q = D.CUSTOMER, D.QUOTE
+    return (f'<div style="display: flex; align-items: center; justify-content: space-between; padding: 22px {M}px 14px">'
+            f'<img src="{A["logo"]}" alt="ST Green Solar Energy" style="height: 62px; width: auto; display: block">'
+            f'<div style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: {INK2}">'
+            f'<span><span style="font-weight: 600; color: {INK}">{q["no"]}</span> · {c["name"]}</span>{SAMPLE}</div></div>'
+            f'<div style="height: 1px; background: {LINE}; margin: 0 {M}px"></div>')
 
 
 def pay_split():
@@ -221,19 +214,22 @@ def pay_split():
 
 
 def ready_bar():
-    # Ready to book, with whom to call (request R77): the executive the lead is with, or else Anjali's line. The number
-    # is printed, for a quote that is printed; the buttons work in the PDF. No list of papers here.
+    # Ready to book, with whom to call (request R78): the person picked in the quote form, his picture (the sales
+    # executive, in the app's 3D set) beside his name and number, or the office number beside a phone. The number is
+    # printed, for a quote that is printed; the buttons work in the PDF.
     k = D.contact()
     number = k['phone'].replace(' ', '')
     tel = f'tel:+91{number}' if number.isdigit() else '#'
     wa = (f'https://wa.me/91{number}?text=' + urlquote(f"Hello, I want to talk about quote {D.QUOTE['no']}")) if number.isdigit() else '#'
+    face = (f'<span style="flex: none; width: 58px; height: 58px; border-radius: 50%; background: #fff; display: flex; align-items: center; '
+            f'justify-content: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18)">{P.ic("executive" if k["person"] else "phone", 46)}</span>')
     call = (f'<a href="{tel}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {DEEP}; '
             f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 11px 18px; line-height: 1.3">{P.PHONE}Call</a>')
     chat = (f'<a href="{wa}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {INK}; '
             f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 7px 16px 7px 9px; line-height: 1.3">'
             f'<img src="{A["wa"]}" alt="" style="width: 28px; height: 28px; display: block">WhatsApp</a>')
-    return (f'<div style="display: flex; align-items: center; gap: 12px; padding: 22px 20px 22px 24px; border-radius: 18px; color: #fff; '
-            f'background: radial-gradient(120% 160% at 0% 0%, #2E7D32 0%, #1B5E20 60%); {LIFT}">'
+    return (f'<div style="display: flex; align-items: center; gap: 14px; padding: 20px; border-radius: 18px; color: #fff; '
+            f'background: radial-gradient(120% 160% at 0% 0%, #2E7D32 0%, #1B5E20 60%); {LIFT}">{face}'
             f'<div style="flex: 1; min-width: 0"><div style="font-size: 22px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
             f'<div style="font-size: 14.5px; color: #D7ECD8; margin-top: 3px">{k["who"]} · '
             f'<span style="font-weight: 600; color: #fff; white-space: nowrap">{k["phone"]}</span></div></div>{call}{chat}</div>')
@@ -251,7 +247,7 @@ def page2():
     w = D.WORDS
     lead = P.title(w['next_label'], w['next_title'], w['next_lead'])
     body = fill(lead, steps(), pay_split(), ready_bar(), terms(), least=26, top=24)
-    return P.page(P.head() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
+    return P.page(head2() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
 
 
 PAGES = [('Simple1', page1), ('Simple2', page2)]
@@ -260,6 +256,7 @@ PAGES = [('Simple1', page1), ('Simple2', page2)]
 def build(sample='ongrid', out_name='simple'):
     from playwright.sync_api import sync_playwright
     B.local_assets()
+    P.A['logo'] = 'file://' + os.path.join(B.REPO, 'design', 'stg-logo-s7.svg')   # the new logo, S7 (request R78)
     D.use(sample)
     out = os.path.join(B.BASE, out_name)
     os.makedirs(out, exist_ok=True)
