@@ -68,15 +68,18 @@ class ArkaMapStop {
 const Color _red = Color(0xFFD93025);
 const Color _amber = Color(0xFFC77700);
 const Color _gray = Color(0xFF6F7B74);
-const Color _shadowInk = Color(0x5214201A); // rgba(20,32,26,.32)
+const Color _shadowInk = Color(0x4714201A); // rgba(20,32,26,.28)
 
 /// The circle of initials with its ring, [size] across (38 on the map, 40 on the pin board).
 class ArkaPinBadge extends StatelessWidget {
-  const ArkaPinBadge({super.key, required this.initials, required this.look, this.size = 38});
+  const ArkaPinBadge({super.key, required this.initials, required this.look, this.size = 38, this.flat = false});
 
   final String initials;
   final ArkaPinLook look;
   final double size;
+
+  /// No shadow: the badge as the leading of a row, not over a map.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +98,7 @@ class ArkaPinBadge extends StatelessWidget {
         color: fill,
         shape: BoxShape.circle,
         border: Border.all(color: border, width: 2.5),
-        boxShadow: const [BoxShadow(color: _shadowInk, blurRadius: 6, offset: Offset(0, 2))],
+        boxShadow: flat ? null : const [BoxShadow(color: _shadowInk, blurRadius: 5, offset: Offset(0, 1.5))],
       ),
       child: Text(
         initials,
@@ -290,6 +293,7 @@ class ArkaMap extends StatelessWidget {
     this.fit,
     this.pan = true,
     this.maxZoom = 16,
+    this.fitKey,
   });
 
   final List<ArkaMapPin> pins;
@@ -315,6 +319,11 @@ class ArkaMap extends StatelessWidget {
   final bool pan;
   final double maxZoom;
 
+  /// What the map shows (a person and a day): when it changes, the camera fits again. The camera also fits again
+  /// when something first arrives (the data comes after the map), never as positions move, so a pan or a zoom
+  /// stays while the pins move.
+  final String? fitKey;
+
   /// OpenStreetMap's map is drawn from the network; tests and screenshots draw a plain sketch instead.
   static bool tiles = kIsWeb || Platform.environment['FLUTTER_TEST'] != 'true';
 
@@ -331,8 +340,9 @@ class ArkaMap extends StatelessWidget {
           ...trail,
           ...tail,
           for (final s in stops) s.point,
-          if (office != null && pins.isEmpty && trail.isEmpty) office!,
+          if (office != null) office!,
         ];
+    final camera = [fitKey ?? '', fit == null ? 'all' : 'fit', pins.isEmpty, trail.isEmpty, stops.isEmpty, office == null].join('|');
     final options = MapOptions(
       initialCenter: all.isEmpty ? agra : all.first,
       initialZoom: all.isEmpty ? 12 : 15,
@@ -358,7 +368,7 @@ class ArkaMap extends StatelessWidget {
     ];
     return Stack(children: [
       Positioned.fill(
-        child: FlutterMap(options: options, children: [
+        child: FlutterMap(key: ValueKey(camera), options: options, children: [
           if (tiles)
             TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'in.stgreenenergy.arka', maxNativeZoom: 19)
           else

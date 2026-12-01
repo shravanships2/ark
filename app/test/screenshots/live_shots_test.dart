@@ -78,7 +78,7 @@ void main() {
   });
 
   testWidgets('the six pins (LivePins)', (tester) async {
-    await shoot(tester, 'b20_live_pins', const _Pins(), height: 560, insets: EdgeInsets.zero);
+    await shoot(tester, 'b20_live_pins', const _Pins(), height: 1060, insets: EdgeInsets.zero);
   });
 }
 
@@ -97,7 +97,7 @@ class _Pins extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ArkaPage(children: [
-      const ArkaLargeTitle(title: 'The pin', sub: 'A person keeps the initials. The ring says the state, always with its word.'),
+      const ArkaLargeTitle(title: 'The pin', sub: 'The ring says the state, always with its word.'),
       for (final p in _pins)
         ArkaCard(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),

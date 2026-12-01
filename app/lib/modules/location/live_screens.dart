@@ -231,7 +231,7 @@ class LivePersonCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ArkaCell(
-      leading: ArkaPinBadge(initials: initialsOf(pin.name), look: pinLook(pin.state), size: 44),
+      leading: ArkaPinBadge(initials: initialsOf(pin.name), look: pinLook(pin.state), size: 44, flat: true),
       title: pin.name,
       titleStyle: ArkaType.titleBold,
       subtitle: pin.line(now),
@@ -356,7 +356,7 @@ class _LastSeenWinMapState extends ConsumerState<LastSeenWinMap> {
                 color: chosen?.staffId == pins[i].staffId ? ArkaColors.mint2 : null,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ArkaRow(
-                  leading: ArkaPinBadge(initials: initialsOf(pins[i].name), look: pinLook(pins[i].state), size: 44),
+                  leading: ArkaPinBadge(initials: initialsOf(pins[i].name), look: pinLook(pins[i].state), size: 44, flat: true),
                   title: pins[i].name,
                   subtitle: pins[i].line(now),
                   trailing: Text(pins[i].trailing(now), style: _trailingStyle(pins[i]), maxLines: 1),
@@ -376,6 +376,7 @@ class _LastSeenWinMapState extends ConsumerState<LastSeenWinMap> {
             borderRadius: BorderRadius.circular(16),
             child: ArkaMap(
               live: live,
+              fitKey: chosen?.staffId,
               office: office != null && office.isSet ? LatLng(office.lat!, office.lng!) : null,
               trail: [for (final t in trail) LatLng(t.lat, t.lng)],
               stops: stopMarks(stops),
@@ -621,9 +622,21 @@ class _DayStopsScreenState extends ConsumerState<DayStopsScreen> {
       await Future<void>.delayed(const Duration(milliseconds: 450));
     }
 
+    // live: the camera fits where he is and the last two hours, not the whole day (LivePerson)
+    final recent = pin != null && pin.hasPosition && !trailOnly
+        ? [
+            LatLng(pin.lat!, pin.lng!),
+            for (final t in trail)
+              if (now.difference(t.at) <= const Duration(hours: 2)) LatLng(t.lat, t.lng),
+            for (final st in stops)
+              if (st.lat != null && now.difference(st.leftAt ?? now) <= const Duration(hours: 2)) LatLng(st.lat!, st.lng!),
+          ]
+        : null;
     final map = ArkaMap(
       live: live && (pin?.live ?? false),
       pan: wide,
+      fitKey: '${widget.staffId}|$day',
+      fit: recent != null && recent.length > 1 ? recent : null,
       office: trailOnly && office != null && office.isSet ? LatLng(office.lat!, office.lng!) : null,
       trail: [for (final t in trail) LatLng(t.lat, t.lng)],
       tail: _tail,
