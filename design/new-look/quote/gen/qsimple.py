@@ -1,25 +1,17 @@
-# The simple quote (requests R74, R75 and R76, 1 Dec 2026). R74: "simple and good looking; the table directly on the
-# front page; the price even simpler; no art of yours; page 2 You book, we do the rest, and the paying scheme; no units
-# on page 1". R75: "the six steps had icons before, put them back; no Paperwork row in the table, no AI slop; no
-# warranty column; JSW is the make of the ZAM and the hot-dip structures; page 1 is flat and light, no contrast".
-# R76: "keep the table and the warranty; the price needs a new, smart and simple way; the header is too green and
-# cluttered". R77: "the table a little more spacious; the warranty smaller and less cluttered; rework the price and use
-# the room left at the bottom of page 1; How you pay us in percentages, not amounts; the contact is the executive on
-# the lead, else Anjali's number; no Keep ready line; no AI slop". R78: "the bank line under the price is AI slop;
-# redesign the price; the person picture beside the contact, anyone picked in the quote form or the office number;
-# residential or commercial subtly under the system; the new logo with our whole name". R79: "is this green from our
-# Sunlit design? use our Sunlit green; the price smaller, a fresh concept; why did you touch the cards of page 2". R80:
-# "keep the price simple, not a pie chart; redesign the warranty, it looks ugly".
-#   Page 1: the customer's name and his system in dark type on white, with the app's 3D house; the parts as one table
-#           (the part, its make, its specification, its quantity); the warranties as a plain row of years; the price
-#           as two big figures with plain words under them: what he pays us, and his real cost in green.
+# The simple quote (1 Dec 2026, requests R74 to R81). What Bharat asked, in short: simple and good looking; the table
+# directly on the front page, the make first on every row; no Paperwork row and no warranty column; JSW as the make of
+# the ZAM and hot-dip structures; no art of ours beyond the approved 3D pictures; nothing that is filler ("AI slop");
+# the price small, simple and with the subsidy; page 2 You book, we do the rest, and the payments as shares; the
+# contact picked in the quote form; residential or commercial under the system; the new S7 logo; and Sunlit's own
+# colours (R81: "use our Sunlit colour, the proper Sunlit green").
+#   Page 1: the customer's name and his system, with the app's 3D house; the parts as one table; then the warranty and
+#           the price, small, in one of three ways (A, B, C below) for him to pick.
 #   Page 2: the six steps with the app's approved 3D icons, how he pays us as three shares of one bar, Ready to book
 #           with the person picked in the quote form (his picture, name and number) or the office number, the terms.
-# Depth from soft shadows and the 3D pictures, contrast from dark type; green only where it means something, and it is
-# Sunlit's green as the app draws it (app/lib/core/theme/tokens.dart), not the logo's (request R79).
-# Pictures only where they were approved: the new S7 logo, the 3D house, the step icons, the sales executive, the
-# WhatsApp mark.
-# python3 qsimple.py   writes the pages and a sheet of the two to QUOTE_OUT/simple (needs Chrome and Poppins).
+# The colours are the Sunlit card's (design/new-look/quote/Sunlit.png): forest #2E7D32 for us, deep green beside it,
+# gold for the one figure that matters, cream for a warm note.
+# python3 qsimple.py   writes the pages, a sheet of the two and a sheet of the three options to QUOTE_OUT/simple
+#                      (needs Chrome and Poppins).
 import os
 import sys
 
@@ -31,17 +23,16 @@ import qdata as D  # noqa: E402
 import qpages as P  # noqa: E402
 from urllib.parse import quote as urlquote  # noqa: E402
 
-from qpages import INK, INK2, INK3, LINE, M, SAMPLE, A  # noqa: E402
+from qpages import BROWN, CREAM, CREAM_LINE, DEEP, FOREST, GOLD, INK, INK2, INK3, LINE, M, PALE_GOLD, SAMPLE, A  # noqa: E402
 
-# Sunlit's green and its tints, as the app draws them (app/lib/core/theme/tokens.dart: tint, tintDark, mint, mint2,
-# gold, goldSoft, goldInk), so the quote and the app are one green (request R79). The logo keeps its own colours.
-GREEN, GREEN_DARK, MINT, MINT2 = '#1F6B3A', '#17542D', '#E5F0E8', '#F0F6F1'
-GOLD, PALE_GOLD, GOLD_LINE, BROWN = '#F9B233', '#FFF4DB', '#F0CF7E', '#7A4B00'
-ON_GREEN = '#DCEBE0'   # quiet words on the green
-ROW_TINT = MINT2
+# Sunlit's colours come from qpages, as on the Sunlit card: FOREST for what is ours (captions, the table's head, the
+# one green button), DEEP beside it, GOLD for the one figure that matters, CREAM for a warm note.
+GOLD_LINE = '#F0CF7E'
+ON_GREEN = '#DFF0E0'   # quiet words on the green
+ROW_TINT = '#F3F8F3'
+OPTION = 'a'           # which of the three ways page 1 closes (request R81); the other two are on the options sheet
 LIFT = 'box-shadow: 0 1px 2px rgba(23, 35, 27, 0.06), 0 10px 26px rgba(23, 35, 27, 0.08)'
 TOTAL = 2
-GAP1 = 34   # the air between the blocks of page 1
 
 
 def cap(text, color=INK2, size=11.5, extra=''):
@@ -52,7 +43,7 @@ def cap(text, color=INK2, size=11.5, extra=''):
 def section(title, right=''):
     right = f'<div style="font-size: 13px; color: {INK2}">{right}</div>' if right else ''
     return (f'<div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px">'
-            f'{cap(title, GREEN, 13)}{right}</div>')
+            f'{cap(title, FOREST, 12.5)}{right}</div>')
 
 
 def topbar():
@@ -77,7 +68,7 @@ def who_row():
             f'<div style="font-size: {size}px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; color: {INK}; text-wrap: balance">{c["name"]}</div>'
             f'<div style="font-size: 15px; color: {INK2}; margin-top: 4px">{c["area"]}, {c["city"]}</div></div>'
             f'<div style="flex: none; display: flex; align-items: center; gap: 12px">{P.ic("house", 78)}'
-            f'<div><div style="font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: {GREEN}">{r["kw"]:g}'
+            f'<div><div style="font-size: 42px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: {FOREST}">{r["kw"]:g}'
             f'<span style="font-size: 19px; font-weight: 600; margin-left: 5px">kW</span></div>'
             f'<div style="font-size: 13.5px; color: {INK2}; margin-top: 6px">{kind} rooftop solar</div>'
             f'<div style="font-size: 12.5px; color: {INK3}; margin-top: 1px">{s.get("segment", "Residential")}</div></div></div></div>')
@@ -112,59 +103,116 @@ def parts_rows():
     return rows
 
 
-def parts_table():
+def parts_table(foot=''):
     cols = 'grid-template-columns: 120px 158px 1fr 80px'
     head = ''.join(f'<div style="{al}">{cap(t, "#FFFFFF", 11.5)}</div>' for t, al in
                    (('Part', ''), ('Make', ''), ('Specification', ''), ('Qty', 'text-align: right')))
-    out = f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 14px 18px; background: {GREEN}">{head}</div>'
-    for i, (part, make, spec, qty) in enumerate(parts_rows()):
+    out = f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 13px 18px; background: {FOREST}">{head}</div>'
+    rows = parts_rows()
+    pad = 18 if len(rows) <= 6 else 16 if len(rows) == 7 else 14   # a short table gets roomier rows
+    for i, (part, make, spec, qty) in enumerate(rows):
         tint = ROW_TINT if i % 2 else '#FFFFFF'
-        out += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: 16px 18px; background: {tint}; '
+        out += (f'<div style="display: grid; {cols}; column-gap: 14px; align-items: center; padding: {pad}px 18px; background: {tint}; '
                 f'font-size: 14.5px; line-height: 1.35">'
                 f'<div style="color: {INK}; font-weight: 500">{part}</div>'
                 f'<div style="color: {INK}; font-weight: 700">{make}</div>'
                 f'<div style="color: {INK2}">{spec}</div>'
                 f'<div style="color: {INK}; font-weight: 600; text-align: right; white-space: nowrap">{qty}</div></div>')
     return (f'<div>{section("What we install")}'
-            f'<div style="border: 1px solid {LINE}; border-radius: 14px; overflow: hidden; {LIFT}">{out}</div></div>')
+            f'<div style="border: 1px solid {LINE}; border-radius: 14px; overflow: hidden; {LIFT}">{out}{foot}</div></div>')
 
 
-def warranty_row():
-    # The warranties, redesigned (request R80: the gold band looked ugly): a caption like the other sections, then the
-    # years in a row, each with a short label, on white. No band, no lines, no box.
+# ---- the warranty and the price, redesigned from scratch three ways (request R81) ---------------------------------
+
+def warranties():
+    # The warranties as (what, years): the panels' two, the inverter's, and the structure's where it is known.
     s = D.SYSTEM
     hybrid = s.get('battery') is not None
     inv_years = s['inverter_years'] if hybrid else 10   # Deye on-grid: 10 years up to 10 kW (requests R56, R68)
-    cells = [('Panel performance', s['panel_power_years']), ('Panel product', s['panel_product_years']), ('Inverter', inv_years)]
+    rows = [('Panel performance', s['panel_power_years']), ('Panel product', s['panel_product_years']), ('Inverter', inv_years)]
     if s['structure_key'] == 'zam':
-        cells.append(('JSW ZAM structure', 25))
-    items = ''.join(f'<div style="flex: 1; min-width: 0">'
-                    f'<div style="font-size: 24px; font-weight: 700; line-height: 1.2; color: {INK}; white-space: nowrap">{years} years</div>'
-                    f'<div style="font-size: 13.5px; color: {INK2}; margin-top: 2px; white-space: nowrap">{name}</div></div>' for name, years in cells)
-    return f'<div>{section("Warranty")}<div style="display: flex; gap: 18px; padding: 0 2px">{items}</div></div>'
+        rows.append(('JSW ZAM structure', 25))
+    return rows
 
 
-def price_simple():
-    # The price kept simple (request R80: not a chart): two big figures with plain words under them, in one white card.
-    # On the left what he pays us; on the right, in Sunlit green, what the system really costs him, with the subsidy that
-    # makes the difference named in its words.
+def money():
     r = D.work_out()
-    pay, sub, net = D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])
+    return D.inr(r['pay']), D.inr(r['subsidy']), D.inr(r['net'])
+
+
+def off_tag(size=11.5):
     off = D.PRICE.get('discount')
-    tag = (f'<span style="font-size: 12px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
-           f'border-radius: 99px; padding: 0 9px; line-height: 1.6; white-space: nowrap">{D.inr(off)} off</span>') if off else ''
-    size = P.fit_size([pay, net], 220, 36)
+    return (f'<span style="font-size: {size}px; font-weight: 600; color: {BROWN}; background: {PALE_GOLD}; border: 1px solid {GOLD_LINE}; '
+            f'border-radius: 99px; padding: 0 8px; line-height: 1.6; white-space: nowrap">{D.inr(off)} off</span>') if off else ''
 
-    def half(figure, colour, words, extra='', rule=''):
-        return (f'<div style="flex: 1; min-width: 0; padding: 24px 26px 25px; {rule}">'
-                f'<div style="display: flex; align-items: center; gap: 10px"><span style="font-size: {size}px; font-weight: 700; line-height: 1.15; '
-                f'color: {colour}; white-space: nowrap">{figure}</span>{extra}</div>'
-                f'<div style="font-size: 13.5px; line-height: 1.45; color: {INK2}; margin-top: 6px; text-wrap: balance">{words}</div></div>')
 
-    body = (half(pay, INK, 'You pay us, with GST, fitting and the net meter work', tag)
-            + half(net, GREEN, f'Your real cost, after the {sub} subsidy comes back to your bank', rule=f'border-left: 1px solid {LINE}'))
-    return (f'<div>{section("Your price")}'
-            f'<div style="display: flex; border: 1px solid {LINE}; border-radius: 16px; background: #fff; {LIFT}">{body}</div></div>')
+def gold(figure, size=18):
+    # The one figure that matters, on gold (Sunlit, rule 2).
+    return (f'<span style="display: inline-block; font-size: {size}px; font-weight: 700; line-height: 1.3; color: {INK}; background: {GOLD}; '
+            f'border-radius: 9px; padding: 2px 11px; white-space: nowrap">{figure}</span>')
+
+
+def line(label, value, weight=600, top=0):
+    return (f'<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; margin-top: {top}px; '
+            f'font-size: 14px; line-height: 1.4"><span style="color: {INK2}; display: flex; align-items: center; gap: 8px">{label}</span>'
+            f'<span style="color: {INK}; font-weight: {weight}; white-space: nowrap">{value}</span></div>')
+
+
+def close_a():
+    # A, side by side: the warranty on the left and the price on the right, as two short lists in plain type. One row
+    # under the table in place of two sections; no boxes; the net cost on gold.
+    pay, sub, net = money()
+    left = ''.join(line(what, f'{years} years') for what, years in warranties())
+    right = (line(f'Price with GST and fitting{off_tag()}', pay) + line('Subsidy, back to your bank', sub)
+             + f'<div style="height: 1px; background: {LINE}; margin: 5px 0 3px"></div>'
+             + line(f'<span style="color: {INK}; font-weight: 600">Your net cost</span>', gold(net), top=2))
+    return (f'<div style="display: flex; gap: 48px; align-items: flex-start">'
+            f'<div style="flex: 1; min-width: 0">{section("Warranty")}{left}</div>'
+            f'<div style="flex: 1.12; min-width: 0">{section("Your price")}{right}</div></div>')
+
+
+def tile(label, figure, on_gold=False):
+    look = f'background: {GOLD}' if on_gold else f'background: #fff; box-shadow: inset 0 0 0 1px {LINE}'
+    return (f'<div style="flex: 1; min-width: 0; padding: 11px 16px 12px; border-radius: 14px; {look}">'
+            f'<div style="font-size: 12.5px; color: {INK if on_gold else INK2}">{label}</div>'
+            f'<div style="font-size: 21px; font-weight: 700; line-height: 1.25; color: {INK}; white-space: nowrap; margin-top: 1px">{figure}</div></div>')
+
+
+def close_b():
+    # B, three small tiles: the calm white card of the Sunlit card, three times and small: what he pays us, the subsidy,
+    # the net cost on gold. The warranty as small tags in one line.
+    pay, sub, net = money()
+    short = {'Panel performance': 'Panel power', 'JSW ZAM structure': 'ZAM structure'}
+    tags = ''.join(f'<span style="padding: 4px 11px; border-radius: 99px; box-shadow: inset 0 0 0 1px {LINE}; font-size: 12.5px; '
+                   f'color: {INK2}; white-space: nowrap">{short.get(what, what)} '
+                   f'<b style="font-weight: 700; color: {INK}">{years} years</b></span>' for what, years in warranties())
+    return (f'<div style="display: flex; flex-direction: column; gap: 30px">'
+            f'<div>{section("Warranty")}<div style="display: flex; flex-wrap: wrap; gap: 8px">{tags}</div></div>'
+            f'<div>{section("Your price", off_tag(12))}<div style="display: flex; gap: 10px">'
+            f'{tile("You pay us, with GST", pay)}{tile("Subsidy, back to your bank", sub)}{tile("Your net cost", net, True)}</div></div></div>')
+
+
+def table_foot():
+    # The price as the table's last line (option C): three figures on cream, the net cost on gold.
+    pay, sub, net = money()
+
+    def cell(label, figure, last=False):
+        return (f'<div style="{"margin-left: auto; text-align: right" if last else ""}">'
+                f'<div style="font-size: 12.5px; color: {INK2}; display: flex; align-items: center; gap: 8px; '
+                f'justify-content: {"flex-end" if last else "flex-start"}">{label}</div>'
+                f'<div style="font-size: 19px; font-weight: 700; line-height: 1.35; color: {INK}; white-space: nowrap; margin-top: 2px">{figure}</div></div>')
+    return (f'<div style="display: flex; gap: 44px; align-items: flex-end; padding: 14px 18px 15px; background: {CREAM}; border-top: 1px solid {CREAM_LINE}">'
+            f'{cell(f"Price with GST and fitting{off_tag()}", pay)}{cell("Subsidy, back to your bank", sub)}{cell("Your net cost", gold(net, 19), True)}</div>')
+
+
+def close_c():
+    # C, the price inside the table: the table ends with its price, as a bill does, so page 1 has one section less. Under
+    # it the warranty as one quiet line with the tick shield.
+    words = ', '.join(f'{what.lower() if what != "JSW ZAM structure" else what} <b style="font-weight: 700; color: {INK}">{years} years</b>'
+                      for what, years in warranties())
+    return (f'<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; color: {INK2}">'
+            f'<span style="flex: none; display: flex">{P.ic("shield", 34)}</span>'
+            f'<span><span style="font-weight: 600; color: {INK}">Warranty:</span> {words}.</span></div>')
 
 
 def fill(*blocks, least=22, top=4, bottom=24):
@@ -173,20 +221,16 @@ def fill(*blocks, least=22, top=4, bottom=24):
             f'padding: {top}px {M}px {bottom}px">{"".join(blocks)}</div>')
 
 
-def sunlit(html):
-    # The parts that qpages draws in the logo's green, in Sunlit's green as the app draws it (request R79): the step
-    # numbers, the ST Green tag on a step, the gold tags (You, SAMPLE) and the company's name in the footer. The 3D
-    # pictures and the logo keep their own colours, so only these exact styles change.
-    for a, b in (('background: #2E7D32; color: #fff; font-size: 14px', f'background: {GREEN}; color: #fff; font-size: 14px'),
-                 ('color: #1B5E20; background: #DDEFDE', f'color: {GREEN}; background: {MINT}'),
-                 ('color: #6B4700; background: #FFF3D6', f'color: {BROWN}; background: {PALE_GOLD}'),
-                 ('<span style="font-weight: 600; color: #2E7D32">', f'<span style="font-weight: 600; color: {GREEN}">')):
-        html = html.replace(a, b)
-    return html
+def page1(option=None):
+    option = option or OPTION
 
-
-def page1():
-    return sunlit(P.page(topbar() + fill(who_row(), parts_table(), warranty_row(), price_simple(), least=20), 1, total=TOTAL))
+    def air(weight, least=28):
+        return f'<div style="flex: {weight} 0 {least}px"></div>'
+    if option == 'c':
+        blocks = who_row() + air(1) + parts_table(table_foot()) + '<div style="height: 26px"></div>' + close_c() + air(1.6, 8)
+    else:
+        blocks = who_row() + air(1) + parts_table() + air(1.7) + (close_a() if option == 'a' else close_b())
+    return P.page(topbar() + f'<div style="flex: 1; display: flex; flex-direction: column; padding: 4px {M}px 24px">{blocks}</div>', 1, total=TOTAL)
 
 
 # ---- page 2 ------------------------------------------------------------------------------------------------------
@@ -210,13 +254,13 @@ def pay_split():
     # How he pays us, in shares only (request R77: percentages, not amounts): one bar cut into the three payments, each
     # as wide as its share, the share inside and when it is due under it. Nothing else.
     r = D.work_out()
-    tints = [MINT2, MINT, '#D3E6D9']
+    tints = ['#E6F2E7', '#CDE6CF', '#B5DAB8']
     segs, names = '', ''
     for i, (name, pct, _, _) in enumerate(r['steps']):
         gap = 'margin-left: 4px;' if i else ''
         last = i == len(r['steps']) - 1
         segs += (f'<div style="flex: {pct}; {gap} display: flex; align-items: center; justify-content: {"flex-end" if last else "flex-start"}; '
-                 f'padding: 0 18px; background: {tints[i]}; font-size: 26px; font-weight: 700; color: {GREEN}">{pct}%</div>')
+                 f'padding: 0 18px; background: {tints[i]}; font-size: 26px; font-weight: 700; color: {DEEP}">{pct}%</div>')
         names += (f'<div style="flex: {pct}; {gap} display: flex; justify-content: {"flex-end" if last else "flex-start"}; '
                   f'padding: 0 18px; font-size: 14px; font-weight: 600; color: {INK}; white-space: nowrap">{name}</div>')
     return (f'<div>{section("How you pay us", "UPI, bank transfer or cheque")}'
@@ -234,13 +278,13 @@ def ready_bar():
     wa = (f'https://wa.me/91{number}?text=' + urlquote(f"Hello, I want to talk about quote {D.QUOTE['no']}")) if number.isdigit() else '#'
     face = (f'<span style="flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: flex; align-items: center; '
             f'justify-content: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18)">{P.ic("executive" if k["person"] else "phone", 42)}</span>')
-    call = (f'<a href="{tel}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {GREEN}; '
+    call = (f'<a href="{tel}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {FOREST}; '
             f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 11px 18px; line-height: 1.3">{P.PHONE}Call</a>')
     chat = (f'<a href="{wa}" style="flex: none; display: flex; align-items: center; gap: 8px; background: #fff; color: {INK}; '
             f'text-decoration: none; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 7px 16px 7px 9px; line-height: 1.3">'
             f'<img src="{A["wa"]}" alt="" style="width: 28px; height: 28px; display: block">WhatsApp</a>')
     return (f'<div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; color: #fff; '
-            f'background: {GREEN}; {LIFT}">{face}'
+            f'background: {FOREST}; {LIFT}">{face}'
             f'<div style="flex: 1; min-width: 0"><div style="font-size: 20px; font-weight: 600; line-height: 1.25">Ready to book?</div>'
             f'<div style="font-size: 14px; color: {ON_GREEN}; margin-top: 2px">{k["who"]} · '
             f'<span style="font-weight: 600; color: #fff; white-space: nowrap">{k["phone"]}</span></div></div>{call}{chat}</div>')
@@ -258,7 +302,7 @@ def page2():
     w = D.WORDS
     lead = P.title(w['next_label'], w['next_title'], w['next_lead'])
     body = fill(lead, steps(), pay_split(), ready_bar(), terms(), least=26, top=24)
-    return sunlit(P.page(head2() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL))
+    return P.page(head2() + body, 2, ' · GSTIN [GSTIN]', total=TOTAL)
 
 
 PAGES = [('Simple1', page1), ('Simple2', page2)]
@@ -283,15 +327,32 @@ def build(sample='ongrid', out_name='simple'):
             for line in pg.evaluate(B.CHECK_JS.replace('HAS_FOOT', 'true')):
                 print(f'{sample} {name}: {line}')
             pg.close()
-        cells = ''.join(f'<img src="{n}.png" style="width: 680px; display: block; border: 1px solid {LINE}; border-radius: 8px; '
-                        f'box-shadow: 0 10px 30px rgba(23, 35, 27, 0.12)">' for n, _ in PAGES)
-        sheet = os.path.join(out, 'sheet.html')
-        open(sheet, 'w', encoding='utf-8').write(B.plain('sheet', f'<div id="s" style="display: flex; gap: 36px; padding: 30px; '
-                                                                    f'background: #F4F5F2; width: max-content">{cells}</div>'))
-        pg = b.new_page(viewport={'width': 1500, 'height': 1100}, device_scale_factor=1)
-        pg.goto('file://' + sheet)
-        pg.wait_for_timeout(500)
-        pg.locator('#s').screenshot(path=os.path.join(out, 'Simple-quote.png'))
+        for letter in 'abc':
+            path = os.path.join(out, f'Option-{letter}.html')
+            open(path, 'w', encoding='utf-8').write(B.plain(letter, page1(letter)))
+            pg = b.new_page(viewport={'width': P.W, 'height': P.H}, device_scale_factor=2)
+            pg.goto('file://' + path)
+            pg.wait_for_timeout(500)
+            pg.screenshot(path=os.path.join(out, f'Option-{letter.upper()}.png'))
+            for row in pg.evaluate(B.CHECK_JS.replace('HAS_FOOT', 'true')):
+                print(f'{sample} option {letter}: {row}')
+            pg.close()
+
+        def sheet(name, cells, width):
+            path = os.path.join(out, name + '.html')
+            open(path, 'w', encoding='utf-8').write(B.plain(name, f'<div id="s" style="display: flex; gap: 36px; padding: 30px; '
+                                                                 f'background: #F4F5F2; width: max-content; font-family: {P.FONT}">{cells}</div>'))
+            pg = b.new_page(viewport={'width': width, 'height': 1100}, device_scale_factor=1)
+            pg.goto('file://' + path)
+            pg.wait_for_timeout(500)
+            pg.locator('#s').screenshot(path=os.path.join(out, name + '.png'))
+            pg.close()
+
+        frame = f'display: block; border: 1px solid {LINE}; border-radius: 8px; box-shadow: 0 10px 30px rgba(23, 35, 27, 0.12)'
+        sheet('Simple-quote', ''.join(f'<img src="{n}.png" style="width: 680px; {frame}">' for n, _ in PAGES), 1500)
+        names = {'a': 'A. Side by side', 'b': 'B. Three small tiles', 'c': 'C. The price inside the table'}
+        sheet('Simple-options', ''.join(f'<div><div style="font-size: 22px; font-weight: 600; color: {INK}; margin: 0 0 14px 4px">{names[k]}</div>'
+                                        f'<img src="Option-{k.upper()}.png" style="width: 620px; {frame}"></div>' for k in 'abc'), 2060)
         b.close()
     print('wrote', out)
 

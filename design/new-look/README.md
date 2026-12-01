@@ -373,9 +373,11 @@ offered beside it. The board `Sunlit` is its card. Its five rules:
 1. Lit from the top left: every picture is a soft 3D shape, light at the top left, darker at the bottom right,
    one gloss mark, a soft shadow on the ground, no outlines (the 3D set in `art3d/`).
 2. The logo's colours: forest #2E7D32, deep green #1B5E20, gold #F9B233, cream #FFFBED, panel blue #205495.
-   Green for us and for done, gold for the sun and for the one figure that matters. Since 1 Dec 2026 (request
-   R79), the green on screens and on quotes is the app's Sunlit green, #1F6B3A, with #17542D, mint #E5F0E8 and
-   #F0F6F1 (`app/lib/core/theme/tokens.dart`); the logo's two greens stay inside the logo and the 3D pictures.
+   Green for us and for done, gold for the sun and for the one figure that matters. On a quote the green of what
+   is ours (captions, a table's head, the green button, the step circles) is forest #2E7D32, as on the Sunlit
+   card, flat, with no gradient; deep green stands beside it for dark words on a mint ground (1 Dec 2026, request
+   R81). The app's own `tint` token is #1F6B3A, a darker green from the look of 23 Nov: it is not the card's
+   forest, and whether the app moves to forest is his to decide (`docs/testing-notes.md`, note 123).
 3. Calm white cards: white, a hairline edge, round corners, plenty of air; one green button on a screen or a
    page.
 4. Big figures, plain words: Poppins on what a customer sees (quotes, posts), Inter inside the app.
