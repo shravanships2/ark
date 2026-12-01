@@ -10,7 +10,6 @@ import '../my_day/my_day_time.dart';
 import '../people/people_photo.dart';
 import 'live_models.dart';
 import 'live_screens.dart';
-import 'location_models.dart';
 import 'location_repository.dart';
 import 'location_trail.dart';
 

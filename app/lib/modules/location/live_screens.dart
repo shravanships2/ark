@@ -632,15 +632,20 @@ class _DayStopsScreenState extends ConsumerState<DayStopsScreen> {
               if (st.lat != null && now.difference(st.leftAt ?? now) <= const Duration(hours: 2)) LatLng(st.lat!, st.lng!),
           ]
         : null;
+    final officePoint = trailOnly && office != null && office.isSet ? LatLng(office.lat!, office.lng!) : null;
     final map = ArkaMap(
       live: live && (pin?.live ?? false),
       pan: wide,
       fitKey: '${widget.staffId}|$day',
       fit: recent != null && recent.length > 1 ? recent : null,
-      office: trailOnly && office != null && office.isSet ? LatLng(office.lat!, office.lng!) : null,
+      office: officePoint,
       trail: [for (final t in trail) LatLng(t.lat, t.lng)],
       tail: _tail,
-      stops: stopMarks(stops),
+      // a stop at the office is the office's own mark (TrailDay)
+      stops: [
+        for (final m in stopMarks(stops))
+          if (officePoint == null || metersBetween(m.point.latitude, m.point.longitude, officePoint.latitude, officePoint.longitude) > 150) m,
+      ],
       pins: [
         if (pin != null && pin.hasPosition)
           mapPinOf(pin, now, label: trailOnly, labelText: pin.at == null ? null : OfficeTime.clock(pin.at!)),
