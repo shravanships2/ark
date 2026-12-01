@@ -9,6 +9,7 @@ import 'package:arka/modules/calls/phone_calls.dart';
 import 'package:arka/modules/home/home_screen.dart';
 import 'package:arka/modules/my_day/my_day_repository.dart';
 import 'package:arka/modules/my_day/my_day_screen.dart';
+import 'package:arka/modules/my_day/spot_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'calls_day_fakes.dart';
@@ -51,6 +52,27 @@ void main() {
       overrides: [
         ...demoOverrides(me: _anjali, rights: _telecallerRights, myDay: demoDayAnjali),
         ...callsDayOverrides(calls: const [], personRights: {'tasks.watch', 'leads.watch'}),
+      ],
+    );
+  });
+
+  testWidgets('my day, phone (Anjali, watcher): the day first, the spot checks as one row after it (note 103)', (tester) async {
+    SpotCheck check(String id, String lead, String by, String what, int day) =>
+        SpotCheck(id: id, leadId: id, leadName: lead, staffName: by, what: what, happenedAt: DateTime.utc(2026, 11, day, 6, 30));
+    await shoot(
+      tester,
+      'calls_day_my_day_spot_checks_phone',
+      const AppShell(location: '/my-day', child: MyDayScreen()),
+      height: 2100,
+      overrides: [
+        ...demoOverrides(me: _anjali, rights: _telecallerRights, myDay: demoDayAnjali),
+        ...callsDayOverrides(calls: const [], personRights: {'tasks.watch', 'leads.watch'}),
+        spotChecksProvider.overrideWith((ref) async => [
+              check('s1', 'Ritu Agrawal', 'Aryan', 'visit', 28),
+              check('s2', 'Manoj Tiwari', 'Gaurav', 'call', 27),
+              check('s3', 'Pooja Saxena', 'Aryan', 'call', 27),
+              check('s4', 'Harish Goyal', 'Gaurav', 'visit', 26),
+            ]),
       ],
     );
   });

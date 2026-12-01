@@ -80,4 +80,26 @@ void main() {
       },
     );
   });
+
+  testWidgets('the spot checks list, phone (Anjali): one row on My Day opens it; a check opens over it (note 103)', (tester) async {
+    await shootApp(
+      tester,
+      'spot_check_list_phone',
+      _Opener(openSpotCheckList),
+      height: 844,
+      now: demoNow,
+      overrides: [
+        ...demoOverrides(me: demoAnjali),
+        spotChecksProvider.overrideWith((ref) async => [
+              _check,
+              SpotCheck(id: 'spot-2', leadId: 'manoj', leadName: 'Manoj Tiwari', staffName: 'Gaurav', what: 'call', happenedAt: DateTime.utc(2026, 11, 27, 9)),
+            ]),
+      ],
+      act: (tester) async {
+        await tester.tap(find.text('Open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
 }
