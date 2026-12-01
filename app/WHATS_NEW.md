@@ -1,4 +1,7 @@
 # What is new in this build: one plain line each, newest first. The release notes and the update popup show them.
+- Office phones share their location at any hour, with Arka's notice on the phone the whole time
+- Last seen has a map: each office phone's pin, the day's dotted trail and its stops
+- Live location for Shravan: one switch in Settings, Location, and the phones live on his map
 - The quote PDF is the simple two pages: the parts as one table, the price and the warranty, then the steps
 - A quote can be residential or commercial, name its contact, and choose its front page and pages under The PDF
 - After a visit Anjali calls the customer: Went well, Has a concern, Did not happen or No answer

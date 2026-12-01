@@ -19,7 +19,7 @@ for every component once.
 | `ArkaIcons.*`, `stageIcon(n)`, `stageNames` | the Lucide SVGs | The icons by meaning (`ArkaIcons.call`, `.visits`, `.money`, the 9 stage icons; Build 15 adds `.office`, a door, `.battery` and `.bellRing`, a ringing bell). `ArkaPanelIcon` draws stage 5. `ArkaAppIcon` is the app icon. |
 | `ArkaPicture`, `ArkaGlyph`, `arkaPictureFor`, `ArkaLineIcons` | `design/new-look/art3d` | The 3D pictures (approved 25 Nov 2026): every icon place in the design system (tiles, quick actions, buttons that are not filled, round buttons that are not filled, the tab bar, the sidebar, notes, the search fields, inputs, icon buttons) draws the picture of its icon through `ArkaGlyph`; an icon with no picture stays a line. Arrows, ticks, the three dots, chips, tags and the glyph on a filled button stay lines. `ArkaPictureLook.quiet` for an unselected tab, `.disabled` for a disabled control. WhatsApp draws `assets/brand/whatsapp.png`, Bharat's file, as it is. `ArkaLineIcons` turns the pictures off below it; since 25 Nov (R39) nothing uses it, as the Jobs pages take the pictures too. |
 | `ArkaFrame` | `.p` / `.win` | Which frame the screen is in: `ArkaFrame.isWide(context)` (the shell sets it; 900 px without a shell). |
-| `ArkaPage` | `.p` | A phone page: the gray ground, the status bar's room, a scrolling list, room under the tab bar; `onRefresh` pulls to refresh; `navBar` for a pushed page. |
+| `ArkaPage` | `.p` | A phone page: the gray ground, the status bar's room, a scrolling list, room under the tab bar; `onRefresh` pulls to refresh; `navBar` for a pushed page. `ArkaPage.fill` takes a `body` that is not a list (the map of Last seen). |
 | `ArkaLargeTitle` | `.lt .ey h1` | The eyebrow and the 32 px title at the top of a tab, with something on the right; `sub` is a quiet line under the title ("31 open, 5 due now"). |
 | `ArkaEyebrow` | `.ey` | A small uppercase line (give `color: ArkaColors.tint` for the green one on a card). |
 | `ArkaNavBar`, `ArkaIconButton` | `.nb .bk .tt .ra .ib` | The bar of a pushed page: Back with the previous page's name, the title, round icon buttons on the right. |
@@ -63,6 +63,7 @@ for every component once.
 | `ArkaSidebar`, `ArkaSideGroup`, `ArkaSideLink` | `.side .brand .grp .glbl .badge .me` | The Windows sidebar (the shell builds it). |
 | `ArkaTabBar`, `ArkaTab` | `.tb` | The phone's five tabs (the shell builds it). |
 | `BeingBuiltScreen`, `beingBuiltPages` | | The page for a route whose module is not built yet. |
+| `ArkaMap`, `ArkaMapPin`, `ArkaMapStop`, `ArkaPin`, `ArkaPinBadge`, `ArkaPinLook`, `ArkaLiveTag` | design/new-look/live | Build 20: the map of Last seen and live location, from OpenStreetMap's map (flutter_map) with its credit in the corner: pins (the initials kept, the ring saying the state: live moving or not, last seen, silent, after check-out, fake GPS; always with its word in the label or the row), the dotted trail with its 10-minute dots, the live tail, the numbered stops, the office, the accuracy circle, and the Live tag. `pan: false` in a page that scrolls. Tests and screenshots draw a plain sketch in place of the tiles (`ArkaMap.tiles`). |
 
 `core/clock.dart` has `clockProvider`: read `ref.watch(clockProvider)()` instead of `DateTime.now()`
 in a screen, so a screenshot can pin the time.
