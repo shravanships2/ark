@@ -26,8 +26,8 @@ reasons are Sick, Personal, Family and Out of town, up to 15 days in one request
 | V | After the visit (section 25): the feedback call (`visit_feedback`, Went well, Has a concern, Did not happen, No answer), the brief and the two views on the lead, Talked today before a call, Ask for a cover call (in place of Hand back), cover calls by themselves for follow-ups 2 working days late, Give up the lead, the concern and the disputed visit on Needs attention, the scorecard (covers, given up, not done), spot checks for typed talks only, Settings, Sales (After the visit, the lead code). The feedback call is never the lead's next action | Done (8efac75, b636d1a) |
 | L | Leave: Ask for leave and Put on leave, the approval, On leave in attendance and the pickers, the cover from the morning, the visits of those days listed at approval, Anjali's leave to the CEO | Done (5380d9d, 9a18e6f, ef2db16) |
 | Q | The quote PDF and form in the simple design: pages 1 (versions A and C, home and commercial) and 2; the contact on the quote; ACDB & DCDB of one make with a default and a list in Settings; cable lengths; earthing GI or copper bonded at 1, 2 or 3 m; residential or commercial; the front page version in Settings and the form; the page order and which pages show; the new logo; hot dip 15 years | Done (1174dac, b258abb, ded5bfd) |
-| R | The responsive pass: no tab or label cut on narrow screens (note 105) | |
-| G | Live location, Step 1 (the base: a location service of its own with its restarts, a key made on the phone, one position every 10 minutes, the phone check, the mocked flag and the battery) and Step 2 (live for the CEO only: the right `location.live`, the Live location switch, the map from the design system, the 7 boards of `design/new-look/live/`) | |
+| R | The responsive pass: no tab or label cut on narrow screens (note 105): every phone picture is drawn again 360 wide with the font at 115%, and Flutter fails on any overflow | Done (c825edd, ddb5257) |
+| G | Live location, Step 1 (the base: a location service of its own with its restarts, a key made on the phone, one position every 10 minutes, the phone check, the mocked flag and the battery) and Step 2 (live for the CEO only: the right `location.live`, the Live location switch, the map from the design system, the 7 boards of `design/new-look/live/`) | Done (7551f90, 420ac12, 20ebcbe, 165d36b, 34f4adf, 83ef60b) |
 | X | Merge, release, the Build 20 test list, reload the demo data on the test database | |
 
 **Not in this build:** page 3 of the quote (waits for his points and photos); whether the app's green moves to the
@@ -50,4 +50,26 @@ and the pages of each kind. In the database (`20261202140000_build20_quote.sql`)
 JSW the make and the default of the ZAM and hot-dip structures, hot-dip 15 years, earthing rods of 1 m. The won sheet's
 segment follows the quote's.
 
-**Checks so far:** database tests 1206 pass; `rpc_check.py` 165 calls, 0 problems; the app's Check (analyzer, unit tests, screenshots) passes.
+**How G was built (2 Dec):** each tracked office phone runs a location service of its own (flutter_foreground_task
+9.2.2, the last for Flutter 3.29), at any hour, with Android's notice "Arka is sharing this office phone's location" the
+whole time: a swipe does not stop it, it starts again after a restart of the phone, after an update and when Android
+closed it, and a data push wakes it. The phone makes its key once (64 hex characters, kept on the phone); signing in
+gives it to the person (`device_key_register`; the database keeps only its SHA-256, never readable from the app). Each
+minute the service may take the 10-minute point (the step is in Settings) with its accuracy, speed, heading, battery
+and Android's mocked flag, keeps the stops while checked in, and calls `location_push` signed with the key, not a
+session; with no network everything waits on the phone. Points outside the check-in are after hours: only
+`location.live` reads them; Last seen and Silent read the points inside it. While the CEO's map watches (two minutes,
+renewed each minute while it is in front), the phone sends the position now every 5 s moving and every 30 s still; it is
+not kept, only the newest. The server function `push` sends the wakes: from his map at once, and for any tracked phone
+quiet for 15 minutes (the design's 15-minute check, done from the server, so no other plugin is needed). A phone not
+ready while checked in gives the CEO one notice a day; a silent phone gives one notice a phone a day, in office hours.
+Last seen has List and Map (LiveMap, LiveWindows); a person's day opens with the map: live (LivePerson), silent
+(LiveSilent) or the trail (TrailDay); Settings, Location has the switch, the trail's step and each office phone as Ready
+or Fix with its setup steps (LiveSettings); the pins follow LivePins. The map is OpenStreetMap's (flutter_map 8.3, with
+its credit); the screenshots draw a sketch. In the database (`20261202150000_build20_live.sql`): the right, the two
+settings, `device_keys`, the point columns and their read rule, `live_positions` (in the live feed), `live_watches`,
+`live_wakes`, the functions, and the wakes in `push_due` and `push_done`. The Android build declares the service and
+raises Kotlin to 2.1.0 (the plugin needs 1.9.10 or later). To test on the office phones for two working days before it
+is relied on: a swipe, a restart, an update, each make (`docs/attendance-leave-and-live.md`, section 3).
+
+**Checks so far:** database tests 1245 pass; `rpc_check.py` 173 calls, 0 problems; the app's Check (analyzer, unit tests, 221 screenshots, each phone one again 360 wide at 115%) passes; the Android and Windows apps build.
