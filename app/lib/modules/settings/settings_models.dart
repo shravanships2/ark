@@ -205,6 +205,9 @@ const Map<String, dynamic> attendanceDefaults = {
   'weekly_off': [0],
   'notice_after_late_days': 3,
   'alert_after_late_days': 5,
+  // Build 20 (piece G): a position every 10 minutes; Live location off (changed only with live_switch)
+  'trail_minutes': 10,
+  'live_on': false,
 };
 
 /// `settings.attendance` with its defaults, read by path: the office hours, the late rule and the days off.
@@ -223,6 +226,12 @@ class AttendanceSettings extends SettingValues {
 
   /// The weekly days off, 0 Sunday to 6 Saturday, as the database numbers them.
   List<int> get daysOff => numbers(const ['weekly_off']);
+
+  /// Build 20 (piece G): the trail's step, a position every so many minutes (5 to 60).
+  int get trailMinutes => number(const ['trail_minutes']);
+
+  /// Build 20: Live location, the CEO's switch (live_switch).
+  bool get liveOn => at(const ['live_on']) == true;
 
   @override
   Map<String, dynamic> patch(Map<List<String>, Object?> edits) => patchWith(raw, edits, defaults: attendanceDefaults);

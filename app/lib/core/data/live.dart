@@ -92,6 +92,8 @@ const liveTables = <String>[
   'product_aliases',
   // Build 20 (section 25): the feedback calls after the visits
   'visit_feedback',
+  // Build 20 (piece G): the live positions, read only with location.live (the CEO), while his map watches
+  'live_positions',
 ];
 
 /// One feed for the app. Opens on sign-in, closes on sign-out, and sends a resync when the app comes back

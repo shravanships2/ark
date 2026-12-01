@@ -284,6 +284,26 @@ if [ -f "$gradle_groovy" ] && ! grep -q 'androidx.core:core-ktx' "$gradle_groovy
   printf '\ndependencies {\n    implementation "androidx.core:core-ktx:1.13.1"\n}\n' >> "$gradle_groovy"
 fi
 
+# Build 20 (piece G): the office phone's location service of its own (flutter_foreground_task), of the location
+# type, not stopped by a swipe, with Arka's notification mark; the plugin's receivers bring it back after a restart
+# of the phone and after an update. The plugin needs Kotlin 1.9.10 or later; Flutter 3.29 writes 1.8.22.
+if ! grep -q 'flutter_foreground_task.service.ForegroundService' "$manifest"; then
+  python3 - "$manifest" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+block = """        <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="location" android:exported="false" android:stopWithTask="false"/>
+        <meta-data android:name="in.stgreenenergy.arka.location_icon" android:resource="@drawable/ic_stat_arka"/>
+"""
+text = text.replace('</application>', block + '    </application>', 1)
+open(path, 'w').write(text)
+PY
+fi
+for f in android/settings.gradle.kts android/settings.gradle; do
+  [ -f "$f" ] && sed -i -E 's/(org\.jetbrains\.kotlin\.android"?\)? version )"1\.[0-9.]+"/\1"2.1.0"/' "$f"
+done
+
 runner=windows/runner/main.cpp
 [ -f "$runner" ] && sed -i 's/L"arka"/L"Arka"/' "$runner"
 

@@ -53,5 +53,10 @@ bool seesAttention(Set<String> rights) => seesLeadsAttention(rights) || seesJobs
 bool seesTodayFeed(Set<String> rights, {Iterable<String> roleKeys = const []}) =>
     rights.contains(viewAllRight) || roleKeys.contains('owner');
 
-/// Last seen and a person's day of stops (note 46, team_last_seen): Everyone's attendance or View everything.
-bool seesLastSeen(Set<String> rights) => rights.contains('attendance.view_all') || rights.contains(viewAllRight);
+/// Last seen and a person's day of stops (note 46, team_last_seen): Everyone's attendance or View everything;
+/// since Build 20 also Live location.
+bool seesLastSeen(Set<String> rights) => rights.contains('attendance.view_all') || rights.contains(viewAllRight) || seesLive(rights);
+
+/// Live location (Build 20, piece G; R88): the map live, the office phones after check-out, and the switch. The
+/// right location.live alone, which only the owner role has; View everything does not count for it.
+bool seesLive(Set<String> rights) => rights.contains('location.live');

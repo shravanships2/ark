@@ -39,9 +39,18 @@ class ArkaPage extends StatelessWidget {
     this.bottom = 24,
     this.controller,
     this.backgroundColor = ArkaColors.bg,
-  });
+  }) : body = null;
+
+  /// A page whose body is not a list (the map of Last seen, Build 20): [body] fills the room under the bar and
+  /// does not scroll as a whole.
+  const ArkaPage.fill({super.key, required Widget this.body, this.navBar, this.backgroundColor = ArkaColors.bg})
+      : children = const [],
+        onRefresh = null,
+        bottom = 0,
+        controller = null;
 
   final List<Widget> children;
+  final Widget? body;
   final ArkaNavBar? navBar;
   final Future<void> Function()? onRefresh;
 
@@ -58,7 +67,7 @@ class ArkaPage extends StatelessWidget {
       body: SafeArea(
         top: navBar == null,
         bottom: false,
-        child: Builder(builder: (context) {
+        child: body ?? Builder(builder: (context) {
           final list = ListView(
             controller: controller,
             physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),

@@ -40,6 +40,11 @@ dependencies:
   firebase_messaging: ^15.2.5      # Android: the phone's push token and the taps on a push
   # Build 17
   printing: ^5.13.4                # the quote PDF drawn as pictures on screen (the live preview), on the phone and the PC
+  # Build 20 (piece G): live location
+  flutter_foreground_task: ^9.2.2  # Android: the office phone's location service of its own (9.x: the last for Flutter 3.29)
+  battery_plus: ^6.2.3             # the battery level with each position (6.x: AGP 8.3, Kotlin 1.7; 7.x needs AGP 8.12)
+  flutter_map: ^8.1.1              # the map, drawn from OpenStreetMap's tiles (8.3: the last for Flutter 3.29)
+  latlong2: ">=0.9.1 <0.11.0"      # the map's positions (the versions flutter_map takes)
 
 dev_dependencies:
   flutter_test:

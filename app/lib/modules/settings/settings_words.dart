@@ -591,3 +591,9 @@ final List<SettingGroup> salesGroups = [
     ),
   ]),
 ];
+
+/// Build 20 (piece G): the line of Settings, Location: "Live location off · a position every 10 min".
+String attendanceLocationLine(AttendanceSettings? s) {
+  if (s == null) return 'Live location, the trail and the office phones';
+  return '${s.liveOn ? 'Live location on' : 'Live location off'} · a position every ${s.trailMinutes} min';
+}
