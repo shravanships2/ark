@@ -329,7 +329,8 @@ People, or the "Make or reset a login" workflow does.
   `claude/arka-design-notes.md` (a copy of `design/new-look/README.md`: the boards, the drawings, the
   approved sketches and the quote PDF);
   `claude/arka-testing-notes.md` (a copy of `docs/testing-notes.md` as of 26 Nov, notes 1 to 84, before the
-  Build 17 test list: read that list in the repository),
+  Build 17 test list: read the newer notes and lists in the repository), `claude/arka-build-20-test-list.md` (a
+  copy of "Build 20: what to test", 2 Dec),
   `claude/build-15-status.md` and `claude/arka-drive-connection.md` (copies of repository docs); `claude/app-draft-v2.md` and
   `claude/leads-rework-proposal.md` (exports of the claude.ai docs); `backend-app-notes.md` (the v1 spec of
   22 Oct); `Backend Planner.txt` (the staff's process); `Backend planner 2.txt` (SuryaHub's customer
