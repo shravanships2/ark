@@ -71,6 +71,8 @@ const liveTables = <String>[
   'notifications',
   'attendance_days',
   'attendance_requests',
+  // Build 20: leave
+  'leaves',
   'staff',
   'staff_roles',
   'staff_rights',

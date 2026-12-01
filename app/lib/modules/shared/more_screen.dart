@@ -14,6 +14,7 @@ import '../../core/ui/arka_ui.dart';
 import '../attendance/attendance_models.dart';
 import '../attendance/attendance_repository.dart';
 import '../attendance/attendance_requests.dart';
+import '../attendance/leave.dart';
 import '../my_day/my_day_time.dart';
 import '../people/people_photo.dart';
 import '../people/people_repository.dart';
@@ -62,7 +63,11 @@ class MoreScreen extends ConsumerWidget {
         ? 'Today\'s check-ins and the requests'
         : (forMe == 1 ? '1 request waiting for you' : '$forMe requests waiting for you');
 
+    // Build 20: leave, for everyone: asked here, decided on the Attendance page
+    final myLeaves = [for (final l in ref.watch(leavesProvider).valueOrNull ?? const <Leave>[]) if (l.staffId == me?.id) l];
+
     final work = <_Setting>[
+      _Setting(ArkaIcons.calendarCheck, ArkaTileColor.teal, 'Leave', myLeaveLine(myLeaves, now), () => openMyLeave(context)),
       _Setting(ArkaIcons.person, ArkaTileColor.green, 'Customers', 'Everyone who booked: their jobs, money and service', () => open('/customers', '/customers')),
       _Setting(ArkaIcons.directions, ArkaTileColor.orange, 'Outside work', 'Tasks at the DISCOM offices, the banks and the portals', () => open('/outside', '/outside')),
       if (seesAttendance) _Setting(ArkaIcons.attendance, ArkaTileColor.teal, 'Attendance', attendanceLine, () => open('/attendance', '/attendance'), badge: forMe),

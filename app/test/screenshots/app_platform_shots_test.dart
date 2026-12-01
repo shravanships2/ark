@@ -4,6 +4,7 @@ library;
 import 'package:arka/app/shell.dart';
 import 'package:arka/core/ui/arka_ui.dart';
 import 'package:arka/modules/attendance/attendance_screen.dart';
+import 'package:arka/modules/attendance/leave.dart';
 import 'package:arka/modules/customers/customer_screen.dart';
 import 'package:arka/modules/customers/customers_models.dart';
 import 'package:arka/modules/customers/customers_screen.dart';
@@ -112,7 +113,7 @@ void main() {
       tester,
       'platform_attendance_ops_phone',
       const AppShell(location: '/attendance', child: AttendanceScreen()),
-      height: 2140,
+      height: 2480,
       overrides: platformOverrides(me: platformMukesh, rights: platformOpsRights),
     );
   });
@@ -123,7 +124,29 @@ void main() {
       'platform_attendance_ops_windows',
       const AppShell(location: '/attendance', child: AttendanceScreen()),
       size: windows,
-      height: 1240,
+      height: 1460,
+      overrides: platformOverrides(me: platformMukesh, rights: platformOpsRights),
+    );
+  });
+
+  // ----- leave (Build 20, R89)
+
+  testWidgets('Ask for leave, phone (Aryan): the days, the part of a single day, why', (tester) async {
+    await shoot(
+      tester,
+      'leave_ask_phone',
+      sheet(LeaveSheet(initialFrom: DateTime.utc(2026, 11, 2))),
+      height: 900,
+      overrides: platformOverrides(me: demoAryan, rights: const {'leads.work'}),
+    );
+  });
+
+  testWidgets('Put on leave, phone (the Operations manager): who, then the same', (tester) async {
+    await shoot(
+      tester,
+      'leave_put_phone',
+      sheet(LeaveSheet(put: true, initialFrom: DateTime.utc(2026, 10, 30), initialPerson: 'pankaj')),
+      height: 1000,
       overrides: platformOverrides(me: platformMukesh, rights: platformOpsRights),
     );
   });

@@ -54,6 +54,10 @@ String routeForNotice({String? refTable, String? refId, String? leadId, String? 
         return '/my-day/help/$refId';
       case 'site_checks':
         return '/my-day/site-check/$refId';
+      // Build 20: a leave (asked, put, decided) and the attendance requests open the Attendance page
+      case 'leaves':
+      case 'attendance_requests':
+        return '/attendance';
     }
   }
   if (leadId != null) return '/leads/$leadId';

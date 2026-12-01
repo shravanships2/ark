@@ -10,6 +10,7 @@ import '../people/people_repository.dart';
 import 'attendance_models.dart';
 import 'attendance_repository.dart';
 import 'attendance_requests.dart';
+import 'leave.dart';
 
 /// Attendance (the sidebar's Attendance; More on the phone), as the Attendance board draws it: the requests
 /// waiting for a decision (coming late, leaving early, checking in away) with Approve and Decline for the
@@ -79,6 +80,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final seesAll = rights.contains('attendance.view_all');
     final approves = rights.contains('attendance.approve');
     final team = seesAll ? ref.watch(teamTodayProvider).valueOrNull : null;
+    final ahead = ref.watch(leavesAheadProvider).valueOrNull ?? const <LeaveAhead>[];
     final wide = ArkaFrame.isWide(context);
 
     String nameOf(String? id) => people.where((p) => p.id == id).map((p) => p.name).firstOrNull ?? 'Someone';
@@ -125,7 +127,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           _ => ArkaStatus.wait,
         };
     Widget decidedTag(AttendanceRequest r) => ArkaTag(decidedWords(r), status: r.status == 'approved' ? ArkaStatus.ok : ArkaStatus.late, small: true);
-    String dayLine(AttendanceDay? d) {
+    // Build 20: someone on leave today and not checked in reads On leave, not Not in yet
+    ({String words, String tone}) tagOf(TeamDay t) =>
+        (t.day == null || !t.day!.checkedIn) && onLeaveToday(ahead, t.staffId, now) ? (words: 'On leave', tone: 'out') : dayTag(t.day);
+    String dayLine(AttendanceDay? d, {String? staffId}) {
+      if ((d == null || !d.checkedIn) && onLeaveToday(ahead, staffId, now)) return onLeaveWords(ahead, staffId, now) ?? 'On leave';
       if (d == null || !d.checkedIn) return 'Not checked in yet';
       final inAt = OfficeTime.clock(d.checkInAt!);
       final where = (d.place ?? '').trim();
@@ -176,11 +182,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ArkaTableText(t.day?.checkOutAt == null ? '' : '${OfficeTime.clock(t.day!.checkOutAt!)}${t.day!.autoCheckOut ? ', auto' : ''}', tabular: true),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: ArkaTag(dayTag(t.day).words, status: toneOf(dayTag(t.day).tone), small: true),
+                    child: ArkaTag(tagOf(t).words, status: toneOf(tagOf(t).tone), small: true),
                   ),
                 ], attention: t.day?.waitingForApproval ?? false),
             ],
           ),
+        const LeaveSection(wide: true),
         ArkaWinColumns(children: [
           ArkaWinCard(
             title: waitingTitle,
@@ -282,6 +289,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
         ]),
         const ArkaCaption(rule),
+        const LeaveSection(),
         const ArkaLabel('Decided this week'),
         ArkaGroup(children: [
           if (book != null && decided.isEmpty) const ArkaCell(title: 'None this week'),
@@ -300,8 +308,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               ArkaCell(
                 leading: PersonAvatar(staffId: personNamed(t.name)?.id, name: t.name),
                 title: t.name,
-                subtitle: dayLine(t.day),
-                trailing: ArkaTag(dayTag(t.day).words, status: toneOf(dayTag(t.day).tone), small: true),
+                subtitle: dayLine(t.day, staffId: t.staffId),
+                trailing: ArkaTag(tagOf(t).words, status: toneOf(tagOf(t).tone), small: true),
               ),
           ]),
         ],

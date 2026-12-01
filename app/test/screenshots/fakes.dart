@@ -8,6 +8,7 @@ import 'package:arka/core/clock.dart';
 import 'package:arka/modules/attendance/attendance_models.dart';
 import 'package:arka/modules/attendance/attendance_repository.dart';
 import 'package:arka/modules/attendance/attendance_rules.dart';
+import 'package:arka/modules/attendance/leave.dart';
 import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_repository.dart';
 import 'package:arka/modules/my_day/my_day_models.dart';
@@ -198,12 +199,22 @@ AttendanceDay _day(int h, int m, {String? place, bool away = false, String? away
       autoCheckOut: false,
     );
 
+/// Build 20: Pankaj is on leave today (Fri 30 Oct, put by the Operations manager); Gaurav asks for Mon 2 Nov and Tue 3 Nov.
+final List<Leave> demoLeaves = [
+  Leave(id: 'lv-gaurav', staffId: 'gaurav', fromDay: DateTime.utc(2026, 11, 2), toDay: DateTime.utc(2026, 11, 3), part: 'full', reason: 'family', status: 'pending', note: "Sister's wedding"),
+  Leave(id: 'lv-pankaj', staffId: 'pankaj', fromDay: DateTime.utc(2026, 10, 30), toDay: DateTime.utc(2026, 10, 31), part: 'full', reason: 'sick', status: 'approved'),
+];
+
+final List<LeaveAhead> demoLeavesAhead = [
+  LeaveAhead(staffId: 'pankaj', fromDay: DateTime.utc(2026, 10, 30), toDay: DateTime.utc(2026, 10, 31), part: 'full'),
+];
+
 final List<TeamDay> demoTeam = [
   TeamDay(name: 'Akansha', day: _day(10, 14, place: 'at the office', late: 120)),
   TeamDay(name: 'Anjali', day: _day(9, 52, place: 'at the office')),
   TeamDay(name: 'Aryan', day: _day(9, 4, place: 'at the office')),
   TeamDay(name: 'Gaurav', day: _day(9, 52, place: 'from home, Shahganj', away: true, awayStatus: 'pending')),
-  const TeamDay(name: 'Pankaj', day: null),
+  const TeamDay(name: 'Pankaj', day: null, staffId: 'pankaj'),
   TeamDay(name: 'Saurav', day: _day(8, 40, place: 'at a site, Lohamandi', away: true, awayStatus: 'approved')),
 ];
 
@@ -338,6 +349,8 @@ List<Override> demoOverrides({
     passwordRequestsProvider.overrideWith((ref) async => requests ?? (isOwner ? demoPasswordRequests : const <PasswordRequest>[])),
     leadListProvider('won').overrideWith((ref) async => demoWon),
     attentionCountProvider.overrideWithValue(attention),
+    leavesProvider.overrideWith((ref) async => demoLeaves),
+    leavesAheadProvider.overrideWith((ref) async => demoLeavesAhead),
   ];
 }
 
