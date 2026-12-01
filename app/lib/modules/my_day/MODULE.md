@@ -44,7 +44,7 @@ tasks, `/calls/to-log` for the calls waiting for their outcome (the calls module
 ## The rules on screen
 
 - Groups, in order: Calls to log (one row), Help requests, Late (oldest first), Today (due within the
-  hour says "Now" on its row), Covering for <name> today (leave cover, one group per person), Tomorrow,
+  hour says "Now" on its row), Cover calls for <name> (leave, late and asked covers since Build 20, one group per person), Tomorrow,
   the calls that wait while a helper tries ("Anjali is trying"), Done today. Inside a group: by due time,
   the stronger lead first at the same time, then the database's `sort_order`.
 - Live: `myDayProvider` and `dayOfProvider` reload on a change to their tasks, leads, jobs, help

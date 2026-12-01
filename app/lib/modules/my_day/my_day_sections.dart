@@ -121,7 +121,7 @@ List<DayGroup> boardGroups(List<DayGroup> groups) {
   return out;
 }
 
-/// The label over a group on the boards: "Today", "Covering for Gaurav today", "Anjali is trying".
+/// The label over a group on the boards: "Today", "Cover calls for Gaurav" (Build 20: leave, late and asked covers), "Anjali is trying".
 /// [names] are the staff names by id; [helper] is who tries on the waiting calls, when only one does.
 String groupLabel(DayGroup g, {Map<String, String> names = const {}, String? helper}) => switch (g.section) {
       DaySection.now || DaySection.later => 'Today',
