@@ -124,6 +124,8 @@
       RP.edit.init($('view'));
     }
     A.evaluate({ fit: true });
+    // a phone that is slow to lay out the screen the first time: draw again once it has
+    setTimeout(() => { if (state.screen === 'edit') { SC.resize(); SC.request(); } }, 400);
     RP.picture.load(p);
     if (p.solar.mode === 'auto' && !p.tables.some((t) => t.ours) && p.solar.target !== undefined) A.placePanels({ quiet: true, noUndo: true });
     if (A.pendingPic) A.offerPicture(A.pendingPic);
@@ -166,10 +168,10 @@
     clearTimeout(state.saveTimer);
     const p = state.plan;
     if (!p) return Promise.resolve();
+    // the summary for the list of plans goes with the saved copy, not into the plan being worked on
     const go = () => {
       const r = state.res;
-      if (r) p.summary = { kw: Math.round(r.kwp * 100) / 100, panels: r.count };
-      return RP.store.savePlan(p);
+      return RP.store.savePlan(r ? Object.assign({}, p, { summary: { kw: Math.round(r.kwp * 100) / 100, panels: r.count } }) : p);
     };
     if (now) return go();
     state.saveTimer = setTimeout(go, 700);
@@ -177,6 +179,8 @@
   };
 
   /* ---------- the panels placed by themselves ---------- */
+  /* what the placing depends on: the blocks, the direction, the solar settings, panels already there */
+  const layoutKey = (p) => JSON.stringify([p.blocks, p.site.faces, p.solar.target, p.solar.watt, p.solar.L, p.solar.W, p.solar.gap, p.solar.structure, p.solar.facing, p.solar.wallGap, p.tables.filter((t) => t.ours === false)]);
   A.placePanels = async function (o) {
     o = o || {};
     const job = ++state.job;
@@ -184,16 +188,17 @@
     A.redraw();
     await new Promise((r) => setTimeout(r, 30));
     if (job !== state.job) return;
-    const before = JSON.stringify(state.plan);
+    const before = JSON.stringify(state.plan), key = layoutKey(state.plan);
     const p = JSON.parse(before);
     let r;
     try { r = await RP.layout.place(p, A.S, { pause: () => new Promise((res) => setTimeout(res, 0)), cancelled: () => job !== state.job }); } catch (e) { console.log('ROOFAPP error layout ' + (e && e.stack)); r = null; }
     if (job !== state.job) return;
     state.busy = false;
     if (!r) { A.redraw(); return; }
-    if (JSON.stringify(state.plan) !== before) { A.placePanels(o); return; }
+    // the site changed while the panels were being placed: place them again for the site as it is now
+    if (layoutKey(state.plan) !== key) { A.placePanels(o); return; }
     if (!o.noUndo) { state.undo.push(before); state.redo = []; }
-    state.plan.tables = p.tables;
+    state.plan.tables = state.plan.tables.filter((t) => t.ours === false).concat(p.tables.filter((t) => t.ours !== false));
     state.plan.solar.mode = 'auto';
     if (state.sel && state.sel.kind === 'table' && !state.plan.tables.some((t) => t.id === state.sel.id)) state.sel = null;
     A.evaluate(); A.save();
@@ -230,7 +235,7 @@
   function fitBox(W) {
     const H = W.house;
     if (!H) return W.bb;
-    const b = H.bb.slice(), pad = 6000;
+    const b = H.bb.slice(), pad = 3500;
     return [Math.max(W.bb[0], b[0] - pad), Math.max(W.bb[1], b[1] - pad), Math.min(W.bb[2], b[2] + pad), Math.min(W.bb[3], b[3] + pad)];
   }
   A.fitBox = () => (state.res ? fitBox(state.res.W) : null);
@@ -382,6 +387,7 @@
     $('btnAdd').onclick = () => RP.build.addSheet();
     $('sunChip').onclick = () => A.setTab('sun');
     CAM.onMove = () => { northArrow(); };
+    SC.onRestore = () => { if (state.res) A.rebuild(); };
     const tabs = $('tabs');
     for (const [key, label, ico] of [['build', 'Build', 'cube'], ['solar', 'Solar', 'panel'], ['sun', 'Sun', 'sun'], ['share', 'Share', 'share']]) {
       tabs.appendChild(h('button', { data: { tab: key }, onclick: () => A.setTab(key) }, ic(ico, 24), label));

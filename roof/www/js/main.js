@@ -36,7 +36,7 @@
     p.id = 'demo';
     await RP.store.savePlan(p);
     await A.openPlan('demo');
-    for (let i = 0; i < 200 && (A.state.busy || !A.state.plan.tables.some((t) => t.ours)); i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 400 && (A.state.busy || !A.state.plan.tables.some((t) => t.ours)); i++) await new Promise((r) => setTimeout(r, 50));
     A.shadeNow();
     if (q.get('time')) A.setTime(Number(q.get('time')));
     if (q.get('day')) A.setDay(q.get('day'));
@@ -79,7 +79,7 @@
     // "drawn": the screen is up (for a plan, the 3D view has drawn a few times); the emulator check waits for it
     let tries = 0;
     const drawn = () => {
-      if (A.state.screen !== 'edit' || !RP.scene.ok || RP.scene.frames() >= 3 || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
+      if (A.state.screen !== 'edit' || !RP.scene.ok || (RP.scene.frames() >= 3 && !A.state.busy) || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
       RP.scene.request();
       setTimeout(drawn, 150);
     };

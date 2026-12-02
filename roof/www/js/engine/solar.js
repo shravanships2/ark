@@ -109,6 +109,8 @@
       for (const w of obs) {
         if (!G.overlap(w.poly, sq)) continue;
         if (w.shape === 'zone') return { bad: w };
+        // a covered duct (tattar) is part of the roof: a leg may stand on it; an open one it may not
+        if (w.shape === 'hole' && (w.b.cover || 'tattar') !== 'open') continue;
         if (w.k.room && w.shape === 'prism' && G.inside(sq, w.poly, 1)) { if (!on || w.top > on.top) on = w; continue; }
         return { bad: w };
       }
@@ -203,7 +205,7 @@
     };
     for (const w of obs) {
       if (w.shape === 'zone') { if (G.overlap(w.poly, g.foot)) return no('On the ' + w.label.toLowerCase() + ' area', 0, 'item'); continue; }
-      if (w.shape === 'hole') { if (low && G.overlap(w.poly, G.inset(g.foot, -margin) || g.foot)) return no('Over the ' + w.label.toLowerCase(), 0, 'item'); continue; }
+      if (w.shape === 'hole') { if (low && (w.b.cover || 'tattar') === 'open' && G.overlap(w.poly, g.foot)) return no('Over the open duct', 0, 'item'); continue; }
       if (low) { if (G.overlap(w.poly, G.inset(g.foot, -margin) || g.foot)) return no((G.overlap(w.poly, g.foot) ? 'On the ' : 'Too close to the ') + w.label.toLowerCase(), 0, 'item'); continue; }
       if (!w.k.room || g.t.raise === false) continue;
       const vmin = lowest(w);

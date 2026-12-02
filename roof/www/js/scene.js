@@ -78,11 +78,11 @@
       for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 32 - 4, h + 4); g.lineTo(i * 32 + h + 4, -4); g.stroke(); }
     }, true);
   }
+  /* the tattar: an iron grill over the duct */
   function grill() {
     return canvasTex(64, 64, (g, w, h) => {
-      g.clearRect(0, 0, w, h); g.strokeStyle = '#3A3F45'; g.lineWidth = 5;
-      g.strokeRect(0, 0, w, h);
-      g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+      g.clearRect(0, 0, w, h); g.strokeStyle = '#33383E'; g.lineWidth = 4;
+      for (const k of [0, 0.5]) { g.beginPath(); g.moveTo(w * k + 2, 0); g.lineTo(w * k + 2, h); g.moveTo(0, h * k + 2); g.lineTo(w, h * k + 2); g.stroke(); }
     }, true);
   }
   function weave() {
@@ -268,10 +268,10 @@
     } else if (w.shape === 'hole') {
       const inner = w.poly, outer = G.inset(w.poly, -115) || w.poly;
       if (w.h > 0) { const k = ring(outer, inner, w.base, w.base + w.h); add(mesh(k, [ours ? m.coping : m.nCoping, ours ? m.wall : m.nWall])); add(edges(k, edgeM)); }
-      const cv = w.b.cover || 'grill';
+      const cv = w.b.cover || 'tattar';
       if (cv !== 'open') {
         const top = flat(inner, w.base + w.h + 10);
-        add(mesh(top, cv === 'tin' ? m.tin : cv === 'tattar' ? m.mat : m.grill));
+        add(mesh(top, cv === 'tin' ? m.tin : m.grill));
       }
     }
     return grp;
@@ -589,7 +589,7 @@
   };
   function draw() {
     queued = false;
-    if (!SC.ok || paused) return;
+    if (!SC.ok || paused || SC.lost) return;
     for (const f of listeners) f();
     renderer.render(scene, camera);
     frames++;
@@ -611,6 +611,7 @@
     if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     resize();
   };
+  SC.resize = () => resize();
   function resize() {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -630,6 +631,9 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     el.insertBefore(renderer.domElement, el.firstChild);
+    // a phone may take the 3D drawing away when the app goes to the back; it is built again on return
+    renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); SC.lost = true; }, false);
+    renderer.domElement.addEventListener('webglcontextrestored', () => { SC.lost = false; if (SC.onRestore) SC.onRestore(); SC.request(); }, false);
     scene = new T.Scene();
     scene.background = SKY.clone();
     scene.fog = new T.Fog(SKY.clone(), 260, 900);

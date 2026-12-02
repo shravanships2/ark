@@ -247,7 +247,7 @@
     const R = Math.max(4, Math.hypot(b[2] - b[0], b[3] - b[1], zTop) / 2000);
     const s = SC.size(), aspect = s[0] / Math.max(1, s[1]);
     const vf = ((cam ? cam.fov : 45) * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
-    const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * (o.top ? 0.9 : 0.86);
+    const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * (o.top ? 0.9 : 0.8);
     const yaw = o.top ? 0 : o.yaw != null ? o.yaw : 0.55, pitch = o.top ? PMAX : o.pitch != null ? o.pitch : 0.62;
     const f = new T.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     const pos = c.clone().addScaledVector(f, -dist);

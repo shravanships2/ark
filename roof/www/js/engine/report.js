@@ -74,7 +74,7 @@
     return out;
   }
 
-  const hourText = (h) => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); const ap = hh >= 12 ? 'pm' : 'am', h12 = ((hh + 11) % 12) + 1; return h12 + (mm ? ':' + String(mm).padStart(2, '0') : '') + ' ' + ap; };
+  const hourText = (h) => { const t = Math.round(h * 60), hh = Math.floor(t / 60) % 24, mm = t % 60; const ap = hh >= 12 ? 'pm' : 'am', h12 = ((hh + 11) % 12) + 1; return h12 + (mm ? ':' + String(mm).padStart(2, '0') : '') + ' ' + ap; };
   const targetText = (plan) => { const t = plan.solar.target; return !t ? 'all that fit' : t.panels ? t.panels + ' panels' : t.kw + ' kW'; };
   const kwText = (kw) => (Math.round(kw * 100) / 100).toFixed(2).replace(/\.?0+$/, '') + ' kW';
 

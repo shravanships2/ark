@@ -50,7 +50,7 @@ Ready blocks in the Add tray:
 | Group | Blocks |
 |---|---|
 | House | Floor, part floor, room, mumty, wall or parapet, chajja, balcony |
-| On the roof | Tank 500 to 2000 L, tank on a stand, AC, water heater, dish, tin shed, tattar, pots, keep free area |
+| On the roof | Duct (tattar), tank 500 to 2000 L, tank on a stand, AC, water heater, dish, tin shed, pots, keep free area, other thing |
 | Around | Neighbour building, tree, pole or tower, hoarding |
 | Solar | Our system, panels already there |
 
@@ -312,8 +312,15 @@ Each build is a test app on Bharat's phone. The next starts when he says the las
 5. Feet: on the number pad, and on the cards when it fits without clutter. Built: feet small under the
    mm on the cards (Settings can keep them to the pad only).
 6. Added: the duct (an opening in the roof with a kerb and a grill, tattar or tin cover, or open).
+   Bharat, 16:11: the tattar and the duct are the same thing, it sits on the roof, and the columns of the
+   structure may stand on it. Built: one block, Duct (tattar), flush with the roof (kerb 0, a kerb can be
+   typed), cover Tattar (an iron grill) by default, or Tin sheet, or Open. On a tattar or a tin cover the
+   legs may stand; an open duct keeps the legs and low tables off. Old plans: a tattar becomes a duct
+   with a tattar cover, an open area becomes an open duct.
 7. Asked: any object on top of any object (yes: a block stands on any block), and extra work on placing
    and moving panels (see the app doc, Solar).
+8. Floors resize: drag the dots on the sides, type the length and width on the card, or use Shape to
+   move, add or remove corners.
 
 ## 7. Figures and sources
 

@@ -182,7 +182,7 @@
           decS[k][j * nx + i] = d;
         }
       }
-      if (o.pause && Date.now() - tick > 12) { await o.pause(); tick = Date.now(); if (o.cancelled && o.cancelled()) return null; }
+      if (o.pause && Date.now() - tick > 40) { await o.pause(); tick = Date.now(); if (o.cancelled && o.cancelled()) return null; }
     }
     const look = (x, y, z) => {
       const fi = (x - bb[0]) / step, fj = (y - bb[1]) / step;

@@ -269,7 +269,14 @@
     sp.forEach((s, i) => { if (!s) return; const n = h('div', { class: 'tp' + (i === 0 ? ' first' : ''), style: { left: s[0] + 'px', top: s[1] + 'px' } }); layer.appendChild(n); nodes.push(n); });
     if (tr.step === 'front') {
       const all = tr.pts.length ? tr.pts : [];
-      all.forEach((_, i) => { const e = G.edge(all, i), m = SC.toScreen((e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2, z0()); if (m) { const n = h('div', { class: 'wl plain', style: { left: m[0] + 'px', top: m[1] + 'px' }, text: U.mm(e.len) }); layer.appendChild(n); nodes.push(n); } });
+      // each wall's length; a tap on it picks that wall as the front
+      all.forEach((_, i) => {
+        const e = G.edge(all, i), mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], m = SC.toScreen(mid[0], mid[1], z0());
+        if (!m) return;
+        const n = h('div', { class: 'wl plain', style: { left: m[0] + 'px', top: m[1] + 'px' }, text: U.mm(e.len) });
+        n.addEventListener('click', (ev) => { ev.stopPropagation(); if (tr && tr.step === 'front') pickFront(mid); });
+        layer.appendChild(n); nodes.push(n);
+      });
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

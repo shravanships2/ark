@@ -24,7 +24,8 @@
     return old;
   }
 
-  const KIND = { stair: 'mumty', floor: 'part', tank: 'tank', tanksq: 'box', ac: 'ac', heater: 'heater', lift: 'room', tinshed: 'shed', tattar: 'tattar', pots: 'pots', keep: 'free', cutout: 'duct', other: 'box' };
+  // the old tattar is the duct with its tattar on top (Bharat, 2 Dec 2026); an open area is an open duct
+  const KIND = { stair: 'mumty', floor: 'part', tank: 'tank', tanksq: 'box', ac: 'ac', heater: 'heater', lift: 'room', tinshed: 'shed', tattar: 'duct', pots: 'pots', keep: 'free', cutout: 'duct', other: 'box' };
 
   /* oldPlan: the old file; O: the old engine (RP of v4); S: the new settings */
   function fromOld(op, O, S) {
@@ -65,7 +66,7 @@
         b.pts = G.ccw(ob.poly.map(at));
       }
       if (kind !== 'free' && kind !== 'duct') { delete b.floors; b.h = Math.max(50, Math.round(ob.h * MM)); }
-      if (kind === 'duct') { b.kerb = 0; b.cover = 'open'; }
+      if (kind === 'duct') { b.kerb = 0; b.cover = ob.type === 'tattar' ? 'tattar' : 'open'; }
       if (ob.type === 'lift') b.name = 'Lift room';
       if (ob.type === 'tanksq') b.name = 'Square tank';
       if (ob.block && ob.parapet > 0) b.par = { h: Math.round(ob.parapet * MM), t: 150 };

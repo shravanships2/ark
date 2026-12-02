@@ -151,7 +151,7 @@
               best = { t, g, count, score, vals };
             }
           }
-          if (ctx.pause && Date.now() - tick > 12) { await ctx.pause(); tick = Date.now(); if (ctx.cancelled()) return null; }
+          if (ctx.pause && Date.now() - tick > 40) { await ctx.pause(); tick = Date.now(); if (ctx.cancelled()) return null; }
         }
       }
     }

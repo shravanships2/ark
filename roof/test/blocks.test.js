@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 for (const f of ['units', 'geo', 'sun', 'plan', 'solar', 'shade', 'layout', 'report']) require('../www/js/engine/' + f + '.js');
 const { units: U, geo: G, plan: PL, solar: SO, shade: SH, layout: LY, report: R } = globalThis.RP;
+const RP = globalThis.RP;
 const S = PL.mergeDeep(PL.SETTINGS, {});
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
 
@@ -214,4 +215,23 @@ test('an old plan (the app before the blocks) is read into blocks', async () => 
   await LY.place(p, S);
   const res = R.evaluate(p, S);
   assert.ok(res.count > 0 && res.ours.every((g) => g.fit.ok), res.ours.map((g) => g.fit.why).join());
+});
+
+test('the duct (tattar): legs may stand on its cover, not in an open one', () => {
+  const p = flatSite({});
+  const h = p.blocks[0];
+  const t = SO.makeTable(p, h.id, [4000, 6000], 0, 2, 3);
+  p.tables.push(t);
+  const g0 = SO.build(p, PL.world(p, S), S)[0];
+  const leg = g0.legs[0];
+  const duct = PL.makeBlock(p, 'duct', [Math.round(leg.x), Math.round(leg.y)], { on: h.id, l: 900, w: 900 });
+  assert.equal(duct.cover, 'tattar');
+  assert.equal(duct.kerb, 0);
+  p.blocks.push(duct);
+  let g = SO.build(p, PL.world(p, S), S)[0];
+  assert.ok(g.fit.ok, g.fit.why);
+  assert.ok(g.legs.some((L) => Math.hypot(L.x - leg.x, L.y - leg.y) < 1), 'a leg stands on the tattar where it was');
+  duct.cover = 'open';
+  g = SO.build(p, PL.world(p, S), S)[0];
+  assert.ok(g.fit.ok ? g.legs.every((L) => !RP.geo.inPoly(duct.pts, L.x, L.y)) : /leg/.test(g.fit.why), 'no leg in an open duct');
 });

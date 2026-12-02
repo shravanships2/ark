@@ -48,9 +48,10 @@
     heater: { label: 'Water heater', group: 'roof', shape: 'prism', l: 2000, w: 1400, h: 1500, item: true, icon: 'heater' },
     dish: { label: 'Dish', group: 'roof', shape: 'round', d: 700, h: 1300, item: true, icon: 'target' },
     shed: { label: 'Tin shed', group: 'roof', shape: 'sheet', l: 4000, w: 3000, h: 2400, item: true, icon: 'shed' },
-    tattar: { label: 'Tattar', group: 'roof', shape: 'sheet', l: 3000, w: 2500, h: 2100, item: true, icon: 'shed' },
+    tattar: { label: 'Bamboo shade', group: 'roof', shape: 'sheet', l: 3000, w: 2500, h: 2100, item: true, icon: 'shed' },
     pots: { label: 'Pots', group: 'roof', shape: 'prism', l: 1600, w: 400, h: 700, item: true, icon: 'pot' },
-    duct: { label: 'Duct', group: 'roof', shape: 'hole', l: 900, w: 900, kerb: 150, cover: 'grill', item: true, icon: 'top' },
+    // the duct (tattar): an opening in the roof, covered and flush with it; legs may stand on the cover
+    duct: { label: 'Duct (tattar)', group: 'roof', shape: 'hole', l: 900, w: 900, kerb: 0, cover: 'tattar', item: true, icon: 'top' },
     free: { label: 'Keep free', group: 'roof', shape: 'zone', l: 2000, w: 2000, icon: 'keep' },
     box: { label: 'Other thing', group: 'roof', shape: 'prism', l: 1000, w: 1000, h: 1000, item: true, icon: 'cube' },
     neighbour: { label: 'Neighbour', group: 'around', shape: 'prism', l: 9000, w: 12000, floors: 2, room: true, own: false, icon: 'house' },
@@ -120,7 +121,7 @@
     const mumty = add('mumty', [1650, 10400], { on: house.id, l: 3000, w: 2900 });
     mumty.m = { e0: 1, e1: 1, h: 1 };
     add('tank', [2300, 10600], { on: mumty.id });
-    const duct = add('duct', [6800, 9600], { on: house.id, l: 900, w: 900 });
+    const duct = add('duct', [6800, 9600], { on: house.id, l: 1200, w: 1200 });
     duct.m = { e0: 1, e1: 1 };
     add('ac', [7300, 1100], { on: house.id });
     const n1 = add('neighbour', [-4500, 6000], { l: 9000, w: 12000, floors: 4 });
@@ -148,7 +149,7 @@
     p.solar.structure = Object.assign(clone(s.structure), so.structure || {});
     p.view = Object.assign({ day: '12-21', time: 10 }, p.view || {});
     p.verify = p.verify || { done: false };
-    for (const b of p.blocks) { if (!b.m) b.m = {}; if (b.lift == null) b.lift = 0; if (b.pts) b.pts = G.ccw(b.pts); }
+    for (const b of p.blocks) { if (!b.m) b.m = {}; if (b.lift == null) b.lift = 0; if (b.pts) b.pts = G.ccw(b.pts); if (b.kind === 'duct' && b.cover === 'grill') b.cover = 'tattar'; }
     for (const t of p.tables) { if (!t.skip) t.skip = []; if (t.ours == null) t.ours = true; }
     return p;
   }

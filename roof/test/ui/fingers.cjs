@@ -301,12 +301,38 @@ async function rest(T) {
   ok('the settings open', (await p.locator('.sheet .kv').count()) > 8);
 }
 
+/* The map picture: start a plan from it, trace the house, tap its front wall, type its length:
+   the house takes the traced shape and the picture the scale of the tape. */
+async function picture(T) {
+  const { p, tap, st, wait } = T;
+  await T.open('');
+  await p.locator('#newPlan').click(); await wait(400);
+  await p.locator('.sheet input').first().fill('Picture Test');
+  const fc = p.waitForEvent('filechooser');
+  await p.locator('.sheet .bt', { hasText: 'Start from a map picture' }).click();
+  await (await fc).setFiles(path.join(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'res', 'mipmap-xxxhdpi', 'ic_launcher.png'));
+  await p.waitForFunction(() => RP.app.state.plan && RP.app.state.plan.picture, null, { timeout: 15000 });
+  await wait(1200);
+  ok('the picture lies under the site', await p.evaluate(() => !!RP.app.state.plan.picture.key));
+  await p.locator('.cd', { hasText: 'Trace' }).click(); await wait(900);
+  const pc = await p.evaluate(() => RP.app.state.plan.picture);
+  const pts = [[pc.ox - 4000, pc.oy - 5000], [pc.ox + 4000, pc.oy - 5000], [pc.ox + 4000, pc.oy + 5000], [pc.ox - 4000, pc.oy + 5000]];
+  for (const q of pts) await tap(...(await T.scr(q[0], q[1], 15)));
+  await tap(...(await T.scr(pts[0][0], pts[0][1], 15)));
+  await p.locator('.sheet .c .t').getByText('Our house', { exact: true }).click(); await wait(500);
+  await p.locator('.wl.plain').first().click(); await wait(500);
+  await T.press(['9', '0', '0', '0']);
+  const hs = await p.evaluate(() => { const w = RP.app.state.res.W.house, e = RP.geo.edge(w.poly, 0); return { front: Math.round(e.len), m: w.b.m }; });
+  ok('the traced house takes the taped front wall', hs.front === 9000 && hs.m.e0 === 1, hs);
+  ok('panels on the traced house', (await st()).count > 0);
+}
+
 (async () => {
   const srv = spawn('node', [path.join(__dirname, '..', '..', 'tools', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest]]) { out.push('== ' + name); await session(browser, fn); }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest], ['picture', picture]]) { out.push('== ' + name); await session(browser, fn); }
   } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
   console.log(failed ? failed + ' failed' : 'all passed');

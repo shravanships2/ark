@@ -33,7 +33,7 @@
   /* ---------- adding ---------- */
   const GROUPS = [
     ['House', ['floor', 'part', 'room', 'mumty', 'wall', 'chajja', 'balcony']],
-    ['On the roof', ['tank', 'stand', 'ac', 'heater', 'dish', 'shed', 'tattar', 'pots', 'duct', 'free', 'box']],
+    ['On the roof', ['duct', 'tank', 'stand', 'ac', 'heater', 'dish', 'shed', 'pots', 'free', 'box']],
     ['Around', ['neighbour', 'nmumty', 'tree', 'pole', 'hoarding']],
     ['Solar', ['table', 'theirs']],
   ];
@@ -148,8 +148,8 @@
       cells.push(cell('Height', h('span', { class: 'ln' }, h('b', { class: 'num', text: fl + U.mm(w.h) }), A.S.feet !== 'pad' ? h('small', { class: 'num', text: U.ft(w.h) }) : null), () => typeHeight(w), m.h || b.how === 'tape' || b.how === 'laser' || b.how === 'typed' ? '' : 'ask'));
     }
     if (w.shape === 'hole') {
-      cells.push(lenCell('Kerb', b.kerb || 0, true, () => pad({ title: 'Kerb round the duct', sub: 'The low wall round the opening. 0 for none.', value: b.kerb || 0, min: 0, max: 2000, onDone: (v) => setBlock(b.id, (x) => { x.kerb = v; }) })));
-      cells.push(cell('Cover', ({ grill: 'Grill', tattar: 'Tattar', tin: 'Tin sheet', open: 'Open' })[b.cover || 'grill'], () => pick({ title: 'Cover of the duct', options: [['grill', 'Grill (jaali)'], ['tattar', 'Tattar'], ['tin', 'Tin sheet'], ['open', 'Open']].map(([v, l]) => ({ label: l, value: v, on: (b.cover || 'grill') === v })), onPick: (v) => setBlock(b.id, (x) => { x.cover = v; }) })));
+      cells.push(cell('Cover', ({ tattar: 'Tattar', tin: 'Tin sheet', open: 'Open' })[b.cover || 'tattar'] || 'Tattar', () => pick({ title: 'Cover of the duct', sub: 'On a tattar or a tin sheet the legs of the structure may stand. An open duct keeps them off.', options: [['tattar', 'Tattar (grill on top)'], ['tin', 'Tin sheet'], ['open', 'Open, nothing on it']].map(([v, l]) => ({ label: l, value: v, on: (b.cover || 'tattar') === v })), onPick: (v) => setBlock(b.id, (x) => { x.cover = v; }) })));
+      cells.push(lenCell('Kerb', b.kerb || 0, true, () => pad({ title: 'Kerb round the duct', sub: 'A low wall round the opening, if there is one. 0 when it is flush with the roof.', value: b.kerb || 0, min: 0, max: 2000, onDone: (v) => setBlock(b.id, (x) => { x.kerb = v; }) })));
     }
     if (w.kind === 'tank' || w.kind === 'stand') cells.push(cell('Litres', String(b.litres || 1000), () => pick({ title: 'Tank size', options: Object.keys(PL.LITRES).map((l) => ({ label: l + ' litres', sub: U.mm(PL.LITRES[l][0]) + ' across, ' + U.mm(PL.LITRES[l][1]) + ' high', value: +l, on: +l === (b.litres || 1000) })), onPick: (v) => setBlock(b.id, (x) => { x.litres = v; x.d = PL.LITRES[v][0]; x.h = PL.LITRES[v][1]; }) })));
     if (w.shape === 'tree') cells.push(lenCell('Trunk', b.trunk || 2500, true, () => pad({ title: 'Trunk to the first branches', value: b.trunk || 2500, min: 0, max: 30000, onDone: (v) => setBlock(b.id, (x) => { x.trunk = v; }) })));
