@@ -37,15 +37,20 @@ shot() {
   adb logcat -c < /dev/null || true
   sh am force-stop "$pkg"
   sh "am start -W -n $pkg/.MainActivity --es path '$2'" > /dev/null
-  # the page says when it is on the screen (3D is slow on an emulator, which has no graphics chip)
+  local pid; pid="$(sh pidof "$pkg" | tr -d '\r' | awk '{print $1}')"
+  # the page says when it is on the screen and done (3D is slow on an emulator, which has no graphics
+  # chip); only this start of the app counts, not a line left from the one before
+  local said=no
   for _ in $(seq 1 90); do
-    messages | grep -qE 'ROOFAPP drawn|SELFTEST' && break
+    if messages | grep -E "\( *${pid:-x}\): (ROOFAPP drawn|SELFTEST)" > /dev/null; then said=yes; break; fi
     sleep 1
   done
   sleep "${3:-3}"
-  { echo "== $1"; trouble; } >> "$out/phone-log.txt"
+  { echo "== $1 (app $pid, drawn: $said)"; trouble; } >> "$out/phone-log.txt"
   # in front? A phone settling after its start can push the home screen over the app once
-  if ! sh dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | grep -q "$pkg"; then
+  local focus; focus="$(sh dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | tr -d '\r')"
+  if ! echo "$focus" | grep -q "$pkg"; then
+    echo "not in front ($focus), brought back" | tee -a "$out/phone-log.txt"
     sh "am start -n $pkg/.MainActivity" > /dev/null
     sleep 5
   fi

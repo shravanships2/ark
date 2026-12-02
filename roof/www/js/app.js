@@ -241,11 +241,14 @@
   A.fitBox = () => (state.res ? fitBox(state.res.W) : null);
   A.scheduleShade = function () {
     clearTimeout(state.shadeTimer);
+    state.shadeDue = true;
     state.shadeTimer = setTimeout(A.shadeNow, 260);
   };
   A.shadeNow = function () {
     const res = state.res;
-    if (!res || !state.plan || RP.edit.dragging()) { if (res) A.scheduleShade(); return; }
+    if (!res || !state.plan || RP.edit.dragging()) { if (res) A.scheduleShade(); else state.shadeDue = false; return; }
+    clearTimeout(state.shadeTimer);
+    state.shadeDue = false;
     try { R.shadeOf(state.plan, A.S, res); } catch (e) { console.log('ROOFAPP error shade ' + (e && e.stack)); return; }
     if (state.score) SC.build(res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
     A.redraw();

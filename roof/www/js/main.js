@@ -76,14 +76,29 @@
     else { await A.showHome(); if (q.get('newplan')) A.newPlanSheet(); }
     takeShared();
     console.log('ROOFAPP ready ' + JSON.stringify(A.state.version || {}));
-    // "drawn": the screen is up (for a plan, the 3D view has drawn a few times); the emulator check waits for it
-    let tries = 0;
+    // "drawn": the screen is up (for a plan, the 3D view has drawn a few times and nothing is being worked
+    // out any more, for half a second); the emulator check waits for it before it takes a picture
+    let tries = 0, calm = 0;
+    const said = () => requestAnimationFrame(() => requestAnimationFrame(() => console.log('ROOFAPP drawn')));
     const drawn = () => {
-      if (A.state.screen !== 'edit' || !RP.scene.ok || (RP.scene.frames() >= 3 && !A.state.busy) || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
+      const st = A.state;
+      if (st.screen !== 'edit' || !RP.scene.ok || ++tries > 200) { said(); return; }
+      calm = RP.scene.frames() >= 3 && !st.busy && !st.shadeDue ? calm + 1 : 0;
+      if (calm >= 4) { said(); return; }
       RP.scene.request();
       setTimeout(drawn, 150);
     };
     setTimeout(drawn, 300);
+    // on a check run, what the app is doing, once a second, so a picture can be matched to it
+    if (q.get('demo')) {
+      let n = 0;
+      const tell = () => {
+        const st = A.state, p = st.plan;
+        console.log('ROOFAPP state ' + JSON.stringify({ t: n, busy: st.busy, shade: st.shadeDue, tab: st.tab, sel: st.sel ? st.sel.kind : null, ours: p ? p.tables.filter((t) => t.ours).length : null, frames: RP.scene.frames ? RP.scene.frames() : null, hidden: document.hidden }));
+        if (++n < 40) setTimeout(tell, 1000);
+      };
+      tell();
+    }
   }
   boot().catch((e) => console.log('ROOFAPP failed ' + (e && e.stack || e)));
   root.addEventListener('error', (e) => console.log('ROOFAPP error ' + e.message + ' ' + (e.filename || '') + ':' + (e.lineno || '')));
