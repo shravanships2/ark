@@ -327,12 +327,35 @@ async function picture(T) {
   ok('panels on the traced house', (await st()).count > 0);
 }
 
+/* A phone that lays the screen out late: the 3D view has no size yet when the plan opens (seen on the
+   emulator: the camera went nowhere and the view stayed empty). Once the view has its size the site
+   is on it. */
+async function late(T) {
+  const { p, wait } = T;
+  await p.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const s = document.createElement('style');
+      s.textContent = '#view{width:0 !important;height:0 !important;min-height:0 !important;flex:0 0 0 !important;overflow:hidden !important}';
+      document.head.appendChild(s);
+      setTimeout(() => s.remove(), 2500);
+    });
+  });
+  await T.open('demo=1&view=top');
+  await wait(3000);
+  const c = await p.evaluate(() => ({ cam: RP.cam.state(), blind: RP.cam.blind, size: RP.scene.size() }));
+  ok('a view with no size at first: the camera is still somewhere', c.cam.pos.every(Number.isFinite) && !c.blind && c.size[1] > 100, c);
+  const h = await p.evaluate(() => { const w = RP.app.state.res.W.house; return [w.c[0], w.c[1], w.top]; });
+  const s = await T.scr(h[0], h[1], h[2]);
+  const r = await p.evaluate(() => { const b = document.getElementById('view').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; });
+  ok('and the house is on the screen', !!s && s[0] > r[0] && s[0] < r[2] && s[1] > r[1] && s[1] < r[3], { s, r });
+}
+
 (async () => {
   const srv = spawn('node', [path.join(__dirname, '..', '..', 'tools', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest], ['picture', picture]]) { out.push('== ' + name); await session(browser, fn); }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { out.push('== ' + name); await session(browser, fn); }
   } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
   console.log(failed ? failed + ' failed' : 'all passed');

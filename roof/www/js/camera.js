@@ -16,9 +16,12 @@
   const ptr = new Map();
   let g = null; // the gesture going on
   const PMIN = 0.09, PMAX = Math.PI / 2 - 0.0015;
+  const finite = (s) => Number.isFinite(s.yaw) && Number.isFinite(s.pitch) && Number.isFinite(s.pos.x) && Number.isFinite(s.pos.y) && Number.isFinite(s.pos.z);
 
   function apply() {
     if (!cam) return;
+    // never a camera nowhere (a number gone wrong somewhere): back to the whole site
+    if (!finite(st)) { const to = fitPose(lastFit.bb, lastFit.o || {}); st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); }
     cam.position.copy(st.pos);
     cam.rotation.set(-st.pitch, st.yaw, 0, 'YXZ');
     // near plane from how far the camera is from what it looks at: close up stays sharp, far away keeps depth
@@ -223,6 +226,8 @@
   function stopAnim() { if (anim) { cancelAnimationFrame(anim.raf); anim = null; } }
   function animate(to, ms) {
     stopAnim();
+    // from a broken place there is nothing to glide from: go straight there
+    if (!finite(st)) { st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); keepOut(); apply(); return; }
     const from = { yaw: st.yaw, pitch: st.pitch, pos: st.pos.clone() };
     let dy = to.yaw - from.yaw;
     while (dy > Math.PI) dy -= 2 * Math.PI;
@@ -239,20 +244,36 @@
     anim = { raf: requestAnimationFrame(tick) };
   }
   /* the whole site (or a box, mm) at an easy three-quarter view */
-  CAM.fit = function (bb, opts) {
-    const o = opts || {};
+  let lastFit = { bb: null, o: {} };
+  function fitPose(bb, o) {
     const b = bb || (W ? W.bb : [0, 0, 10000, 10000]);
     const zTop = W ? Math.min(W.zmax, 30000) : 6000;
     const c = SC.V((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, zTop * 0.4);
     const R = Math.max(4, Math.hypot(b[2] - b[0], b[3] - b[1], zTop) / 2000);
-    const s = SC.size(), aspect = s[0] / Math.max(1, s[1]);
+    // a view with no size yet (the phone has not laid out the screen): a square view for now, and the
+    // fit done again as soon as the view has its size
+    const s = SC.size(), sized = s[0] > 1 && s[1] > 1, aspect = sized ? s[0] / s[1] : 1;
+    CAM.blind = !sized;
     const vf = ((cam ? cam.fov : 45) * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
     const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * (o.top ? 0.9 : 0.8);
     const yaw = o.top ? 0 : o.yaw != null ? o.yaw : 0.55, pitch = o.top ? PMAX : o.pitch != null ? o.pitch : 0.62;
     const f = new T.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-    const pos = c.clone().addScaledVector(f, -dist);
-    if (o.now) { st.yaw = yaw; st.pitch = pitch; st.pos.copy(pos); keepOut(); apply(); }
-    else animate({ yaw, pitch, pos });
+    return { yaw, pitch, pos: c.clone().addScaledVector(f, -dist) };
+  }
+  CAM.fit = function (bb, opts) {
+    const o = opts || {};
+    lastFit = { bb, o };
+    const to = fitPose(bb, o);
+    if (o.now) { st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); keepOut(); apply(); }
+    else animate(to);
+  };
+  /* the view got its size after a fit was made without one: that fit again, now right */
+  SC.onSize = () => {
+    if (!CAM.blind) return;
+    const to = fitPose(lastFit.bb, lastFit.o);
+    if (CAM.blind) return;
+    stopAnim();
+    st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); keepOut(); apply();
   };
   CAM.top = function (bb) { CAM.fit(bb, { top: true }); };
   /* a double tap: halfway closer to that spot, the view kept */

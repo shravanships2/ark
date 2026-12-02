@@ -618,6 +618,7 @@
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
+    if (SC.onSize) SC.onSize();
     SC.request();
   }
 
