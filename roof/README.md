@@ -6,6 +6,9 @@ measure with the tape and the phone, place the solar, see the sun and the shade,
 It sits in this repository next to Arka and shares nothing with it but the look and the signing key.
 Arka's folders (`app/`, `supabase/`, `tool/`) and builds are not touched by anything here.
 
+**Next: the Blocks rebuild.** Read `docs/blocks-solution.md` first: the solution Bharat reads before any
+code (2 Dec 2026). Nothing of it is built yet.
+
 ## What is where
 
 | Folder | What it holds |
