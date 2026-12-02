@@ -187,3 +187,31 @@ test('a size too big for one table is split', async () => {
   const res = R.evaluate(p, S);
   assert.ok(res.ours.every((g) => g.fit.ok), res.ours.map((g) => g.fit.why).join());
 });
+
+test('an old plan (the app before the blocks) is read into blocks', async () => {
+  // the old engine in its own RP
+  const keep = globalThis.RP;
+  globalThis.RP = {};
+  const load = (f) => { const p = require.resolve(f); delete require.cache[p]; require(p); };
+  for (const f of ['../www/js/v4/geom.js', '../www/js/engine/sun.js', '../www/js/v4/units.js', '../www/js/v4/plan.js', '../www/js/v4/model.js']) load(f);
+  const O = globalThis.RP;
+  globalThis.RP = keep;
+  load('../www/js/v4/convert.js');
+  const old = O.plan.samplePlan();
+  const p = globalThis.RP.v4.fromOld(old, O, S);
+  PL.normalise(p, S);
+  const W = PL.world(p, S);
+  assert.equal(W.house.kind, 'house');
+  const sc = O.model.build(old, O.plan.DEFAULT_SETTINGS);
+  near(W.house.area, Math.abs(O.geom.area(sc.outerPoly || sc.roofPoly)) * 304.8 * 304.8, 5e4, 'the same house area');
+  assert.ok(W.list.filter((w) => w.parent === W.house.id).length >= 2, 'things on the roof');
+  const mumty = W.list.find((w) => w.kind === 'mumty');
+  assert.ok(mumty && mumty.parent === W.house.id);
+  // the front wall is wall 1, facing the same way
+  assert.equal(p.site.faces, old.roof.aFaces);
+  near(W.frontAngle, 0, 0.01);
+  // panels placed again
+  await LY.place(p, S);
+  const res = R.evaluate(p, S);
+  assert.ok(res.count > 0 && res.ours.every((g) => g.fit.ok), res.ours.map((g) => g.fit.why).join());
+});

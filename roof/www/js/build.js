@@ -33,7 +33,7 @@
   /* ---------- adding ---------- */
   const GROUPS = [
     ['House', ['floor', 'part', 'room', 'mumty', 'wall', 'chajja', 'balcony']],
-    ['On the roof', ['tank', 'stand', 'ac', 'heater', 'dish', 'shed', 'tattar', 'pots', 'duct', 'free']],
+    ['On the roof', ['tank', 'stand', 'ac', 'heater', 'dish', 'shed', 'tattar', 'pots', 'duct', 'free', 'box']],
     ['Around', ['neighbour', 'nmumty', 'tree', 'pole', 'hoarding']],
     ['Solar', ['table', 'theirs']],
   ];

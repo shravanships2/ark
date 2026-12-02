@@ -1,7 +1,8 @@
 # Roof Planner 5: the Blocks solution
 
-Written 2 Dec 2026. Status: **SOLUTION ONLY, NO CODE.** Bharat said: "build the solution first don't code
-yet we'll code right after". Building starts when he says "build". The page he reads, with the drawings,
+Written 2 Dec 2026. Status: **BUILT as version 5.0.0** (Bharat said "now build the app", 2 Dec 2026,
+15:01). Builds 1 and 2 of section 4 are in it, and from build 3: tracing many buildings, copy, old plans
+read, Report a problem. Not yet: the open data test, the Windows app on this engine. The page he reads, with the drawings,
 is the artifact "Roof Planner Blocks" (https://claude.ai/artifact/7XNsBEfeaKe88qTB7yJk2S). This file is the
 same solution in the detail the builder needs.
 
@@ -298,13 +299,21 @@ Each build is a test app on Bharat's phone. The next starts when he says the las
 - The signing key is still missing (docs/ACCOUNTS.md step 6): without it each new build needs an
   uninstall and the plans on that phone are lost.
 
-## 6. Open questions, with the default used if he says nothing
+## 6. Bharat's answers (2 Dec 2026, 15:01)
 
-1. Wall gap from the inside face of the parapet to the edge of the panels, 300 mm. Default: yes.
-2. Which phones the executives use. Default: a mid range Android of the last three years.
-3. Laser meters. Default: the phone's tilt tool stays the main way, with the doubt strip.
-4. Height of one floor for the floors shortcut. Default: 3,050 mm, parapet 900 mm.
-5. Feet under the mm everywhere or only on the pad. Default: everywhere, small.
+1. Wall gap: from the inside face of the wall. Built: 300 mm from the inside face of the parapet (or the
+   roof edge when there is no parapet) to the edge of the panels, in Settings and per plan.
+2. Phones: Xiaomi (Mi), Vivo, Oppo, Samsung, Realme. Built for mid range Android: drawing on demand, a
+   Fast 3D setting, shade counted in a few tens of ms.
+3. Laser meters: no, not for now. The phone's height tool stays, with the doubt check.
+4. One floor: usually 10 to 11 ft, changeable; a neighbour's height can be typed by hand. Built: 3,200 mm
+   (10' 6") in Settings, a floor height per building, and any height typed in mm, ft in or m.
+   No parapet by default: a parapet is added only when turned on.
+5. Feet: on the number pad, and on the cards when it fits without clutter. Built: feet small under the
+   mm on the cards (Settings can keep them to the pad only).
+6. Added: the duct (an opening in the roof with a kerb and a grill, tattar or tin cover, or open).
+7. Asked: any object on top of any object (yes: a block stands on any block), and extra work on placing
+   and moving panels (see the app doc, Solar).
 
 ## 7. Figures and sources
 
