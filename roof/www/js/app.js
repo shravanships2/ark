@@ -1,387 +1,390 @@
 /* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
-/* The app's state and flow: the list of plans, opening and saving a plan, every change to it
-   (with undo), working it out with the roof engine and showing it. The tabs (tabs.js), the
-   finger work on the 3D view (edit.js) and the measuring tools (tools.js) all go through here. */
+/* State and flow: the plans on the phone, opening and saving, every change with undo, the site
+   worked out again after each change, the panels placed in the background, the shade counted once
+   the screen is still. */
 (function (root) {
   const RP = root.RP;
-  const { h, ic, icon, sheet, toast, confirm, pick } = RP.ui;
-  const PL = RP.plan, PN = RP.planner, U = RP.units, SC = RP.scene, ST = RP.store;
+  const { h, icon, ic, sheet, toast, confirm, pick } = RP.ui;
+  const U = RP.units, PL = RP.plan, R = RP.report, SC = RP.scene, CAM = RP.cam, SH = RP.shade;
+  const A = (RP.app = {});
+  const state = (A.state = { screen: 'home', plan: null, res: null, sel: null, tab: 'build', undo: [], redo: [], mode: null, moveAll: false, score: false, zone: false, play: false, busy: false, job: 0, shadeBusy: false });
+  A.S = PL.mergeDeep(PL.SETTINGS, {});
   const $ = (id) => document.getElementById(id);
-  const num = (v) => typeof v === 'number' && isFinite(v);
-
-  const state = {
-    screen: 'home', plan: null, res: null, cache: {}, tab: 'roof', sel: null, solarMode: 'easy',
-    undo: [], redo: [], trace: null, play: false, version: null,
-  };
-  const A = (RP.app = { state, S: null, $ });
-  const TABS = [['roof', 'roof', 'Roof'], ['things', 'cube', 'Things'], ['around', 'house', 'Around'], ['solar', 'panel', 'Solar'], ['show', 'sun', 'Show']];
 
   /* ---------- settings ---------- */
   A.loadSettings = async function () {
-    const saved = (await ST.get('settings')) || {};
-    A.S = PL.merge(PL.DEFAULT_SETTINGS, saved);
-    if (!num(A.S.eyeHeight)) A.S.eyeHeight = 5; // the phone held at eye level, above the floor the person stands on
-    if (typeof A.S.executive !== 'string') A.S.executive = '';
+    const s = await RP.store.get('settings5');
+    A.S = PL.mergeDeep(PL.SETTINGS, s || {});
+    RP.ui.lastUnit = A.S.unit || 'mm';
   };
-  A.saveSettings = () => ST.set('settings', { eyeHeight: A.S.eyeHeight, executive: A.S.executive, linkBase: A.S.linkBase, locations: A.S.locations, supports3d: A.S.supports3d, company: A.S.company });
+  A.saveSettings = function () { A.S.unit = RP.ui.lastUnit; RP.store.set('settings5', JSON.parse(JSON.stringify(A.S))); };
 
-  /* The engine's messages name the steps of the Windows app; here the same places are tabs. */
-  A.words = function (text) {
-    return String(text)
-      .replace(/^Type or draw the walls of the main roof in step 2.*$/, 'Set the size of the roof (Roof tab).')
-      .replace(/^Enter "House faces" in step 2 \(.*?\)\./, 'Set which way the house faces (Roof tab, Faces).')
-      .replace('Enter the number of floors of this house.', 'Set the height of this house (Roof tab, Height).')
-      .replace(' against the sketch in step 2', ' in the Roof tab').replace(' in step 2 against the sketch', ' in the Roof tab')
-      .replace('Type the measured numbers in step 3.', 'Type the measured numbers (Things tab).')
-      .replace('step 5 › Rows on one structure › Single', 'Solar tab, Rows, Single')
-      .replace('Try "Exact south" in step 5 to compare.', 'Try Facing, Exact south (Solar tab) to compare.')
-      .replace(/ \(Settings › Calculations › Walking gap\)\. A typed row gap in step 5 › More options overrides it\./, '.')
-      .replace(' (red outline)', '').replace('click the dashed spots over it', 'tap the free spots over it (Solar tab, Panels)')
-      .replace('Tick "Panels can go on this roof" in step 2, or set panels on a room.', 'Turn on Panels on its roof for a room (Things tab).')
-      .replace(/\bstep 2\b/g, 'the Roof tab').replace(/\bstep 3\b/g, 'the Things tab').replace(/\bstep 4\b/g, 'the Around tab').replace(/\bstep 5\b/g, 'the Solar tab');
+  /* a length for a card: mm, with the feet under it when there is room for them */
+  A.len = function (mm, o) {
+    if (mm == null || !isFinite(mm)) return h('span', { class: 'ln' }, h('b', { text: '?' }));
+    const ft = A.S.feet !== 'pad' && !(o && o.noFeet);
+    return h('span', { class: 'ln' }, h('b', { class: 'num', text: U.mm(mm) }), ft ? h('small', { class: 'num', text: U.ft(mm) }) : null);
   };
+  A.lenText = (mm) => U.mm(mm) + ' mm' + (A.S.feet !== 'pad' ? ' (' + U.ft(mm) + ')' : '');
 
-  /* ---------- the plans screen ---------- */
+  /* ---------- the list of plans ---------- */
   A.showHome = async function () {
+    stopPlay();
+    if (state.plan) await A.save(true);
     state.screen = 'home';
-    $('edit').hidden = true;
-    $('home').hidden = false;
+    state.plan = null; state.res = null; state.sel = null;
+    $('home').hidden = false; $('edit').hidden = true;
+    const list = await RP.store.listPlans();
     const body = $('homeBody');
-    const list = await ST.listPlans();
     body.innerHTML = '';
-    if (!list.length) {
-      body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No plans yet' }), 'Make a plan for a customer, or open the sample house to see how it works.'));
-      body.appendChild(h('div', { class: 'acts pad', style: { marginTop: '18px' } }, h('button', { class: 'bt tn bl', text: 'Open the sample house', onclick: () => A.openSample() })));
-      return;
+    if (!list.length) body.appendChild(h('div', { class: 'empty' }, h('b', { text: 'No plans on this phone yet' }), 'Make a plan at the site: the house as blocks, the neighbours around it, the panels on top. Everything stays on this phone until you share it.'));
+    else {
+      body.appendChild(h('div', { class: 'lbl', text: 'Plans on this phone' }));
+      const g = h('div', { class: 'g ii' });
+      for (const r of list) {
+        const when = new Date(r.updated);
+        const sub = [r.address || r.city, r.summary && r.summary.panels ? r.summary.panels + ' panels, ' + R.kwText(r.summary.kw) : null].filter(Boolean).join(' · ');
+        g.appendChild(h('div', { class: 'c plan', onclick: () => A.openPlan(r.id) },
+          h('span', { class: 'th', html: icon('house', 22) }),
+          h('div', { class: 'm' }, h('div', { class: 't', text: r.customer || 'No name yet' }), h('div', { class: 's', text: sub || 'Not finished' })),
+          h('div', { class: 'r' }, h('span', { class: 'small', text: when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) }), r.verified ? h('span', { class: 'tg ok', text: 'Verified' }) : null),
+          h('button', { class: 'ib', 'aria-label': 'More', html: icon('more', 20), onclick: (e) => { e.stopPropagation(); planRowMenu(r); } })));
+      }
+      body.appendChild(g);
     }
-    body.appendChild(h('div', { class: 'lbl' }, 'Plans on this phone', h('span', { class: 'a', text: String(list.length) })));
-    const g = h('div', { class: 'g' });
-    for (const p of list) {
-      const s = p.summary;
-      const when = new Date(p.updated).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      g.appendChild(h('button', { class: 'c plan', onclick: () => A.openPlan(p.id) },
-        h('span', { class: 'th', html: icon('roof', 24) }),
-        h('div', { class: 'm' },
-          h('div', { class: 't b', text: p.customer || 'No name yet' }),
-          h('div', { class: 's', text: [s && s.count ? s.count + ' panels, ' + s.kwp.toFixed(2) + ' kW' : 'No panels placed yet', p.address || p.city].filter(Boolean).join(' · ') })),
-        h('div', { class: 'r' }, h('span', { class: 'tg ' + (p.verified ? 'ok' : 'gold'), text: p.verified ? 'Verified' : 'Preview' }), h('span', { class: 'tiny', text: when }))));
-    }
-    body.appendChild(g);
-    body.appendChild(h('p', { class: 'cap', text: 'Plans are saved on this phone only. Share the plan file to keep a copy.' }));
   };
+  function planRowMenu(r) {
+    pick({ title: r.customer || 'This plan', options: [
+      { label: 'Open', icon: 'chev', value: 'open' },
+      { label: 'Make a copy', icon: 'copy', value: 'copy' },
+      { label: 'Share the plan file', icon: 'file', value: 'file' },
+      { label: 'Delete', icon: 'trash', value: 'del', danger: true },
+    ], onPick: async (v) => {
+      if (v === 'open') A.openPlan(r.id);
+      if (v === 'copy') { const p = await RP.store.loadPlan(r.id); p.id = PL.newPlan(A.S).id; p.site.customer = (p.site.customer || 'Plan') + ' (copy)'; p.updated = new Date().toISOString(); await RP.store.savePlan(p); A.showHome(); }
+      if (v === 'file') { const p = await RP.store.loadPlan(r.id); RP.share.planFile(p); }
+      if (v === 'del' && (await confirm({ title: 'Delete this plan?', text: (r.customer || 'This plan') + ' goes from this phone. Share its file first if it is needed.', yes: 'Delete', danger: true }))) { await RP.store.deletePlan(r.id); A.showHome(); }
+    } });
+  }
 
+  /* ---------- a new plan ---------- */
   A.newPlanSheet = function () {
-    let city = A.S.locations[0];
-    const name = h('input', { class: 'inp', placeholder: 'Customer name', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' });
-    const mobile = h('input', { class: 'inp', placeholder: 'Mobile number', inputmode: 'tel', autocomplete: 'off' });
-    const addr = h('input', { class: 'inp', placeholder: 'Address or area', autocomplete: 'off', autocapitalize: 'words' });
-    const chips = h('div', { class: 'chips', style: { paddingBottom: '14px' } });
-    const drawCities = () => {
-      chips.innerHTML = '';
-      for (const c of A.S.locations) chips.appendChild(h('button', { class: 'chip' + (c === city ? ' on' : ''), text: c.name, onclick: () => { city = c; drawCities(); } }));
-    };
-    drawCities();
-    sheet({
-      title: 'New plan', sub: 'Only the name is needed now. The rest can wait.',
-      content: (api) => [
-        h('div', { class: 'field' }, name), h('div', { class: 'field' }, mobile), h('div', { class: 'field' }, addr),
-        h('div', { class: 'lbl', style: { paddingTop: '6px' } }, 'City (for the sun)'), chips,
-        h('div', { class: 'acts pad' }, h('button', {
-          class: 'bt f bl', text: 'Start',
-          onclick: async () => {
-            const p = PL.newPlan(A.S);
-            p.site.customer = name.value.trim();
-            p.site.mobile = mobile.value.trim();
-            p.site.address = addr.value.trim();
-            p.site.city = city.name; p.site.lat = city.lat; p.site.lon = city.lon;
-            p.site.executive = A.S.executive || '';
-            // a starting roof to shape: 30 by 25 ft, one floor, not measured yet
-            p.roof.walls = PL.wallsFrom([30, 25, 30, 25]);
-            for (const w of p.roof.walls) w.m = false;
-            p.roof.floors = 1;
-            p.roof.parapet = 3;
-            p.phone = true;
-            await ST.savePlan(p);
-            api.close();
-            A.openPlan(p.id, { fresh: true });
-          },
-        })),
-      ],
-    });
-    setTimeout(() => name.focus(), 350);
+    const f = { customer: '', mobile: '', address: '', l: 9000, w: 12000, floors: 2 };
+    const s = sheet({ title: 'New plan', sub: 'The house starts as one block. Shape it and add the rest on the site.', tall: true, content: (api) => {
+      const inp = (key, label, type, ph) => h('div', { class: 'field' }, h('label', { text: label }), h('input', { class: 'inp', type: type || 'text', placeholder: ph || '', value: f[key], oninput: (e) => { f[key] = e.target.value; } }));
+      const size = h('div', { class: 'wg two' });
+      const drawSize = () => {
+        size.innerHTML = '';
+        for (const [key, label] of [['l', 'Front'], ['w', 'Side']]) size.appendChild(h('button', { class: 'w', onclick: () => RP.ui.pad({ title: label + ' of the house', sub: 'Outside to outside. Type it from the tape, or leave it and stretch the block on the site.', value: f[key], min: 1500, max: 200000, onDone: (v) => { f[key] = v; f.m = true; drawSize(); } }) }, A.len(f[key]), h('span', { text: label })));
+      };
+      drawSize();
+      const fl = h('div', { class: 'chips' });
+      const drawFl = () => { fl.innerHTML = ''; [1, 2, 3, 4].forEach((n) => fl.appendChild(h('button', { class: 'chip' + (f.floors === n ? ' on' : ''), text: n === 1 ? 'G' : 'G+' + (n - 1), onclick: () => { f.floors = n; drawFl(); } }))); };
+      drawFl();
+      return [
+        inp('customer', 'Customer name', 'text', 'Name'),
+        inp('mobile', 'Mobile', 'tel', '10 digits'),
+        inp('address', 'Address or area', 'text', 'Area, city'),
+        h('div', { class: 'lbl', text: 'Size of the house' }), size,
+        h('div', { class: 'lbl', text: 'Floors of the house' }), fl,
+        h('div', { class: 'acts pad', style: { marginTop: '16px' } },
+          h('button', { class: 'bt f bl', text: 'Start', onclick: () => { api.close(); A.newPlan(f); } }),
+          h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { picture: true }); } }, ic('image', 20), 'Start from a map picture')),
+      ];
+    } });
+    return s;
   };
-
-  A.openSample = async function () {
-    const p = PL.samplePlan(A.S);
-    p.id = 'sample-' + Math.random().toString(36).slice(2, 7);
-    await ST.savePlan(p);
-    A.openPlan(p.id);
+  A.newPlan = async function (f, o) {
+    const p = PL.newPlan(A.S, { customer: f.customer, mobile: f.mobile, address: f.address, l: f.l, w: f.w, floors: f.floors, measured: !!f.m });
+    p.site.executive = A.S.executive || '';
+    await RP.store.savePlan(p);
+    await A.openPlan(p.id);
+    if (o && o.picture) RP.picture.choose();
   };
 
   /* ---------- one plan ---------- */
-  A.openPlan = async function (id, opts) {
-    const raw = await ST.loadPlan(id);
-    if (!raw) { toast('That plan is not on this phone any more.'); A.showHome(); return; }
-    state.plan = PL.upgrade(raw, A.S);
-    for (const k of ['picture', 'verify', 'phone', 'summary']) if (raw[k] != null) state.plan[k] = raw[k];
-    state.cache = {};
-    state.undo = []; state.redo = [];
-    state.sel = null; state.trace = null; state.play = false;
-    state.tab = 'roof'; state.solarMode = state.plan.layout.mode === 'manual' ? 'move' : 'easy';
+  A.openPlan = async function (id, o) {
+    let p = await RP.store.loadPlan(id);
+    if (!p) { toast('That plan is not on this phone.'); return A.showHome(); }
+    // a plan from the app before the blocks (version 4): read into blocks, the old one kept
+    if (p.v !== 5) {
+      if (!RP.v4 || !p.roof) { toast('This plan was made with the old app and cannot be opened here.'); return A.showHome(); }
+      try { const q = await RP.v4.convert(p, A.S); q.id = p.id; p = q; } catch (e) { toast('This old plan could not be read.'); return A.showHome(); }
+    }
+    PL.normalise(p, A.S);
+    state.plan = p; state.undo = []; state.redo = []; state.sel = null; state.mode = null; state.tab = 'build'; state.score = false; state.zone = false;
     state.screen = 'edit';
-    $('home').hidden = true;
-    $('edit').hidden = false;
-    if (!SC.init($('view'))) { toast('This phone cannot draw 3D. Open Check this phone from the first screen.'); }
-    RP.edit.attach();
-    SC.select(null);
-    SC.setMode('3d');
-    await A.loadPicture();
-    A.evaluate();
-    A.render();
-    SC.resetView();
-    if (opts && opts.fresh) toast('Start with the roof: its size, its height and which way the house faces.', 5000);
+    $('home').hidden = true; $('edit').hidden = false;
+    if (!SC.ok) {
+      SC.init($('view'));
+      SC.quality(A.S.quality);
+      CAM.init();
+      RP.edit.init($('view'));
+    }
+    A.evaluate({ fit: true });
+    RP.picture.load(p);
+    if (p.solar.mode === 'auto' && !p.tables.some((t) => t.ours) && p.solar.target !== undefined) A.placePanels({ quiet: true, noUndo: true });
     if (A.pendingPic) A.offerPicture(A.pendingPic);
   };
 
-  A.loadPicture = async function () {
-    const pic = state.plan && state.plan.picture;
-    if (!pic || !pic.key) { SC.setPicture(null); return; }
-    const blob = await ST.getPic(pic.key);
-    if (!blob) { SC.setPicture(null); return; }
-    try {
-      const img = await A.imageFrom(blob);
-      SC.setPicture(img, pic);
-    } catch (e) { SC.setPicture(null); }
-  };
-  A.imageFrom = (blob) => new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob), img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('not a picture')); };
-    img.src = url;
-  });
-
-  /* Works the plan out and draws it. */
-  A.evaluate = function () {
-    const p = state.plan;
-    let res;
-    try { res = PN.evaluate(p, A.S, state.cache); } catch (e) { console.log('evaluate failed ' + (e && e.stack || e)); toast('Something in this plan could not be worked out. Undo the last change.'); return; }
-    state.res = res;
-    p.summary = res.count ? { count: res.count, kwp: res.kwp, units: Math.round(res.units || 0) } : null;
-    SC.update(res, p, A.S, { free: state.tab === 'solar' && state.solarMode === 'panels' });
-    A.applyTime();
-  };
-  A.applyTime = function () {
-    const v = state.plan.view;
-    SC.setTime(state.plan, A.S, v.month, v.day, v.time, v.shadows !== false);
-    SC.setScore(!!v.score && state.tab === 'show');
-  };
-
-  let saveTimer = 0;
-  A.save = function (now) {
-    clearTimeout(saveTimer);
-    const run = () => { if (state.plan) ST.savePlan(state.plan).catch((e) => console.log('save failed ' + e)); };
-    if (now) run(); else saveTimer = setTimeout(run, 450);
-  };
-
-  /* Every change to the plan goes through here: remembered for Undo, worked out, drawn, saved. */
-  A.change = function (fn, opts) {
+  /* every change goes through here: a copy for undo, the site worked out again, saved */
+  A.change = function (fn, o) {
+    o = o || {};
+    if (!state.plan) return;
     const before = JSON.stringify(state.plan);
     fn(state.plan);
-    if (JSON.stringify(state.plan) === before) { A.render(); return; }
+    const after = JSON.stringify(state.plan);
+    if (before === after) { A.redraw(); return; }
     state.undo.push(before);
     if (state.undo.length > 60) state.undo.shift();
     state.redo = [];
-    A.changed(opts);
-  };
-  A.changed = function (opts) {
     state.plan.updated = new Date().toISOString();
-    if (!(opts && opts.light)) A.evaluate();
-    A.render();
+    if (o.placeAgain) { state.plan.solar.mode = 'auto'; A.evaluate(); A.placePanels({ noUndo: true }); }
+    else {
+      A.evaluate();
+      // panels on automatic that no longer fit are placed again
+      if (state.plan.solar.mode === 'auto' && !o.keepPanels && state.res.ours.some((g) => !g.fit.ok)) A.placePanels({ quiet: true, noUndo: true });
+    }
     A.save();
   };
-  function restore(json) {
-    const keep = state.plan.view;
-    state.plan = JSON.parse(json);
-    state.plan.view = keep;
-    if (state.sel && !A.selected()) { state.sel = null; SC.select(null); }
-    A.loadPicture().then(() => { A.evaluate(); A.render(); A.save(); });
-  }
   A.undo = function () {
     if (!state.undo.length) return;
     state.redo.push(JSON.stringify(state.plan));
-    restore(state.undo.pop());
+    state.plan = JSON.parse(state.undo.pop());
+    state.job++; state.busy = false;
+    A.evaluate(); A.save();
   };
   A.redo = function () {
     if (!state.redo.length) return;
     state.undo.push(JSON.stringify(state.plan));
-    restore(state.redo.pop());
+    state.plan = JSON.parse(state.redo.pop());
+    A.evaluate(); A.save();
+  };
+  A.save = function (now) {
+    clearTimeout(state.saveTimer);
+    const p = state.plan;
+    if (!p) return Promise.resolve();
+    const go = () => {
+      const r = state.res;
+      if (r) p.summary = { kw: Math.round(r.kwp * 100) / 100, panels: r.count };
+      return RP.store.savePlan(p);
+    };
+    if (now) return go();
+    state.saveTimer = setTimeout(go, 700);
+    return Promise.resolve();
   };
 
-  /* The picked thing in the plan: an item on the roof or a neighbour or tree. */
-  A.selected = function () {
-    const s = state.sel, p = state.plan;
-    if (!s || !p) return null;
-    return s.kind === 'ob' ? p.obstacles.find((o) => o.id === s.id) || null : p.around.find((n) => n.id === s.id) || null;
+  /* ---------- the panels placed by themselves ---------- */
+  A.placePanels = async function (o) {
+    o = o || {};
+    const job = ++state.job;
+    state.busy = true;
+    A.redraw();
+    await new Promise((r) => setTimeout(r, 30));
+    if (job !== state.job) return;
+    const before = JSON.stringify(state.plan);
+    const p = JSON.parse(before);
+    let r;
+    try { r = await RP.layout.place(p, A.S, { pause: () => new Promise((res) => setTimeout(res, 0)), cancelled: () => job !== state.job }); } catch (e) { console.log('ROOFAPP error layout ' + (e && e.stack)); r = null; }
+    if (job !== state.job) return;
+    state.busy = false;
+    if (!r) { A.redraw(); return; }
+    if (JSON.stringify(state.plan) !== before) { A.placePanels(o); return; }
+    if (!o.noUndo) { state.undo.push(before); state.redo = []; }
+    state.plan.tables = p.tables;
+    state.plan.solar.mode = 'auto';
+    if (state.sel && state.sel.kind === 'table' && !state.plan.tables.some((t) => t.id === state.sel.id)) state.sel = null;
+    A.evaluate(); A.save();
+    if (r.why && !o.quiet) toast(r.why);
   };
+
+  /* ---------- working out and drawing ---------- */
+  const SCORE = (s) => (s >= 0.95 ? '#43A047' : s >= 0.85 ? '#F2B530' : s >= 0.75 ? '#EF8D2F' : '#E5484D');
+  A.scoreColor = SCORE;
+  function tint(g, p) {
+    if (!g.ours) return null;
+    if (!g.fit.ok) return '#E5484D';
+    if (!state.score || !state.res || !state.res.shade) return null;
+    const list = state.res.shade.panels.get(g.id) || [];
+    const x = list.find((q) => q.i === p.i);
+    return x ? SCORE(x.score) : null;
+  }
+  A.evaluate = function (o) {
+    o = o || {};
+    if (!state.plan) return;
+    let res;
+    try { res = R.evaluate(state.plan, A.S); } catch (e) { console.log('ROOFAPP error evaluate ' + (e && e.stack)); return; }
+    // the shade from before stays on show until it is counted again, if nothing moved
+    state.res = res;
+    if (state.sel && ((state.sel.kind === 'block' && !res.W.by.has(state.sel.id)) || (state.sel.kind === 'table' && !res.tables.some((g) => g.id === state.sel.id)))) { state.sel = null; state.mode = null; }
+    CAM.setWorld(res.W);
+    SC.build(res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    A.sunNow();
+    if (o.fit) CAM.fit(fitBox(res.W), { now: true });
+    A.redraw();
+    A.scheduleShade();
+  };
+  /* our house and what is close to it */
+  function fitBox(W) {
+    const H = W.house;
+    if (!H) return W.bb;
+    const b = H.bb.slice(), pad = 6000;
+    return [Math.max(W.bb[0], b[0] - pad), Math.max(W.bb[1], b[1] - pad), Math.min(W.bb[2], b[2] + pad), Math.min(W.bb[3], b[3] + pad)];
+  }
+  A.fitBox = () => (state.res ? fitBox(state.res.W) : null);
+  A.scheduleShade = function () {
+    clearTimeout(state.shadeTimer);
+    state.shadeTimer = setTimeout(A.shadeNow, 260);
+  };
+  A.shadeNow = function () {
+    const res = state.res;
+    if (!res || !state.plan || RP.edit.dragging()) { if (res) A.scheduleShade(); return; }
+    try { R.shadeOf(state.plan, A.S, res); } catch (e) { console.log('ROOFAPP error shade ' + (e && e.stack)); return; }
+    if (state.score) SC.build(res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    A.redraw();
+  };
+  A.rebuild = function () { if (state.res) SC.build(state.res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null }); RP.edit.refresh(); };
+
+  /* the sun at the plan's day and time */
+  A.sunNow = function () {
+    if (!state.plan || !state.res) return;
+    const v = state.plan.view;
+    SC.setSun(SH.sunAt(A.S.location, state.res.W.faces, v.day, v.time));
+  };
+  A.setTime = function (hours) { state.plan.view.time = hours; A.sunNow(); A.redraw('sun'); A.save(); };
+  A.setDay = function (key) { state.plan.view.day = key; const d = SH.daylight(A.S.location, key); state.plan.view.time = Math.max(d.rise + 0.25, Math.min(d.set - 0.25, state.plan.view.time)); A.sunNow(); A.redraw(); A.save(); };
+  function stopPlay() { if (state.play) { state.play = false; cancelAnimationFrame(state.playRaf); } }
+  A.play = function (on) {
+    stopPlay();
+    if (!on || !state.plan) { A.redraw('sun'); return; }
+    state.play = true;
+    const d = SH.daylight(A.S.location, state.plan.view.day);
+    if (state.plan.view.time >= d.set - 0.3) state.plan.view.time = d.rise + 0.1;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!state.play) return;
+      const dt = (now - last) / 1000; last = now;
+      let t = state.plan.view.time + dt * 1.1;
+      if (t >= d.set - 0.1) { t = d.set - 0.1; state.plan.view.time = t; A.sunNow(); stopPlay(); A.redraw('sun'); return; }
+      state.plan.view.time = t;
+      A.sunNow(); A.redraw('sun');
+      state.playRaf = requestAnimationFrame(tick);
+    };
+    state.playRaf = requestAnimationFrame(tick);
+    A.redraw('sun');
+  };
+
+  /* ---------- picking ---------- */
   A.select = function (sel) {
-    state.sel = sel;
-    SC.select(sel ? sel.kind + ':' + sel.id : null);
-    if (sel) {
-      const tab = sel.kind === 'ob' ? 'things' : 'around';
-      if (state.tab !== tab) { A.setTab(tab); return; }
-    }
-    A.render();
+    if (state.mode === 'trace') return;
+    const same = (a, b) => a && b && a.kind === b.kind && a.id === b.id;
+    if (!same(sel, state.sel) && state.mode && state.mode !== 'trace') { const was = state.mode; state.mode = null; if (was === 'panels') A.rebuild(); }
+    state.sel = sel || null;
+    A.redraw();
   };
-  A.setTab = function (tab) {
-    const was = state.tab;
-    state.tab = tab;
-    if (state.sel && state.sel.kind === 'ob' && tab !== 'things') { state.sel = null; SC.select(null); }
-    if (state.sel && state.sel.kind === 'ar' && tab !== 'around') { state.sel = null; SC.select(null); }
-    if (state.play && tab !== 'show') A.play(false);
-    if (was !== tab && (was === 'solar' || tab === 'solar' || was === 'show' || tab === 'show')) A.redraw(); else A.render();
-    // the Around tab looks wider when a neighbour or a tree is out of sight
-    if (tab === 'around' && was !== tab && state.plan.around.some((n) => !SC.inView('ar:' + n.id))) SC.resetView(true);
-  };
-  /* Draws the scene again without working the plan out again (a view choice changed). */
-  A.redraw = function () {
-    if (state.res) SC.update(state.res, state.plan, A.S, { free: state.tab === 'solar' && state.solarMode === 'panels' });
-    A.applyTime();
-    A.render();
-  };
+  A.block = (id) => state.res && state.res.W.by.get(id);
+  A.table = (id) => state.res && state.res.tables.find((g) => g.id === id);
+  A.setTab = function (t) { state.tab = t; if (state.sel && t !== 'build' && state.sel.kind === 'block') state.sel = null; if (state.sel && t === 'build' && state.sel.kind === 'table') state.sel = null; state.mode = state.mode === 'trace' ? 'trace' : null; A.redraw(); };
+  A.setMode = function (m) { const was = state.mode; state.mode = m; if (was === 'panels' || m === 'panels') A.rebuild(); A.redraw(); };
 
-  /* ---------- drawing the screen round the 3D view ---------- */
-  A.render = function () {
+  /* ---------- the screen ---------- */
+  A.redraw = function (part) {
     if (state.screen !== 'edit' || !state.plan) return;
     const p = state.plan, res = state.res;
-    $('ttName').textContent = p.site.customer || 'No name yet';
-    $('ttSub').textContent = (p.verify && p.verify.done ? 'Verified at the visit' : 'Preview, not verified') + (p.site.city ? ' · ' + p.site.city : '');
+    $('ttName').textContent = p.site.customer || 'New plan';
+    $('ttSub').textContent = res ? (res.count ? R.kwText(res.kwp) + ' · ' + res.count + ' panels' : 'No panels yet') + (p.site.address ? ' · ' + p.site.address : '') : '';
     $('btnUndo').disabled = !state.undo.length;
     $('btnRedo').disabled = !state.redo.length;
-    const tabs = $('tabs');
-    if (!tabs.children.length)
-      for (const [id, icn, label] of TABS) tabs.appendChild(h('button', { data: { tab: id }, onclick: () => { if (!state.trace) A.setTab(id); } }, ic(icn, 23), label));
-    for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === state.tab);
-    $('mode3d').classList.toggle('on', SC.getMode() === '3d');
-    $('modeTop').classList.toggle('on', SC.getMode() === 'top');
-    $('btnPic').hidden = !(p.picture && p.picture.key);
-    $('btnPic').classList.toggle('soft', !!(p.picture && p.picture.show !== false));
-    $('viewTl').hidden = $('viewTr').hidden = !!state.trace;
-    // the message that matters most now, and the size of the system
-    const bl = $('viewBl');
-    bl.innerHTML = '';
-    if (!state.trace && res) {
-      // things still at a typical size wait in the check list; they are not an alarm on a preview
-      const list = (res.issues || []).filter((i) => !/typical size/.test(i.text));
-      const top = list.find((i) => i.level === 'need') || list.find((i) => i.level === 'warn');
-      const n = list.filter((i) => i.level !== 'info').length;
-      bl.appendChild(top
-        ? h('button', { class: 'pill ' + top.level, onclick: () => RP.tabs.issues() }, ic(top.level === 'need' ? 'info' : 'alert', 17), h('span', { text: A.words(top.text) + (n > 1 ? ' (+' + (n - 1) + ')' : '') }))
-        : h('span'));
-      if (res.count) bl.appendChild(h('div', { class: 'pill sum', text: res.count + ' panels · ' + res.kwp.toFixed(2) + ' kW' }));
+    // the sun's time on the view
+    const v = p.view, D = SH.dayOf(v.day);
+    $('sunChip').textContent = R.hourText(Math.round(v.time * 12) / 12) + ' · ' + (D.key === 'today' ? 'today' : D.d + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][D.m - 1]);
+    northArrow();
+    if (part === 'sun') { if (state.tab === 'sun' && !state.sel) RP.sunui.slider(); return; }
+    // the pill at the bottom of the view: what matters now
+    const pill = $('statePill');
+    pill.innerHTML = '';
+    pill.className = 'pill';
+    if (state.busy) { pill.className = 'pill sum'; pill.append(h('span', { class: 'spin' }), h('span', { text: 'Placing the panels' })); }
+    else if (res) {
+      const stop = res.issues.find((i) => i.level === 'stop' && i.ref && i.ref.table);
+      if (stop) { pill.className = 'pill warn'; pill.append(ic('alert', 16), h('span', { text: stop.text })); pill.onclick = () => A.select({ kind: 'table', id: stop.ref.table }); }
+      else if (res.shade && res.count) {
+        const d = res.shade.decPanels;
+        pill.className = 'pill ' + (d ? 'need' : 'ok');
+        pill.append(ic(d ? 'alert' : 'sun', 16), h('span', { text: d ? d + ' in shade on 21 Dec' : 'No shade 9 to 3, 21 Dec' }));
+        pill.onclick = () => A.setTab('sun');
+      } else pill.hidden = !res.count;
+      pill.hidden = false;
     }
-    RP.tabs.render();
+    $('btnAdd').hidden = state.tab !== 'build' || !!state.sel || state.mode === 'trace';
+    for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === state.tab);
+    renderTray();
     RP.edit.refresh();
   };
+  function northArrow() {
+    const n = $('north');
+    if (!n || !state.res) return;
+    n.style.transform = 'rotate(' + CAM.northAngle(state.res.W.faces) + 'deg)';
+    n.classList.toggle('unset', state.plan.site.faces == null);
+  }
+  A.northArrow = northArrow;
+  function renderTray() {
+    const t = $('tray');
+    const keep = t.scrollTop;
+    t.innerHTML = '';
+    const sel = state.sel;
+    if (state.mode === 'trace') RP.picture.traceTray(t);
+    else if (sel && sel.kind === 'block' && A.block(sel.id)) RP.build.card(t, A.block(sel.id));
+    else if (sel && sel.kind === 'table' && A.table(sel.id)) RP.solarui.card(t, A.table(sel.id));
+    else if (state.tab === 'build') RP.build.tray(t);
+    else if (state.tab === 'solar') RP.solarui.tray(t);
+    else if (state.tab === 'sun') RP.sunui.tray(t);
+    else RP.share.tray(t);
+    t.scrollTop = keep;
+  }
 
-  A.closePlan = async function () {
-    if (state.trace) { RP.edit.endTrace(); }
-    A.play(false);
-    A.save(true);
-    state.plan = null; state.res = null; state.sel = null;
-    SC.select(null);
-    await A.showHome();
-  };
-
-  /* The sun moving over the day (Show tab). */
-  let playRaf = 0, playLast = 0;
-  A.play = function (on) {
-    state.play = !!on;
-    cancelAnimationFrame(playRaf);
-    SC.setMotion('play', state.play);
-    if (!state.play) { if (state.plan) { A.applyTime(); RP.tabs.render(); } return; }
-    playLast = performance.now();
-    const v = state.plan.view;
-    if (v.time >= 18) v.time = 6;
-    const tick = (now) => {
-      if (!state.play || !state.plan) return;
-      v.time += ((now - playLast) / 1000) * 1.5; // an hour and a half of the day every second
-      playLast = now;
-      if (v.time >= 18.5) { v.time = 18.5; A.play(false); return; }
-      SC.setTime(state.plan, A.S, v.month, v.day, v.time, v.shadows !== false);
-      RP.tabs.tick();
-      playRaf = requestAnimationFrame(tick);
-    };
-    playRaf = requestAnimationFrame(tick);
-    RP.tabs.render();
-  };
-
-  /* The phone's Back button. Says whether the app used it. */
+  /* the phone's Back button: a sheet, a tool, a mode, the picked thing, then the plan */
   A.back = function () {
-    if (RP.tools.back()) return true;
     if (RP.ui.back()) return true;
+    if (RP.tools && RP.tools.back()) return true;
     if (state.screen === 'edit') {
-      if (state.trace) { RP.edit.endTrace(); return true; }
+      if (state.mode) { if (state.mode === 'trace') RP.picture.endTrace(); else A.setMode(null); return true; }
       if (state.sel) { A.select(null); return true; }
-      A.closePlan();
+      A.showHome();
       return true;
     }
     return false;
   };
 
-  /* Hands a file to another app (WhatsApp and the rest); in a browser it is downloaded. */
-  A.shareFile = function (name, mime, dataUrlOrText, caption) {
-    const isUrl = /^data:/.test(dataUrlOrText);
-    const b64 = isUrl ? dataUrlOrText.slice(dataUrlOrText.indexOf(',') + 1) : btoa(unescape(encodeURIComponent(dataUrlOrText)));
-    if (root.RoofNative && RoofNative.shareFile) {
-      if (!RoofNative.shareFile(name, mime, b64, caption || '')) toast('Could not share the file.');
-      return;
-    }
-    const a = h('a', { href: 'data:' + mime + ';base64,' + b64, download: name });
-    document.body.appendChild(a); a.click(); a.remove();
-    toast('Saved ' + name);
-  };
-  A.shareText = function (text) {
-    if (root.RoofNative && RoofNative.shareText) { RoofNative.shareText(text); return; }
-    if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Copied'), () => {});
-  };
-
-  A.fmt = U.fmtLen;
-  A.num = num;
-  A.round = (v) => Math.round(v * 10000) / 10000;
-
-  /* ---------- wiring of the fixed buttons ---------- */
   A.init = function () {
-    $('newPlan').append(ic('plus', 20, 2.4), 'New plan');
+    $('newPlan').append(ic('plus', 22), 'New plan');
     $('newPlan').onclick = A.newPlanSheet;
-    $('homeMenu').innerHTML = icon('more', 24, 3);
-    $('homeMenu').onclick = () => pick({
-      title: 'Roof Planner', sub: state.version ? 'Version ' + state.version.version + (state.version.build ? ', build ' + state.version.build : '') : '',
-      options: [
-        { label: 'Settings', sub: 'Your name, eye height, the 3D page address', icon: 'gear', value: 'settings' },
-        { label: 'Open the sample house', sub: 'A finished example to try things on', icon: 'roof', value: 'sample' },
-        { label: 'Bring in a plan file', sub: 'A plan shared from this app or the Windows app', icon: 'download', value: 'import' },
-        { label: 'Check this phone', sub: 'Camera, tilt sensor, compass, 3D', icon: 'phone', value: 'check' },
-      ],
-      onPick: (v) => { if (v === 'settings') RP.tabs.settings(); else if (v === 'sample') A.openSample(); else if (v === 'import') RP.tabs.importPlan(); else location.href = 'selftest.html'; },
-      foot: 'Developed by Shravan Chaudhary for ST Green Energy.',
-    });
-    $('btnBack').innerHTML = icon('back', 24, 2.4);
-    $('btnBack').onclick = () => A.closePlan();
+    $('homeMenu').innerHTML = icon('more', 22);
+    $('homeMenu').onclick = () => RP.share.homeMenu();
+    $('btnBack').innerHTML = icon('back', 24);
+    $('btnBack').onclick = () => A.showHome();
     $('btnUndo').innerHTML = icon('undo', 22);
     $('btnUndo').onclick = A.undo;
     $('btnRedo').innerHTML = icon('redo', 22);
     $('btnRedo').onclick = A.redo;
-    $('btnMore').innerHTML = icon('more', 24, 3);
-    $('btnMore').onclick = () => RP.tabs.planMenu();
-    $('btnTitle').onclick = () => RP.tabs.customer();
-    $('btnFit').innerHTML = icon('target', 20);
-    $('btnFit').onclick = () => SC.resetView();
-    $('btnPic').innerHTML = icon('image', 20);
-    $('btnPic').onclick = () => { const pic = state.plan.picture; pic.show = pic.show === false; SC.movePicture({ show: pic.show }); A.save(); A.render(); };
-    $('mode3d').onclick = () => { SC.setMode('3d'); A.render(); };
-    $('modeTop').onclick = () => { SC.setMode('top'); A.render(); };
+    $('btnMore').innerHTML = icon('more', 22);
+    $('btnMore').onclick = () => RP.share.planMenu();
+    $('btnTitle').onclick = () => RP.share.customer();
+    $('btnFit').innerHTML = icon('box3', 20);
+    $('btnFit').onclick = () => CAM.fit(A.fitBox());
+    $('btnTop').innerHTML = icon('top', 20);
+    $('btnTop').onclick = () => CAM.top(A.fitBox());
+    $('turnPad').innerHTML = icon('rotate', 22);
+    CAM.bindPad($('turnPad'));
+    $('btnAdd').append(ic('plus', 20), 'Add');
+    $('btnAdd').onclick = () => RP.build.addSheet();
+    $('sunChip').onclick = () => A.setTab('sun');
+    CAM.onMove = () => { northArrow(); };
+    const tabs = $('tabs');
+    for (const [key, label, ico] of [['build', 'Build', 'cube'], ['solar', 'Solar', 'panel'], ['sun', 'Sun', 'sun'], ['share', 'Share', 'share']]) {
+      tabs.appendChild(h('button', { data: { tab: key }, onclick: () => A.setTab(key) }, ic(ico, 24), label));
+    }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

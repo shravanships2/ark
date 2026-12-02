@@ -1,286 +1,322 @@
 /* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
-   not for copying or redistribution without his written permission (see LICENSE.txt). */
-/* Plan data: defaults, the sample plan, item types, panel and structure sizes, upgrade of old plans. */
+   not for copying or redistribution without his written permission. */
+/* The plan: a site made of blocks. A block is an outline and a height, standing on the ground or
+   on another block (a mumty on the roof, a tank on the mumty, a room on the neighbour's roof).
+   Everything is in whole millimetres. Plan frame: x along the front wall of our house, y to the
+   back, z up. site.faces is the compass bearing the front of our house faces. */
 (function (root) {
   const RP = root.RP || (root.RP = {});
-  const num = (v) => typeof v === 'number' && isFinite(v);
+  const G = RP.geo;
 
-  /* block: a room or floor with its own roof (things can stand on it, panels can go on it).
-     cut: no roof there (open area) or roof kept free; nothing is built there. */
-  const OBSTACLE_TYPES = {
-    stair: { label: 'Stair room (mumty)', short: 'Stair room', block: true, l: 10, w: 8, h: 8, parapet: 0 },
-    floor: { label: 'Upper floor / room', short: 'Upper floor', block: true, l: 20, w: 15, h: 10, parapet: 3 },
-    tank: { label: 'Water tank, round', short: 'Tank', round: true, l: 3.75, w: 3.75, h: 4.5 },
-    tanksq: { label: 'Water tank, square', short: 'Tank', l: 4, w: 4, h: 4 },
-    ac: { label: 'AC outdoor unit', short: 'AC', l: 3, w: 1.5, h: 2.5 },
-    heater: { label: 'Solar water heater', short: 'Water heater', l: 6, w: 5, h: 5 },
-    lift: { label: 'Lift room', short: 'Lift room', block: true, l: 8, w: 8, h: 10, parapet: 0 },
-    // sheds: a roof on posts. The tin shed has a tin sheet on a pipe frame; the tattar a bamboo or
-    // reed mat, sometimes with a tin sheet on top (item.tin). item.closed: the sides are walled in.
-    tinshed: { label: 'Tin shed (on posts)', short: 'Tin shed', shed: 'tin', l: 12, w: 10, h: 8 },
-    tattar: { label: 'Tattar (bamboo shade)', short: 'Tattar', shed: 'mat', l: 10, w: 8, h: 7 },
-    // pots: a number of flower pots (gamle) side by side in one or two rows; l and w follow from
-    // the count, the rows and the pot size (dia); h is the pot with its plant
-    pots: { label: 'Pots (gamle)', short: 'Pots', pots: true, l: 5, w: 1.5, h: 3, count: 3, rows: 1, dia: 1.5 },
-    keep: { label: 'Keep free (family use)', short: 'Keep free', l: 10, w: 8, h: 0, cut: true, keep: true },
-    cutout: { label: 'Open area (no roof)', short: 'Open area', l: 10, w: 10, h: 0, cut: true },
-    other: { label: 'Other', short: 'Other', l: 3, w: 3, h: 3 },
-  };
-  const TYPE_ORDER = ['stair', 'floor', 'tank', 'tanksq', 'ac', 'heater', 'tinshed', 'tattar', 'pots', 'lift', 'keep', 'cutout', 'other'];
-  const POT_GAP = 0.25; // 3 inches between pots
-  /* Pots side by side: how many in a row, and the area they take (l along the rows, w across;
-     a turned item runs its rows top to bottom). */
-  function potsLayout(o) {
-    const t = OBSTACLE_TYPES.pots;
-    const n = Math.max(1, Math.min(60, Math.round(num(o.count) ? o.count : t.count)));
-    const rows = Math.max(1, Math.min(2, Math.round(num(o.rows) ? o.rows : t.rows), n));
-    const d = num(o.dia) && o.dia > 0.3 ? o.dia : t.dia;
-    const per = Math.ceil(n / rows);
-    const a = per * d + (per - 1) * POT_GAP, b = rows * d + (rows - 1) * POT_GAP;
-    return { n, rows, per, d, gap: POT_GAP, l: o.turned ? b : a, w: o.turned ? a : b };
-  }
-
-  // Typical round plastic tanks (diameter, height in feet). Staff should still measure.
-  const TANK_SIZES = [
-    { litres: 500, dia: 3, h: 3.5 },
-    { litres: 1000, dia: 3.75, h: 4.5 },
-    { litres: 1500, dia: 4.25, h: 4.75 },
-    { litres: 2000, dia: 4.75, h: 5 },
-  ];
-
-  // Structure legs: front (lower edge side) x back (higher edge side), feet.
-  const LEGS = { elevated: [[4, 6], [6, 8], [8, 10]], low: [[1, 3]] };
-
-  const WATTS = [540, 550, 555, 575, 580, 590, 600, 605, 610, 615, 620, 625, 700, 705, 710, 720];
-  function panelDims(watt) {
-    if (watt < 595) return [2278, 1134];
-    if (watt < 640) return [2382, 1134];
-    return [2384, 1303];
-  }
-
-  const DEFAULT_SETTINGS = {
-    company: {
-      name: 'ST Green Energy',
-      tagline: 'Solar Done Right',
-      address: 'HIG/B-175, Shastripuram, Agra',
-      phones: '97626 69501 · 97600 18973',
-    },
-    locations: [
-      { name: 'Agra', lat: 27.18, lon: 78.01 },
-      { name: 'Mathura', lat: 27.49, lon: 77.67 },
-    ],
-    tz: 5.5,
+  const SETTINGS = {
+    version: 5,
+    executive: '', executives: [],
+    floorH: 3200,          // one floor, mm (10' 6")
+    parapetH: 900, parapetT: 150,
+    wallGap: 300,          // panels from the inside face of the wall (parapet)
+    itemGap: 300,          // low panels from things on the roof
+    clearance: 150,        // raised panels above a thing under them
+    roomClear: 300,        // a raised structure above a room it passes over
+    feet: 'cards',         // feet beside mm: 'cards' (on the cards too) or 'pad' (on the pad only)
+    eyeH: 1520,
     unitsPerKwp: 1500,
-    developedBy: 'Shravan Chaudhary',
-    developedBySize: 'm',
-    developedByColor: '#9AA096',
-    theme: 'premium',
-    defaultTime: 10,
-    sunDay: '12-21',
-    snapTimes: null,
-    executives: [],
-    linkBase: '',
-    pdfPages: { generation: true, score: true, legs: false },
-    // the 3D model: 'plain' (as it always was) or 'textured' (subtle plaster, concrete and ground
-    // grain); the supports under the structures shown or not
-    look3d: 'plain',
-    supports3d: true,
-    // a system dragged by hand may come this close to the parapet (the automatic layout keeps the
-    // Gap from walls of step 5)
-    moveWallGap: 0.5,
-    settingsRev: 1,
-    guideLang: 'both',
-    whatsapp: {
-      countryCode: '91',
-      allCaption: '*Namaste {name} ji* 🌞\n\nYour rooftop solar plan is ready 🙌🏻\n\n📄 PDF: your roof layout, sun and shade, generation month by month\n🎥 Video: the sun moving over your own roof on {date}\n🏠 3D roof, open on your phone: {link}\n\n{panels} panels · {kwp} kWp · about {units} units a year (estimate)\n{expert} will walk you through it. Questions? Call {phone}.',
-      pdfCaption: '*Namaste {name} ji* 🌞\n\nYour rooftop solar layout is ready 🙌🏻\n\n📐 {panels} panels · {kwp} kWp · about {units} units a year (estimate)\n☀️ Checked for shade on 21 Dec, 9 am to 3 pm\n\nThe PDF shows your own roof with the panels and the sun. {expert} will walk you through it. Questions? Call {phone}.',
-      videoCaption: '*Namaste {name} ji* 🌞\n\nWatch the sun move over your own roof, sunrise to sunset on {date} 🎥\n\n{panels} panels · {kwp} kWp · in 3D, on your roof\n\n{expert} will walk you through it. Questions? Call {phone}.',
-      linkCaption: '*Namaste {name} ji* 🌞\n\nYour roof in 3D, on your phone 🏠\n{link}\n\nTurn it with a finger, press play and watch the sun move over your own roof. {panels} panels · {kwp} kWp.\n\n{expert} will walk you through it. Questions? Call {phone}.',
-    },
-    floorHeight: 10,
-    neighbourParapet: 3,
-    walkGap: 2,
-    backup: { clientId: '', clientSecret: '', folder: '', afterShare: true, driveFolder: 'ST Green Roof Plans' },
-    checkFrom: 9,
-    checkTo: 15,
-    maxSpotShade: 0.1,
-    panels: {
-      watt: 580, mount: 'elevated', front: 6, back: 8, tiltMode: 'legs', tilt: 15,
-      orient: 'portrait', high: 2, facing: 'walls', facingDeg: 180,
-      edgeGap: 1, obsGap: 1.5, rowGap: null, tableMax: null, tableGap: 2, onMain: true,
-      push: null, rowsFrom: 'front', joinLegs: 1,
-    },
+    panel: { watt: 580, L: 2278, W: 1134, T: 35, gap: 20 },
+    structure: { kind: 'raised', front: 1829, back: 2438, rows: 2, portrait: true, steel: 'gi' },
+    facing: 'walls',
+    checkFrom: 9, checkTo: 15,
+    location: { name: 'Agra', lat: 27.18, lon: 78.01, tz: 5.5 },
+    quality: 'auto',
+  };
+  const panelSize = (watt) => (watt < 595 ? [2278, 1134] : watt < 640 ? [2382, 1134] : [2384, 1303]);
+
+  /* The ready blocks. shape: prism (straight sides), round, sheet (a roof on posts), tree, zone
+     (flat, no height), hole (an opening in the roof). room: legs may stand on it and a raised
+     structure passes over it. item: a thing panels clear or step round. */
+  const KINDS = {
+    house: { label: 'House', group: 'house', shape: 'prism', l: 9000, w: 12000, floors: 1, solar: true, room: true, own: true, icon: 'house' },
+    floor: { label: 'Floor', group: 'house', shape: 'prism', l: 9000, w: 12000, floors: 1, solar: true, room: true, icon: 'floors' },
+    part: { label: 'Part floor', group: 'house', shape: 'prism', l: 4500, w: 4000, floors: 1, solar: true, room: true, icon: 'floors' },
+    room: { label: 'Room', group: 'house', shape: 'prism', l: 3000, w: 3000, h: 2700, room: true, icon: 'cube' },
+    mumty: { label: 'Mumty', group: 'house', shape: 'prism', l: 3000, w: 2500, h: 2400, room: true, icon: 'stairs' },
+    wall: { label: 'Wall', group: 'house', shape: 'prism', l: 3000, w: 230, h: 900, item: true, icon: 'wall' },
+    chajja: { label: 'Chajja', group: 'house', shape: 'prism', l: 2500, w: 600, h: 100, lift: 2100, item: true, icon: 'width' },
+    balcony: { label: 'Balcony', group: 'house', shape: 'prism', l: 3000, w: 1200, h: 150, lift: 3050, item: true, icon: 'width' },
+    tank: { label: 'Tank', group: 'roof', shape: 'round', d: 1100, h: 1250, litres: 1000, item: true, icon: 'tank' },
+    stand: { label: 'Tank on a stand', group: 'roof', shape: 'round', d: 1100, h: 1250, lift: 1200, litres: 1000, item: true, icon: 'tank' },
+    ac: { label: 'AC', group: 'roof', shape: 'prism', l: 850, w: 330, h: 650, item: true, icon: 'ac' },
+    heater: { label: 'Water heater', group: 'roof', shape: 'prism', l: 2000, w: 1400, h: 1500, item: true, icon: 'heater' },
+    dish: { label: 'Dish', group: 'roof', shape: 'round', d: 700, h: 1300, item: true, icon: 'target' },
+    shed: { label: 'Tin shed', group: 'roof', shape: 'sheet', l: 4000, w: 3000, h: 2400, item: true, icon: 'shed' },
+    tattar: { label: 'Tattar', group: 'roof', shape: 'sheet', l: 3000, w: 2500, h: 2100, item: true, icon: 'shed' },
+    pots: { label: 'Pots', group: 'roof', shape: 'prism', l: 1600, w: 400, h: 700, item: true, icon: 'pot' },
+    duct: { label: 'Duct', group: 'roof', shape: 'hole', l: 900, w: 900, kerb: 150, cover: 'grill', item: true, icon: 'top' },
+    free: { label: 'Keep free', group: 'roof', shape: 'zone', l: 2000, w: 2000, icon: 'keep' },
+    neighbour: { label: 'Neighbour', group: 'around', shape: 'prism', l: 9000, w: 12000, floors: 2, room: true, own: false, icon: 'house' },
+    tree: { label: 'Tree', group: 'around', shape: 'tree', d: 4000, h: 7000, trunk: 2500, own: false, item: true, icon: 'tree' },
+    pole: { label: 'Pole', group: 'around', shape: 'round', d: 250, h: 9000, own: false, item: true, icon: 'height' },
+    hoarding: { label: 'Hoarding', group: 'around', shape: 'prism', l: 6000, w: 200, h: 3000, lift: 3000, own: false, item: true, icon: 'image' },
+  };
+  const LITRES = { 500: [820, 1050], 1000: [1100, 1250], 1500: [1250, 1450], 2000: [1400, 1550] };
+  const kindOf = (b) => KINDS[b.kind] || KINDS.room;
+
+  let seq = 0;
+  const newId = (plan, p) => {
+    const used = new Set([...(plan.blocks || []).map((b) => b.id), ...(plan.tables || []).map((t) => t.id)]);
+    let id;
+    do { seq++; id = p + seq; } while (used.has(id));
+    return id;
+  };
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const mergeDeep = (a, b) => {
+    const out = clone(a);
+    for (const k of Object.keys(b || {})) out[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' ? mergeDeep(a[k], b[k]) : b[k];
+    return out;
   };
 
-  /* Settings saved by an older version: a new default reaches the PC once, then the owner's own
-     choice stands. Rev 1 (3.6): the credit carries the full name; new plans start with two rows
-     of panels on one structure. */
-  const SETTINGS_REV = 1;
-  function migrateSettings(saved) {
-    const s = saved && typeof saved === 'object' ? JSON.parse(JSON.stringify(saved)) : {};
-    const rev = num(s.settingsRev) ? s.settingsRev : 0;
-    if (rev >= SETTINGS_REV) return { settings: s, changed: false };
-    if (s.developedBy === 'Shravan') s.developedBy = 'Shravan Chaudhary';
-    s.panels = Object.assign({}, s.panels || {}, { high: 2 });
-    s.settingsRev = SETTINGS_REV;
-    return { settings: s, changed: true };
+  /* ---------- making blocks ---------- */
+  /* kind at [x, y] (its middle), turned by a (radians), on the block `on` (or the ground) */
+  function makeBlock(plan, kind, at, opts) {
+    const k = KINDS[kind] || KINDS.room, o = opts || {};
+    const b = { id: newId(plan, 'b'), kind, on: o.on || null, lift: o.lift != null ? o.lift : k.lift || 0, m: {} };
+    if (k.shape === 'round' || k.shape === 'tree') { b.cx = Math.round(at[0]); b.cy = Math.round(at[1]); b.d = o.d || k.d; }
+    else b.pts = G.round(G.rect(at[0], at[1], o.l || k.l, o.w || k.w, o.a || 0));
+    if (k.floors) b.floors = o.floors || k.floors;
+    if (k.shape !== 'zone' && k.shape !== 'hole') b.h = o.h || k.h || 3000;
+    if (k.trunk) b.trunk = k.trunk;
+    if (k.litres) b.litres = k.litres;
+    if (k.shape === 'hole') { b.kerb = k.kerb; b.cover = k.cover; }
+    if (k.own != null) b.own = k.own;
+    return b;
   }
 
-  const uid = (p) => p + Math.random().toString(36).slice(2, 8);
-  /* Walls from a list of lengths (all right turns, none slanted), e.g. a rectangle [38, 28, 38, 28]. */
-  const wallsFrom = (lens, turns, slanted) => lens.map((len, i) => ({ len: num(len) && len > 0 ? len : null, turn: turns && turns[i] === 'L' ? 'L' : 'R', slanted: !!(slanted && slanted[i]), angle: null, m: num(len) && len > 0 }));
-  const clone = (x) => JSON.parse(JSON.stringify(x));
-
-  function merge(base, over) {
-    if (over == null || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
-    const out = Array.isArray(base) ? base.slice() : Object.assign({}, base);
-    for (const k of Object.keys(over))
-      out[k] = base && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) ? merge(base[k], over[k]) : over[k];
-    return out;
-  }
-
-  /* The day a new plan opens on (Settings › Sun and shade; 21 December unless changed). */
-  function sunDayOf(S) {
-    const key = (S && S.sunDay) || '12-21';
-    if (key === 'today') { const t = new Date(); return { month: t.getMonth() + 1, day: t.getDate() }; }
-    const p = String(key).split('-').map(Number);
-    return p.length === 2 && p[0] >= 1 && p[0] <= 12 && p[1] >= 1 && p[1] <= 31 ? { month: p[0], day: p[1] } : { month: 12, day: 21 };
-  }
-
-  function newPlan(settings) {
-    const S = settings || DEFAULT_SETTINGS;
-    const loc = S.locations[0];
-    const P = merge(DEFAULT_SETTINGS.panels, S.panels || {});
-    const d = panelDims(P.watt);
-    const now = new Date().toISOString();
-    const SD = sunDayOf(S);
-    return {
-      version: 7,
-      id: 'plan-' + now.slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7),
-      created: now,
-      updated: now,
-      site: { customer: '', mobile: '', address: '', city: loc.name, lat: loc.lat, lon: loc.lon, notes: '', executive: '' },
-      // walls: the walk round the roof, clockwise from the front-left corner. Each wall: its length
-      // (null = worked out), the turn at its end ('R' outer corner, 'L' inner corner) and whether it
-      // is slanted (then its direction is worked out). aFaces: compass reading facing the front (wall 1).
-      // mode: 'rect' (two lengths) or 'any' (the walk, typed or drawn). A drawn wall also keeps its angle.
-      roof: { mode: 'rect', walls: [{ len: null, turn: 'R', slanted: false }, { len: null, turn: 'R', slanted: false }, { len: null, turn: 'R', slanted: false }, { len: null, turn: 'R', slanted: false }], floors: null, parapet: null, parapetThick: 0.75, aFaces: null, gateWall: 0, gateAt: null },
-      obstacles: [],
-      around: [],
-      // the system size: in kW, or as a number of panels (whichever was typed last; the other is null)
-      panels: Object.assign({ targetKw: null, targetPanels: null, lenMm: d[0], widMm: d[1] }, clone(P)),
-      layout: { mode: 'auto', selected: [], sig: '', shift: {} },
-      rev: 0,
-      view: { month: SD.month, day: SD.day, time: num(S.defaultTime) && S.defaultTime >= 6 && S.defaultTime <= 19 ? S.defaultTime : 10, shadows: true, score: false },
+  function newPlan(S, opts) {
+    const s = mergeDeep(SETTINGS, S || {});
+    const now = new Date().toISOString(), o = opts || {};
+    const plan = {
+      v: 5, id: 'plan-' + now.slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7), created: now, updated: now,
+      site: { customer: o.customer || '', mobile: o.mobile || '', address: o.address || '', city: s.location.name, lat: s.location.lat, lon: s.location.lon, faces: o.faces == null ? null : o.faces, executive: s.executive || '', notes: '' },
+      blocks: [], tables: [],
+      solar: { target: o.target || { kw: 3 }, watt: s.panel.watt, L: s.panel.L, W: s.panel.W, T: s.panel.T, gap: s.panel.gap, structure: clone(s.structure), facing: s.facing, mode: 'auto', wallGap: null },
+      picture: null, view: { day: '12-21', time: 10 }, verify: { done: false },
     };
+    const l = o.l || 9000, w = o.w || 12000;
+    const house = makeBlock(plan, 'house', [l / 2, w / 2], { l, w, floors: o.floors || 2 });
+    house.pts = [[0, 0], [l, 0], [l, w], [0, w]];
+    if (o.measured) house.m = { e0: 1, e1: 1, e2: 1, e3: 1 };
+    plan.blocks.push(house);
+    return plan;
   }
 
-  function samplePlan(settings) {
-    const p = newPlan(settings);
-    p.id = 'sample';
-    p.site.customer = 'Sample house (example)';
-    p.site.address = 'Example: 2-floor house, Shastripuram';
-    p.site.notes = 'Example plan to show how the planner works. Make a new plan for a real customer.';
-    p.roof = { mode: 'rect', walls: wallsFrom([38, 28, 38, 28]), floors: 2, parapet: 3, parapetThick: 0.75, aFaces: 350 };
-    p.obstacles = [
-      { id: 'o1', type: 'stair', on: 'main', x: 0, y: 0, l: 11, w: 9, h: 8, parapet: 0, panels: false, chajja: 1.5 },
-      { id: 'o2', type: 'tank', on: 'o1', x: 2, y: 2, l: 3.75, w: 3.75, h: 4.5 },
-      { id: 'o3', type: 'ac', on: 'main', x: 33, y: 0.5, l: 3, w: 1.5, h: 2.5 },
-    ];
-    p.around = [
-      { id: 'n1', kind: 'building', wall: 1, gap: 0, along: 0, len: 28, floors: 3 },
-      { id: 't1', kind: 'tree', wall: 2, gap: 12, along: 30, dia: 14, height: 32 },
-    ];
-    p.panels.targetKw = 5;
+  /* A site like the one in Bharat's video: our G+1 house with a mumty, a tank and a duct, tall
+     neighbours with parapets, a mumty and tank on one, panels already on another, a tree. */
+  function samplePlan(S) {
+    const plan = newPlan(S, { customer: 'Divesh Gupta', mobile: '98765 43210', address: 'Kamla Nagar, Agra', faces: 180, l: 8000, w: 12000, floors: 2, measured: true });
+    plan.site.executive = 'Shravan';
+    const house = plan.blocks[0];
+    house.par = { h: 900, t: 150 };
+    const add = (kind, at, o) => { const b = makeBlock(plan, kind, at, o); plan.blocks.push(b); return b; };
+    const mumty = add('mumty', [1650, 10400], { on: house.id, l: 3000, w: 2900 });
+    mumty.m = { e0: 1, e1: 1, h: 1 };
+    add('tank', [2300, 10600], { on: mumty.id });
+    const duct = add('duct', [6800, 9600], { on: house.id, l: 900, w: 900 });
+    duct.m = { e0: 1, e1: 1 };
+    add('ac', [7300, 1100], { on: house.id });
+    const n1 = add('neighbour', [-4500, 6000], { l: 9000, w: 12000, floors: 4 });
+    n1.pts = [[-9000, 0], [0, 0], [0, 12000], [-9000, 12000]]; n1.par = { h: 900, t: 150 }; n1.how = 'floors';
+    const m1 = add('mumty', [-6500, 9800], { on: n1.id, l: 3000, w: 2600 });
+    add('tank', [-6000, 9700], { on: m1.id });
+    const n2 = add('neighbour', [12000, 6000], { l: 8000, w: 12000, floors: 3 });
+    n2.pts = [[8000, 1000], [16000, 1000], [16000, 13000], [8000, 13000]]; n2.par = { h: 900, t: 150 }; n2.how = 'floors';
+    const n3 = add('neighbour', [4000, 17500], { l: 12000, w: 11000, floors: 2 });
+    n3.pts = [[-2000, 12000], [8000, 12000], [8000, 23000], [-2000, 23000]]; n3.par = { h: 900, t: 115 }; n3.how = 'floors';
+    add('tree', [12500, -4500], { d: 5000, h: 8000 });
+    plan.tables.push({ id: newId(plan, 't'), ours: false, on: n2.id, cx: 12000, cy: 6000, az: 0, rows: 2, cols: 4, portrait: true, skip: [], front: 900, back: 1500, kind: 'raised' });
+    return plan;
+  }
+
+  /* fill in what an older or partial plan lacks */
+  function normalise(p, S) {
+    const s = mergeDeep(SETTINGS, S || {});
+    p.v = 5;
+    p.site = Object.assign({ customer: '', mobile: '', address: '', city: s.location.name, lat: s.location.lat, lon: s.location.lon, faces: null, executive: '', notes: '' }, p.site || {});
+    p.blocks = (p.blocks || []).filter((b) => b && b.id && (b.pts || b.cx != null));
+    p.tables = (p.tables || []).filter((t) => t && t.id);
+    const so = p.solar || {};
+    p.solar = Object.assign({ target: { kw: 3 }, watt: s.panel.watt, L: s.panel.L, W: s.panel.W, T: s.panel.T, gap: s.panel.gap, facing: s.facing, mode: 'auto', wallGap: null }, so);
+    p.solar.structure = Object.assign(clone(s.structure), so.structure || {});
+    p.view = Object.assign({ day: '12-21', time: 10 }, p.view || {});
+    p.verify = p.verify || { done: false };
+    for (const b of p.blocks) { if (!b.m) b.m = {}; if (b.lift == null) b.lift = 0; if (b.pts) b.pts = G.ccw(b.pts); }
+    for (const t of p.tables) { if (!t.skip) t.skip = []; if (t.ours == null) t.ours = true; }
     return p;
   }
 
-  /* Opens plans made by older versions: v1 stored the lowest edge height and the tilt. */
-  function upgrade(p, settings) {
-    const out = merge(newPlan(settings), p || {});
-    out.obstacles = Array.isArray(p && p.obstacles) ? p.obstacles.map((o) => Object.assign({ on: 'main' }, o)) : [];
-    out.around = Array.isArray(p && p.around) ? p.around : [];
-    if (!out.layout || !Array.isArray(out.layout.selected)) out.layout = { mode: 'auto', selected: [], sig: '' };
-    if (!out.layout.shift || typeof out.layout.shift !== 'object') out.layout.shift = {};
-    if (!num(out.rev)) out.rev = 0;
-    if (!p || !p.version || p.version < 2) {
-      const old = (p && p.panels) || {};
-      const P = out.panels;
-      P.mount = old.mount === 'low' ? 'low' : 'elevated';
-      P.front = P.mount === 'elevated' ? (num(old.height) ? old.height : 6) : num(old.lowHeight) ? old.lowHeight : 1;
-      P.tiltMode = 'degrees';
-      P.tilt = num(old.tilt) ? old.tilt : 15;
-      P.back = null;
-      P.facing = old.facing === 'south' ? 'south' : 'walls';
-      P.high = Math.max(1, Math.min(4, old.high | 0 || 1));
-      if (P.onMain == null) P.onMain = true;
+  /* ---------- the built site: heights stacked, outlines, labels ---------- */
+  const outline = (b) => (b.pts ? G.ccw(b.pts) : G.circle(b.cx, b.cy, b.d / 2, 24));
+  const floorHOf = (b, S) => b.floorH || S.floorH;
+  const heightOf = (b, S) => (b.floors ? b.floors * floorHOf(b, S) : b.h || 0);
+
+  function world(plan, S) {
+    const s = S || SETTINGS;
+    const by = new Map();
+    for (const b of plan.blocks) by.set(b.id, b);
+    const W = { by: new Map(), list: [], roots: [], S: s, faces: plan.site.faces == null ? 180 : plan.site.faces, facesSet: plan.site.faces != null };
+    // the parent of each block; a loop (a on b on a) is cut at the block met twice
+    const parentOf = (b) => {
+      const seen = new Set([b.id]);
+      let p = b.on && by.get(b.on);
+      while (p) { if (seen.has(p.id)) return null; seen.add(p.id); p = p.on && by.get(p.on); }
+      return b.on && by.has(b.on) ? b.on : null;
+    };
+    for (const b of plan.blocks) {
+      const k = kindOf(b), poly = outline(b);
+      W.by.set(b.id, { id: b.id, b, k, kind: b.kind, shape: k.shape, parent: parentOf(b), kids: [], poly, bb: G.bbox(poly), c: b.pts ? G.centroid(poly) : [b.cx, b.cy], area: Math.abs(G.area(poly)), round: !b.pts });
     }
-    const raw = (p && p.roof) || {};
-    const r = out.roof;
-    const ver = (p && num(p.version)) ? p.version : 1;
-    if (ver < 6) {
-      // Up to v2.3 the roof was a rectangle or a shape made from four walls A, B, C, D. Turn that into
-      // the walk: wall 1 = A (front), 2 = B (right), 3 = C (back), 4 = D (left).
-      const L = { a: num(raw.a) ? raw.a : null, b: num(raw.b) ? raw.b : null, c: num(raw.c) ? raw.c : null, d: num(raw.d) ? raw.d : null };
-      let lens = [L.a, L.b, L.c, L.d], slanted = [false, false, false, false];
-      if (raw.shape === 'slant' && ['A', 'B', 'C', 'D'].includes(raw.slant)) {
-        const k = ['A', 'B', 'C', 'D'].indexOf(raw.slant);
-        lens[k] = null; slanted[k] = true;
-      } else if (!raw.shape || raw.shape === 'rect' || raw.shape === 'quad' || ver === 5) {
-        const tol = 0.5;
-        const have = lens.filter((v) => v != null).length;
-        if (have === 3) { const k = lens.indexOf(null); slanted[k] = true; }
-        else if (have === 4 && (Math.abs(L.a - L.c) > tol || Math.abs(L.b - L.d) > tol)) {
-          // one slanted wall when three square walls explain the tape, else both sides (or front and back)
-          const guess = [Math.hypot(L.c, L.b - L.d), Math.hypot(L.c - L.a, L.d), Math.hypot(L.a, L.b - L.d), Math.hypot(L.c - L.a, L.b)];
-          let best = -1, err = tol;
-          guess.forEach((g, k) => { const e = Math.abs(g - lens[k]); if (e <= err) { err = e; best = k; } });
-          if (best >= 0) slanted[best] = true;
-          else if (Math.abs(L.a - L.c) >= Math.abs(L.b - L.d)) { slanted[1] = true; slanted[3] = true; } else { slanted[0] = true; slanted[2] = true; }
-        } else if (have === 4) { lens = [L.a, L.b, L.a, L.b]; }
-      }
-      r.walls = wallsFrom(lens, null, slanted);
-      // positions of items on the main roof: from the straight walls, as the old shapes measured them
-      const fx = slanted[3] && !slanted[1], fy = slanted[0] && !slanted[2];
-      for (const o of out.obstacles) {
-        if (!o.on || o.on === 'main') { o.rx = fx ? 1 : null; o.ry = fy ? 2 : null; }
-        if (o.chajja == null) o.chajja = 0;
-      }
-      // neighbours and trees: along a wall, measured from the corner where that wall starts
-      // (walking clockwise). Walls 3 and 4 used to be measured from the other end.
-      const wallLen = (k) => lens[k] != null ? lens[k] : lens[(k + 2) % 4] != null ? lens[(k + 2) % 4] : 0;
-      for (const n of out.around) {
-        const k = ['A', 'B', 'C', 'D'].indexOf(n.side);
-        n.wall = k >= 0 ? k : 0;
-        if ((k === 2 || k === 3) && num(n.along)) n.along = Math.max(0, wallLen(k) - n.along - (n.kind === 'building' && num(n.len) ? n.len : 0));
-        delete n.side;
-      }
-      // the compass used to be read along the Side B or D wall (v2.1: the straight one, D when B
-      // slanted); v2.3 onwards it is read facing the front
-      if (ver < 5 && num(r.aFaces) && raw.shape && raw.shape !== 'rect' && RP.model) {
-        const wall = ['B', 'D'].includes(raw.compassWall) ? raw.compassWall : raw.shape === 'slant' && (raw.slant || 'B') === 'B' ? 'D' : 'B';
-        const shp = RP.model.outline(r);
-        if (shp.walls) r.aFaces = RP.model.readingToFacing(r.aFaces, shp, wall === 'D' ? 3 : 1);
-      }
-      // the lowest legs on a room the structure continues over: one number for the plan now
-      const jl = out.obstacles.filter((o) => o.join && num(o.joinLegs) && o.joinLegs > 0).map((o) => o.joinLegs);
-      if (jl.length) out.panels.joinLegs = Math.max(...jl);
+    const done = new Set();
+    const place = (w, depth) => {
+      if (done.has(w.id)) return;
+      done.add(w.id);
+      const P = w.parent ? W.by.get(w.parent) : null;
+      if (P && !done.has(P.id)) place(P, depth);
+      const b = w.b;
+      w.depth = P ? P.depth + 1 : 0;
+      w.base = P ? P.top : 0;
+      w.z0 = w.base + (b.lift || 0);
+      w.h = heightOf(b, s);
+      if (w.shape === 'zone') w.z1 = w.z0;
+      else if (w.shape === 'hole') { w.z0 = w.base; w.h = b.kerb || 0; w.z1 = w.z0 + w.h; }
+      else w.z1 = w.z0 + w.h;
+      w.top = w.shape === 'hole' || w.shape === 'zone' ? w.base : w.z1;
+      w.par = b.par && b.par.h > 0 && (w.shape === 'prism') ? { h: b.par.h, t: b.par.t || s.parapetT } : null;
+      w.inner = w.par ? G.inset(w.poly, w.par.t) || w.poly : w.poly;
+      w.root = P ? P.root : w.id;
+      w.own = P ? W.by.get(w.root).own : b.own != null ? b.own : w.k.own != null ? w.k.own : w.k.group !== 'around';
+      if (P) P.kids.push(w.id);
+    };
+    for (const w of W.by.values()) place(w, 0);
+    for (const w of W.by.values()) { W.list.push(w); if (!w.parent) W.roots.push(w); }
+    W.list.sort((a, b) => a.depth - b.depth);
+    // names people read: House, Mumty, Tank 1000 L, Neighbour 2
+    let nn = 0;
+    const counts = {};
+    for (const w of W.list) { const key = (w.own ? 'o' : 'n') + w.kind; counts[key] = (counts[key] || 0) + 1; }
+    const seen = {};
+    for (const w of W.list) {
+      const b = w.b;
+      if (b.name) { w.label = b.name; continue; }
+      if (w.kind === 'neighbour' && !w.parent) { w.label = 'Neighbour ' + ++nn; continue; }
+      const key = (w.own ? 'o' : 'n') + w.kind;
+      seen[key] = (seen[key] || 0) + 1;
+      let l = w.k.label + (w.kind === 'tank' || w.kind === 'stand' ? ' ' + (b.litres || 1000) + ' L' : '');
+      if (counts[key] > 1) l += ' ' + seen[key];
+      w.label = l;
     }
-    if (!Array.isArray(r.walls) || r.walls.length < 3) r.walls = wallsFrom([null, null, null, null]);
-    for (const w of r.walls) { if (!num(w.angle)) w.angle = null; if (w.m == null) w.m = w.len != null; }
-    if (ver < 7) r.mode = r.walls.length === 4 && r.walls.every((w) => !w.slanted && w.turn !== 'L') ? 'rect' : 'any';
-    if (!['rect', 'any'].includes(r.mode)) r.mode = 'any';
-    if (typeof out.site.executive !== 'string') out.site.executive = '';
-    if (!num(r.gateWall) || r.gateWall < 0) r.gateWall = 0;
-    if (!num(r.gateAt) || r.gateAt < 0) r.gateAt = null;
-    if (out.view && typeof out.view.score !== 'boolean') out.view.score = false;
-    for (const k of ['shape', 'slant', 'diagFrom', 'compassWall', 'a', 'b', 'c', 'd', 'diag']) delete r[k];
-    for (const o of out.obstacles) { if (o.join && o.panels) o.panels = false; delete o.joinLegs; if (o.chajja == null) o.chajja = 0; }
-    out.version = 7;
-    return out;
+    for (const w of W.list) {
+      w.holes = w.kids.map((id) => W.by.get(id)).filter((x) => x.shape === 'hole');
+      w.where = w.parent ? W.by.get(w.parent).label : 'the ground';
+    }
+    W.ours = W.list.filter((w) => w.own);
+    W.house = W.roots.find((w) => w.own && w.k.group === 'house') || W.roots.find((w) => w.own) || null;
+    // site.faces is the way the front of our house (its wall 1) looks out; the sun works with the
+    // bearing of the plan's -y, which is that plus the angle wall 1 makes with the plan's x
+    W.frontAngle = W.house && W.house.b.pts ? G.angDeg(G.edge(G.ccw(W.house.b.pts), 0).d) : 0;
+    W.faces = G.norm360((plan.site.faces == null ? 180 : plan.site.faces) + W.frontAngle);
+    let bb = null;
+    for (const w of W.list) bb = bb ? [Math.min(bb[0], w.bb[0]), Math.min(bb[1], w.bb[1]), Math.max(bb[2], w.bb[2]), Math.max(bb[3], w.bb[3])] : w.bb.slice();
+    W.bb = bb || [0, 0, 10000, 10000];
+    W.zmax = Math.max(1000, ...W.list.map((w) => w.z1 + (w.par ? w.par.h : 0)));
+    return W;
   }
 
-  RP.plan = { OBSTACLE_TYPES, TYPE_ORDER, potsLayout, POT_GAP, TANK_SIZES, LEGS, WATTS, panelDims, DEFAULT_SETTINGS, SETTINGS_REV, migrateSettings, newPlan, samplePlan, upgrade, merge, uid, clone, wallsFrom };
+  /* every block standing on id, all the way up */
+  function descendants(plan, id) {
+    const out = [], todo = [id];
+    while (todo.length) { const x = todo.pop(); for (const b of plan.blocks) if (b.on === x && !out.includes(b.id) && b.id !== id) { out.push(b.id); todo.push(b.id); } }
+    return out;
+  }
+  const tablesOn = (plan, ids) => plan.tables.filter((t) => ids.includes(t.on));
+
+  /* ---------- changing blocks (the app clones the plan first, for undo) ---------- */
+  function moveBy(plan, ids, dx, dy) {
+    for (const b of plan.blocks) if (ids.includes(b.id)) {
+      if (b.pts) b.pts = b.pts.map((v) => [Math.round(v[0] + dx), Math.round(v[1] + dy)]);
+      else { b.cx = Math.round(b.cx + dx); b.cy = Math.round(b.cy + dy); }
+    }
+    for (const t of tablesOn(plan, ids)) { t.cx = Math.round(t.cx + dx); t.cy = Math.round(t.cy + dy); }
+  }
+  function turnBy(plan, ids, c, a) {
+    for (const b of plan.blocks) if (ids.includes(b.id)) {
+      if (b.pts) b.pts = b.pts.map((v) => G.rot(v, c, a)).map((v) => [Math.round(v[0]), Math.round(v[1])]);
+      else { const q = G.rot([b.cx, b.cy], c, a); b.cx = Math.round(q[0]); b.cy = Math.round(q[1]); }
+    }
+    for (const t of tablesOn(plan, ids)) { const q = G.rot([t.cx, t.cy], c, a); t.cx = Math.round(q[0]); t.cy = Math.round(q[1]); t.az = G.norm360((t.az || 0) + (a * 180) / Math.PI); }
+  }
+  /* edge i pushed out (or in) by d along its outward normal; its neighbours keep their direction */
+  function stretchPts(pts, i, d) {
+    const p = G.ccw(pts), n = p.length;
+    const e = G.edge(p, i), prev = G.edge(p, (i + n - 1) % n), next = G.edge(p, (i + 1) % n);
+    const o = [e.a[0] + e.n[0] * d, e.a[1] + e.n[1] * d];
+    const a = G.lineX(o, e.d, prev.a, prev.d) || [e.a[0] + e.n[0] * d, e.a[1] + e.n[1] * d];
+    const b = G.lineX(o, e.d, next.a, next.d) || [e.b[0] + e.n[0] * d, e.b[1] + e.n[1] * d];
+    const out = p.map((v) => v.slice());
+    out[i] = a; out[(i + 1) % n] = b;
+    return G.round(out);
+  }
+  /* edge i given the length L: the wall at its end (edge i+1) moves, as when the tape is read */
+  function edgeLenPts(pts, i, L) {
+    const p = G.ccw(pts), n = p.length, e = G.edge(p, i), nx = G.edge(p, (i + 1) % n);
+    const k = e.d[0] * nx.n[0] + e.d[1] * nx.n[1];
+    if (Math.abs(k) > 0.15) return stretchPts(p, (i + 1) % n, (L - e.len) * k);
+    const out = p.map((v) => v.slice());
+    out[(i + 1) % n] = [e.a[0] + e.d[0] * L, e.a[1] + e.d[1] * L];
+    return G.round(out);
+  }
+  const isRect = (pts) => {
+    if (!pts || pts.length !== 4) return false;
+    const p = G.ccw(pts);
+    for (let i = 0; i < 4; i++) { const a = G.edge(p, i), b = G.edge(p, (i + 1) % 4); if (Math.abs(a.d[0] * b.d[0] + a.d[1] * b.d[1]) > 0.01) return false; }
+    return true;
+  };
+
+  /* how far a block's outline is from the walls of what it stands on (the inside face of the
+     parapet when there is one): the nearest wall, and the nearest one across from it */
+  function wallDists(W, w) {
+    const P = w.parent ? W.by.get(w.parent) : null;
+    const ref = P ? P.inner : W.house && W.house.id !== w.id ? W.house.poly : null;
+    if (!ref) return [];
+    return distsFrom(w.poly, ref, !!P);
+  }
+  /* the same for any outline against any reference outline (inside it, or outside it) */
+  function distsFrom(pts, ref, inside) {
+    const n = ref.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const e = G.edge(ref, i);
+      // inside the parent: the distance inward from the wall; outside (a neighbour): the gap out from our wall
+      let d = Infinity;
+      for (const v of pts) {
+        const s = (v[0] - e.a[0]) * e.n[0] + (v[1] - e.a[1]) * e.n[1];
+        d = Math.min(d, inside ? -s : s);
+      }
+      // only walls the block actually faces count
+      let near = false;
+      for (const v of pts) { const t = (v[0] - e.a[0]) * e.d[0] + (v[1] - e.a[1]) * e.d[1]; if (t > -2000 && t < e.len + 2000) { near = true; break; } }
+      if (near) out.push({ i, d: Math.round(d), e, inside });
+    }
+    if (!inside) {
+      // a building outside ours: the gap to the one wall of ours it faces
+      const best = out.filter((x) => x.d > -50).sort((a, b) => a.d - b.d)[0];
+      return best ? [best] : [];
+    }
+    out.sort((a, b) => a.d - b.d);
+    const first = out[0];
+    if (!first) return [];
+    const second = out.find((x) => Math.abs(x.e.d[0] * first.e.d[0] + x.e.d[1] * first.e.d[1]) < 0.5);
+    return second ? [first, second] : [first];
+  }
+
+  const HOW_ERR = { tape: 20, laser: 10, typed: 50, floors: 500, phone: 400, traced: 300, finger: 600 };
+
+  RP.plan = { SETTINGS, KINDS, LITRES, panelSize, kindOf, makeBlock, newPlan, samplePlan, normalise, world, outline, heightOf, floorHOf, descendants, moveBy, turnBy, stretchPts, edgeLenPts, isRect, wallDists, distsFrom, newId, clone, mergeDeep, HOW_ERR };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.plan;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -29,13 +29,14 @@
 <div class="foot"><a class="bt tn bl" href="index.html">Back to the app</a></div>
 
 <script src="js/vendor/vendor.js"></script>
-<script src="js/engine/geom.js"></script>
-<script src="js/engine/sun.js"></script>
 <script src="js/engine/units.js"></script>
+<script src="js/engine/geo.js"></script>
+<script src="js/engine/sun.js"></script>
 <script src="js/engine/plan.js"></script>
-<script src="js/engine/model.js"></script>
+<script src="js/engine/solar.js"></script>
 <script src="js/engine/shade.js"></script>
-<script src="js/engine/planner.js"></script>
+<script src="js/engine/layout.js"></script>
+<script src="js/engine/report.js"></script>
 <script>
 (function () {
   // the phone's Back button goes back to the app's first screen
@@ -85,10 +86,14 @@
     // 4. the roof engine
     const eng = row('engine', 'Roof engine');
     try {
-      const plan = RP.plan.samplePlan();
+      const S = RP.plan.mergeDeep(RP.plan.SETTINGS, {});
+      const plan = RP.plan.samplePlan(S);
       const t0 = performance.now();
-      const res = RP.planner.evaluate(plan, RP.plan.DEFAULT_SETTINGS, {});
-      eng.set(res.count > 0, res.count + ' panels, ' + res.kwp.toFixed(2) + ' kW on the sample roof in ' + Math.round(performance.now() - t0) + ' ms');
+      await RP.layout.place(plan, S);
+      const t1 = performance.now();
+      const res = RP.report.evaluate(plan, S);
+      RP.report.shadeOf(plan, S, res);
+      eng.set(res.count > 0, res.count + ' panels, ' + res.kwp.toFixed(2) + ' kW on the sample site: placed in ' + Math.round(t1 - t0) + ' ms, shade in ' + Math.round(performance.now() - t1) + ' ms');
     } catch (e) { eng.set(false, e.message); }
 
     // 5. 3D drawing

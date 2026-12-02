@@ -391,7 +391,7 @@ public class MainActivity extends Activity {
     /* ---- what the pages can ask the phone for: window.RoofNative ---- */
 
     private class Bridge {
-        /** "4.0.0 (12)": the version and the build number. */
+        /** "5.0.0 (12)": the version and the build number. */
         @JavascriptInterface
         public String version() {
             try {
@@ -482,6 +482,20 @@ public class MainActivity extends Activity {
         }
 
         /** Has the phone a camera this app may use? */
+        /* a short buzz under the finger when a block clicks into place */
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            try {
+                android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v == null || !v.hasVibrator()) return;
+                int t = Math.max(1, Math.min(ms, 60));
+                if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(t, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+                else v.vibrate(t);
+            } catch (Exception e) {
+                // no motor, or not allowed: nothing to do
+            }
+        }
+
         @JavascriptInterface
         public boolean hasCamera() {
             return getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);

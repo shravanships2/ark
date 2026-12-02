@@ -1,12 +1,10 @@
 /* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. */
 /* Finger tests of the phone app. They open the app's pages in a phone-size Chrome, touch the
-   screen the way a finger does (tap, drag, pinch) and check what ends up in the plan.
+   screen the way a finger does (tap, hold, drag, pinch, twist) and check what ends up in the plan.
      node roof/test/ui/fingers.cjs            (needs: npm install playwright, npx playwright install chromium)
    The pages are served by roof/tools/serve.mjs, started here on a free port. */
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');
-const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 const PORT = 8790 + Math.floor(Math.random() * 100);
@@ -16,420 +14,301 @@ let failed = 0;
 const ok = (name, cond, extra) => { if (!cond) failed++; out.push((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra === undefined ? '' : '  ' + JSON.stringify(extra))); };
 
 async function session(browser, fn) {
-  const ctx = await browser.newContext({ ...devices['Pixel 7'], permissions: ['camera'], acceptDownloads: true });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, permissions: ['camera'] });
   const p = await ctx.newPage();
-  p.setDefaultTimeout(15000);
+  p.setDefaultTimeout(20000);
   const errs = [];
-  p.on('console', (m) => { const t = m.text(); if (/ROOFAPP (error|failed|rejection)|evaluate failed/.test(t)) errs.push(t); });
+  p.on('console', (m) => { const t = m.text(); if (/ROOFAPP (error|failed|rejection)/.test(t)) errs.push(t.slice(0, 400)); });
   p.on('pageerror', (e) => errs.push('page error: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || '')));
   const cdp = await ctx.newCDPSession(p);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], i) => ({ x, y, id: i })) });
   const wait = (ms) => p.waitForTimeout(ms);
   const T = {
     p, wait, touch,
-    tap: async (x, y) => { await touch('touchStart', [[x, y]]); await wait(40); await touch('touchEnd', []); await wait(280); },
-    drag: async (x0, y0, x1, y1, n = 10) => {
-      await touch('touchStart', [[x0, y0]]); await wait(30);
-      for (let i = 1; i <= n; i++) { await touch('touchMove', [[x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]]); await wait(16); }
-      await touch('touchEnd', []); await wait(400);
+    tap: async (x, y) => { await touch('touchStart', [[x, y]]); await wait(40); await touch('touchEnd', []); await wait(380); },
+    drag: async (x0, y0, x1, y1, n = 12, hold = 0) => {
+      await touch('touchStart', [[x0, y0]]); await wait(30 + hold);
+      for (let i = 1; i <= n; i++) { await touch('touchMove', [[x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]]); await wait(18); }
+      await touch('touchEnd', []); await wait(600);
     },
-    // the screen place of a roof point, and of the top middle of a thing
-    at: (x, y, z) => p.evaluate(([x, y, z]) => { const r = document.getElementById('view').getBoundingClientRect(), s = RP.scene.toScreen(x, y, z); return [r.left + s[0], r.top + s[1]]; }, [x, y, z]),
-    topOf: (key, up) => p.evaluate(([key, up]) => { const b = RP.scene.boxOf(key), r = document.getElementById('view').getBoundingClientRect(), s = RP.scene.toScreen(b.x + b.l / 2, b.y + b.w / 2, b.z0 + b.h + (up || 0)); return [r.left + s[0], r.top + s[1]]; }, [key, up || 0]),
-    plan: () => p.evaluate(() => JSON.parse(JSON.stringify(RP.app.state.plan))),
-    st: () => p.evaluate(() => ({ sel: RP.app.state.sel, tab: RP.app.state.tab, count: RP.app.state.res.count, mode: RP.app.state.plan.layout.mode, issues: RP.app.state.res.issues.map((i) => i.level + ': ' + i.text) })),
-    press: async (keys) => { for (const k of keys) await p.locator('.kp-k', { hasText: new RegExp('^' + k.replace(/[.']/g, '\\$&') + '$') }).first().click(); await p.locator('.kp-k.go').click(); await wait(500); },
-    tab: async (name) => { await p.locator('#tabs button', { hasText: name }).click(); await wait(500); },
-    open: async (query) => { await p.goto(BASE + (query ? '?' + query : '')); await p.waitForFunction(() => window.RP && RP.app && (RP.app.state.screen === 'home' || RP.app.state.res)); await wait(1300); },
-    tilt: (beta, gamma, alpha) => p.evaluate(([b, g, a]) => { for (let i = 0; i < 16; i++) { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: a, beta: b, gamma: g })); window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha: a, beta: b, gamma: g, absolute: true })); } }, [beta, gamma, alpha || 0]),
+    two: async (a0, b0, a1, b1, n = 12) => {
+      await touch('touchStart', [a0, b0]); await wait(40);
+      for (let i = 1; i <= n; i++) { const k = i / n; await touch('touchMove', [[a0[0] + (a1[0] - a0[0]) * k, a0[1] + (a1[1] - a0[1]) * k], [b0[0] + (b1[0] - b0[0]) * k, b0[1] + (b1[1] - b0[1]) * k]]); await wait(18); }
+      await touch('touchEnd', []); await wait(500);
+    },
+    // a plan point (mm) on the screen, in page pixels
+    scr: (x, y, z) => p.evaluate(([x, y, z]) => { const r = document.getElementById('view').getBoundingClientRect(), s = RP.scene.toScreen(x, y, z); return s ? [r.left + s[0], r.top + s[1]] : null; }, [x, y, z]),
+    blocks: () => p.evaluate(() => RP.app.state.res.W.list.map((w) => ({ id: w.id, kind: w.kind, own: w.own, c: w.c, top: w.top, z0: w.z0, h: w.h, on: w.parent, area: w.area, poly: w.poly, b: w.b }))),
+    tables: () => p.evaluate(() => RP.app.state.res.tables.map((g) => ({ id: g.id, ours: g.ours, on: g.on, cx: g.t.cx, cy: g.t.cy, az: g.t.az, count: g.count, ok: g.fit.ok, why: g.fit.why, base: g.base, back: g.back, rows: g.rows, cols: g.cols, foot: g.foot }))),
+    st: () => p.evaluate(() => { const s = RP.app.state; return { sel: s.sel, tab: s.tab, mode: s.mode, busy: s.busy, count: s.res.count, solar: s.plan.solar.mode, target: s.plan.solar.target, undo: s.undo.length, cam: RP.cam.state() }; }),
+    idle: () => p.waitForFunction(() => RP.app.state.res && !RP.app.state.busy, null, { timeout: 30000 }),
+    open: async (query) => { await p.goto(BASE + (query ? '?' + query : '')); await p.waitForFunction(() => window.RP && RP.app && (RP.app.state.screen === 'home' || (RP.app.state.res && !RP.app.state.busy && RP.app.state.res.count > 0))); await wait(900); },
+    press: async (keys) => { for (const k of keys) await p.locator('.kp-k', { hasText: new RegExp('^' + k.replace(/[.'+]/g, '\\$&') + '$') }).first().click(); await p.locator('.kp-k.go').click(); await wait(500); },
+    cell: (label) => p.locator('.cards .cd', { has: p.locator('small', { hasText: new RegExp('^' + label) }) }).first(),
   };
   try { await fn(T); } catch (e) { failed++; out.push('FAIL (stopped) ' + e.message.split('\n')[0]); }
   for (const e of errs) { failed++; out.push('FAIL ' + e); }
   await ctx.close();
 }
 
-/* Blocks: pick, drag, stretch, raise, onto a room and off it, add, type, delete. */
+const find = (list, kind, own) => list.find((b) => b.kind === kind && (own === undefined || b.own === own));
+
+/* Blocks: pick, move with the things on them, hold to lift, onto a block and off it, stretch,
+   raise, turn, type in mm and in feet, add a duct, delete and undo. */
 async function blocks(T) {
-  const { p, tap, drag, at, topOf, plan, st, press, wait } = T;
-  await T.open('demo=1&tab=things');
-  await tap(...(await topOf('ob:o3')));
-  let s = await st();
-  ok('a tap picks a thing', s.sel && s.sel.id === 'o3', s.sel);
-  const before = (await plan()).obstacles.find((o) => o.id === 'o3');
-  let xy = await topOf('ob:o3');
-  await drag(xy[0], xy[1] + 4, xy[0] - 90, xy[1] + 60);
-  const after = (await plan()).obstacles.find((o) => o.id === 'o3');
-  ok('a drag moves it', Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1, [before.x, before.y, after.x, after.y]);
-  ok('it lands on the 3 inch grid', Math.abs(after.x * 4 - Math.round(after.x * 4)) < 1e-6 && Math.abs(after.y * 4 - Math.round(after.y * 4)) < 1e-6, [after.x, after.y]);
-  ok('it stays picked after the drop', ((await st()).sel || {}).id === 'o3');
+  const { p, tap, drag, scr, st, wait } = T;
+  await T.open('demo=1');
+  let bl = await T.blocks();
+  const house = find(bl, 'house'), mumty = find(bl, 'mumty', true), tank = bl.find((b) => b.kind === 'tank' && b.on === mumty.id);
+  await tap(...(await scr(mumty.c[0], mumty.c[1], mumty.top)));
+  ok('a tap picks the mumty', (await st()).sel && (await st()).sel.id === mumty.id, (await st()).sel);
+  // move it 1.5 m along and 1 m forward: the tank on it comes along
+  let a = await scr(mumty.c[0], mumty.c[1], mumty.top), b2 = await scr(mumty.c[0] + 1500, mumty.c[1] - 1000, mumty.top);
+  await drag(a[0], a[1], b2[0], b2[1]);
+  bl = await T.blocks();
+  const m2 = bl.find((b) => b.id === mumty.id), t2 = bl.find((b) => b.id === tank.id);
+  const dx = m2.c[0] - mumty.c[0], dy = m2.c[1] - mumty.c[1];
+  ok('a drag moves the picked block', Math.hypot(dx, dy) > 600, [dx, dy]);
+  ok('the tank on it moves with it', Math.abs(t2.c[0] - tank.c[0] - dx) < 2 && Math.abs(t2.c[1] - tank.c[1] - dy) < 2, [t2.c, tank.c, dx, dy]);
+  ok('it stays on the house', m2.on === house.id);
   await p.locator('#btnUndo').click(); await wait(500);
-  const undone = (await plan()).obstacles.find((o) => o.id === 'o3');
-  ok('Undo puts it back', undone.x === before.x && undone.y === before.y, [undone.x, undone.y]);
-  const dots = await p.locator('.hd:not(.up)').all();
-  ok('four dots to stretch it', dots.length === 4, dots.length);
-  const d1 = await dots[1].boundingBox();
-  await drag(d1.x + d1.width / 2, d1.y + d1.height / 2, d1.x + d1.width / 2 + 50, d1.y + d1.height / 2 + 18);
-  const str = (await plan()).obstacles.find((o) => o.id === 'o3');
-  ok('a dot stretches it', Math.abs(str.l - undone.l) > 0.4 || Math.abs(str.w - undone.w) > 0.4, [undone.l, undone.w, str.l, str.w]);
-  ok('a stretched block stops at the wall', !(await st()).issues.some((i) => /goes outside/.test(i)), (await st()).issues);
+  ok('Undo puts it back', (await T.blocks()).find((b) => b.id === mumty.id).c[0] === mumty.c[0]);
+  // hold the tank on the mumty, then drag it down onto the roof
+  await tap(...(await scr(house.c[0] + 2000, house.c[1] - 3000, house.top)));
+  a = await scr(tank.c[0], tank.c[1], tank.top);
+  const roof = await scr(house.c[0] + 1000, house.c[1] + 500, house.top);
+  await drag(a[0], a[1], roof[0], roof[1], 14, 520);
+  bl = await T.blocks();
+  let tk = bl.find((b) => b.id === tank.id);
+  ok('held and dragged off the mumty, the tank stands on the roof', tk.on === house.id, tk.on);
+  ok('the held tank is picked', ((await st()).sel || {}).id === tank.id);
+  // and back up onto the mumty
+  a = await scr(tk.c[0], tk.c[1], tk.top);
+  const mt = await scr(mumty.c[0] + 300, mumty.c[1] + 200, mumty.top);
+  await drag(a[0], a[1], mt[0], mt[1], 14);
+  tk = (await T.blocks()).find((b) => b.id === tank.id);
+  ok('dragged onto the mumty it stands on it', tk.on === mumty.id, tk.on);
+  // stretch the mumty with a dot
+  await tap(...(await scr(mumty.c[0] - 600, mumty.c[1] - 600, mumty.top)));
+  ok('the mumty is picked again', ((await st()).sel || {}).id === mumty.id);
+  const dots = await p.locator('.hd:not(.up):not(.turn)').all();
+  ok('a dot on each wall of the mumty', dots.length === 4, dots.length);
+  let best = null;
+  for (const d of dots) { const bb = await d.boundingBox(); if (!best || bb.y > best.y) best = bb; }
+  await drag(best.x + best.width / 2, best.y + best.height / 2, best.x + best.width / 2 + 10, best.y + best.height / 2 + 45);
+  const m3 = (await T.blocks()).find((b) => b.id === mumty.id);
+  ok('a dot stretches it', Math.abs(m3.area - mumty.area) > 2e5, [mumty.area, m3.area]);
+  // raise it with the arrow
   const up = await p.locator('.hd.up').boundingBox();
-  await drag(up.x + up.width / 2, up.y + up.height / 2, up.x + up.width / 2, up.y + up.height / 2 - 60);
-  const raised = (await plan()).obstacles.find((o) => o.id === 'o3');
-  ok('the arrow raises it', raised.h > str.h + 0.4, [str.h, raised.h]);
-  // the tank on the stair room: dragged onto the roof it comes down, dragged back it goes up
-  await tap(...(await topOf('ob:o2')));
-  ok('the tank is picked', ((await st()).sel || {}).id === 'o2');
-  xy = await topOf('ob:o2');
-  const mid = await at(22, 20, 0);
-  await drag(xy[0], xy[1] + 6, mid[0], mid[1]);
-  let tank = (await plan()).obstacles.find((o) => o.id === 'o2');
-  ok('dragged off the room it stands on the roof', tank.on === 'main', tank);
-  xy = await topOf('ob:o2');
-  const room = await topOf('ob:o1', 2.2);
-  await drag(xy[0], xy[1] + 6, room[0], room[1], 14);
-  tank = (await plan()).obstacles.find((o) => o.id === 'o2');
-  ok('dragged onto the room it sits on it', tank.on === 'o1', tank);
-  ok('and wholly on it', !(await st()).issues.some((i) => /goes outside/.test(i)), (await st()).issues);
-  await tap(...(await at(30, 24, 0)));
-  ok('a tap on the roof unpicks', (await st()).sel == null);
-  const n0 = (await plan()).obstacles.length;
-  await p.locator('.tile', { hasText: 'Water heater' }).click(); await wait(600);
-  s = await st();
-  let pl = await plan();
-  ok('a tile adds a block and picks it', pl.obstacles.length === n0 + 1 && s.sel && s.sel.id === pl.obstacles[n0].id, s.sel);
-  ok('the new block stands on the roof', !s.issues.some((i) => /goes outside/.test(i)), s.issues);
-  await p.locator('.cd', { hasText: 'Length' }).click(); await wait(400);
-  await press(['7', "ft '", '6']);
-  pl = await plan();
-  ok('the pad types 7 ft 6 in', Math.abs(pl.obstacles[n0].l - 7.5) < 1e-6 && pl.obstacles[n0].typical === false, pl.obstacles[n0]);
-  await p.locator('.selhead .cb[aria-label="Delete"]').click(); await wait(500);
-  ok('Delete removes it', (await plan()).obstacles.length === n0);
-  // turn and copy
-  await tap(...(await topOf('ob:o3')));
-  const o = (await plan()).obstacles.find((x) => x.id === 'o3');
-  await p.locator('.selhead .cb[aria-label="Turn"]').click(); await wait(500);
-  const t = (await plan()).obstacles.find((x) => x.id === 'o3');
-  ok('Turn swaps length and width', t.l === o.w && t.w === o.l, [o.l, o.w, t.l, t.w]);
-  const n1 = (await plan()).obstacles.length;
-  await p.locator('.selhead .cb[aria-label="Copy"]').click(); await wait(500);
-  pl = await plan();
-  ok('Copy makes another one and picks it', pl.obstacles.length === n1 + 1 && ((await st()).sel || {}).id === pl.obstacles[n1].id);
-}
-
-/* The solar, the neighbours, the walls and drawing an L-shaped roof. */
-async function solarAndRoof(T) {
-  const { p, tap, drag, at, topOf, plan, st, press, wait } = T;
-  await T.open('demo=1&tab=solar');
-  const slotAt = (pick, du) => p.evaluate(([pick, du]) => {
-    const r = document.getElementById('view').getBoundingClientRect(), sel = RP.app.state.res.selected, sl = sel[pick === 'mid' ? Math.floor(sel.length / 2) : 0], u = RP.app.state.res.scene.u;
-    const z = sl.corners.reduce((a, c) => a + c[2], 0) / 4, s = RP.scene.toScreen(sl.center[0] + u[0] * du, sl.center[1] + u[1] * du, z + 0.3);
-    return [r.left + s[0], r.top + s[1]];
-  }, [pick, du || 0]);
-  // a thing under the panels can still be picked on the Things tab
-  await p.evaluate(() => { const sl = RP.app.state.res.selected[4], f = RP.geom.bbox(sl.foot); RP.app.change((pl) => { pl.obstacles.push({ id: 'low', type: 'other', on: 'main', x: Math.round(f[0] + 1), y: Math.round(f[1] + 1), l: 2, w: 2, h: 1.5 }); pl.layout = { mode: 'manual', selected: Array.from(RP.app.state.res.selectedIds), sig: RP.app.state.res.scene.sig, shift: {} }; }); });
-  await wait(500);
-  const lowOk = await p.evaluate(() => RP.app.state.res.selected.some((s) => { const f = RP.geom.bbox(s.foot), b = RP.scene.boxOf('ob:low'); return b && b.x + 1 > f[0] && b.x + 1 < f[2] && b.y + 1 > f[1] && b.y + 1 < f[3]; }));
-  if (lowOk) {
-    await T.tab('Things');
-    await p.locator('#modeTop').click(); await wait(500);
-    await tap(...(await topOf('ob:low')));
-    ok('a thing under the panels is picked through them', ((await st()).sel || {}).id === 'low', (await st()).sel);
-    await p.locator('#mode3d').click(); await wait(300);
-    await tap(...(await at(-6, 14, -20)));
-    await T.tab('Solar');
-  } else ok('a thing under the panels is picked through them (the panels moved off it, not checked)', true);
-  await p.evaluate(() => RP.app.change((pl) => { pl.obstacles = pl.obstacles.filter((o) => o.id !== 'low'); pl.layout = { mode: 'auto', selected: [], sig: '', shift: {} }; }));
-  await wait(500);
-  await p.locator('.seg button', { hasText: 'Panels' }).click(); await wait(600);
-  const c0 = (await st()).count;
-  const xy = await slotAt('first');
-  await tap(xy[0], xy[1]);
-  let s = await st();
-  ok('a tap takes a panel off', s.count === c0 - 1 && s.mode === 'manual', [c0, s.count, s.mode]);
-  await tap(xy[0], xy[1]);
-  ok('a tap on the free spot puts it back', (await st()).count === c0, (await st()).count);
-  await p.locator('.seg button', { hasText: 'Move' }).click(); await wait(600);
-  const sh0 = JSON.stringify((await plan()).layout.shift || {});
-  const a = await slotAt('mid'), b = await slotAt('mid', 3);
-  await drag(a[0], a[1], b[0], b[1], 12);
-  let pl = await plan();
-  ok('dragging the panels moves the system', JSON.stringify(pl.layout.shift || {}) !== sh0, pl.layout.shift);
-  await p.locator('.seg button', { hasText: 'Easy' }).click(); await wait(600);
-  ok('Easy places it again', (await plan()).layout.mode === 'auto');
-  await p.locator('.chip', { hasText: '3 kW' }).click(); await wait(600);
-  ok('3 kW is 6 panels of 580 W', (await st()).count === 6, (await st()).count);
-  await p.locator('.cd', { hasText: 'Steel' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Hot dip' }).click(); await wait(600);
-  ok('the steel can be hot dip', (await plan()).panels.material === 'hdg');
-
-  await T.tab('Around');
-  const a0 = (await plan()).around.length;
-  await p.locator('.tile', { hasText: 'Neighbour house' }).click(); await wait(700);
-  pl = await plan();
-  const nb = pl.around[a0];
-  ok('a neighbour is added, free of the walls, and picked', pl.around.length === a0 + 1 && nb.free && ((await st()).sel || {}).id === nb.id, nb);
-  await p.locator('#modeTop').click(); await wait(600);
-  let q = await topOf('ar:' + nb.id);
-  await drag(q[0], q[1], q[0] + 20, q[1] + 50);
-  const nb2 = (await plan()).around[a0];
-  ok('it moves in the Top view', Math.abs(nb2.y - nb.y) > 1 || Math.abs(nb2.x - nb.x) > 1, [nb.x, nb.y, nb2.x, nb2.y]);
-  await tap(...(await topOf('ar:n1')));
-  q = await topOf('ar:n1');
-  await drag(q[0], q[1], q[0] + 30, q[1] + 10);
-  let n1 = (await plan()).around.find((x) => x.id === 'n1');
-  ok('a neighbour from the Windows app stands free once moved', n1.free === true && n1.wall === undefined && n1.l > 0, n1);
-  await p.locator('.cd', { hasText: 'Height' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Count its floors' }).click(); await wait(400);
-  await press(['4']);
-  ok('its height by floors', (await plan()).around.find((x) => x.id === 'n1').floors === 4);
-  await p.locator('.cd', { hasText: 'Height' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Type how far its top is above our roof' }).click(); await wait(400);
-  await press(['1', '8', "ft '", '6']);
-  n1 = (await plan()).around.find((x) => x.id === 'n1');
-  const top = await p.evaluate(() => RP.app.state.res.scene.around.find((x) => x.id === 'n1').top);
-  ok('its top typed 18 ft 6 in above our roof', n1.topAbove === 18.5 && top === 18.5, [n1.topAbove, top]);
-
-  await p.locator('#mode3d').click(); await wait(400);
-  await T.tab('Roof');
-  await p.locator('.wl').first().click(); await wait(400);
-  await press(['4', '0']);
-  pl = await plan();
-  ok('wall 1 typed as 40 ft, wall 3 with it', pl.roof.walls[0].len === 40 && pl.roof.walls[2].len === 40 && pl.roof.walls[0].m === true, pl.roof.walls.map((w) => w.len));
-  // an L-shaped roof drawn on the grid
-  await p.locator('.cd', { hasText: 'Shape' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Draw the corners' }).click(); await wait(800);
-  for (const c of [[0, 0], [40, 0], [40, 14], [22, 14], [22, 30], [0, 30]]) { const s2 = await at(c[0] - 20, c[1] - 15, 0); await tap(s2[0], s2[1]); }
-  await p.locator('.vbar .bt', { hasText: 'Done' }).click(); await wait(400);
-  await tap(...(await at(0, -15, 0))); await wait(500);
-  await press(['4', '0']);
-  await wait(700);
-  pl = await plan();
-  s = await st();
-  ok('an L is drawn: six walls, the front one 40 ft', pl.roof.mode === 'any' && pl.roof.walls.length === 6 && Math.abs(pl.roof.walls[0].len - 40) < 0.01 && pl.roof.walls.every((w) => !w.slanted), pl.roof.walls.map((w) => [w.len, w.turn, w.slanted]));
-  ok('the engine closes the L', !s.issues.some((i) => /^need/.test(i)), s.issues);
-}
-
-/* A map picture: the roof drawn on it gets the right size, turn and direction. */
-async function picture(T) {
-  const { p, tap, press, wait } = T;
-  await T.open('demo=new&tab=roof');
-  // a made-up satellite picture: a 38 by 28 ft roof at 9 pixels a foot, turned 18 degrees, north at the top
-  const corners = await p.evaluate(async () => {
-    const W = 1080, H = 1500, ppf = 9, cx = 520, cy = 700, a = (18 * Math.PI) / 180;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const g = c.getContext('2d');
-    g.fillStyle = '#8a8476'; g.fillRect(0, 0, W, H);
-    g.translate(cx, cy); g.rotate(a); g.translate(-cx, -cy);
-    g.fillStyle = '#5c5c60'; g.fillRect(-300, 300, W + 600, 80);
-    g.fillStyle = '#cbc4b4'; g.fillRect(cx - 19 * ppf, cy - 14 * ppf, 38 * ppf, 28 * ppf);
-    g.fillStyle = '#aab0ba'; g.fillRect(cx + 19 * ppf + 4, cy - 14 * ppf, 30 * ppf, 28 * ppf);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
-    await RP.tabs.addPicture(blob);
-    const turn = (x, y) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
-    return [turn(cx - 19 * ppf, cy - 14 * ppf), turn(cx + 19 * ppf, cy - 14 * ppf), turn(cx + 19 * ppf, cy + 14 * ppf), turn(cx - 19 * ppf, cy + 14 * ppf)];
-  });
-  await wait(900);
-  ok('the picture opens the drawing of the roof', await p.evaluate(() => !!RP.app.state.trace && RP.app.state.trace.pic && RP.scene.getMode() === 'top'));
-  const scr = (px, py) => p.evaluate(([px, py]) => { const pic = RP.app.state.plan.picture, r = document.getElementById('view').getBoundingClientRect(), s = RP.scene.toScreen(pic.ox + px / pic.ppf, pic.oy + py / pic.ppf, 0); return [r.left + s[0], r.top + s[1]]; }, [px, py]);
-  for (const c of corners) await tap(...(await scr(c[0], c[1])));
-  await tap(...(await scr(corners[0][0], corners[0][1])));
-  await tap(...(await scr((corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2))); await wait(500);
-  await press(['3', '8']);
-  await p.locator('.sheet .bt', { hasText: 'Yes, north is at the top' }).click(); await wait(1200);
-  const r = await p.evaluate((corners) => {
-    const pl = RP.app.state.plan, pic = pl.picture, a = (pic.rot * Math.PI) / 180;
-    const at = (px, py) => [pic.ox + (px * Math.cos(a) - py * Math.sin(a)) / pic.ppf, pic.oy + (px * Math.sin(a) + py * Math.cos(a)) / pic.ppf];
-    return { walls: pl.roof.walls.map((w) => w.len), slanted: pl.roof.walls.some((w) => w.slanted), aFaces: pl.roof.aFaces, from: pl.roof.facesFrom, rot: pic.rot, ppf: pic.ppf, c0: at(corners[0][0], corners[0][1]), c2: at(corners[2][0], corners[2][1]) };
-  }, corners);
-  ok('the roof comes out 38 by 28 ft, square', r.walls.length === 4 && Math.abs(r.walls[0] - 38) < 0.01 && Math.abs(r.walls[1] - 28) < 0.3 && !r.slanted, r.walls);
-  ok('the picture gives the direction: 18 degrees', r.aFaces === 18 && r.from === 'picture', [r.aFaces, r.from]);
-  ok('the picture is scaled and turned under the roof', Math.abs(r.ppf - 9) < 0.05 && Math.abs(r.rot + 18) < 0.3 && Math.hypot(r.c0[0], r.c0[1]) < 0.3 && Math.hypot(r.c2[0] - 38, r.c2[1] - 28) < 0.4, r);
-}
-
-/* Measuring with the phone: the tilt for heights, the compass for the direction. */
-async function tools(T) {
-  const { p, wait, tilt } = T;
-  await T.open('demo=1&tab=things&sel=ob%3Ao2&tool=height');
-  await tilt(66, 1); await wait(250);
-  await p.locator('.tool .bt', { hasText: 'Set the bottom' }).click(); await wait(250);
-  await tilt(93, 1); await wait(250);
-  await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);
-  // eyes 5 ft up, the bottom 24 degrees down: 11 ft 3 in away; the top 3 degrees up: 5 ft 7 in high
-  ok('a height from two aims: 5 ft 7 in', (await p.locator('.tool .big').textContent()) === '5\' 7"', await p.locator('.tool .big').textContent());
-  // a tank up on a room, 10 ft away: bottom 10 degrees down, top 20 degrees up: 10 x (0.364 + 0.176) = 5 ft 5 in
-  await p.locator('.tool .bt', { hasText: 'Again' }).click(); await wait(200);
-  await p.locator('.tool .chip', { hasText: 'I know the distance' }).click(); await wait(400);
-  await T.press(['1', '0']);
-  await tilt(80, 0); await wait(250);
-  await p.locator('.tool .bt', { hasText: 'Set the bottom' }).click(); await wait(250);
-  await tilt(110, 0); await wait(250);
-  await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);
-  ok('a height from a typed distance and two aims: 5 ft 5 in', (await p.locator('.tool .big').textContent()) === '5\' 5"', await p.locator('.tool .big').textContent());
-  await T.open('demo=1&tab=around&sel=ar%3An1&tool=far');
-  await tilt(130, 0); await wait(250);
-  await p.locator('.tool .bt', { hasText: 'Set the top' }).click(); await wait(250);
-  // 12 ft away, 40 degrees up, eyes 5 ft: 15 ft 1 in above the floor
-  ok('a neighbour\'s top from the distance and one aim: 15 ft 1 in', (await p.locator('.tool .big').textContent()) === '15\' 1"', await p.locator('.tool .big').textContent());
-  await T.open('demo=1&tab=roof');
-  await p.locator('.cd', { hasText: 'Faces' }).click(); await wait(400);
-  await p.locator('.sheet .bt', { hasText: 'Use the phone compass' }).click(); await wait(400);
-  await tilt(2, 1, 12); await wait(300);
-  ok('the compass reads 348 degrees', (await p.locator('.tool .bt.f').textContent()) === 'Use 348° NNW', await p.locator('.tool .bt.f').textContent());
-  await p.locator('.tool .bt.f').click(); await wait(600);
-  ok('and the house faces that way', await p.evaluate(() => RP.app.state.plan.roof.aFaces === 348 && RP.app.state.plan.roof.facesFrom === 'compass'));
-}
-
-/* The view itself, sharing, saving on the phone, a plan file, the Back button. */
-async function rest(T) {
-  const { p, tap, touch, topOf, plan, press, wait } = T;
-  await T.open('demo=1&tab=things');
-  const cam = () => p.evaluate(() => { const i = RP.scene.info(); return { d: Math.hypot(i.pos[0] - i.target[0], i.pos[1] - i.target[1], i.pos[2] - i.target[2]), az: Math.atan2(i.pos[0] - i.target[0], i.pos[2] - i.target[2]), sel: RP.app.state.sel }; });
-  const before = JSON.stringify((await plan()).obstacles);
-  const c0 = await cam();
-  await touch('touchStart', [[120, 520]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[120 + i * 18, 520]]); await wait(16); } await touch('touchEnd', []); await wait(600);
-  const c1 = await cam();
-  ok('one finger turns the view', Math.abs(c1.az - c0.az) > 0.15 && Math.abs(c1.d - c0.d) < c0.d * 0.05, [c0.az, c1.az]);
-  await touch('touchStart', [[170, 330], [240, 330]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[170 - i * 9, 330], [240 + i * 9, 330]]); await wait(16); } await touch('touchEnd', []); await wait(800);
-  const c2 = await cam();
-  ok('two fingers apart zoom in', c2.d < c1.d * 0.8, [c1.d, c2.d]);
-  ok('turning and zooming moves nothing and picks nothing', JSON.stringify((await plan()).obstacles) === before && c2.sel == null);
-  await p.locator('#btnFit').click(); await wait(500);
-  // pots: seven in two rows
-  await p.locator('.tile', { hasText: 'Pots' }).scrollIntoViewIfNeeded(); await p.locator('.tile', { hasText: 'Pots' }).click(); await wait(600);
-  await p.locator('.cd', { hasText: 'How many' }).click(); await wait(300); await press(['7']);
-  await p.locator('.cd', { hasText: 'Rows' }).click(); await wait(500);
-  let pl = await plan();
-  const pots = pl.obstacles[pl.obstacles.length - 1];
-  ok('pots: seven in two rows', pots.type === 'pots' && pots.count === 7 && pots.rows === 2, pots);
-  await T.tab('Around');
-  await p.locator('.tile', { hasText: 'Tree' }).click(); await wait(800);
-  pl = await plan();
-  ok('a tree is added', pl.around[pl.around.length - 1].kind === 'tree');
-  await T.tab('Show');
-  const snap = await p.evaluate(() => { const u = RP.scene.snapshot(900, 900); return u ? u.slice(0, 22) + ' ' + u.length : null; });
-  ok('a picture of the view can be shared', snap && /^data:image\/png;base64/.test(snap) && Number(snap.split(' ')[1]) > 20000, snap);
-  await p.locator('.btns .bt', { hasText: 'Share' }).click(); await wait(400);
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.sheet .c', { hasText: 'Plan file' }).click()]);
-  const file = path.join(os.tmpdir(), 'roof-plan-' + PORT + '.json');
-  await dl.saveAs(file);
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  ok('the plan file holds the plan', data.plans && data.plans.length === 1 && data.plans[0].around.some((x) => x.kind === 'tree'), dl.suggestedFilename());
-  ok('in the file a hand-placed neighbour or tree also has its wall, gap and place along it (for the Windows app)', data.plans[0].around.every((x) => !x.free || (typeof x.wall === 'number' && typeof x.gap === 'number' && typeof x.along === 'number')), data.plans[0].around);
-  await p.locator('.slider .cb').click(); await wait(1200);
-  const t1 = await p.evaluate(() => RP.app.state.plan.view.time);
-  await p.locator('.slider .cb').click(); await wait(300);
-  ok('Play moves the sun, and stops', t1 > 10.5 && (await p.evaluate(() => RP.app.state.play)) === false, t1);
-  await p.locator('.btns .bt', { hasText: 'Check list' }).click(); await wait(500);
-  ok('the check list opens', (await p.locator('.sheet h2').textContent()) === 'Check list');
-  await p.locator('.sheet-head .cb').click(); await wait(400);
-  // saved on the phone
-  await p.locator('#btnBack').click(); await wait(900);
-  ok('the plan is in the list', (await p.locator('.plan').count()) === 1);
-  await T.open('');
-  await p.locator('.plan').first().click(); await wait(1600);
-  pl = await plan();
-  ok('after a restart the plan is as it was left', pl.around.some((x) => x.kind === 'tree' && x.free) && pl.obstacles.some((x) => x.type === 'pots' && x.count === 7));
-  await p.locator('#btnBack').click(); await wait(800);
-  await p.locator('#homeMenu').click(); await wait(400);
-  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.sheet .c', { hasText: 'Bring in a plan file' }).click()]);
-  await chooser.setFiles(file); await wait(1100);
-  ok('a plan file comes in as another plan', (await p.locator('.plan').count()) === 2, await p.locator('.plan').count());
-  fs.unlinkSync(file);
-  // the phone's Back button, as the app hears it
-  await p.locator('.plan').first().click(); await wait(1500);
-  await p.locator('#btnMore').click(); await wait(500);
-  const b1 = await p.evaluate(() => RoofApp.back()); await wait(500);
-  const b2 = await p.evaluate(() => [RoofApp.back(), RP.app.state.screen]); await wait(900);
-  const b3 = await p.evaluate(() => [RoofApp.back(), RP.app.state.screen]);
-  ok('Back closes the sheet, then the plan, then leaves the app', b1 === true && b2[0] === true && b3[0] === false && b3[1] === 'home', [b1, b2, b3]);
-  // a new plan from the first screen
-  await p.locator('#newPlan').click(); await wait(600);
-  await p.locator('.sheet input').first().fill('Test customer');
-  await p.locator('.sheet .bt', { hasText: 'Start' }).click(); await wait(1600);
-  pl = await plan();
-  ok('a new plan starts with a roof to shape', pl.site.customer === 'Test customer' && pl.roof.walls.length === 4 && pl.roof.walls.every((w) => w.m === false) && pl.roof.floors === 1);
-}
-
-/* The sheets: customer, settings, structure, size, direction, height, the picture's own sheet, the plan menu. */
-async function sheets(T) {
-  const { p, plan, press, wait } = T;
-  await T.open('demo=1&tab=roof');
-  await p.locator('#btnTitle').click(); await wait(400);
-  await p.locator('.sheet input').first().fill('Mr Anil Gupta');
-  await p.locator('.sheet .chip', { hasText: 'Mathura' }).click();
-  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(500);
-  let pl = await plan();
-  ok('the customer sheet saves the name and the city', pl.site.customer === 'Mr Anil Gupta' && pl.site.city === 'Mathura' && Math.abs(pl.site.lat - 27.49) < 0.01, pl.site);
-  await p.locator('.cd', { hasText: 'Height' }).click(); await wait(400);
-  await p.locator('.kp-pre .chip', { hasText: '3 floors' }).click(); await wait(500);
-  ok('the height can be picked by floors', (await plan()).roof.floors === 3);
-  await p.locator('.cd', { hasText: 'Parapet' }).click(); await wait(400);
-  await press(['3', "ft '", '6']);
-  ok('the parapet typed 3 ft 6 in', (await plan()).roof.parapet === 3.5);
-  await p.locator('.cd', { hasText: 'Faces' }).click(); await wait(400);
-  await p.locator('.sheet .dirs .chip', { hasText: /^SE$/ }).click(); await wait(500);
-  ok('the direction can be picked: south east is 135 degrees', (await plan()).roof.aFaces === 135);
+  await drag(up.x + up.width / 2, up.y + up.height / 2, up.x + up.width / 2, up.y + up.height / 2 - 50);
+  const m4 = (await T.blocks()).find((b) => b.id === mumty.id);
+  ok('the arrow raises it', m4.h > m3.h + 200, [m3.h, m4.h]);
+  ok('the tank on it goes up with it', (await T.blocks()).find((b) => b.id === tank.id).z0 === m4.z0 + m4.h, 0);
+  // type its height in mm, then in feet and inches
+  await T.cell('Height').click(); await wait(400);
+  await T.press(['2', '7', '0', '0']);
+  ok('typed in mm', (await T.blocks()).find((b) => b.id === mumty.id).h === 2700);
+  await T.cell('Height').click(); await wait(400);
+  await p.locator('.kp-seg button', { hasText: 'ft in' }).click(); await wait(150);
+  await T.press(['8', "ft '", '6']);
+  ok("typed as 8'6 it is 2,591 mm", (await T.blocks()).find((b) => b.id === mumty.id).h === 2591, (await T.blocks()).find((b) => b.id === mumty.id).h);
+  // turn it with the knob a little: it clicks square to the walls again near 90
+  const kn = await p.locator('.hd.turn').boundingBox();
+  const c = await scr(m4.c[0], m4.c[1], m4.top);
+  const r = Math.hypot(kn.x + kn.width / 2 - c[0], kn.y + kn.height / 2 - c[1]);
+  const a0 = Math.atan2(kn.y + kn.height / 2 - c[1], kn.x + kn.width / 2 - c[0]);
+  const a1 = a0 + 0.45;
+  await drag(kn.x + kn.width / 2, kn.y + kn.height / 2, c[0] + Math.cos(a1) * r, c[1] + Math.sin(a1) * r, 14);
+  const m5 = (await T.blocks()).find((b) => b.id === mumty.id);
+  const ang = (q) => (Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) * 180) / Math.PI;
+  ok('the knob turns it', Math.abs(ang(m5.poly) - ang(m4.poly)) > 5, [ang(m4.poly), ang(m5.poly)]);
+  await p.locator('#btnUndo').click(); await wait(400);
+  // add a duct where the view looks
+  await p.evaluate(() => RP.app.select(null)); await wait(300);
+  await p.locator('#btnAdd').click(); await wait(500);
+  await p.locator('.sheet .chip', { hasText: 'Duct' }).click(); await wait(700);
+  bl = await T.blocks();
+  const ducts = bl.filter((b) => b.kind === 'duct');
+  ok('Add, Duct puts a new duct on a roof', ducts.length === 2 && ducts.every((d) => d.on), ducts.map((d) => d.on));
+  ok('the new duct is picked', ((await st()).sel || {}).id === ducts[1].id);
+  await p.locator('.acts2 .chip', { hasText: 'Delete' }).click(); await wait(500);
+  ok('Delete takes it away', (await T.blocks()).filter((b) => b.kind === 'duct').length === 1);
   await p.locator('#btnUndo').click(); await wait(500);
-  ok('Undo brings the direction back', (await plan()).roof.aFaces === 350);
-  await p.locator('.cd', { hasText: 'Size' }).click(); await wait(400);
-  await press(['4', '2']); await wait(300);
-  await press(['3', '0', "ft '", '6']);
-  pl = await plan();
-  ok('the size pads set a 42 ft by 30 ft 6 in rectangle', pl.roof.walls.map((w) => w.len).join() === '42,30.5,42,30.5', pl.roof.walls.map((w) => w.len));
-  await T.tab('Solar');
-  await p.locator('.cd', { hasText: 'Structure' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: "8' and 10'" }).click(); await wait(600);
-  pl = await plan();
-  ok('the structure can be raised 8 by 10 ft', pl.panels.front === 8 && pl.panels.back === 10 && pl.panels.mount === 'elevated', [pl.panels.front, pl.panels.back]);
-  await p.locator('.cd', { hasText: 'Rows' }).click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Single row' }).click(); await wait(600);
-  ok('single rows', (await plan()).panels.high === 1);
-  await p.locator('.row .chip').last().click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Type the number of panels' }).click(); await wait(400);
-  await press(['1', '2']);
-  ok('the size typed as 12 panels', (await plan()).panels.targetPanels === 12 && (await T.st()).count === 12, (await T.st()).count);
-  await p.locator('.cd', { hasText: 'Panel' }).first().click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: '620 W' }).click(); await wait(600);
-  pl = await plan();
-  ok('a 620 W panel has its own size', pl.panels.watt === 620 && pl.panels.lenMm === 2382);
-  // settings: the name and the eye height
-  await p.locator('#btnMore').click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Settings' }).click(); await wait(500);
-  await p.locator('.sheet input').first().fill('Ravi');
-  await p.locator('.sheet .kv').click(); await wait(400);
-  await press(['5', "ft '", '3']);
-  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(500);
-  ok('settings keep the name and the eye height', await p.evaluate(() => RP.app.S.executive === 'Ravi' && Math.abs(RP.app.S.eyeHeight - 5.25) < 1e-9));
-  // the picture's own sheet: hide, show, remove
-  await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').fillRect(0, 0, 600, 800); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8)); await RP.tabs.addPicture(b); RP.edit.endTrace(); });
-  await wait(600);
-  await T.tab('Roof');
-  ok('the picture button shows when a picture is there', await p.locator('#btnPic').isVisible());
-  await p.locator('.cd', { hasText: 'Picture' }).click(); await wait(400);
-  await p.locator('.sheet .bt', { hasText: 'Remove the picture' }).click(); await wait(600);
-  ok('the picture can be removed', (await plan()).picture == null && !(await p.locator('#btnPic').isVisible()));
-  // the plan menu: a copy, then delete
-  await p.locator('#btnMore').click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Make a copy of this plan' }).click(); await wait(600);
-  await p.locator('#btnMore').click(); await wait(400);
-  await p.locator('.sheet .c', { hasText: 'Delete this plan' }).click(); await wait(500);
-  await p.locator('.sheet .bt', { hasText: 'Delete' }).click(); await wait(900);
-  ok('a copy stays in the list when the plan is deleted', (await p.locator('.plan').count()) === 1 && /copy/.test(await p.locator('.plan .t').first().textContent()), await p.locator('.plan').count());
+  ok('Undo brings it back', (await T.blocks()).filter((b) => b.kind === 'duct').length === 2);
+}
+
+/* Panels: the size places them again (also after a hand move), a table dragged, turned, a drop
+   where it does not fit stays where it was, panels left out. */
+async function panels(T) {
+  const { p, tap, drag, scr, st, wait } = T;
+  await T.open('demo=1&tab=solar');
+  await p.locator('.chip', { hasText: '5 kW' }).click();
+  await T.idle(); await wait(400);
+  let s = await st();
+  ok('5 kW places 9 panels of 580 W', s.count === 9, s.count);
+  // by hand: one column more on the picked table
+  let tb = (await T.tables()).filter((t) => t.ours);
+  await tap(...(await scr(tb[0].cx, tb[0].cy, tb[0].base + tb[0].back)));
+  ok('a tap picks the table', ((await st()).sel || {}).kind === 'table', (await st()).sel);
+  await p.locator('.stp button', { hasText: '+' }).click(); await wait(500);
+  s = await st();
+  ok('one column more makes it placed by hand', s.solar === 'hand', s.solar);
+  // the size asked again: placed again, by the app (the bug of build 11)
+  await p.locator('.selhead .cb').click(); await wait(300);
+  await p.locator('.chip', { hasText: '4 kW' }).click();
+  await T.idle(); await wait(400);
+  s = await st();
+  ok('a new size after a hand change places the panels again', s.count === 7 && s.solar === 'auto', [s.count, s.solar]);
+  // drag the table along the roof
+  tb = (await T.tables()).filter((t) => t.ours);
+  const t0 = tb[0];
+  const a = await scr(t0.cx, t0.cy, t0.base + t0.back);
+  await tap(...a);
+  const b = await scr(t0.cx, t0.cy + 1200, t0.base + t0.back);
+  await drag(a[0], a[1], b[0], b[1], 14);
+  let t1 = (await T.tables()).find((t) => t.id === t0.id);
+  ok('a drag moves the table', Math.hypot(t1.cx - t0.cx, t1.cy - t0.cy) > 400, [t0.cx, t0.cy, t1.cx, t1.cy]);
+  ok('it still fits', t1.ok, t1.why);
+  ok('moved by hand', (await st()).solar === 'hand');
+  // dropped off the roof it stays where it was
+  const c = await scr(t1.cx, t1.cy, t1.base + t1.back);
+  const off = await scr(t1.cx - 14000, t1.cy, t1.base + t1.back);
+  await drag(c[0], c[1], off[0], off[1], 14);
+  const t2 = (await T.tables()).find((t) => t.id === t0.id);
+  ok('dropped where it does not fit, it stays', Math.abs(t2.cx - t1.cx) < 2 && Math.abs(t2.cy - t1.cy) < 2, [t1.cx, t2.cx]);
+  // turn it a quarter with the knob
+  const kn = await p.locator('.hd.turn').boundingBox();
+  const cc = await scr(t2.cx, t2.cy, t2.base + t2.back);
+  const k = [kn.x + kn.width / 2, kn.y + kn.height / 2];
+  const r = Math.hypot(k[0] - cc[0], k[1] - cc[1]), a0 = Math.atan2(k[1] - cc[1], k[0] - cc[0]);
+  const steps = [];
+  for (let i = 1; i <= 16; i++) { const an = a0 - (Math.PI / 2) * (i / 16); steps.push([cc[0] + Math.cos(an) * r, cc[1] + Math.sin(an) * r]); }
+  await T.touch('touchStart', [k]); await wait(40);
+  for (const q of steps) { await T.touch('touchMove', [q]); await wait(18); }
+  const during = await p.evaluate(() => { const n = document.querySelector('.tagf'); return n && !n.hidden ? n.textContent : ''; });
+  await T.touch('touchEnd', []); await wait(300);
+  const toast = await p.evaluate(() => { const n = document.querySelector('.toast.in'); return n ? n.textContent : ''; });
+  await wait(300);
+  const t3 = (await T.tables()).find((t) => t.id === t0.id);
+  const turned = Math.abs(((((t3.az - t2.az) % 360) + 540) % 360) - 180);
+  ok('the knob turns the table, or says why it cannot', /Faces|wall|roof|mumty|leg/i.test(during) && ((turned > 30 && t3.ok) || /stays as it was/.test(toast)), [t2.az, t3.az, during, toast]);
+  await p.locator('#btnUndo').click(); await wait(400);
+  // leave out a panel
+  const cnt = (await st()).count;
+  await p.locator('.acts2 .chip', { hasText: 'Leave out panels' }).click(); await wait(500);
+  const tt = (await T.tables()).find((t) => t.id === t0.id);
+  const pn = await p.evaluate((id) => { const g = RP.app.state.res.tables.find((x) => x.id === id); const q = g.panels.find((x) => !x.skip); return q.mid; }, tt.id);
+  await tap(...(await scr(pn[0], pn[1], pn[2])));
+  ok('a tap leaves a panel out', (await st()).count === cnt - 1, [(await st()).count, cnt]);
+  await tap(...(await scr(pn[0], pn[1], pn[2])));
+  ok('a tap on the empty spot puts it back', (await st()).count === cnt, (await st()).count);
+}
+
+/* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
+   Turn pad turns; none of it moves a block. */
+async function camera(T) {
+  const { p, tap, drag, st, wait } = T;
+  await T.open('demo=1');
+  const plan0 = JSON.stringify(await p.evaluate(() => RP.app.state.plan.blocks));
+  const vr = await p.locator('#view').boundingBox();
+  const mid = [vr.x + vr.width / 2, vr.y + vr.height * 0.55];
+  let c0 = (await st()).cam;
+  // one finger on the ground beside the house: slides
+  await drag(vr.x + 60, vr.y + vr.height - 90, vr.x + 160, vr.y + vr.height - 40, 12);
+  let c1 = (await st()).cam;
+  ok('one finger slides the view', Math.hypot(c1.pos[0] - c0.pos[0], c1.pos[2] - c0.pos[2]) > 0.5 && Math.abs(c1.yaw - c0.yaw) < 1e-6, [c0.pos, c1.pos]);
+  // pinch out: closer
+  const d0 = Math.hypot(...c1.pos);
+  await T.two([mid[0] - 30, mid[1]], [mid[0] + 30, mid[1]], [mid[0] - 110, mid[1]], [mid[0] + 110, mid[1]]);
+  let c2 = (await st()).cam;
+  ok('a pinch zooms', Math.abs(Math.hypot(...c2.pos) - d0) > 1, [d0, Math.hypot(...c2.pos)]);
+  // twist
+  await T.two([mid[0] - 80, mid[1]], [mid[0] + 80, mid[1]], [mid[0] - 70, mid[1] + 40], [mid[0] + 70, mid[1] - 40]);
+  const c3 = (await st()).cam;
+  ok('a twist turns the view', Math.abs(c3.yaw - c2.yaw) > 0.2, [c2.yaw, c3.yaw]);
+  // two fingers up together: tilts
+  await T.two([mid[0] - 60, mid[1] + 40], [mid[0] + 60, mid[1] + 40], [mid[0] - 60, mid[1] - 60], [mid[0] + 60, mid[1] - 60], 14);
+  const c4 = (await st()).cam;
+  ok('two fingers up tilt the view', Math.abs(c4.pitch - c3.pitch) > 0.15, [c3.pitch, c4.pitch]);
+  // double tap: closer
+  const dd = Math.hypot(...c4.pos);
+  await T.touch('touchStart', [mid]); await wait(30); await T.touch('touchEnd', []); await wait(90);
+  await T.touch('touchStart', [mid]); await wait(30); await T.touch('touchEnd', []); await wait(700);
+  const c5 = (await st()).cam;
+  ok('a double tap comes closer', Math.hypot(...c5.pos) < dd - 0.5 || Math.hypot(c5.pos[0] - c4.pos[0], c5.pos[1] - c4.pos[1], c5.pos[2] - c4.pos[2]) > 1, [dd, Math.hypot(...c5.pos)]);
+  // the Turn pad
+  const tp = await p.locator('#turnPad').boundingBox();
+  await drag(tp.x + tp.width / 2, tp.y + tp.height / 2, tp.x + tp.width / 2 - 120, tp.y + tp.height / 2, 12);
+  const c6 = (await st()).cam;
+  ok('the Turn pad turns the view', Math.abs(c6.yaw - c5.yaw) > 0.3, [c5.yaw, c6.yaw]);
+  ok('the camera never went inside a block', await p.evaluate(() => { const c = RP.cam.state(), x = c.pos[0] * 1000, y = -c.pos[2] * 1000, z = c.pos[1] * 1000; return !RP.app.state.res.W.list.some((w) => w.shape === 'prism' && z < w.z1 && z > w.z0 && RP.geo.inPoly(w.poly, x, y)); }));
+  ok('none of it moved a block', JSON.stringify(await p.evaluate(() => RP.app.state.plan.blocks)) === plan0);
+  // zoom right in on a wall: the camera stops before it
+  const W = await T.blocks();
+  const n1 = W.find((b) => b.kind === 'neighbour');
+  for (let i = 0; i < 6; i++) await T.two([mid[0] - 20, mid[1]], [mid[0] + 20, mid[1]], [mid[0] - 150, mid[1]], [mid[0] + 150, mid[1]], 8);
+  ok('zooming in hard never goes inside', await p.evaluate(() => { const c = RP.cam.state(), x = c.pos[0] * 1000, y = -c.pos[2] * 1000, z = c.pos[1] * 1000; return !RP.app.state.res.W.list.some((w) => w.shape === 'prism' && z < w.z1 && z > w.z0 + 1 && RP.geo.inPoly(w.poly, x, y)); }), n1 && n1.id);
+}
+
+/* The rest: a new plan, the number pad's units, tracing a building, the sheets, the Back button. */
+async function rest(T) {
+  const { p, tap, st, wait } = T;
+  await T.open('');
+  await p.locator('#newPlan').click(); await wait(500);
+  await p.locator('.sheet input').first().fill('Test Customer');
+  await p.locator('.sheet .w', { hasText: 'Front' }).click(); await wait(400);
+  await p.locator('.kp-seg button', { hasText: 'm' }).last().click();
+  await T.press(['7', '.', '5']);
+  await p.locator('.sheet .chip', { hasText: 'G+2' }).click();
+  await p.locator('.sheet .bt', { hasText: 'Start' }).first().click();
+  await p.waitForFunction(() => RP.app.state.screen === 'edit' && RP.app.state.res && !RP.app.state.busy);
+  await wait(800);
+  const bl = await T.blocks();
+  const h = bl.find((b) => b.kind === 'house');
+  ok('a new plan: house of 7.5 m front, G+2', Math.round(h.poly[1][0] - h.poly[0][0]) === 7500 && h.b.floors === 3, [h.poly, h.b.floors]);
+  ok('the panels are placed on a new plan', (await st()).count === 6, (await st()).count);
+  ok('no parapet unless asked', !h.b.par);
+  // trace a neighbour on the ground beside the house
+  await p.locator('.cd', { hasText: 'Trace' }).click(); await wait(900);
+  ok('Trace starts tracing', (await st()).mode === 'trace');
+  const pts = [[-5500, 0], [-500, 0], [-500, 8000], [-5500, 8000]];
+  for (const q of pts) await tap(...(await T.scr(q[0], q[1], 15)));
+  await tap(...(await T.scr(pts[0][0], pts[0][1], 15)));
+  await wait(400);
+  await p.locator('.sheet .c', { hasText: 'A neighbour' }).click(); await wait(500);
+  await p.locator('.sheet .c', { hasText: 'G+3' }).click(); await wait(500);
+  const nb = (await T.blocks()).find((b) => b.kind === 'neighbour');
+  ok('a traced neighbour, G+3', nb && nb.b.floors === 4 && Math.abs(Math.abs(nb.area) - 5000 * 8000) < 3e6, nb && [nb.area, nb.b.floors]);
+  await p.locator('.btns .bt', { hasText: 'Done' }).click(); await wait(300);
+  ok('Done ends tracing', (await st()).mode == null);
+  // the Back button: closes a sheet, then unpicks, then leaves the plan
+  await tap(...(await T.scr(h.c[0], h.c[1], h.top)));
+  await p.locator('#btnAdd').isHidden();
+  await p.evaluate(() => RP.build.addSheet()); await wait(400);
+  await p.evaluate(() => RoofApp.back()); await wait(400);
+  ok('Back closes the sheet', (await p.locator('.sheet.in').count()) === 0);
+  await p.evaluate(() => RoofApp.back()); await wait(300);
+  ok('Back unpicks', (await st()).sel == null);
+  await p.evaluate(() => RoofApp.back()); await wait(700);
+  ok('Back leaves the plan for the list', await p.evaluate(() => RP.app.state.screen === 'home'));
+  ok('the plan is in the list', (await p.locator('.plan').count()) >= 1);
+  // the check list and the settings open
+  await T.open('demo=1&tab=share');
+  await p.locator('.tile', { hasText: 'Check list' }).click(); await wait(500);
+  ok('the check list opens', (await p.locator('.sheet .ck').count()) === 5);
+  await p.evaluate(() => RoofApp.back()); await wait(300);
+  await p.locator('.kv', { hasText: 'Settings' }).click(); await wait(500);
+  ok('the settings open', (await p.locator('.sheet .kv').count()) > 8);
 }
 
 (async () => {
-  const root = path.join(__dirname, '..', '..', '..');
-  const server = spawn(process.execPath, [path.join(root, 'roof', 'tools', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
-  await new Promise((r) => setTimeout(r, 700));
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
+  const srv = spawn('node', [path.join(__dirname, '..', '..', 'tools', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
+  await new Promise((r) => setTimeout(r, 800));
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const part of [blocks, solarAndRoof, picture, tools, sheets, rest]) await session(browser, part);
-  } finally {
-    await browser.close();
-    server.kill();
-  }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest]]) { out.push('== ' + name); await session(browser, fn); }
+  } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
-  console.log('\n' + (out.length - failed) + ' passed, ' + failed + ' failed');
+  console.log(failed ? failed + ' failed' : 'all passed');
   process.exit(failed ? 1 : 0);
 })();

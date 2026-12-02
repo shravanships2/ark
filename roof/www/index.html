@@ -23,7 +23,7 @@
   <div class="home-foot"><button class="bt f bl" id="newPlan"></button></div>
 </div>
 
-<!-- one plan: the 3D view on top, the tray of the chosen tab under it -->
+<!-- one plan: the 3D site, the tray of the tab or of the picked block, the tabs -->
 <div class="screen" id="edit" hidden>
   <div class="topbar">
     <button class="ib" id="btnBack" aria-label="Plans"></button>
@@ -34,36 +34,45 @@
   </div>
   <div class="view" id="view">
     <div class="overlay" id="overlay"></div>
-    <div class="view-tl" id="viewTl">
-      <div class="vseg"><button id="mode3d" class="on">3D</button><button id="modeTop">Top</button></div>
+    <div class="view-tl">
+      <div class="north" id="north" aria-label="North"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 3l5.5 13H9.5z" fill="#E5484D"/><path d="M15 27l5.5-11H9.5z" fill="#9AA0A6"/></svg></div>
+      <button class="chipv" id="sunChip"></button>
     </div>
-    <div class="view-tr" id="viewTr">
-      <button class="cb wh" id="btnFit" aria-label="Show the whole house"></button>
-      <button class="cb wh" id="btnPic" aria-label="Roof picture" hidden></button>
+    <div class="view-tr">
+      <button class="cb wh" id="btnFit" aria-label="Show the whole site"></button>
+      <button class="cb wh" id="btnTop" aria-label="Look straight down"></button>
     </div>
-    <div class="view-bl" id="viewBl"></div>
-    <div class="vbar" id="vbar" hidden></div>
+    <div class="view-bl">
+      <button class="addb" id="btnAdd"></button>
+      <button class="pill" id="statePill" hidden></button>
+      <div class="turnpad" id="turnPad" aria-label="Turn the view"></div>
+    </div>
   </div>
   <div class="tray" id="tray"></div>
   <div class="tabs" id="tabs"></div>
 </div>
 
 <script src="js/vendor/vendor.js"></script>
-<script src="js/engine/geom.js"></script>
-<script src="js/engine/sun.js"></script>
 <script src="js/engine/units.js"></script>
+<script src="js/engine/geo.js"></script>
+<script src="js/engine/sun.js"></script>
 <script src="js/engine/plan.js"></script>
-<script src="js/engine/model.js"></script>
+<script src="js/engine/solar.js"></script>
 <script src="js/engine/shade.js"></script>
-<script src="js/engine/planner.js"></script>
-<script src="js/link.js"></script>
+<script src="js/engine/layout.js"></script>
+<script src="js/engine/report.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/camera.js"></script>
 <script src="js/app.js"></script>
 <script src="js/edit.js"></script>
+<script src="js/build.js"></script>
+<script src="js/solarui.js"></script>
+<script src="js/sunui.js"></script>
+<script src="js/share.js"></script>
+<script src="js/picture.js"></script>
 <script src="js/tools.js"></script>
-<script src="js/tabs.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

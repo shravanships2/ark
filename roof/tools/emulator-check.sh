@@ -61,13 +61,13 @@ while read -r name page wait; do
   shot "$name" "$page" "${wait:-3}"
 done < "$here/screens.txt"
 
-# the phone's Back button, on the last screen (the check list is open): first it closes the sheet,
-# then it leaves the plan for the list of plans
-sh input keyevent 4; sleep 4; adb exec-out screencap -p < /dev/null > "$out/12-back-closes-the-sheet.png"
-sh input keyevent 4; sleep 6; adb exec-out screencap -p < /dev/null > "$out/13-back-leaves-the-plan.png"
-# a finger turning the 3D view, then a tap on the Top button
-shot 14-before-turn 'index.html?demo=1' 3
-sh input swipe 300 1100 800 1250 400; sleep 6; adb exec-out screencap -p < /dev/null > "$out/15-after-turn.png"
+# the phone's Back button, on the last screen (tracing): first it ends the tracing, then it leaves
+# the plan for the list of plans
+sh input keyevent 4; sleep 4; adb exec-out screencap -p < /dev/null > "$out/17-back-ends-tracing.png"
+sh input keyevent 4; sleep 6; adb exec-out screencap -p < /dev/null > "$out/18-back-leaves-the-plan.png"
+# a finger sliding the 3D view, then two fingers would turn it (the emulator has one finger)
+shot 19-before-slide 'index.html?demo=1' 3
+sh input swipe 300 1100 700 1250 400; sleep 6; adb exec-out screencap -p < /dev/null > "$out/20-after-slide.png"
 
 messages >> "$out/app-messages.txt"
 echo "== the app's own check"

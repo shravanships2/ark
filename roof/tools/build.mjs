@@ -23,7 +23,7 @@ function versionInfo() {
   let commit = '';
   try { commit = execSync('git rev-parse --short HEAD', { cwd: roof, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* not a git folder */ }
   return {
-    version: process.env.ROOF_VERSION || '4.0.0',
+    version: process.env.ROOF_VERSION || '5.0.0',
     build: Number(process.env.ROOF_BUILD || 0),
     commit,
     date: new Date().toISOString().slice(0, 10)

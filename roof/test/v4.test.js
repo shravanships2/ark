@@ -3,8 +3,9 @@
    not for copying or redistribution without his written permission (see LICENSE.txt). */
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['geom', 'sun', 'units', 'plan', 'model', 'shade', 'planner']) require('../www/js/engine/' + f + '.js');
-require('../www/js/link.js');
+require('../www/js/v4/geom.js'); require('../www/js/engine/sun.js');
+for (const f of ['units', 'plan', 'model', 'shade', 'planner']) require('../www/js/v4/' + f + '.js');
+require('../www/js/v4/link.js');
 const { geom: G, sun: SUN, units: U, plan: PL, model: M, shade: SH, planner: PN } = globalThis.RP;
 const S0 = PL.DEFAULT_SETTINGS;
 const S = PL.merge(S0, { panels: { high: 1 } }); // the hand calculations below are for one row of panels per structure

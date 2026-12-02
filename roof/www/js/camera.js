@@ -1,0 +1,273 @@
+/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+   Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
+   not for copying or redistribution without his written permission. */
+/* The camera, like a map or a photo: no fixed middle. One finger slides the view (the spot under
+   the finger stays under it); a pinch zooms on the spot between the fingers; a twist turns the
+   view round that spot; two fingers moved up or down together tilt it; a double tap comes closer.
+   The Turn pad turns and tilts round the middle of the screen with one thumb. The camera never
+   moves by itself, and never goes inside a block or under the ground. */
+(function (root) {
+  const RP = root.RP, T = root.THREE, SC = RP.scene;
+  const CAM = (RP.cam = {});
+  if (!T) return;
+  const G = RP.geo;
+  let cam = null, W = null, anim = null;
+  const st = { yaw: 0.55, pitch: 0.62, pos: new T.Vector3(10, 18, 22) };
+  const ptr = new Map();
+  let g = null; // the gesture going on
+  const PMIN = 0.09, PMAX = Math.PI / 2 - 0.0015;
+
+  function apply() {
+    if (!cam) return;
+    cam.position.copy(st.pos);
+    cam.rotation.set(-st.pitch, st.yaw, 0, 'YXZ');
+    // near plane from how far the camera is from what it looks at: close up stays sharp, far away keeps depth
+    const d = st.pos.y;
+    cam.near = Math.max(0.03, Math.min(1.2, d * 0.01));
+    cam.far = 3000;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    SC.request();
+    if (CAM.onMove) CAM.onMove();
+  }
+  CAM.state = () => ({ yaw: st.yaw, pitch: st.pitch, pos: st.pos.toArray() });
+  CAM.setState = (s) => { if (!s) return; st.yaw = s.yaw; st.pitch = s.pitch; st.pos.fromArray(s.pos); apply(); };
+  CAM.setWorld = (w) => { W = w; };
+
+  /* keep out of the blocks and above the ground */
+  function keepOut() {
+    const p = st.pos;
+    if (p.y < 0.25) p.y = 0.25;
+    if (!W) return;
+    for (let k = 0; k < 3; k++) {
+      let moved = false;
+      for (const w of W.list) {
+        if (w.shape === 'zone' || w.shape === 'hole') continue;
+        const x = p.x * 1000, y = -p.z * 1000, z = p.y * 1000;
+        const top = w.z1 + (w.par ? w.par.h : 0);
+        if (z < w.z0 - 150 || z > top + 250) continue;
+        if (!G.bbOverlap(w.bb, [x, y, x, y], 250)) continue;
+        const inside = G.inPoly(w.poly, x, y);
+        const dEdge = G.distToPoly(w.poly, [x, y]);
+        if (!inside && dEdge > 250) continue;
+        if (inside && w.par && z > w.z1 && G.inPoly(w.inner, x, y) && G.distToPoly(w.inner, [x, y]) > 250) continue; // on the roof inside the parapet
+        // out the shorter way: up over it, or out through the nearest wall
+        const up = top + 300 - z;
+        if (!inside || dEdge + 300 < up) {
+          let best = null;
+          for (let i = 0; i < w.poly.length; i++) { const e = G.edge(w.poly, i), d = G.distSeg([x, y], e.a, e.b); if (!best || d < best.d) best = { d, e }; }
+          const s = (x - best.e.a[0]) * best.e.n[0] + (y - best.e.a[1]) * best.e.n[1];
+          const push = 300 - s;
+          if (push > 0) { p.x += (best.e.n[0] * push) / 1000; p.z -= (best.e.n[1] * push) / 1000; moved = true; }
+        } else { p.y = (top + 300) / 1000; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
+
+  const fwd = () => new T.Vector3(-Math.sin(st.yaw) * Math.cos(st.pitch), -Math.sin(st.pitch), -Math.cos(st.yaw) * Math.cos(st.pitch));
+  const rightV = () => new T.Vector3(Math.cos(st.yaw), 0, -Math.sin(st.yaw));
+  /* the 3D point under a screen point (view pixels): what is there, else the ground, else a point
+     straight ahead */
+  function pivotAt(x, y) {
+    apply();
+    const h = SC.pick(x, y);
+    if (h && h.p) return SC.V(h.p[0], h.p[1], h.p[2]);
+    return st.pos.clone().addScaledVector(fwd(), 30);
+  }
+  function rayHitY(x, y, yPlane) {
+    const r = SC.size();
+    const v = new T.Vector2((x / r[0]) * 2 - 1, -(y / r[1]) * 2 + 1);
+    const rc = new T.Raycaster();
+    cam.updateMatrixWorld();
+    rc.setFromCamera(v, cam);
+    const t = (yPlane - rc.ray.origin.y) / rc.ray.direction.y;
+    if (!isFinite(t) || t <= 0 || t > 2500) return null;
+    return rc.ray.origin.clone().addScaledVector(rc.ray.direction, t);
+  }
+
+  /* ---------- gestures: the editor hands camera fingers over here ---------- */
+  CAM.down = function (id, x, y) {
+    stopAnim();
+    ptr.set(id, { x, y });
+    begin();
+  };
+  CAM.move = function (id, x, y) {
+    const p = ptr.get(id);
+    if (!p) return;
+    p.x = x; p.y = y;
+    step();
+  };
+  CAM.up = function (id) {
+    if (!ptr.has(id)) return;
+    ptr.delete(id);
+    begin();
+  };
+  CAM.cancel = () => { ptr.clear(); g = null; };
+  CAM.busy = () => ptr.size > 0;
+
+  function cen() { let x = 0, y = 0; for (const p of ptr.values()) { x += p.x; y += p.y; } return [x / ptr.size, y / ptr.size]; }
+  function begin() {
+    if (!ptr.size) { g = null; return; }
+    const [a, b] = [...ptr.values()];
+    if (ptr.size === 1) {
+      const P = pivotAt(a.x, a.y);
+      g = { n: 1, grab: P, last: [a.x, a.y] };
+    } else {
+      const c = cen();
+      g = { n: 2, pivot: pivotAt(c[0], c[1]), c, c0: c.slice(), d: Math.hypot(b.x - a.x, b.y - a.y), d0: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x), moved: 0, mode: null, s0: [a.y, b.y] };
+    }
+  }
+  function step() {
+    if (!g) return;
+    if (g.n === 1) {
+      const p = [...ptr.values()][0];
+      if (g.orbit) { orbitBy(p.x - g.last[0], p.y - g.last[1], g.grab); g.last = [p.x, p.y]; return; }
+      const hit = rayHitY(p.x, p.y, g.grab.y);
+      if (!hit) return;
+      const d = new T.Vector3().subVectors(g.grab, hit);
+      d.y = 0;
+      if (d.length() > 60) d.setLength(60);
+      st.pos.add(d);
+      keepOut(); apply();
+      return;
+    }
+    const [a, b] = [...ptr.values()];
+    const c = cen(), d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
+    const dy = c[1] - g.c[1];
+    g.moved += Math.abs(c[0] - g.c[0]) + Math.abs(dy) + Math.abs(d - g.d);
+    if (!g.mode && g.moved > 14) {
+      // both fingers up or down together, their spread the same: a tilt
+      const ay = a.y - g.s0[0], by = b.y - g.s0[1], ty = c[1] - g.c0[1], tx = c[0] - g.c0[0];
+      g.mode = Math.sign(ay) === Math.sign(by) && Math.abs(ay) > 8 && Math.abs(by) > 8 && Math.abs(tx) < Math.abs(ty) * 0.7 && Math.abs(d - g.d0) < Math.max(24, Math.abs(ty) * 0.5) ? 'tilt' : 'move';
+    }
+    if (g.mode === 'tilt') {
+      const dp = dy * 0.006;
+      const np = Math.max(PMIN, Math.min(PMAX, st.pitch + dp));
+      const real = np - st.pitch;
+      const off = new T.Vector3().subVectors(st.pos, g.pivot).applyAxisAngle(rightV(), -real);
+      st.pitch = np;
+      st.pos.copy(g.pivot).add(off);
+    } else if (g.mode === 'move' || !g.mode) {
+      // zoom on the pivot
+      const k = g.d / Math.max(10, d);
+      const off = new T.Vector3().subVectors(st.pos, g.pivot);
+      let dist = off.length() * k;
+      dist = Math.max(0.35, Math.min(1500, dist));
+      off.setLength(dist);
+      // twist: the view turns with the fingers round the pivot
+      let da = an - g.a;
+      if (da > Math.PI) da -= 2 * Math.PI;
+      if (da < -Math.PI) da += 2 * Math.PI;
+      off.applyAxisAngle(new T.Vector3(0, 1, 0), da);
+      st.yaw += da;
+      st.pos.copy(g.pivot).add(off);
+      apply();
+      // slide: the pivot back under the middle of the fingers
+      const hit = rayHitY(c[0], c[1], g.pivot.y);
+      if (hit) { const m = new T.Vector3().subVectors(g.pivot, hit); m.y = 0; if (m.length() < 60) st.pos.add(m); }
+    }
+    g.c = c; g.d = d; g.a = an;
+    keepOut(); apply();
+  }
+  function orbitBy(dx, dy, pivot) {
+    const da = -dx * 0.008;
+    const off = new T.Vector3().subVectors(st.pos, pivot).applyAxisAngle(new T.Vector3(0, 1, 0), da);
+    st.yaw += da;
+    st.pos.copy(pivot).add(off);
+    const np = Math.max(PMIN, Math.min(PMAX, st.pitch + dy * 0.006)), real = np - st.pitch;
+    const off2 = new T.Vector3().subVectors(st.pos, pivot).applyAxisAngle(rightV(), -real);
+    st.pitch = np;
+    st.pos.copy(pivot).add(off2);
+    keepOut(); apply();
+  }
+
+  /* the Turn pad: a thumb held on it turns the view round the middle of the screen */
+  CAM.bindPad = function (pad) {
+    let id = null, last = null, pivot = null;
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      stopAnim();
+      id = e.pointerId; last = [e.clientX, e.clientY];
+      const s = SC.size();
+      pivot = pivotAt(s[0] / 2, s[1] / 2);
+      try { pad.setPointerCapture(id); } catch (x) { /* old WebView */ }
+      pad.classList.add('on');
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      e.preventDefault();
+      orbitBy(e.clientX - last[0], e.clientY - last[1], pivot);
+      last = [e.clientX, e.clientY];
+    });
+    const end = (e) => { if (e.pointerId !== id) return; id = null; pad.classList.remove('on'); };
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
+  };
+
+  /* mouse on a computer: the wheel zooms where the pointer is, the right button turns */
+  CAM.wheel = function (x, y, dy) {
+    stopAnim();
+    const P = pivotAt(x, y);
+    const off = new T.Vector3().subVectors(st.pos, P);
+    off.setLength(Math.max(0.35, Math.min(1500, off.length() * Math.exp(dy * 0.0015))));
+    st.pos.copy(P).add(off);
+    keepOut(); apply();
+  };
+  CAM.mouseOrbit = function (x, y, dx, dy, start) {
+    if (start) g = { n: 1, orbit: true, grab: pivotAt(x, y), last: [x, y] };
+    else if (g && g.orbit) orbitBy(dx, dy, g.grab);
+  };
+
+  /* ---------- moves the person asks for ---------- */
+  function stopAnim() { if (anim) { cancelAnimationFrame(anim.raf); anim = null; } }
+  function animate(to, ms) {
+    stopAnim();
+    const from = { yaw: st.yaw, pitch: st.pitch, pos: st.pos.clone() };
+    let dy = to.yaw - from.yaw;
+    while (dy > Math.PI) dy -= 2 * Math.PI;
+    while (dy < -Math.PI) dy += 2 * Math.PI;
+    const t0 = performance.now(), dur = ms || 380;
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      st.yaw = from.yaw + dy * e;
+      st.pitch = from.pitch + (to.pitch - from.pitch) * e;
+      st.pos.lerpVectors(from.pos, to.pos, e);
+      apply();
+      if (t < 1) anim.raf = requestAnimationFrame(tick); else { anim = null; keepOut(); apply(); }
+    };
+    anim = { raf: requestAnimationFrame(tick) };
+  }
+  /* the whole site (or a box, mm) at an easy three-quarter view */
+  CAM.fit = function (bb, opts) {
+    const o = opts || {};
+    const b = bb || (W ? W.bb : [0, 0, 10000, 10000]);
+    const zTop = W ? Math.min(W.zmax, 30000) : 6000;
+    const c = SC.V((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, zTop * 0.4);
+    const R = Math.max(4, Math.hypot(b[2] - b[0], b[3] - b[1], zTop) / 2000);
+    const s = SC.size(), aspect = s[0] / Math.max(1, s[1]);
+    const vf = ((cam ? cam.fov : 45) * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
+    const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * (o.top ? 0.9 : 0.86);
+    const yaw = o.top ? 0 : o.yaw != null ? o.yaw : 0.55, pitch = o.top ? PMAX : o.pitch != null ? o.pitch : 0.62;
+    const f = new T.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const pos = c.clone().addScaledVector(f, -dist);
+    if (o.now) { st.yaw = yaw; st.pitch = pitch; st.pos.copy(pos); keepOut(); apply(); }
+    else animate({ yaw, pitch, pos });
+  };
+  CAM.top = function (bb) { CAM.fit(bb, { top: true }); };
+  /* a double tap: halfway closer to that spot, the view kept */
+  CAM.closer = function (x, y) {
+    const P = pivotAt(x, y);
+    const off = new T.Vector3().subVectors(st.pos, P);
+    const pos = P.clone().add(off.multiplyScalar(0.45));
+    if (pos.distanceTo(P) < 0.6) return;
+    animate({ yaw: st.yaw, pitch: st.pitch, pos }, 320);
+  };
+  /* which way is north on the screen: degrees to turn an arrow drawn pointing up */
+  CAM.northAngle = function (faces) {
+    // the screen's up is the plan direction 90 + yaw degrees; north is the plan direction faces + 270
+    return (st.yaw * 180) / Math.PI - faces - 180;
+  };
+
+  CAM.init = function () { cam = SC.camera; apply(); };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

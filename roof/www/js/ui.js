@@ -1,8 +1,8 @@
 /* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
-/* Small building parts of the screens: elements, icons, bottom sheets, the number pad for the
-   tape (feet and inches), short messages. */
+/* Small building parts of the screens: elements, icons, bottom sheets, the number pad (mm, feet
+   and inches, metres), short messages. */
 (function (root) {
   const RP = root.RP || (root.RP = {});
   const U = RP.units;
@@ -155,39 +155,66 @@
   }
 
   /* ---------- the number pad ----------
-     kind 'len': feet and inches as on the tape: 12'6 is 12 ft 6 in; 12.5 works too.
-     kind 'num': a plain number (kW, panels, floors, degrees) with a unit shown after it. */
-  function keypad(o) {
-    const len = o.kind === 'len';
+     kind 'len': a length, typed in mm, in feet and inches as on the tape (12'6 is 12 ft 6 in, ½
+       for half an inch) or in metres; always given back in mm. The unit last used is kept.
+     kind 'num' / 'int': a plain number (kW, panels, floors, degrees) with o.unit after it. */
+  let lastUnit = 'mm';
+  const UNITS = [['mm', 'mm'], ['ft', 'ft in'], ['m', 'm']];
+  function pad(o) {
+    const len = o.kind === 'len' || !o.kind;
+    let unit = len ? o.unit || RP.ui.lastUnit || lastUnit : null;
     let raw = '';
     let fresh = true; // the first key replaces the number shown
-    const start = o.value != null && isFinite(o.value) ? (len ? U.fmtLen(o.value) : String(Math.round(o.value * 100) / 100)) : '';
     const disp = h('div', { class: 'kp-num num' });
+    const conv = h('div', { class: 'kp-conv num' });
     const note = h('div', { class: 'kp-note' });
     const parse = () => {
       if (!raw) return null;
-      if (len) return U.parseLen(raw);
+      if (len) return U.parse(raw, unit);
       const v = Number(raw);
       return isFinite(v) ? v : null;
     };
+    const startText = () => (o.value == null || !isFinite(o.value) ? '' : len ? U.inUnit(o.value, unit) : String(Math.round(o.value * 1000) / 1000));
+    const showText = (t) => {
+      if (!len) return t + (o.unit ? ' ' + o.unit : '');
+      if (unit === 'ft') return t.indexOf("'") < 0 ? t + "'" : t.replace("'", "' ") + (/'\d/.test(t) ? '"' : '');
+      return t + (unit === 'm' ? ' m' : ' mm');
+    };
+    const segEl = len ? h('div', { class: 'seg kp-seg' }) : null;
+    const drawSeg = () => {
+      if (!segEl) return;
+      segEl.innerHTML = '';
+      for (const [k, label] of UNITS) segEl.appendChild(h('button', { class: k === unit ? 'on' : '', text: label, onclick: () => {
+        // the number typed so far stays, shown in the new unit
+        const v = fresh ? o.value : parse();
+        if (!fresh && raw) o._typed = true;
+        unit = k; lastUnit = k; RP.ui.lastUnit = k; if (o.onUnit) o.onUnit(k);
+        if (v != null) o.value = v;
+        raw = ''; fresh = true;
+        drawSeg(); drawKeys(); show();
+      } }));
+    };
     const show = () => {
-      const text = raw ? (len ? raw.replace("'", "' ") + (/'\d/.test(raw) ? '"' : raw.indexOf("'") < 0 ? "'" : '') : raw + (o.unit ? ' ' + o.unit : '')) : fresh && start ? start + (!len && o.unit ? ' ' + o.unit : '') : '';
-      disp.textContent = text || (len ? "0'" : '0');
+      const t = raw ? raw : fresh ? startText() : '';
+      disp.textContent = t ? showText(t) : len ? showText('0') : '0';
       disp.classList.toggle('dim', !raw);
-      const v = parse();
-      let msg = o.hint || (len ? "Feet, then ' and inches: 12'6 is 12 ft 6 in" : '');
-      if (raw && v == null) msg = len ? 'Not a length yet. Inches go up to 11.' : 'Not a number yet.';
-      else if (raw && o.min != null && v < o.min) msg = 'At least ' + (len ? U.fmtLen(o.min) : o.min + (o.unit ? ' ' + o.unit : ''));
-      else if (raw && o.max != null && v > o.max) msg = 'At most ' + (len ? U.fmtLen(o.max) : o.max + (o.unit ? ' ' + o.unit : ''));
+      const v = fresh ? o.value : parse();
+      conv.textContent = len && v != null && isFinite(v) ? (unit === 'mm' ? '= ' + U.ft(v) + (v >= 1000 ? '  ·  ' + U.m(v) : '') : '= ' + U.mm(v) + ' mm') : '';
+      let msg = o.hint || (len && unit === 'ft' ? "Feet, then ' and inches: 12'6 is 12 ft 6 in" : '');
+      const bad = raw && (v == null || (o.min != null && v < o.min) || (o.max != null && v > o.max));
+      if (raw && v == null) msg = len && unit === 'ft' ? 'Not a length yet. Inches go up to 11.' : 'Not a number yet.';
+      else if (raw && o.min != null && v < o.min) msg = 'At least ' + (len ? U.mm(o.min) + ' mm' : o.min + (o.unit ? ' ' + o.unit : ''));
+      else if (raw && o.max != null && v > o.max) msg = 'At most ' + (len ? U.mm(o.max) + ' mm' : o.max + (o.unit ? ' ' + o.unit : ''));
       note.textContent = msg;
-      note.classList.toggle('bad', !!raw && (v == null || (o.min != null && v < o.min) || (o.max != null && v > o.max)));
+      note.classList.toggle('bad', !!bad);
     };
     const press = (k) => {
       if (fresh) { raw = ''; fresh = false; }
       if (k === 'del') raw = raw.slice(0, -1);
       else if (k === "'") { if (raw && raw.indexOf("'") < 0 && raw.indexOf('.') < 0) raw += "'"; }
+      else if (k === '½') { if (raw.indexOf("'") >= 0 && !/[.½]/.test(raw.slice(raw.indexOf("'")))) raw += '½'; }
       else if (k === '.') { const seg = raw.slice(raw.indexOf("'") + 1); if (seg.indexOf('.') < 0) raw += seg ? '.' : '0.'; }
-      else if (raw.length < 9) raw += k;
+      else if (raw.length < 9) { if (/½$/.test(raw)) return; raw += k; }
       show();
     };
     let api;
@@ -195,27 +222,37 @@
       let v = fresh ? (o.value != null ? o.value : null) : parse();
       if (!fresh && !raw && o.allowEmpty) v = null;
       else if (v == null || (o.min != null && v < o.min) || (o.max != null && v > o.max)) { disp.classList.remove('shake'); void disp.offsetWidth; disp.classList.add('shake'); return; }
+      if (o.kind === 'int' && v != null) v = Math.round(v);
       api.close();
-      o.onDone(v);
+      o.onDone(v, { unit, typed: !fresh || !!o._typed });
     };
-    const key = (label, k, cls) => h('button', { class: 'kp-k ' + (cls || ''), onclick: () => { if (k === 'done') done(); else if (k === 'clr') { api.close(); o.onDone(null); } else if (k) press(k); } }, label);
-    const presets = (o.presets || []).length ? h('div', { class: 'kp-pre' }, o.presets.map((p) => h('button', { class: 'chip gy', text: p.label, onclick: () => { api.close(); o.onDone(p.value); } }))) : null;
+    const keysEl = h('div', { class: 'kp' });
+    const key = (label, k, cls) => h('button', { class: 'kp-k ' + (cls || ''), onclick: () => { if (k === 'done') done(); else if (k === 'clr') { api.close(); o.onDone(null, { unit }); } else if (k) press(k); } }, label);
+    function drawKeys() {
+      keysEl.innerHTML = '';
+      const ft = len && unit === 'ft', dec = (len && unit !== 'mm') || o.kind === 'num';
+      for (const k of [
+        key('7', '7'), key('8', '8'), key('9', '9'), key(ic('bksp', 24), 'del', 'fn'),
+        key('4', '4'), key('5', '5'), key('6', '6'), ft ? key("ft '", "'", 'fn') : key('', '', 'off'),
+        key('1', '1'), key('2', '2'), key('3', '3'), dec ? key('.', '.', 'fn') : key('', '', 'off'),
+        ft ? key('½', '½', 'fn') : o.allowEmpty ? key('Clear', 'clr', 'fn sm') : key('', '', 'off'), key('0', '0'), key('Done', 'done', 'go'),
+      ]) keysEl.appendChild(k);
+    }
+    const presets = (o.presets || []).length ? h('div', { class: 'kp-pre' }, o.presets.map((p) => h('button', { class: 'chip gy' + (p.on ? ' sel' : ''), text: p.label, onclick: () => { api.close(); o.onDone(p.value, { unit, preset: true }); } }))) : null;
     api = sheet({
       title: o.title, sub: o.sub,
       content: () => [
-        h('div', { class: 'kp-top' }, disp, note),
+        segEl,
+        h('div', { class: 'kp-top' }, disp, conv, note),
         presets,
         o.extra ? h('div', { class: 'pad' }, h('button', { class: 'bt bl tn', onclick: () => { api.close(); o.extra.run(); } }, ic(o.extra.icon || 'camera', 20), o.extra.label)) : null,
-        h('div', { class: 'kp' },
-          key('7', '7'), key('8', '8'), key('9', '9'), key(ic('bksp', 24), 'del', 'fn'),
-          key('4', '4'), key('5', '5'), key('6', '6'), len ? key("ft '", "'", 'fn') : key('', '', 'off'),
-          key('1', '1'), key('2', '2'), key('3', '3'), o.kind === 'int' ? key('', '', 'off') : key('.', '.', 'fn'),
-          o.allowEmpty ? key('Clear', 'clr', 'fn sm') : key('', '', 'off'), key('0', '0'), key('Done', 'done', 'go')),
+        keysEl,
       ],
     });
-    show();
+    drawSeg(); drawKeys(); show();
     return api;
   }
+  const keypad = pad;
 
-  RP.ui = { h, add, icon, ic, sheet, back, sheetOpen, toast, confirm, pick, keypad };
+  RP.ui = { h, add, icon, ic, sheet, back, sheetOpen, toast, confirm, pick, pad, keypad, lastUnit: 'mm' };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

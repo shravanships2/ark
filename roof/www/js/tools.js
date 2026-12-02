@@ -7,11 +7,12 @@
      gives the distance, the second the height. No tape needed.
      A neighbour's house or a tree: its bottom is out of sight, so the distance to it is typed
      (from the plan or a tape) and one aim at its top gives how far that top is above our roof.
+   Lengths are in mm.
    Compass: the phone held flat, its top edge pointing the way the house faces. */
 (function (root) {
   const RP = root.RP, A = RP.app;
-  const { h, icon, keypad } = RP.ui;
-  const fmt = RP.units.fmtLen;
+  const { h, icon, pad } = RP.ui;
+  const fmt = (mm) => RP.units.mm(mm) + ' mm';
   const TL = (RP.tools = {});
   let open = null;
   const rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI;
@@ -53,7 +54,7 @@
   TL.height = function (opts) {
     const far = opts.kind === 'far';
     const T = shell(opts.title || 'Measure a height', far ? 'How far its top is above the floor you stand on.' : 'With the camera and the tilt of the phone.');
-    const st = { aim: null, base: null, top: null, dist: far && A.num(opts.distance) && opts.distance > 0 ? opts.distance : null, typed: false, cam: false, sensor: false, buf: [] };
+    const st = { aim: null, base: null, top: null, dist: far && isFinite(opts.distance) && opts.distance > 0 ? opts.distance : null, typed: false, cam: false, sensor: false, buf: [] };
     const video = h('video', { playsinline: true, autoplay: true });
     video.muted = true;
     video.hidden = true; // shown once the camera gives a picture; without a camera the screen stays plain dark
@@ -89,7 +90,7 @@
     const noSensor = setTimeout(() => { if (!st.sensor && open === T) draw(); }, 1800);
     T.onStop(() => clearTimeout(noSensor));
 
-    const eye = () => A.S.eyeHeight;
+    const eye = () => A.S.eyeH || 1520;
     /* A thing's own height from two aims, its bottom and its top: distance times the difference
        of the two slopes. The distance is typed, or worked out from the eye height when the bottom
        is on the floor the person stands on. A neighbour's top above our floor: one aim and the
@@ -105,8 +106,8 @@
     }
     const btn = (cls, text, fn) => h('button', { class: 'bt ' + cls, text, onclick: fn });
     const chip = (text, fn) => h('button', { class: 'chip', text, onclick: fn });
-    const typeDist = () => keypad({ kind: 'len', title: 'How far is it from you?', sub: 'On the level, from where you stand to it.', value: st.dist, min: 1, max: 500, onDone: (v) => { st.dist = v; st.typed = true; st.base = st.top = null; draw(); } });
-    const typeEye = () => keypad({ kind: 'len', title: 'Height of your eyes', sub: 'From the floor you stand on to the phone held at eye level.', value: eye(), min: 2, max: 8, onDone: (v) => { A.S.eyeHeight = v; A.saveSettings(); draw(); } });
+    const typeDist = () => pad({ title: 'How far is it from you?', sub: 'On the level, from where you stand to it.', value: st.dist, min: 300, max: 300000, onDone: (v) => { st.dist = v; st.typed = true; st.base = st.top = null; draw(); } });
+    const typeEye = () => pad({ title: 'Height of your eyes', sub: 'From the floor you stand on to the phone held at eye level.', value: eye(), min: 900, max: 2200, onDone: (v) => { A.S.eyeH = v; A.saveSettings(); draw(); } });
 
     function draw() {
       const b = T.bot;
@@ -118,8 +119,8 @@
       }
       const line = h('div', { class: 'line' }, chip('Eyes ' + fmt(eye()) + ' up', typeEye), chip(st.dist != null && (far || st.typed) ? 'Distance ' + fmt(st.dist) : far ? 'Type the distance' : 'I know the distance', typeDist));
       const r = result();
-      if (r && r.value > 0.05) {
-        const v = Math.round(r.value * 12) / 12;
+      if (r && r.value > 15) {
+        const v = Math.round(r.value / 10) * 10;
         b.append(h('div', { class: 'big', text: fmt(v) }), h('div', { class: 'sub', text: (far ? 'Its top above the floor you stand on. ' : 'Its height. ') + 'You are ' + fmt(r.dist) + ' from it. Good to about 1 part in 20; a tape is better when you can reach.' }), line,
           h('div', { class: 'acts' }, btn('gh', 'Again', () => { st.base = st.top = null; draw(); }), btn('f', 'Use ' + fmt(v), () => { T.close(); opts.onDone(v); })));
         return;

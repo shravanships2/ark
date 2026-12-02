@@ -1,569 +1,754 @@
 /* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
-/* Finger work on the 3D view, like a block game: tap a thing to pick it, drag it to move it, pull a
-   dot to stretch it, pull the arrow to raise it. A thing dragged onto a room sits on that room.
-   One finger on empty space turns the view (or slides it in Top), two fingers zoom and slide.
-   Also here: the wall numbers to tap, moving the solar, tapping panels on and off, and drawing
-   the roof outline corner by corner (on a map picture or on a grid). */
+/* Fingers on the 3D view. A tap picks a block or a table; a drag that starts on the picked one
+   moves it; a finger held still on any block for a moment lifts it and moves it without picking
+   first; every other finger moves the camera. While a thing moves only the picture moves, so it
+   stays under the finger; the numbers are worked out when it is let go. It clicks to walls, to the
+   edges of other blocks and to the wall gap, on a grid that follows the zoom. Dots stretch a
+   block, the arrow raises it, the round knob turns it. */
 (function (root) {
-  const RP = root.RP, A = RP.app, SC = RP.scene, M = RP.model, G = RP.geom, PL = RP.plan, PN = RP.planner;
-  const { h, toast, keypad, confirm, icon } = RP.ui;
-  const state = A.state, fmt = RP.units.fmtLen, R = A.round;
+  const RP = root.RP, A = RP.app, SC = RP.scene, CAM = RP.cam, PL = RP.plan, G = RP.geo, SO = RP.solar, U = RP.units;
+  const { h, icon, toast } = RP.ui;
   const E = (RP.edit = {});
-  let view, overlay, attached = false, marks = [], live = null, tag = null, drag = null, svg = null;
-  const GRID = 0.25, MIN = 0.5;
-  const snap = (v, g) => Math.round(v / (g || GRID)) * (g || GRID);
-  const typeOf = (o) => PL.OBSTACLE_TYPES[o.type] || PL.OBSTACLE_TYPES.other;
+  let view, layer;
+  const fingers = new Map();
+  let drag = null, lpTimer = 0, lastTap = null, corner = null;
+  const SLOP = 9, LONG = 360;
+  const rel = (e) => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const buzz = (ms) => { try { if (root.RoofNative && RoofNative.vibrate) RoofNative.vibrate(ms || 12); else if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (e) { /* no motor */ } };
+  E.buzz = buzz;
+  E.dragging = () => !!drag;
+  E._drag = () => drag && { type: drag.type, dx: drag.dx, dy: drag.dy, parent: drag.parent, on: drag.on, tag: drag.tag, gz: drag.gz, ok: drag.fit && drag.fit.ok };
+  E.corner = () => corner;
 
-  E.attach = function () {
-    if (attached) return;
-    attached = true;
-    view = A.$('view');
-    overlay = A.$('overlay');
-    view.addEventListener('pointerdown', onDown, true);
-    view.addEventListener('pointermove', onMove, true);
-    view.addEventListener('pointerup', onUp, true);
-    view.addEventListener('pointercancel', onUp, true);
-    // a touch on the 3D view is all pointer work here; without this the browser adds a late click
-    view.addEventListener('touchend', (e) => { if (e.target.tagName === 'CANVAS' && e.cancelable) e.preventDefault(); }, { passive: false });
-    SC.onFrame(place);
-  };
-
-  /* ---------- marks drawn over the view, kept on their roof points every frame ---------- */
-  /* push: the mark stands px screen pixels away from its roof point, in the direction dir, or
-     away from the roof point from(): the dots stay clear of a small thing and of each other. */
-  function mark(el, pos, push) { overlay.appendChild(el); marks.push({ el, pos, push }); return el; }
-  function place() {
-    for (const m of marks) {
-      const p = typeof m.pos === 'function' ? m.pos() : m.pos;
-      const s = p ? SC.toScreen(p[0], p[1], p[2]) : null;
-      if (!s || !s[2]) { m.el.style.display = 'none'; continue; }
-      let x = s[0], y = s[1];
-      if (m.push) {
-        let dx = m.push.dir[0], dy = m.push.dir[1];
-        if (m.push.from) {
-          const c = m.push.from(), q = SC.toScreen(c[0], c[1], c[2]), len = Math.hypot(x - q[0], y - q[1]);
-          if (len > 0.5) { dx = (x - q[0]) / len; dy = (y - q[1]) / len; }
-        }
-        x += dx * m.push.px; y += dy * m.push.px;
-      }
-      m.el.style.display = '';
-      m.el.style.left = x.toFixed(1) + 'px';
-      m.el.style.top = y.toFixed(1) + 'px';
-    }
-    if (state.trace && svg) drawTrace();
-  }
-
-  /* Builds the marks for what is on screen now: wall numbers (Roof tab), the stretch dots of the
-     picked thing, the corners being drawn. */
-  E.refresh = function () {
-    if (!attached) return;
-    overlay.innerHTML = '';
-    marks = [];
-    svg = null;
-    tag = null;
-    const res = state.res, sc = res && res.scene;
-    if (state.trace) { traceMarks(); place(); return; }
-    if (!sc || !sc.shape || !sc.shape.walls) return;
-    if (state.tab === 'roof') wallMarks(sc);
-    const sel = state.sel;
-    if (sel && ((sel.kind === 'ob' && state.tab === 'things') || (sel.kind === 'ar' && state.tab === 'around'))) {
-      live = SC.boxOf(sel.kind + ':' + sel.id);
-      if (live) handleMarks(sel);
-    } else live = null;
-    place();
-  };
-
-  function wallMarks(sc) {
-    const pt = sc.pt || 0, z = Math.max(0, sc.ph || 0);
-    sc.shape.walls.forEach((w, i) => {
-      const mid = [(w.p0[0] + w.p1[0]) / 2, (w.p0[1] + w.p1[1]) / 2];
-      const el = h('button', { class: 'wl' + (w.measured ? ' m' : ''), onclick: () => E.wallPad(i) }, h('small', { text: String(i + 1) }), fmt(w.len));
-      mark(el, [mid[0] + w.n[0] * (pt + 1.6), mid[1] + w.n[1] * (pt + 1.6), z]);
-    });
-  }
-  /* The number pad for one wall. A rectangle keeps its opposite walls equal. */
-  E.wallPad = function (i) {
-    const roof = state.plan.roof, w = roof.walls[i], sc = state.res.scene;
-    const cur = sc.shape.walls[i] ? sc.shape.walls[i].len : w.len;
-    keypad({
-      kind: 'len', title: 'Wall ' + (i + 1) + (i === 0 ? ', the front' : ''), sub: 'What the tape says, inside the parapet.', value: cur, min: 2, max: 400,
-      onDone: (v) => A.change((p) => {
-        const ws = p.roof.walls;
-        ws[i].len = R(v); ws[i].m = true;
-        if (p.roof.mode === 'rect' && ws.length === 4) { ws[(i + 2) % 4].len = R(v); ws[(i + 2) % 4].m = true; }
-      }),
-    });
-  };
-
-  /* ---------- the picked thing: dots to stretch it, an arrow to raise it ---------- */
-  function shapeOf(sel) {
-    if (sel.kind === 'ar') { const n = A.selected(); return n && n.kind === 'tree' ? 'round' : 'box'; }
-    const o = A.selected(), t = o ? typeOf(o) : {};
-    return t.pots ? 'fixed' : t.round ? 'round' : t.cut ? 'flat' : 'box';
-  }
-  function handleMarks(sel) {
-    const kind = shapeOf(sel);
-    const top = () => live.z0 + live.h;
-    const mid = () => [live.x + live.l / 2, live.y + live.w / 2, top()];
-    const dots = kind === 'fixed' ? [] : kind === 'round' ? [['r', () => [live.x + live.l, live.y + live.w / 2, top()], [1, 0]]] : [
-      ['x0', () => [live.x, live.y + live.w / 2, top()], [-1, 0]], ['x1', () => [live.x + live.l, live.y + live.w / 2, top()], [1, 0]],
-      ['y0', () => [live.x + live.l / 2, live.y, top()], [0, -1]], ['y1', () => [live.x + live.l / 2, live.y + live.w, top()], [0, 1]],
-    ];
-    for (const [code, pos, dir] of dots) mark(handle(code, sel), pos, { from: mid, dir, px: 32 });
-    const tall = kind !== 'flat' && SC.getMode() === '3d';
-    if (tall) mark(handle('up', sel), mid, { dir: [0, -1], px: 76 });
-    tag = mark(h('div', { class: 'tagf', style: { visibility: 'hidden' } }), mid, { dir: [0, -1], px: tall ? 104 : 60 });
-  }
-  function handle(code, sel) {
-    const el = h('div', { class: 'hd' + (code === 'up' ? ' up' : '') }, h('i', code === 'up' ? { html: icon('height', 16, 2.6) } : null));
-    let d = null;
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const b0 = Object.assign({}, live);
-      d = { id: e.pointerId, b0, y0: e.clientY, scale: SC.upScale(b0.x + b0.l / 2, b0.y + b0.w / 2, b0.z0 + b0.h), moved: false };
-      try { el.setPointerCapture(e.pointerId); } catch (x) { /* older phones */ }
-      el.classList.add('on');
-      SC.setMotion('drag', true);
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (!d || e.pointerId !== d.id) return;
-      e.preventDefault();
-      const b0 = d.b0, nb = Object.assign({}, b0);
-      if (code === 'up') {
-        if (!(d.scale > 0.5)) return;
-        nb.h = Math.max(MIN, snap(b0.h - (e.clientY - d.y0) / d.scale));
-        say(fmt(sel.kind === 'ar' ? nb.h + nb.z0 : nb.h) + (sel.kind === 'ar' ? ' above our roof' : ' high'));
-      } else {
-        const p = SC.rayToLevel(e.clientX, e.clientY, b0.z0 + b0.h);
-        if (!p) return;
-        if (code === 'x1') nb.l = Math.max(MIN, snap(p[0]) - b0.x);
-        else if (code === 'x0') { nb.x = Math.min(snap(p[0]), b0.x + b0.l - MIN); nb.l = b0.x + b0.l - nb.x; }
-        else if (code === 'y1') nb.w = Math.max(MIN, snap(p[1]) - b0.y);
-        else if (code === 'y0') { nb.y = Math.min(snap(p[1]), b0.y + b0.w - MIN); nb.w = b0.y + b0.w - nb.y; }
-        else if (code === 'r') {
-          const cxm = b0.x + b0.l / 2, cym = b0.y + b0.w / 2, dia = Math.max(MIN, snap(2 * Math.hypot(p[0] - cxm, p[1] - cym)));
-          nb.x = cxm - dia / 2; nb.y = cym - dia / 2; nb.l = nb.w = dia;
-        }
-        if (sel.kind === 'ob') {
-          // a block stops at the walls of the roof it stands on
-          const rb = roofBox(sel.id);
-          if (code === 'r') { const cxm = b0.x + b0.l / 2, cym = b0.y + b0.w / 2, dia = Math.max(MIN, Math.min(nb.l, 2 * (cxm - rb[0]), 2 * (rb[2] - cxm), 2 * (cym - rb[1]), 2 * (rb[3] - cym))); nb.x = cxm - dia / 2; nb.y = cym - dia / 2; nb.l = nb.w = dia; }
-          else {
-            if (nb.x < rb[0]) { nb.l -= rb[0] - nb.x; nb.x = rb[0]; }
-            if (nb.y < rb[1]) { nb.w -= rb[1] - nb.y; nb.y = rb[1]; }
-            nb.l = Math.max(MIN, Math.min(nb.l, rb[2] - nb.x)); nb.w = Math.max(MIN, Math.min(nb.w, rb[3] - nb.y));
-          }
-        }
-        say(code === 'r' ? fmt(nb.l) + ' across' : fmt(nb.l) + ' × ' + fmt(nb.w));
-      }
-      d.moved = true;
-      d.box = nb;
-      live = nb;
-      SC.morph(sel.kind + ':' + sel.id, nb);
-    });
-    const end = (e) => {
-      if (!d || e.pointerId !== d.id) return;
-      el.classList.remove('on');
-      SC.setMotion('drag', false);
-      const done = d;
-      d = null;
-      if (done.moved && done.box && e.type === 'pointerup') commit(sel, done.box, code === 'up' ? 'height' : 'size');
-      else if (done.moved) { live = done.b0; SC.morph(sel.kind + ':' + sel.id, done.b0); }
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    return el;
-  }
-  /* The box of the roof a thing stands on: the main roof, or the room under it. */
-  function roofBox(id) {
-    const sc = state.res.scene, ob = sc.obstacles.find((x) => x.id === id);
-    const host = ob && ob.host !== 'main' ? sc.obstacles.find((x) => x.id === ob.host) : null;
-    return host ? [host.x, host.y, host.x + host.l, host.y + host.w] : G.bbox(sc.shape.poly);
-  }
-  function say(text) { if (tag) { tag.textContent = text; tag.style.visibility = text ? 'visible' : 'hidden'; } }
-
-  /* The roof a thing stands on at a spot: the highest room under its middle, else the main roof. */
-  function hostUnder(nb, id, sc) {
-    const mx = nb.x + nb.l / 2, my = nb.y + nb.w / 2;
-    const under = (b) => { for (let hst = b.host, n = 0; hst && hst !== 'main' && n < 9; n++) { if (hst === id) return true; const up = sc.obstacles.find((x) => x.id === hst); hst = up ? up.host : null; } return false; };
-    let best = null;
-    for (const b of sc.obstacles) {
-      if (!b.block || b.id === id || under(b)) continue;
-      if (G.inPoly(b.poly, mx, my) && (!best || b.z1 > best.z1)) best = b;
-    }
-    return best ? { id: best.id, z: best.z1, hbox: { ox: best.x, oy: best.y }, label: best.label, rect: [best.x, best.y, best.x + best.l, best.y + best.w] }
-      : { id: 'main', z: 0, hbox: { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry }, label: 'the roof', rect: G.bbox(sc.shape.poly) };
-  }
-  /* The box of the roof with that id (the main roof, or a room): what stands on it stays inside. */
-  E.hostRect = function (sc, id) {
-    const b = id && id !== 'main' ? sc.obstacles.find((x) => x.id === id) : null;
-    return b ? [b.x, b.y, b.x + b.l, b.y + b.w] : G.bbox(sc.shape.poly);
-  };
-  E.keepIn = function (r, x, y, l, w) {
-    return [l <= r[2] - r[0] ? Math.max(r[0], Math.min(r[2] - l, x)) : (r[0] + r[2] - l) / 2, w <= r[3] - r[1] ? Math.max(r[1], Math.min(r[3] - w, y)) : (r[1] + r[3] - w) / 2];
-  };
-  E.hostBox = function (sc, id) {
-    const b = id && id !== 'main' ? sc.obstacles.find((x) => x.id === id) : null;
-    return b ? { ox: b.x, oy: b.y } : { walls: sc.shape.walls, rx: sc.refs.rx, ry: sc.refs.ry };
-  };
-
-  /* Lines a moved thing clicks onto: the walls, the edges of other things, our house for a neighbour. */
-  function snapMove(nb, sel, sc) {
-    nb.x = snap(nb.x); nb.y = snap(nb.y);
-    const xs = [], ys = [];
-    if (sel.kind === 'ob') {
-      for (const w of sc.shape.walls) { if (w.slanted) continue; if (w.dir === 1 || w.dir === 3) xs.push(w.p0[0]); else ys.push(w.p0[1]); }
-      for (const b of sc.obstacles) if (b.id !== sel.id) { xs.push(b.x, b.x + b.l); ys.push(b.y, b.y + b.w); }
-    } else {
-      const ob = G.bbox(sc.outerPoly);
-      xs.push(ob[0], ob[2]); ys.push(ob[1], ob[3]);
-      for (const it of sc.around) if (it.id !== sel.id && it.poly) { const bb = G.bbox(it.poly); xs.push(bb[0], bb[2]); ys.push(bb[1], bb[3]); }
-    }
-    const pull = (v, size, list) => {
-      let best = 0.45, out = v;
-      for (const c of list) for (const e of [0, size]) { const d = Math.abs(v + e - c); if (d < best) { best = d; out = c - e; } }
-      return out;
-    };
-    nb.x = pull(nb.x, nb.l, xs);
-    nb.y = pull(nb.y, nb.w, ys);
-  }
-
-  /* Puts the moved, stretched or raised box into the plan. */
-  function commit(sel, nb, what) {
-    const sc = state.res.scene;
-    A.change((p) => {
-      if (sel.kind === 'ob') {
-        const o = p.obstacles.find((x) => x.id === sel.id);
-        if (!o) return;
-        const t = typeOf(o);
-        // stretched by eye: the size stays "not measured" until a number is typed or measured
-        if (what === 'size' && !t.pots) { o.l = R(nb.l); if (!t.round) o.w = R(nb.w); }
-        if (what === 'height' && !t.cut) o.h = R(nb.h);
-        const host = t.cut ? { id: o.on || 'main', hbox: E.hostBox(sc, o.on) } : hostUnder(nb, o.id, sc);
-        o.on = host.id;
-        const at = M.localOn(host.hbox, o, nb.x, nb.y, nb.l, nb.w);
-        o.x = R(at[0]); o.y = R(at[1]);
-      } else {
-        const n = p.around.find((x) => x.id === sel.id);
-        if (!n) return;
-        E.freeAround(n, nb, sc);
-        if (what === 'height') { n.topAbove = R(nb.z0 + nb.h); }
-      }
-    });
-  }
-  /* A neighbour or tree from the Windows app sits along a wall; once moved by hand it stands free. */
-  E.freeAround = function (n, bx, sc) {
-    const b = bx || SC.boxOf('ar:' + n.id);
-    if (!b) return;
-    n.free = true;
-    if (n.kind === 'tree') { n.x = R(b.x + b.l / 2); n.y = R(b.y + b.w / 2); n.dia = R(b.l); }
-    else { n.x = R(b.x); n.y = R(b.y); n.l = R(b.l); n.w = R(b.w); }
-    delete n.wall; delete n.gap; delete n.along; delete n.len;
+  E.init = function (el) {
+    view = el;
+    layer = document.getElementById('overlay');
+    el.addEventListener('pointerdown', down, { passive: false });
+    el.addEventListener('pointermove', move, { passive: false });
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('wheel', (e) => { e.preventDefault(); const p = rel(e); CAM.wheel(p[0], p[1], e.deltaY); }, { passive: false });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    SC.onDraw(place);
   };
 
   /* ---------- fingers on the view ---------- */
-  /* The thing under a finger. A tank or pots under the panels can still be picked: where the
-     finger lands on the solar and a thing stands under it, the thing is meant. */
-  function pickThing(x, y) {
-    const hit = SC.pick(x, y);
-    if (hit && (hit.kind === 'panel' || hit.kind === 'structure' || hit.kind === 'slot')) {
-      const under = SC.pick(x, y, 'solar');
-      if (under && (under.kind === 'ob' || under.kind === 'ar')) return under;
-    }
-    return hit;
-  }
-  const ptrs = new Map();
-  let tap = null;
-  function onDown(e) {
-    if (e.target.closest && e.target.closest('button, .hd, .wl, .vbar')) return;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size > 1) { tap = null; cancelDrag(); return; }
-    tap = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-    if (state.trace || !state.res) return;
-    const hit = state.tab === 'solar' ? SC.pick(e.clientX, e.clientY) : pickThing(e.clientX, e.clientY);
-    if (!hit) return;
-    const sel = state.sel;
-    if (state.tab === 'solar' && state.solarMode === 'move' && (hit.kind === 'panel' || hit.kind === 'structure') && state.res.count) startSolar(e, hit);
-    else if (sel && live && (state.tab === 'things' || state.tab === 'around')) {
-      let lvl = hit && hit.kind === sel.kind && hit.id === sel.id ? hit.point[2] : null;
-      if (lvl == null) {
-        // a finger is wider than a small thing: close to the picked thing counts as on it
-        const r = view.getBoundingClientRect(), c = SC.toScreen(live.x + live.l / 2, live.y + live.w / 2, live.z0 + live.h);
-        if (Math.hypot(e.clientX - r.left - c[0], e.clientY - r.top - c[1]) > 24) return;
-        lvl = live.z0 + live.h;
-      }
-      const p0 = SC.rayToLevel(e.clientX, e.clientY, lvl);
-      if (!p0) return;
-      // rel: how high on the thing the finger holds it, so it stays under the finger when it
-      // steps up onto a room or down off it
-      drag = { type: 'move', id: e.pointerId, sel, key: sel.kind + ':' + sel.id, b0: Object.assign({}, live), z: live.z0, rel: lvl - live.z0, gx: p0[0] - live.x, gy: p0[1] - live.y, x0: e.clientX, y0: e.clientY, moved: false };
-      SC.setControls(false);
-    }
-  }
-  function onMove(e) {
-    const q = ptrs.get(e.pointerId);
-    if (q) { q.x = e.clientX; q.y = e.clientY; }
-    if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 9) tap = null;
-    if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.moved) {
-      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
-      drag.moved = true;
-      SC.setMotion('drag', true);
-    }
+  function down(e) {
+    if (e.target.closest && e.target.closest('button, .hd, .wl')) return;
     e.preventDefault();
-    const sc = state.res.scene;
-    if (drag.type === 'solar') { const p = SC.rayToLevel(e.clientX, e.clientY, drag.lvl); if (p) moveSolar(p, sc); return; }
-    const b0 = drag.b0, ob = G.bbox(sc.outerPoly), isOb = drag.sel.kind === 'ob', o = isOb ? A.selected() : null;
-    const rb = isOb ? G.bbox(sc.shape.poly) : null;
-    // the box with its base at level z: the finger keeps hold of the same point of the thing
-    const boxAt = (z) => {
-      const p = SC.rayToLevel(e.clientX, e.clientY, z + drag.rel);
-      if (!p) return null;
-      const nb = Object.assign({}, b0, { x: p[0] - drag.gx, y: p[1] - drag.gy, z0: z });
-      // never out of reach: a thing stays on the roof, a neighbour within a street or two
-      if (isOb) { nb.x = Math.max(rb[0], Math.min(Math.max(rb[0], rb[2] - nb.l), nb.x)); nb.y = Math.max(rb[1], Math.min(Math.max(rb[1], rb[3] - nb.w), nb.y)); }
-      else { nb.x = Math.max(ob[0] - 160, Math.min(ob[2] + 160 - nb.l, nb.x)); nb.y = Math.max(ob[1] - 160, Math.min(ob[3] + 160 - nb.w, nb.y)); }
-      snapMove(nb, drag.sel, sc);
-      return nb;
-    };
-    let z = drag.z;
-    if (isOb && o && !typeOf(o).cut) {
-      // what the finger points at, looking through the thing it holds: the top of a room, or the roof
-      const seen = SC.pick(e.clientX, e.clientY, drag.key);
-      if (seen && seen.kind === 'roof') z = 0;
-      else if (seen && seen.kind === 'ob') { const b = sc.obstacles.find((x) => x.id === seen.id); if (b && b.block && Math.abs(seen.point[2] - b.z1) < 0.4) z = b.z1; }
+    try { view.setPointerCapture(e.pointerId); } catch (x) { /* old WebView */ }
+    const p = rel(e);
+    const f = { id: e.pointerId, x0: p[0], y0: p[1], x: p[0], y: p[1], t0: performance.now(), role: 'pending', mouse: e.pointerType === 'mouse' };
+    fingers.set(e.pointerId, f);
+    if (f.mouse && (e.button === 2 || e.button === 1)) { f.role = 'orbit'; CAM.mouseOrbit(p[0], p[1], 0, 0, true); return; }
+    if (fingers.size > 1) {
+      if (drag) abortDrag();
+      clearTimeout(lpTimer);
+      for (const g of fingers.values()) if (g.role !== 'cam') { g.role = 'cam'; CAM.down(g.id, g.x, g.y); }
+      return;
     }
-    let nb = boxAt(z);
-    if (!nb) return;
-    if (isOb && o && !typeOf(o).cut) {
-      let host = hostUnder(nb, o.id, sc);
-      if (Math.abs(host.z - z) > 0.01) {
-        // its middle is over another level: place it again at that level, under the finger
-        const nb2 = boxAt(host.z);
-        if (nb2) { nb = nb2; host = hostUnder(nb, o.id, sc); }
-      }
-      nb.z0 = host.z;
-      drag.z = host.z;
-      // all of it on the roof it stands on (in the middle when it is too big for it)
-      const hr = host.rect;
-      nb.x = nb.l <= hr[2] - hr[0] ? Math.max(hr[0], Math.min(hr[2] - nb.l, nb.x)) : (hr[0] + hr[2] - nb.l) / 2;
-      nb.y = nb.w <= hr[3] - hr[1] ? Math.max(hr[1], Math.min(hr[3] - nb.w, nb.y)) : (hr[1] + hr[3] - nb.w) / 2;
-      const at = M.localOn(host.hbox, o, nb.x, nb.y, nb.l, nb.w), wd = M.posWords(host.hbox.walls ? host.hbox : null, o);
-      say((host.id === 'main' ? '' : 'On the ' + host.label.replace(/^\d+\. /, '').toLowerCase() + ' · ') + fmt(Math.max(0, at[0])) + ' ' + wd.x + ' · ' + fmt(Math.max(0, at[1])) + ' ' + wd.y);
-    } else if (!isOb) {
-      const gx = nb.x > ob[2] ? nb.x - ob[2] : nb.x + nb.l < ob[0] ? ob[0] - nb.x - nb.l : 0, gy = nb.y > ob[3] ? nb.y - ob[3] : nb.y + nb.w < ob[1] ? ob[1] - nb.y - nb.w : 0;
-      say(gx || gy ? fmt(Math.hypot(gx, gy)) + ' from our house' : 'Touching our house');
+    if (A.state.mode === 'trace') { f.role = 'trace'; return; }
+    const hit = SC.pick(p[0], p[1]);
+    f.hit = hit;
+    const sel = A.state.sel;
+    f.onSel = !!(hit && sel && hit.kind === sel.kind && hit.id === sel.id);
+    if (hit && (hit.kind === 'block' || hit.kind === 'table') && !f.onSel && A.state.mode !== 'panels' && A.state.mode !== 'shape') {
+      lpTimer = setTimeout(() => {
+        if (f.role !== 'pending' || fingers.size !== 1) return;
+        buzz(22);
+        A.select({ kind: hit.kind, id: hit.id });
+        startMove(f, hit);
+      }, LONG);
     }
-    drag.box = nb;
-    live = nb;
-    SC.morph(drag.key, nb);
   }
-  function onUp(e) {
-    ptrs.delete(e.pointerId);
-    const d = drag && e.pointerId === drag.id ? drag : null;
-    if (d) {
-      drag = null;
-      SC.setControls(true);
-      SC.setMotion('drag', false);
-      if (d.moved) {
-        tap = null;
-        if (e.type !== 'pointerup') { if (d.type === 'solar') SC.moveSolar(0, 0, true); else { live = d.b0; SC.morph(d.key, d.b0); } return; }
-        if (d.type === 'solar') dropSolar(d); else if (d.box) commit(d.sel, d.box, 'move');
-        return;
-      }
+  function move(e) {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    e.preventDefault();
+    const p = rel(e);
+    const mx = e.movementX, my = e.movementY;
+    f.x = p[0]; f.y = p[1];
+    if (f.role === 'orbit') { CAM.mouseOrbit(p[0], p[1], mx, my); return; }
+    if (f.role === 'cam') { CAM.move(f.id, p[0], p[1]); return; }
+    if (f.role === 'drag') { dragMove(f); return; }
+    if ((f.role === 'pending' || f.role === 'trace') && Math.hypot(p[0] - f.x0, p[1] - f.y0) > SLOP) {
+      clearTimeout(lpTimer);
+      if (f.role === 'pending' && f.onSel && f.hit && (f.hit.kind === 'block' || f.hit.kind === 'table') && A.state.mode !== 'panels') { startMove(f, f.hit); dragMove(f); }
+      else { f.role = 'cam'; CAM.down(f.id, f.x0, f.y0); CAM.move(f.id, p[0], p[1]); }
     }
-    if (tap && e.pointerId === tap.id && e.type === 'pointerup' && performance.now() - tap.t < 450) { const t = tap; tap = null; onTap(t.x, t.y); }
-    tap = null;
   }
-  function cancelDrag() {
+  function up(e) {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    fingers.delete(e.pointerId);
+    clearTimeout(lpTimer);
+    if (f.role === 'cam') { CAM.up(f.id); return; }
+    if (f.role === 'orbit') { CAM.cancel(); return; }
+    if (f.role === 'drag') { endDrag(); return; }
+    if (f.role === 'trace') { RP.picture.traceTap(f.x, f.y); return; }
+    if (f.role === 'pending') tap(f);
+  }
+  function cancel(e) {
+    const f = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    clearTimeout(lpTimer);
+    if (!f) return;
+    if (f.role === 'cam') CAM.up(f.id);
+    if (f.role === 'drag') abortDrag();
+  }
+  function tap(f) {
+    const now = performance.now();
+    if (lastTap && now - lastTap.t < 330 && Math.hypot(f.x - lastTap.x, f.y - lastTap.y) < 32) { lastTap = null; CAM.closer(f.x, f.y); return; }
+    lastTap = { t: now, x: f.x, y: f.y };
+    const hit = f.hit, st = A.state;
+    if (st.mode === 'panels' && st.sel && st.sel.kind === 'table') {
+      if (hit && hit.kind === 'table' && hit.id === st.sel.id && hit.panel != null) { togglePanel(hit.id, hit.panel); return; }
+      return;
+    }
+    if (st.mode === 'shape') return;
+    if (!hit || hit.kind === 'ground' || hit.kind === 'picture') { A.select(null); return; }
+    A.select({ kind: hit.kind, id: hit.id });
+  }
+  function togglePanel(tid, i) {
+    A.change((p) => {
+      const t = p.tables.find((x) => x.id === tid);
+      if (!t) return;
+      const s = new Set(t.skip || []);
+      if (s.has(i)) s.delete(i); else s.add(i);
+      if (s.size >= t.rows * t.cols) return;
+      t.skip = [...s].sort((a, b) => a - b);
+      if (t.ours !== false) p.solar.mode = 'hand';
+    }, { keepPanels: true });
+    buzz(10);
+  }
+
+  /* ---------- snapping ---------- */
+  const edgesOf = (poly) => poly.map((_, i) => G.edge(poly, i));
+  /* how far to shift an outline so its edges meet the target edges that are close and parallel:
+     up to two directions (into a corner). Returns [dx, dy, snapped] */
+  function snap(poly, targets, thr) {
+    const cands = [];
+    for (const e of edgesOf(poly)) for (const t of targets) {
+      if (Math.abs(e.d[0] * t.d[1] - e.d[1] * t.d[0]) > 0.04) continue;
+      const dist = (t.a[0] - e.a[0]) * e.n[0] + (t.a[1] - e.a[1]) * e.n[1];
+      if (Math.abs(dist) > thr) continue;
+      const s0 = (t.a[0] - e.a[0]) * e.d[0] + (t.a[1] - e.a[1]) * e.d[1], s1 = (t.b[0] - e.a[0]) * e.d[0] + (t.b[1] - e.a[1]) * e.d[1];
+      if (Math.max(s0, s1) < -1500 || Math.min(s0, s1) > e.len + 1500) continue;
+      cands.push({ n: e.n, d: dist });
+    }
+    if (!cands.length) return [0, 0, 0];
+    cands.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+    const a = cands[0];
+    let x = a.n[0] * a.d, y = a.n[1] * a.d;
+    const b = cands.find((c) => Math.abs(c.n[0] * a.n[0] + c.n[1] * a.n[1]) < 0.3);
+    if (b) {
+      // along the first edge, so the first snap stays
+      const m = [-a.n[1], a.n[0]], k = m[0] * b.n[0] + m[1] * b.n[1];
+      const left = b.d - (x * b.n[0] + y * b.n[1]);
+      if (Math.abs(k) > 0.2) { x += (m[0] * left) / k; y += (m[1] * left) / k; return [x, y, 2]; }
+    }
+    return [x, y, 1];
+  }
+  // a finer grid when zoomed in; never coarser than 100 mm, so a thing goes where the finger takes it
+  const gridStep = (k) => [5, 10, 25, 50, 100].find((s) => s * k >= 4) || 100;
+  function gridShift(ref, axis, step) {
+    const n = [-axis[1], axis[0]];
+    const s = ref[0] * axis[0] + ref[1] * axis[1], t = ref[0] * n[0] + ref[1] * n[1];
+    const ds = Math.round(s / step) * step - s, dt = Math.round(t / step) * step - t;
+    return [axis[0] * ds + n[0] * dt, axis[1] * ds + n[1] * dt];
+  }
+  /* the edges a block may snap to: the inside face of what it stands on, the blocks beside it;
+     a building on the ground: our house and the other buildings */
+  function targetsFor(W, P, w, skip) {
+    const out = [];
+    if (P) { for (const e of edgesOf(P.inner)) out.push(e); if (P.par) for (const e of edgesOf(P.poly)) out.push(e); }
+    for (const b of W.list) {
+      if (skip.includes(b.id) || b.parent !== (P ? P.id : null) || b.round) continue;
+      for (const e of edgesOf(b.poly)) out.push(e);
+    }
+    return out;
+  }
+  /* what a block lands on when its middle is at c: the highest bigger block under it */
+  function landOn(W, w, c, skip) {
+    const k = w.k;
+    if (!w.parent && (k.group === 'around' || w.kind === 'house' || w.kind === 'neighbour')) return null;
+    let best = null;
+    for (const b of W.list) {
+      if (skip.includes(b.id) || (b.shape !== 'prism' && b.shape !== 'sheet') || b.k.item && b.kind !== 'heater' && b.shape !== 'sheet') continue;
+      if (b.id !== w.parent && b.area < w.area * 1.05) continue;
+      if (!G.inPoly(b.poly, c[0], c[1])) continue;
+      if (!best || b.top > best.top) best = b;
+    }
+    return best ? best.id : null;
+  }
+
+  /* ---------- moving a block or a table ---------- */
+  function startMove(f, hit) {
+    f.role = 'drag';
+    const st = A.state, plan = st.plan, res = st.res;
+    if (hit.kind === 'block') {
+      const w = res.W.by.get(hit.id);
+      if (!w) { f.role = 'cam'; return; }
+      const ids = [w.id].concat(PL.descendants(plan, w.id));
+      const keys = ids.map((id) => 'b:' + id).concat(plan.tables.filter((t) => ids.includes(t.on)).map((t) => 't:' + t.id));
+      const at = hit.p ? hit.p : [w.c[0], w.c[1], w.top];
+      drag = { type: 'block', w, ids, keys, z: w.base, gz: at[2], grab: [at[0], at[1]], off: [at[0] - w.c[0], at[1] - w.c[1]], dx: 0, dy: 0, parent: w.parent, rooted: !w.parent && (w.k.group === 'around' || w.kind === 'house' || w.kind === 'neighbour') };
+    } else {
+      const g = res.tables.find((x) => x.id === hit.id);
+      if (!g) { f.role = 'cam'; return; }
+      const list = st.moveAll && g.ours ? res.tables.filter((x) => x.ours) : [g];
+      const z = hit.p ? hit.p[2] : g.base;
+      drag = { type: 'table', g, list, keys: list.map((x) => 't:' + x.id), z, grab: SC.planeAt(f.x0, f.y0, z), dx: 0, dy: 0, on: g.on, fit: g.fit };
+    }
+    if (!drag.grab) { drag = null; f.role = 'cam'; CAM.down(f.id, f.x0, f.y0); return; }
+    buzz(8);
+    place();
+  }
+  function dragMove(f) {
     if (!drag) return;
+    const st = A.state, W = st.res.W;
+    if (drag.type === 'block' || drag.type === 'table') {
+      let q = null, on = drag.parent;
+      if (drag.type === 'block') {
+        // what it stands on: the top the finger points at (an opening or a keep free area stays
+        // in its roof; a building stays on the ground)
+        const w = drag.w;
+        if (!drag.rooted && w.shape !== 'hole' && w.shape !== 'zone') {
+          const holds = (B) => B && (B.shape === 'prism' || B.shape === 'sheet') && !(B.k.item && B.shape !== 'sheet' && B.kind !== 'heater') && (B.id === w.parent || B.area >= w.area * 1.05) && !drag.ids.includes(B.id);
+          const cur = on ? W.by.get(on).top : 0;
+          // up onto something taller: by pointing at its top
+          const hit = SC.pick(f.x, f.y, { skip: (u) => u.kind === 'table' || drag.ids.includes(u.id) });
+          let up = null;
+          if (hit && hit.kind === 'block' && hit.up && hit.p[2] > cur + 100) { let B = W.by.get(hit.id); while (B && !holds(B)) B = B.parent ? W.by.get(B.parent) : null; if (B && B.top > cur + 100) up = B; }
+          if (up) on = up.id;
+          else {
+            // along or down: what is under the block where the finger has taken it at this height
+            const q0 = SC.planeAt(f.x, f.y, cur + (drag.gz - w.base));
+            if (q0) {
+              const c0 = [q0[0] - drag.off[0], q0[1] - drag.off[1]];
+              let best = null;
+              for (const B of W.list) if (holds(B) && B.top <= cur + 300 && G.inPoly(B.poly, c0[0], c0[1]) && (!best || B.top > best.top)) best = B;
+              on = best ? best.id : null;
+            }
+          }
+        }
+        // the finger keeps hold of the same point of the block, at the height it would have there
+        const base = on ? W.by.get(on).top : 0;
+        q = SC.planeAt(f.x, f.y, base + (drag.gz - w.base));
+        if (!q) return;
+      } else { q = SC.planeAt(f.x, f.y, drag.z); if (!q) return; }
+      let dx = drag.type === 'block' ? q[0] - drag.off[0] - drag.w.c[0] : q[0] - drag.grab[0], dy = drag.type === 'block' ? q[1] - drag.off[1] - drag.w.c[1] : q[1] - drag.grab[1];
+      const k = SC.pxPerMm(q[0], q[1], drag.type === 'block' ? (on ? W.by.get(on).top : 0) : drag.z), thr = Math.min(600, 10 / Math.max(1e-4, k));
+      if (drag.type === 'block') {
+        const w = drag.w;
+        const c = [w.c[0] + dx, w.c[1] + dy];
+        const P = on ? W.by.get(on) : null;
+        const moved = w.poly.map((v) => [v[0] + dx, v[1] + dy]);
+        let s = snap(moved, targetsFor(W, P, w, drag.ids).concat(!P && W.house && W.house.id !== w.id ? edgesOf(W.house.poly) : []), thr);
+        dx += s[0]; dy += s[1];
+        if (!s[2]) {
+          const axis = P ? G.edge(P.inner, 0).d : [1, 0];
+          const gsh = gridShift([w.poly[0][0] + dx, w.poly[0][1] + dy], axis, gridStep(k));
+          dx += gsh[0]; dy += gsh[1];
+        }
+        if (on !== drag.parent) buzz(15);
+        else if (s[2] && !drag.snapped) buzz(6);
+        drag.snapped = !!s[2];
+        drag.dx = dx; drag.dy = dy; drag.parent = on;
+        const base = P ? P.top : 0;
+        SC.shift(drag.keys, dx, dy, base + (w.b.lift || 0) - w.z0);
+        const pts = w.poly.map((v) => [v[0] + dx, v[1] + dy]);
+        const ref = P ? P.inner : W.house && W.house.id !== w.id ? W.house.poly : null;
+        const ds = ref ? PL.distsFrom(pts, ref, !!P) : [];
+        drag.tag = [(P ? 'On the ' + P.label.toLowerCase() : 'On the ground')].concat(ds.map((d) => U.mm(Math.max(0, d.d)) + (P ? ' from wall ' : ' gap to wall ') + (d.i + 1)));
+        drag.at = [c[0] + s[0], c[1] + s[1], base + w.h];
+      } else {
+        const g = drag.g;
+        // over another of our roofs the table goes onto it
+        let on = drag.on;
+        const hit = SC.pick(f.x, f.y, { skip: (u) => u.kind === 'table' || (u.kind === 'block' && !(W.by.get(u.id) || {}).own) });
+        if (g.ours && hit && hit.kind === 'block' && hit.up) {
+          const b = W.by.get(hit.id);
+          if (b && b.shape === 'prism' && !b.k.item && b.id !== on && G.inPoly(b.inner, hit.p[0], hit.p[1])) { on = b.id; buzz(15); }
+        }
+        const surf = W.by.get(on);
+        const gapW = st.plan.solar.wallGap != null ? st.plan.solar.wallGap : A.S.wallGap;
+        const usable = surf ? G.inset(surf.inner, gapW) : null;
+        const others = st.res.tables.filter((x) => x.ours && !drag.list.includes(x) && x.on === on);
+        const tg = (usable ? edgesOf(usable) : []).concat(...others.map((o) => edgesOf(G.inset(o.foot, -100) || o.foot)));
+        const moved = g.foot.map((v) => [v[0] + dx, v[1] + dy]);
+        const s = snap(moved, tg, thr);
+        dx += s[0]; dy += s[1];
+        if (!s[2]) { const gsh = gridShift([g.t.cx + dx, g.t.cy + dy], g.u, gridStep(k)); dx += gsh[0]; dy += gsh[1]; }
+        if (s[2] && !drag.snapped) buzz(6);
+        drag.snapped = !!s[2];
+        drag.dx = dx; drag.dy = dy; drag.on = on;
+        // is it fit where it is now
+        const marks = [];
+        let fit = null, first = null;
+        for (const x of drag.list) {
+          const t2 = Object.assign({}, x.t, { cx: x.t.cx + dx, cy: x.t.cy + dy, on: x === g ? on : x.t.on });
+          const g2 = SO.shape(st.plan, t2, W);
+          const f2 = x.ours ? SO.check(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && !drag.list.includes(o))) : { ok: true, dz: 0 };
+          if (!fit || (fit.ok && !f2.ok)) fit = f2;
+          if (x === g) first = { g2, f2 };
+          marks.push({ poly: g2.foot, z: g2.base, color: f2.ok ? 'ok' : 'bad', fill: true });
+        }
+        drag.fit = fit;
+        SC.mark(marks);
+        const g2 = first.g2;
+        SC.shift(drag.keys, dx, dy, g2.base - g.base + ((first.f2.dz || 0) - (g.dz || 0)));
+        const ds = g2.surf ? PL.distsFrom(g2.foot, g2.surf.inner, true) : [];
+        drag.tag = fit.ok ? ['Fits'].concat(ds.map((d) => U.mm(d.d) + ' from wall ' + (d.i + 1))) : [fit.why];
+        drag.bad = !fit.ok;
+        drag.at = [g.t.cx + dx, g.t.cy + dy, g2.base + g2.t.back + (first.f2.dz || 0)];
+      }
+      place();
+      return;
+    }
+  }
+  function endDrag() {
     const d = drag;
     drag = null;
-    SC.setControls(true);
-    SC.setMotion('drag', false);
-    if (d.type === 'solar') SC.moveSolar(0, 0, true); else if (d.moved) { live = d.b0; SC.morph(d.key, d.b0); say(''); }
-  }
-
-  function onTap(x, y) {
-    if (state.trace) { traceTap(x, y); return; }
-    const hit = state.tab === 'solar' ? SC.pick(x, y) : pickThing(x, y);
-    if (state.tab === 'solar') {
-      if (state.solarMode === 'panels' && hit && (hit.kind === 'panel' || hit.kind === 'slot')) toggleSlot(hit.id);
-      else if (state.solarMode === 'easy' && hit && hit.kind === 'panel') toast('Easy places the panels by itself. Choose Move or Panels to place them by hand.');
+    if (!d) return;
+    SC.unshift();
+    const st = A.state;
+    if (d.type === 'block') {
+      if (Math.abs(d.dx) < 1 && Math.abs(d.dy) < 1 && d.parent === d.w.parent) { A.redraw(); return; }
+      A.change((p) => {
+        PL.moveBy(p, d.ids, d.dx, d.dy);
+        const b = p.blocks.find((x) => x.id === d.w.id);
+        if (d.parent !== d.w.parent) b.on = d.parent;
+        if (b.m) delete b.m.pos;
+      });
       return;
     }
-    if (state.tab === 'show') return;
-    if (hit && (hit.kind === 'ob' || hit.kind === 'ar')) { A.select({ kind: hit.kind, id: hit.id }); return; }
-    if (state.sel) A.select(null);
+    if (d.type === 'table') {
+      if (Math.abs(d.dx) < 1 && Math.abs(d.dy) < 1 && d.on === d.g.on) { A.rebuild(); A.redraw(); return; }
+      // a table that fitted stays where it was when dropped where it does not fit
+      if (!d.fit.ok && d.g.fit.ok) { toast(d.fit.why + '. It stays where it was.'); A.rebuild(); A.redraw(); return; }
+      A.change((p) => {
+        for (const x of d.list) {
+          const t = p.tables.find((y) => y.id === x.id);
+          t.cx = Math.round(t.cx + d.dx); t.cy = Math.round(t.cy + d.dy);
+          if (x === d.g) t.on = d.on;
+        }
+        if (d.g.ours) p.solar.mode = 'hand';
+      }, { keepPanels: true });
+      return;
+    }
+    if (d.type === 'stretch' || d.type === 'corner' || d.type === 'raise' || d.type === 'turn' || d.type === 'tturn') d.commit();
+  }
+  function abortDrag() {
+    drag = null;
+    SC.unshift();
+    A.rebuild();
+    A.redraw();
   }
 
-  /* ---------- the solar: tap panels on and off, drag the whole system ---------- */
-  function toggleSlot(id) {
-    const res = state.res, sel = new Set(res.selectedIds);
-    if (sel.has(id)) sel.delete(id);
-    else {
-      if (res.need && sel.size >= res.need) { toast('All ' + res.need + ' panels for ' + res.targetText + ' are on the roof. Take one off first, or change the size.'); return; }
-      sel.add(id);
-    }
-    A.change((p) => { p.layout = { mode: 'manual', selected: Array.from(sel), sig: res.scene.sig, shift: p.layout.shift || {} }; });
-  }
-  function startSolar(e, hit) {
-    const res = state.res, p0 = SC.rayToLevel(e.clientX, e.clientY, hit.point[2]);
-    if (!p0) return;
-    const sl = hit.kind === 'panel' ? res.selected.find((s) => s.id === hit.id) : null;
-    const group = Array.from(new Set(res.selected.filter((s) => !sl || s.surf === sl.surf).map((s) => s.table)));
-    drag = { type: 'solar', id: e.pointerId, group, lvl: hit.point[2], p0, x0: e.clientX, y0: e.clientY, moved: false, du: 0, dv: 0, ok: true };
-    SC.setControls(false);
-  }
-  function moveSolar(p, sc) {
-    const wx = p[0] - drag.p0[0], wy = p[1] - drag.p0[1];
-    drag.du = snap(wx * sc.u[0] + wy * sc.u[1]);
-    drag.dv = snap(wx * sc.f[0] + wy * sc.f[1]);
-    const fit = sc.fitsGroup(drag.group, drag.du, drag.dv, state.res.selectedIds);
-    drag.ok = fit.ok; drag.why = fit.why;
-    SC.moveSolar(drag.du * sc.u[0] + drag.dv * sc.f[0], drag.du * sc.u[1] + drag.dv * sc.f[1], fit.ok);
-  }
-  function dropSolar(d) {
-    const sc = state.res.scene;
-    if (!(d.du || d.dv)) { SC.moveSolar(0, 0, true); return; }
-    if (!d.ok) { SC.moveSolar(0, 0, true); toast((d.why || 'It does not fit there.') + ' The system stays where it was.'); return; }
-    const ids = Array.from(state.res.selectedIds);
-    A.change((p) => {
-      const L = p.layout;
-      if (L.mode !== 'manual') { L.mode = 'manual'; L.selected = ids; L.sig = sc.sig; }
-      L.shift = L.shift || {};
-      for (const tid of d.group) {
-        const cur = L.shift[tid] || [0, 0];
-        const nu = Math.round((cur[0] + d.du) * 100) / 100, nv = Math.round((cur[1] + d.dv) * 100) / 100;
-        if (nu || nv) L.shift[tid] = [nu, nv]; else delete L.shift[tid];
-      }
+  /* ---------- the handles on the picked block or table ---------- */
+  let nodes = [];
+  function clear() { for (const n of nodes) n.remove(); nodes = []; }
+  const scr = (x, y, z) => SC.toScreen(x, y, z);
+  function handle(cls, xy, html, onDown) {
+    const n = h('div', { class: 'hd ' + cls, html: html || '<i></i>', style: { left: xy[0] + 'px', top: xy[1] + 'px' } });
+    n.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { n.setPointerCapture(e.pointerId); } catch (x) { /* old WebView */ }
+      const r = view.getBoundingClientRect();
+      const start = [e.clientX - r.left, e.clientY - r.top];
+      let moved = false;
+      const ctl = onDown(start) || {};
+      const mv = (ev) => {
+        const p = [ev.clientX - r.left, ev.clientY - r.top];
+        if (!moved && Math.hypot(p[0] - start[0], p[1] - start[1]) < 4) return;
+        moved = true;
+        if (ctl.move) ctl.move(p);
+      };
+      const end = () => {
+        n.removeEventListener('pointermove', mv); n.removeEventListener('pointerup', end); n.removeEventListener('pointercancel', end);
+        if (!moved) { drag = null; SC.unshift(); if (ctl.tap) ctl.tap(); else A.redraw(); return; }
+        endDrag();
+      };
+      n.addEventListener('pointermove', mv); n.addEventListener('pointerup', end); n.addEventListener('pointercancel', end);
     });
-    const up = PN.structuresOf(state.res).filter((x) => x.raised && d.group.includes(x.id));
-    if (up.length) toast('It now runs over the ' + [...new Set(up.flatMap((x) => x.rooms.map((r) => r.short.toLowerCase())))].join(' and ') + ': ' + PN.legsSentence(up[0], fmt) + '.', 7000);
+    layer.appendChild(n);
+    nodes.push(n);
+    return n;
   }
+  function label(xy, text, cls, onTap) {
+    const n = h('div', { class: 'wl ' + (cls || ''), style: { left: xy[0] + 'px', top: xy[1] + 'px' } });
+    n.innerHTML = text;
+    if (onTap) n.addEventListener('click', (e) => { e.stopPropagation(); onTap(); });
+    else n.style.pointerEvents = 'none';
+    layer.appendChild(n);
+    nodes.push(n);
+    return n;
+  }
+  function tagAt(xy, lines, bad) {
+    const n = h('div', { class: 'tagf' + (bad ? ' bad' : ''), style: { left: xy[0] + 'px', top: xy[1] - 18 + 'px' } });
+    for (const l of lines) n.appendChild(h('div', { text: l }));
+    layer.appendChild(n);
+    nodes.push(n);
+  }
+  /* the top outline of a block: where things on it stand, or its kerb */
+  const topZ = (w) => (w.shape === 'zone' ? w.base : w.shape === 'hole' ? w.base + w.h : w.z1);
 
-  /* ---------- drawing the roof outline, corner by corner ----------
-     In the Top view, on the map picture when there is one, else on a grid of 5 ft squares. Then the
-     front wall is tapped and its length typed: that sets the scale and turns the roof so its front
-     wall is wall 1. */
-  E.startTrace = function () {
-    const pic = state.plan.picture;
-    state.trace = { pts: [], stage: 'corners', pic: !!(pic && pic.key) };
-    state.sel = null;
-    SC.select(null);
-    SC.setMode('top');
-    SC.setBlank(true);
-    A.render();
-  };
-  E.endTrace = function () {
-    state.trace = null;
-    SC.setBlank(false);
-    A.$('vbar').hidden = true;
-    A.render();
-  };
-  function traceMarks() {
-    const t = state.trace, bar = A.$('vbar');
-    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    overlay.appendChild(svg);
-    t.pts.forEach((p, i) => mark(h('div', { class: 'tp' + (i === 0 ? ' first' : '') }), [p[0], p[1], 0]));
-    bar.hidden = false;
-    bar.innerHTML = '';
-    const n = t.pts.length;
-    if (t.stage === 'corners') {
-      bar.appendChild(h('div', { class: 'm' }, h('b', { text: n ? n + (n === 1 ? ' corner' : ' corners') : 'Tap each corner of the roof' }), n >= 3 ? 'Tap the first corner again, or Done.' : n ? 'Go round the roof, corner by corner.' : t.pic ? 'On the picture. Two fingers zoom.' : 'Each square is 5 ft. Go round the roof.'));
-      if (n) bar.appendChild(h('button', { class: 'bt sm gh', text: 'Undo', onclick: () => { t.pts.pop(); A.render(); } }));
-      if (n >= 3) bar.appendChild(h('button', { class: 'bt sm wh', text: 'Done', onclick: () => { t.stage = 'front'; A.render(); } }));
-      else bar.appendChild(h('button', { class: 'bt sm gh', text: 'Cancel', onclick: () => E.endTrace() }));
-    } else {
-      bar.appendChild(h('div', { class: 'm' }, h('b', { text: 'Tap the front wall' }), 'The side of the gate. It becomes wall 1.'));
-      bar.appendChild(h('button', { class: 'bt sm gh', text: 'Back', onclick: () => { t.stage = 'corners'; A.render(); } }));
+  let tagNode = null;
+  function showTag() {
+    if (!tagNode) { tagNode = h('div', { class: 'tagf' }); layer.appendChild(tagNode); }
+    const s = drag && drag.at && drag.tag ? scr(drag.at[0], drag.at[1], drag.at[2]) : null;
+    tagNode.hidden = !s;
+    if (!s) return;
+    tagNode.className = 'tagf' + (drag.bad ? ' bad' : '');
+    tagNode.style.left = s[0] + 'px'; tagNode.style.top = s[1] - 18 + 'px';
+    tagNode.innerHTML = '';
+    for (const l of drag.tag) tagNode.appendChild(h('div', { text: l }));
+  }
+  function place() {
+    const st = A.state;
+    if (layer) showTag();
+    // the handle under a finger stays where it is until the finger lifts
+    if (drag && drag.handle) return;
+    clear();
+    if (!view || st.screen !== 'edit' || !st.res) return;
+    if (drag) return;
+    if (st.mode === 'trace') { RP.picture.placeMarks(layer, nodes); return; }
+    const sel = st.sel;
+    if (!sel) return;
+    if (sel.kind === 'block') blockHandles(A.block(sel.id));
+    else tableHandles(A.table(sel.id));
+  }
+  E.refresh = function () {
+    const st = A.state;
+    const marks = [];
+    if (st.res && st.sel) {
+      if (st.sel.kind === 'block') { const w = A.block(st.sel.id); if (w) marks.push({ poly: w.round ? G.circle(w.c[0], w.c[1], (w.b.d || 1000) / 2, 28) : w.poly, z: topZ(w), w: 80 }); }
+      else { const g = A.table(st.sel.id); if (g) marks.push({ poly: g.foot, z: g.base, color: g.fit.ok ? 'ok' : 'bad', fill: true }); }
     }
-  }
-  function drawTrace() {
-    const t = state.trace, pts = t.pts.map((p) => SC.toScreen(p[0], p[1], 0));
-    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') + (t.stage === 'front' ? ' Z' : '');
-    svg.innerHTML = pts.length > 1 ? '<path d="' + d + '" fill="' + (t.stage === 'front' ? 'rgba(46,125,50,.22)' : 'none') + '" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="#1F5FBF" stroke-width="2.5" stroke-linejoin="round"/>' : '';
-  }
-  function traceTap(x, y) {
-    const t = state.trace, r = view.getBoundingClientRect();
-    const p = SC.rayToLevel(x, y, 0);
-    if (!p) return;
-    if (t.stage === 'corners') {
-      if (t.pts.length >= 3) {
-        const f = SC.toScreen(t.pts[0][0], t.pts[0][1], 0);
-        if (Math.hypot(f[0] - (x - r.left), f[1] - (y - r.top)) < 30) { t.stage = 'front'; A.render(); return; }
-      }
-      if (!t.pic) {
-        // on the grid: whole feet, and square to the corner before when nearly so
-        p[0] = snap(p[0], 1); p[1] = snap(p[1], 1);
-        const q = t.pts[t.pts.length - 1];
-        if (q) { const dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]); if (dx < dy * 0.2) p[0] = q[0]; else if (dy < dx * 0.2) p[1] = q[1]; }
-      }
-      t.pts.push(p);
-      A.render();
+    if (!drag) SC.mark(marks);
+    place();
+  };
+
+  function blockHandles(w) {
+    if (!w) return;
+    const st = A.state, z = topZ(w);
+    const shapeMode = st.mode === 'shape' && w.b.pts;
+    const poly = w.round ? null : w.poly;
+    const cs = scr(w.c[0], w.c[1], z);
+    if (!cs) return;
+    // how big the block is on the screen: handles go outside it, so a finger on it moves it
+    let R = 0;
+    for (const v of (poly || G.circle(w.c[0], w.c[1], (w.b.d || 1000) / 2, 8))) { const s2 = scr(v[0], v[1], z); if (s2) R = Math.max(R, Math.hypot(s2[0] - cs[0], s2[1] - cs[1])); }
+    const out = (xy, d) => { const v = [xy[0] - cs[0], xy[1] - cs[1]], l = Math.hypot(v[0], v[1]) || 1; const k = Math.max(l + d, R + 26); return [cs[0] + (v[0] / l) * k, cs[1] + (v[1] / l) * k]; };
+    if (shapeMode) {
+      // corners to drag, a + on each wall to add a corner, each wall's length to type
+      poly.forEach((v, i) => {
+        const s = scr(v[0], v[1], z);
+        if (!s) return;
+        const n = handle('corner' + (corner === i ? ' on' : ''), s, '<i></i>', (start) => cornerDrag(w, i, start));
+        n.dataset.i = i;
+      });
+      poly.forEach((v, i) => {
+        const e = G.edge(poly, i), m = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
+        const s = scr(m[0], m[1], z);
+        if (!s) return;
+        handle('plus', s, icon('plus', 16, 3), () => ({ tap: () => addCorner(w, i) }));
+        const lab = out(s, 30);
+        const measured = w.b.m && w.b.m['e' + i];
+        label(lab, '<small>' + (i + 1) + '</small>' + U.mm(e.len), measured ? 'm' : '', () => typeEdge(w, i));
+      });
       return;
     }
-    // the wall nearest the tap
-    let best = -1, bd = 44;
-    const n = t.pts.length, sx = x - r.left, sy = y - r.top;
-    for (let i = 0; i < n; i++) {
-      const a = SC.toScreen(t.pts[i][0], t.pts[i][1], 0), b = SC.toScreen(t.pts[(i + 1) % n][0], t.pts[(i + 1) % n][1], 0);
-      const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, k = Math.max(0, Math.min(1, ((sx - a[0]) * (b[0] - a[0]) + (sy - a[1]) * (b[1] - a[1])) / L2));
-      const dd = Math.hypot(sx - a[0] - k * (b[0] - a[0]), sy - a[1] - k * (b[1] - a[1]));
-      if (dd < bd) { bd = dd; best = i; }
+    // stretch dots on the walls (round: one dot for the size)
+    if (w.round) {
+      const r = (w.b.d || 1000) / 2, s = scr(w.c[0] + r, w.c[1], z);
+      if (s) handle('', out(s, 16), null, (start) => stretchDrag(w, -1, start));
+    } else if (w.shape !== 'tree') {
+      poly.forEach((v, i) => {
+        const e = G.edge(poly, i);
+        if (e.len < 50) return;
+        const m = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
+        const s = scr(m[0], m[1], z);
+        if (s) handle('', out(s, 22), null, (start) => stretchDrag(w, i, start));
+      });
     }
-    if (best < 0) { toast('Tap on one of the walls.'); return; }
-    const a = t.pts[best], b = t.pts[(best + 1) % n], drawn = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    keypad({
-      kind: 'len', title: 'Length of the front wall', value: t.pic ? null : drawn, min: 3, max: 400,
-      sub: t.pic ? 'From the tape. Before the visit: in Google Maps, press and hold on a corner and choose Measure distance.' : 'What the tape says. The drawing is scaled to it.',
-      onDone: async (len) => {
-        let north = false;
-        if (t.pic) north = await confirm({ title: 'Is north at the top of the picture?', text: 'A Google Maps screenshot has north at the top unless the map was turned. Then the picture also tells which way the house faces.', yes: 'Yes, north is at the top', no: 'No, or not sure' });
-        buildFromTrace(best, len, north);
+    // raise
+    if (w.shape !== 'zone' && w.shape !== 'hole') {
+      handle('up', [cs[0], cs[1] - Math.max(64, R + 40)], icon('height', 18, 2.6), (start) => raiseDrag(w, start));
+    }
+    // turn: off the corner that is furthest up and right on the screen
+    if (!w.round || w.shape === 'tree') {
+      let best = null;
+      for (const v of w.poly) { const s = scr(v[0], v[1], z); if (s && (!best || s[0] - s[1] > best[0] - best[1])) best = s; }
+      if (best && !w.round) handle('turn', out(best, 38), icon('rotate', 18, 2.4), (start) => turnDrag(w, start));
+    }
+  }
+
+  function tableHandles(g) {
+    if (!g) return;
+    const top = g.base + (g.t.back || 0) + (g.dz || 0);
+    let best = null;
+    for (const v of g.foot) { const s = scr(v[0], v[1], top); if (s && (!best || s[0] - s[1] > best[0] - best[1])) best = s; }
+    const cs = scr(g.t.cx, g.t.cy, top);
+    if (best && cs) {
+      const v = [best[0] - cs[0], best[1] - cs[1]], l = Math.hypot(v[0], v[1]) || 1;
+      handle('turn', [best[0] + (v[0] / l) * 34, best[1] + (v[1] / l) * 34], icon('rotate', 18, 2.4), (start) => tableTurn(g, start));
+    }
+    if (!g.fit.ok && cs) tagAt([cs[0], cs[1] - 30], [g.fit.why], true);
+  }
+
+  /* ---------- handle drags ---------- */
+  function siblingsTargets(w) {
+    const W = A.state.res.W, P = w.parent ? W.by.get(w.parent) : null;
+    return targetsFor(W, P, w, [w.id].concat(PL.descendants(A.state.plan, w.id)));
+  }
+  /* a temporary block for drawing while a finger changes it */
+  function liveBlock(w, change) {
+    const p = PL.clone(A.state.plan);
+    const b = p.blocks.find((x) => x.id === w.id);
+    change(b, p);
+    const W = PL.world(p, A.S);
+    return { W, w2: W.by.get(w.id), b };
+  }
+  function stretchDrag(w, i, start) {
+    const z = topZ(w);
+    const g0 = SC.planeAt(start[0], start[1], z);
+    if (!g0) return {};
+    const e = i >= 0 ? G.edge(w.poly, i) : null;
+    const tg = siblingsTargets(w);
+    let last = null;
+    drag = { type: 'stretch', handle: true, at: null, tag: null, commit: () => {
+      if (!last) { A.rebuild(); A.redraw(); return; }
+      A.change((p) => {
+        const b = p.blocks.find((x) => x.id === w.id);
+        if (i < 0) { b.d = last.d; if (b.m) delete b.m.d; }
+        else {
+          b.pts = last.pts;
+          if (b.m) { const n = b.pts.length; delete b.m['e' + ((i + n - 1) % n)]; delete b.m['e' + ((i + 1) % n)]; }
+        }
+      });
+    } };
+    return { move: (p) => {
+      const q = SC.planeAt(p[0], p[1], z);
+      if (!q) return;
+      const k = SC.pxPerMm(q[0], q[1], z), thr = Math.min(600, 10 / Math.max(1e-4, k)), step = gridStep(k);
+      if (i < 0) {
+        const r = Math.hypot(q[0] - w.c[0], q[1] - w.c[1]);
+        const d = Math.max(100, Math.round((2 * r) / step) * step);
+        const L = liveBlock(w, (b) => { b.d = d; });
+        SC.rebuildBlock(L.w2);
+        last = { d };
+        drag.at = [w.c[0], w.c[1], z]; drag.tag = ['Size ' + U.mm(d)];
+        place();
+        return;
+      }
+      let d = (q[0] - g0[0]) * e.n[0] + (q[1] - g0[1]) * e.n[1];
+      // the moved wall clicks onto a parallel wall near it
+      const mv = [[e.a[0] + e.n[0] * d, e.a[1] + e.n[1] * d], [e.b[0] + e.n[0] * d, e.b[1] + e.n[1] * d]];
+      let snapped = false;
+      for (const t of tg) {
+        if (Math.abs(e.d[0] * t.d[1] - e.d[1] * t.d[0]) > 0.04) continue;
+        const dist = (t.a[0] - mv[0][0]) * e.n[0] + (t.a[1] - mv[0][1]) * e.n[1];
+        if (Math.abs(dist) < thr) { d += dist; snapped = true; break; }
+      }
+      if (!snapped) d = Math.round(d / step) * step;
+      const pts = PL.stretchPts(w.b.pts, i, d);
+      // never thinner than 100 mm or turned inside out
+      if (Math.abs(G.area(pts)) < 1e4 || G.selfCrosses(pts) || G.area(G.ccw(w.b.pts)) * G.area(PL.stretchPts(w.b.pts, i, d)) < 0) return;
+      const ne = G.edge(G.ccw(pts), (i + 1) % pts.length);
+      const L = liveBlock(w, (b) => { b.pts = pts; });
+      SC.rebuildBlock(L.w2);
+      last = { pts };
+      const m = [(e.a[0] + e.b[0]) / 2 + e.n[0] * d, (e.a[1] + e.b[1]) / 2 + e.n[1] * d];
+      drag.at = [m[0], m[1], z];
+      drag.tag = [(d >= 0 ? '+' : '') + U.mm(d) + ' · ' + U.mm(ne.len) + ' across'];
+      if (snapped) buzz(5);
+      place();
+    } };
+  }
+  function raiseDrag(w, start) {
+    const z = topZ(w);
+    const a = scr(w.c[0], w.c[1], z), b = scr(w.c[0], w.c[1], z + 1000);
+    if (!a || !b) return {};
+    const up = [b[0] - a[0], b[1] - a[1]], per = Math.hypot(up[0], up[1]) / 1000;
+    if (per < 1e-4) return {};
+    const u = [up[0] / (per * 1000), up[1] / (per * 1000)];
+    const ids = PL.descendants(A.state.plan, w.id);
+    const keys = ids.map((id) => 'b:' + id).concat(A.state.plan.tables.filter((t) => ids.includes(t.on) || t.on === w.id).map((t) => 't:' + t.id));
+    const fh = PL.floorHOf(w.b, A.S);
+    let last = null;
+    drag = { type: 'raise', handle: true, commit: () => {
+      if (!last) { A.rebuild(); A.redraw(); return; }
+      A.change((p) => {
+        const bb = p.blocks.find((x) => x.id === w.id);
+        if (last.floors) { bb.floors = last.floors; delete bb.h; } else { delete bb.floors; bb.h = last.h; }
+        if (bb.m) delete bb.m.h;
+        if (!w.own) bb.how = 'finger';
+      });
+    } };
+    return { move: (p) => {
+      const dpx = (p[0] - start[0]) * u[0] + (p[1] - start[1]) * u[1];
+      let hh = w.h + dpx / per;
+      const step = gridStep(per);
+      hh = Math.max(50, Math.round(hh / step) * step);
+      let floors = null;
+      if (w.k.floors) { const n = Math.round(hh / fh); if (n >= 1 && Math.abs(hh - n * fh) < Math.max(150, 18 / per)) { hh = n * fh; floors = n; } }
+      const L = liveBlock(w, (bb) => { if (floors) { bb.floors = floors; delete bb.h; } else { delete bb.floors; bb.h = hh; } });
+      SC.rebuildBlock(L.w2);
+      SC.shift(keys, 0, 0, hh - w.h);
+      if (!last || last.floors !== floors) buzz(floors ? 12 : 0);
+      last = { h: hh, floors };
+      drag.at = [w.c[0], w.c[1], w.z0 + hh];
+      drag.tag = [U.mm(hh) + ' high' + (floors ? ' · ' + (floors === 1 ? 'G' : 'G+' + (floors - 1)) : '')];
+      place();
+    } };
+  }
+  /* angles a block or a table may click to: the walls of what it stands on, square to them, south */
+  function angleSnaps(P, extra) {
+    const out = [0, 90, 180, 270];
+    if (P) for (const e of edgesOf(P.inner || P.poly)) { const a = G.angDeg(e.d); for (let k = 0; k < 4; k++) out.push(a + 90 * k); }
+    return out.concat(extra || []);
+  }
+  function turnDrag(w, start) {
+    const z = topZ(w), c = w.c;
+    const g0 = SC.planeAt(start[0], start[1], z);
+    if (!g0) return {};
+    const ids = [w.id].concat(PL.descendants(A.state.plan, w.id));
+    const keys = ids.map((id) => 'b:' + id).concat(A.state.plan.tables.filter((t) => ids.includes(t.on)).map((t) => 't:' + t.id));
+    const a0 = Math.atan2(g0[1] - c[1], g0[0] - c[0]);
+    const P = w.parent ? A.block(w.parent) : A.state.res.W.house && A.state.res.W.house.id !== w.id ? A.state.res.W.house : null;
+    const base = G.angDeg(G.edge(w.poly, 0).d);
+    const snaps = angleSnaps(P);
+    let last = 0;
+    drag = { type: 'turn', handle: true, commit: () => {
+      if (!last) { A.rebuild(); A.redraw(); return; }
+      A.change((p) => PL.turnBy(p, ids, c, (last * Math.PI) / 180));
+    } };
+    return { move: (p) => {
+      const q = SC.planeAt(p[0], p[1], z);
+      if (!q) return;
+      let d = ((Math.atan2(q[1] - c[1], q[0] - c[0]) - a0) * 180) / Math.PI;
+      d = G.norm180(d);
+      let snapped = false;
+      for (const s of snaps) { const want = G.norm180(s - base); if (Math.abs(G.norm180(d - want)) < 4) { d = want; snapped = true; break; } }
+      if (!snapped) d = Math.round(d);
+      if (snapped && d !== last) buzz(6);
+      last = d;
+      SC.shift(keys, 0, 0, 0, (d * Math.PI) / 180, c);
+      drag.at = [c[0], c[1], z]; drag.tag = ['Turned ' + (d > 0 ? '+' : '') + Math.round(d) + '°' + (snapped ? ', square to a wall' : '')];
+      place();
+    } };
+  }
+  function tableTurn(g, start) {
+    const z = g.base + (g.t.back || 0), c = [g.t.cx, g.t.cy];
+    const g0 = SC.planeAt(start[0], start[1], z);
+    if (!g0) return {};
+    const st = A.state, W = st.res.W;
+    const a0 = Math.atan2(g0[1] - c[1], g0[0] - c[0]);
+    const snaps = angleSnaps(g.surf, [W.faces - 180, W.faces - 90, W.faces, W.faces + 90]);
+    let last = 0, fit = g.fit;
+    drag = { type: 'tturn', handle: true, commit: () => {
+      if (!last) { A.rebuild(); A.redraw(); return; }
+      if (!fit.ok && g.fit.ok) { toast(fit.why + '. It stays as it was.'); A.rebuild(); A.redraw(); return; }
+      A.change((p) => { const t = p.tables.find((x) => x.id === g.id); t.az = Math.round(G.norm360((t.az || 0) + last) * 10) / 10; if (t.ours !== false) p.solar.mode = 'hand'; }, { keepPanels: true });
+    } };
+    return { move: (p) => {
+      const q = SC.planeAt(p[0], p[1], z);
+      if (!q) return;
+      let d = G.norm180(((Math.atan2(q[1] - c[1], q[0] - c[0]) - a0) * 180) / Math.PI);
+      let snapped = false;
+      for (const s of snaps) { const want = G.norm180(s - (g.t.az || 0)); if (Math.abs(G.norm180(d - want)) < 4) { d = want; snapped = true; break; } }
+      if (!snapped) d = Math.round(d);
+      if (snapped && d !== last) buzz(6);
+      last = d;
+      const t2 = Object.assign({}, g.t, { az: G.norm360((g.t.az || 0) + d) });
+      const g2 = SO.shape(st.plan, t2, W);
+      fit = g.ours ? SO.check(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && o !== g)) : { ok: true };
+      SC.mark([{ poly: g2.foot, z: g2.base, color: fit.ok ? 'ok' : 'bad', fill: true }]);
+      SC.shift(['t:' + g.id], 0, 0, (fit.dz || 0) - (g.dz || 0), (d * Math.PI) / 180, c);
+      drag.at = [c[0], c[1], z]; drag.bad = !fit.ok;
+      drag.tag = fit.ok ? ['Faces ' + Math.round(g2.facing) + '° ' + RP.sun.compass(g2.facing)] : [fit.why];
+      place();
+    } };
+  }
+  function cornerDrag(w, i, start) {
+    const z = topZ(w);
+    const P = w.parent ? A.block(w.parent) : null;
+    const axis = P ? G.edge(P.inner, 0).d : [1, 0];
+    let last = null;
+    corner = i;
+    drag = { type: 'corner', handle: true, commit: () => {
+      if (!last) { A.redraw(); return; }
+      A.change((p) => {
+        const b = p.blocks.find((x) => x.id === w.id);
+        const n = b.pts.length;
+        b.pts = last;
+        if (b.m) { delete b.m['e' + i]; delete b.m['e' + ((i + n - 1) % n)]; }
+      });
+    } };
+    return {
+      tap: () => { corner = corner === i ? i : i; A.redraw(); },
+      move: (p) => {
+        const q = SC.planeAt(p[0], p[1], z);
+        if (!q) return;
+        const k = SC.pxPerMm(q[0], q[1], z), step = gridStep(k);
+        const pts = G.ccw(w.b.pts).map((v) => v.slice());
+        const n = pts.length, prev = pts[(i + n - 1) % n], next = pts[(i + 1) % n];
+        let x = q[0], y = q[1];
+        // square to the walls: the corner lines up with its neighbours along the axes of the roof
+        const nx = [-axis[1], axis[0]];
+        const loc = (v) => [v[0] * axis[0] + v[1] * axis[1], v[0] * nx[0] + v[1] * nx[1]];
+        const L = loc([x, y]), done = [false, false];
+        const tol = Math.min(600, 14 / Math.max(1e-4, k));
+        for (const o of [prev, next]) { const lo = loc(o); for (const j of [0, 1]) if (!done[j] && Math.abs(L[j] - lo[j]) < tol) { L[j] = lo[j]; done[j] = true; } }
+        for (const j of [0, 1]) if (!done[j]) L[j] = Math.round(L[j] / step) * step;
+        x = axis[0] * L[0] + nx[0] * L[1]; y = axis[1] * L[0] + nx[1] * L[1];
+        pts[i] = [Math.round(x), Math.round(y)];
+        if (G.selfCrosses(pts) || Math.abs(G.area(pts)) < 1e4) return;
+        const Lb = liveBlock(w, (b) => { b.pts = pts; });
+        SC.rebuildBlock(Lb.w2);
+        last = pts;
+        drag.at = [x, y, z];
+        drag.tag = [U.mm(Math.hypot(x - prev[0], y - prev[1])) + ' · ' + U.mm(Math.hypot(x - next[0], y - next[1]))];
+        place();
       },
-    });
+    };
   }
-  function buildFromTrace(front, len, north) {
-    const t = state.trace;
-    let pts = t.pts.map((p) => [p[0], p[1]]), fi = front;
-    const n = pts.length;
-    if (G.area(pts) < 0) { pts.reverse(); fi = (((n - 2 - fi) % n) + n) % n; }
-    pts = pts.slice(fi).concat(pts.slice(0, fi));
-    const th = Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]);
-    const s = len / (Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) || 1);
-    const c = Math.cos(-th), sn = Math.sin(-th);
-    const turn = (p) => [(p[0] * c - p[1] * sn) * s, (p[0] * sn + p[1] * c) * s];
-    const q = pts.map(turn);
-    // walls nearly square to the front wall are made square (a tap on a picture is never exact)
-    const near = (dx, dy) => (Math.abs(dy) < Math.abs(dx) * 0.16 ? 'h' : Math.abs(dx) < Math.abs(dy) * 0.16 ? 'v' : '');
-    for (let i = 1; i < n; i++) { const k = near(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); if (k === 'h') q[i][1] = q[i - 1][1]; else if (k === 'v') q[i][0] = q[i - 1][0]; }
-    const kc = near(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]);
-    if (kc === 'h') q[n - 1][1] = q[0][1]; else if (kc === 'v') q[n - 1][0] = q[0][0];
-    const bb = G.bbox(q);
-    const walls = M.wallsFromPoints(q, 0.25);
-    if (walls[0]) { walls[0].len = R(len); walls[0].m = false; }
-    const pic0 = state.plan.picture ? Object.assign({}, state.plan.picture) : null;
-    state.trace = null;
-    SC.setBlank(false);
-    A.$('vbar').hidden = true;
+  function addCorner(w, i) {
     A.change((p) => {
-      p.roof.mode = 'any';
-      p.roof.walls = walls;
-      p.roof.gateWall = 0; p.roof.gateAt = null;
-      if (pic0 && p.picture) {
-        const o = turn([pic0.ox, pic0.oy]);
-        Object.assign(p.picture, { ppf: pic0.ppf / s, rot: ((pic0.rot || 0) - (th * 180) / Math.PI), ox: R(o[0] - bb[0]), oy: R(o[1] - bb[1]), set: true, north: !!north });
-        // north at the top of the picture: the way the front wall looks out is the house's direction
-        if (north) { p.roof.aFaces = Math.round(((((th * 180) / Math.PI - (pic0.rot || 0)) % 360) + 360) % 360); p.roof.facesFrom = 'picture'; }
-      }
-      p.layout = { mode: 'auto', selected: [], sig: '', shift: {} };
+      const b = p.blocks.find((x) => x.id === w.id);
+      const pts = G.ccw(b.pts), n = pts.length, a = pts[i], c = pts[(i + 1) % n];
+      pts.splice(i + 1, 0, [Math.round((a[0] + c[0]) / 2), Math.round((a[1] + c[1]) / 2)]);
+      b.pts = pts;
+      if (b.m) { const m = {}; for (const k of Object.keys(b.m)) { const mm = /^e(\d+)$/.exec(k); if (!mm) m[k] = b.m[k]; else { const j = +mm[1]; if (j < i) m[k] = 1; else if (j > i) m['e' + (j + 1)] = 1; } } b.m = m; }
     });
-    if (state.plan.picture) SC.movePicture(state.plan.picture);
-    SC.resetView();
-    const err = state.res && state.res.scene.shape && state.res.scene.shape.error;
-    toast(err ? 'That outline does not close. Undo and draw it again.' : 'Roof drawn. Tap a wall number to type what the tape says.', 5000);
+    corner = i + 1;
+    buzz(10);
   }
+  E.removeCorner = function (w, i) {
+    if (!w.b.pts || w.b.pts.length <= 3) { toast('A shape needs three corners at least.'); return; }
+    A.change((p) => {
+      const b = p.blocks.find((x) => x.id === w.id);
+      const pts = G.ccw(b.pts);
+      pts.splice(i, 1);
+      b.pts = pts;
+      if (b.m) b.m = Object.fromEntries(Object.entries(b.m).filter(([k]) => !/^e\d+$/.test(k)));
+    });
+    corner = null;
+  };
+  function typeEdge(w, i) {
+    const e = G.edge(G.ccw(w.b.pts), i);
+    RP.ui.pad({ title: 'Wall ' + (i + 1) + ' of the ' + w.label.toLowerCase(), sub: 'From the tape. The wall at its end moves to match.', value: Math.round(e.len), min: 50, max: 300000, onDone: (v, how) => {
+      A.change((p) => {
+        const b = p.blocks.find((x) => x.id === w.id);
+        b.pts = PL.edgeLenPts(b.pts, i, v);
+        b.m = Object.assign({}, b.m || {}, { ['e' + i]: 1 });
+      });
+    } });
+  }
+  E.typeEdge = typeEdge;
+  E.setCorner = (i) => { corner = i; };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

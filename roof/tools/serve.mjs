@@ -19,7 +19,7 @@ createServer((req, res) => {
   if (path.startsWith('..')) { res.writeHead(403).end(); return; }
   if (path === 'version.json') {
     res.writeHead(200, { 'Content-Type': types['.json'], 'Cache-Control': 'no-cache' });
-    res.end(JSON.stringify({ version: '4.0.0', build: 0, commit: 'local', date: new Date().toISOString().slice(0, 10) }));
+    res.end(JSON.stringify({ version: '5.0.0', build: 0, commit: 'local', date: new Date().toISOString().slice(0, 10) }));
     return;
   }
   const file = path.startsWith('fonts/') ? join(fonts, path.slice(6)) : join(www, path);

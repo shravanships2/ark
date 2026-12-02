@@ -2,9 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
-// The build machine gives the build number and the version people see; a build on a PC gets 1 and 4.0.0.
+// The build machine gives the build number and the version people see; a build on a PC gets 1 and 5.0.0.
 def buildNumber = (System.getenv('ROOF_BUILD') ?: '1') as Integer
-def versionLabel = System.getenv('ROOF_VERSION') ?: '4.0.0'
+def versionLabel = System.getenv('ROOF_VERSION') ?: '5.0.0'
 // The ST Green signing key, when the build machine provides it (the same repository secrets Arka uses).
 def keystorePath = System.getenv('ARKA_KEYSTORE')
 

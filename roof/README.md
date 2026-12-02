@@ -1,30 +1,33 @@
-# Roof Planner (phone)
+# Roof Planner (phone), version 5: Blocks
 
-The ST Green Roof Planner as an Android app for the site executive: build the roof as blocks in 3D,
-measure with the tape and the phone, place the solar, see the sun and the shade, share the result.
+The ST Green Roof Planner as an Android app for the site executive: the house and everything around it
+built as blocks in 3D, sizes in millimetres, the panels placed by the app or by hand, the sun and the
+shade worked out from the geometry, the result shared from the phone.
 
 It sits in this repository next to Arka and shares nothing with it but the look and the signing key.
 Arka's folders (`app/`, `supabase/`, `tool/`) and builds are not touched by anything here.
 
-**Next: the Blocks rebuild.** Read `docs/blocks-solution.md` first: the solution Bharat reads before any
-code (2 Dec 2026). Nothing of it is built yet.
+The solution this version builds is in `docs/blocks-solution.md` (Bharat's yes on 2 Dec 2026).
 
 ## What is where
 
 | Folder | What it holds |
 |---|---|
 | `www/` | The app itself: pages, styles and scripts. The same files run in a browser. |
-| `www/js/engine/` | The roof engine (shape, sun, shade, solar layout), shared with the Windows app. |
+| `www/js/engine/` | The engine, no screen in it: `units` (mm, feet and inches, metres), `geo` (outlines), `sun`, `plan` (blocks standing on blocks, the site stacked), `solar` (tables of panels, their legs, whether they fit), `shade` (rays to the sun against every block), `layout` (the panels placed by themselves), `report` (issues, check list, the message). |
 | `www/js/vendor/` | The 3D drawing library (three.js), bundled, so the app works with no network. |
-| `www/js/scene.js` | The 3D scene: every thing its own group, two cameras (3D and Top), picking, the map picture. |
-| `www/js/app.js` | State and flow: the plans, opening and saving, every change with undo. |
-| `www/js/edit.js` | Finger work on the 3D view: pick, drag, stretch, raise, the solar, drawing the roof outline. |
-| `www/js/tabs.js` | The tray of each tab (Roof, Things, Around, Solar, Show) and their sheets. |
+| `www/js/scene.js` | The 3D site: every block and table its own group, materials, the sun and its shadows, picking. |
+| `www/js/camera.js` | The camera like a map: one finger slides, pinch zooms where the fingers are, twist turns, two fingers up tilt, double tap comes closer; never inside a block. |
+| `www/js/app.js` | State and flow: the plans, every change with undo, the site worked out again, the panels placed in the background. |
+| `www/js/edit.js` | Fingers on the view: pick, hold to lift, drag with snapping and live distances, stretch, raise, turn, shape corners, tables moved and turned with a live fit check. |
+| `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards of a picked block or table. |
+| `www/js/picture.js` | The map picture under the site and tracing buildings on it. |
 | `www/js/tools.js` | Measuring with the phone: heights by the camera and the tilt sensor, the compass. |
-| `www/js/ui.js`, `store.js`, `main.js` | Sheets and the feet and inches pad; storage on the phone; start-up and what the phone calls. |
-| `android/` | The Android app: one small screen that shows `www/` and gives it the camera, the file picker, sharing and the Back button. No libraries. |
+| `www/js/ui.js`, `store.js`, `main.js` | Sheets and the number pad (mm, ft in, m); storage on the phone; start-up. |
+| `www/js/v4/` | The engine of version 4 and the Windows app, kept to read old plan files. |
+| `android/` | The Android app: one small screen that shows `www/` and gives it the camera, the file picker, sharing, a short buzz and the Back button. No libraries. |
 | `tools/` | `build.mjs` gathers the pages for the Android build, `serve.mjs` serves them on a PC, `emulator-check.sh` opens the built app on an emulator and takes pictures of the screens in `screens.txt`. |
-| `test/` | The engine's tests, and `ui/fingers.cjs`: the app touched the way a finger does, in a phone-size Chrome. |
+| `test/` | `blocks.test.js`: the engine; `v4.test.js`: the old engine; `ui/fingers.cjs`: the app touched the way a finger does, in a phone-size Chrome. |
 
 ## Builds
 
@@ -57,5 +60,6 @@ node --test roof/test/*.test.js    # the engine tests
 node roof/test/ui/fingers.cjs      # the finger tests (npm install playwright; npx playwright install chromium)
 ```
 
-`index.html?demo=1` opens the sample house; `&tab=solar`, `&view=top`, `&sel=ob:o1`, `&tool=height`
-and the like jump to a screen (see `www/js/main.js`).
+`index.html?demo=1` opens the sample site; `&tab=solar`, `&sel=b:mumty`, `&sel=t:1`, `&view=top`,
+`&view=near`, `&shape=1`, `&sheet=add`, `&score=1`, `&zone=1`, `&tool=height`, `&trace=1` and the like
+jump to a screen (see `www/js/main.js`).

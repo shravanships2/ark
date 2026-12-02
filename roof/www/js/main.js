@@ -13,53 +13,73 @@
     try {
       const blob = await (await fetch(url)).blob();
       if (A.state.screen === 'edit' && A.state.plan) A.offerPicture(blob);
-      else { A.pendingPic = blob; RP.ui.toast('Picture received. Open or make a plan and it goes under the roof.', 6000); }
+      else { A.pendingPic = blob; RP.ui.toast('Picture received. Open or make a plan and it goes under the site.', 6000); }
     } catch (e) { RP.ui.toast('Could not open the shared picture.'); }
   }
   A.offerPicture = async function (blob) {
     A.pendingPic = null;
-    if (await RP.ui.confirm({ title: 'Use the shared picture for this roof?', text: 'It is laid under the model, and you draw the roof on it.', yes: 'Use it' })) RP.tabs.addPicture(blob);
+    if (await RP.ui.confirm({ title: 'Use the shared picture for this site?', text: 'It is laid under the site, and you trace the buildings on it.', yes: 'Use it' })) RP.picture.add(blob);
   };
 
   root.RoofApp = {
     back: () => A.back(),
     pause: () => { if (A.state.play) A.play(false); A.save(true); },
-    resume: () => { RP.scene.request && RP.scene.ok && RP.scene.request(); },
+    resume: () => { if (RP.scene.ok) RP.scene.request(); },
     sharedImage: () => { takeShared(); },
   };
   root.addEventListener('visibilitychange', () => { if (document.hidden) root.RoofApp.pause(); });
+
+  /* for checks and pictures of the screens:
+     index.html?demo=1&tab=solar&sel=t:1&view=top&time=15&sheet=add&shape=1&panels=1&score=1&zone=1 */
+  async function demo(q) {
+    const p = RP.plan.samplePlan(A.S);
+    p.id = 'demo';
+    await RP.store.savePlan(p);
+    await A.openPlan('demo');
+    for (let i = 0; i < 200 && (A.state.busy || !A.state.plan.tables.some((t) => t.ours)); i++) await new Promise((r) => setTimeout(r, 50));
+    A.shadeNow();
+    if (q.get('time')) A.setTime(Number(q.get('time')));
+    if (q.get('day')) A.setDay(q.get('day'));
+    if (q.get('tab')) A.setTab(q.get('tab'));
+    if (q.get('score')) { A.state.score = true; A.rebuild(); }
+    if (q.get('zone')) { A.state.zone = true; A.rebuild(); }
+    const sel = q.get('sel');
+    if (sel) {
+      const [k, v] = sel.split(':');
+      const W = A.state.res.W;
+      if (k === 'b') { const w = W.list.find((x) => x.kind === v || x.id === v); if (w) A.select({ kind: 'block', id: w.id }); }
+      if (k === 't') { const g = A.state.res.tables.filter((x) => x.ours)[Number(v) - 1 || 0]; if (g) A.select({ kind: 'table', id: g.id }); }
+    }
+    if (q.get('shape')) A.setMode('shape');
+    if (q.get('panels')) A.setMode('panels');
+    if (q.get('view') === 'top') RP.cam.top(A.fitBox());
+    if (q.get('view') === 'near') { const s = RP.scene.size(); RP.cam.closer(s[0] / 2, s[1] / 2); }
+    A.redraw();
+    const sh = q.get('sheet');
+    if (sh === 'add') RP.build.addSheet();
+    if (sh === 'checks') RP.share.checks();
+    if (sh === 'settings') RP.share.settings();
+    if (sh === 'direction') RP.build.direction();
+    if (sh === 'height') document.querySelector('.cards .cd:nth-child(3)').click();
+    if (q.get('tool') === 'height') RP.tools.height({ kind: 'on', title: 'Height of the tank', onDone: () => {} });
+    if (q.get('tool') === 'compass') RP.tools.compass({ onDone: () => {} });
+    if (q.get('trace')) RP.picture.startTrace();
+  }
 
   async function boot() {
     await RP.store.ready();
     await A.loadSettings();
     A.init();
     try { A.state.version = await (await fetch('version.json')).json(); } catch (e) { /* opened as a plain file */ }
-    // for checks and pictures of the screens: index.html?demo=1&tab=solar&view=top&sel=ob:o2&solar=panels&time=15
     const q = new URLSearchParams(location.search);
-    if (q.get('demo')) {
-      const p = RP.plan.samplePlan(A.S);
-      p.id = 'demo';
-      if (q.get('demo') === 'new') { p.obstacles = []; p.around = []; p.roof.aFaces = null; p.site.customer = 'New customer'; }
-      await RP.store.savePlan(p);
-      await A.openPlan('demo');
-      if (q.get('solar')) A.state.solarMode = q.get('solar');
-      if (q.get('time')) A.state.plan.view.time = Number(q.get('time'));
-      if (q.get('tab')) A.setTab(q.get('tab'));
-      if (q.get('view') === 'top') RP.scene.setMode('top');
-      if (q.get('sel')) { const [kind, id] = q.get('sel').split(':'); A.select({ kind, id }); }
-      A.redraw();
-      if (q.get('tool') === 'height') RP.tools.height({ kind: 'on', title: 'Tank height', onDone: () => {} });
-      if (q.get('tool') === 'far') RP.tools.height({ kind: 'far', title: 'Height of that house', distance: 12, onDone: () => {} });
-      if (q.get('tool') === 'compass') RP.tools.compass({ onDone: () => {} });
-      if (q.get('trace')) RP.edit.startTrace();
-      if (q.get('sheet') === 'issues') RP.tabs.issues();
-    } else await A.showHome();
+    if (q.get('demo')) await demo(q);
+    else { await A.showHome(); if (q.get('newplan')) A.newPlanSheet(); }
     takeShared();
     console.log('ROOFAPP ready ' + JSON.stringify(A.state.version || {}));
     // "drawn": the screen is up (for a plan, the 3D view has drawn a few times); the emulator check waits for it
     let tries = 0;
     const drawn = () => {
-      if (A.state.screen !== 'edit' || !RP.scene.ok || RP.scene.frames() >= 2 || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
+      if (A.state.screen !== 'edit' || !RP.scene.ok || RP.scene.frames() >= 3 || ++tries > 200) { console.log('ROOFAPP drawn'); return; }
       RP.scene.request();
       setTimeout(drawn, 150);
     };
