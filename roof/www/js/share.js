@@ -50,7 +50,7 @@
     t.appendChild(h('div', { class: 'row' },
       tile('image', 'Picture', 'of this view', H.picture),
       tile('wa', 'Message', 'with the numbers', H.message),
-      tile('file', 'Plan file', 'for the office', () => H.planFile()),
+      tile('file', 'Plan file', 'to keep or send', () => H.planFile()),
       tile('list', 'Check list', countChecks() + ' of 5 done', H.checks)));
     t.appendChild(h('div', { class: 'g', style: { marginTop: '10px' } },
       h('button', { class: 'kv', onclick: H.customer }, h('span', { class: 'k' }, 'Customer', h('small', { text: [p.site.mobile, p.site.address].filter(Boolean).join(' · ') || 'Name, mobile, address' })), h('span', { class: 'vv', text: p.site.customer || 'Add' })),
