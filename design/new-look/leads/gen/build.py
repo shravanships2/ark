@@ -58,6 +58,11 @@ try:
     BOARDS += LV.BOARDS
 except ImportError as e:
     print('b_live not loaded:', e)
+try:
+    import b_followup as FU
+    BOARDS += FU.BOARDS
+except ImportError as e:
+    print('b_followup not loaded:', e)
 
 
 def main():

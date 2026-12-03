@@ -722,3 +722,34 @@ Open: page 2 for a commercial site (its steps name the PM Surya Ghar registratio
 commercial quote shows the GST apart; the earthing rod's maker; page 3. Answered on 1 Dec, 10:40 pm (request
 R86): the hot-dip structure's warranty is 15 years for now, and a quote with it shows "JSW hot-dip structure,
 15 years" with its warranties.
+
+## After the Build 20 test: one talk, one entry, and the day on the map (3 Dec 2026, request R93, shown, waiting for his word)
+
+The screens of `docs/leads-visits-quotes.md`, section 26, in `followup/`, and of
+`docs/attendance-leave-and-live.md`, section 4, in `live/`; all drawn by `leads/gen/b_followup.py`. Proposed, no
+code. Not on the canvas yet.
+
+| Board | What it is |
+| --- | --- |
+| `followup/LeadPageCompare` | The lead page on the phone, today beside proposed, with a number on each part of today's page and where it goes. Today's side is the app's own screenshot of Build 20 (`followup/today-lead-page-build20.png`). PNG only |
+| `followup/LeadPage2` | The proposed lead page on the phone: the name with one quiet line, Next action with two buttons (the action, and Log), the card Where it stands, the other three actions, Progress as one strip, then the Activity |
+| `followup/LogSheet` | The one Log sheet in four frames: what happened (Talked, No answer, Not today, Note only); Talked with the four parts and Saves as; Not today; what an entry leaves (one row in the Activity, the card Where it stands) |
+| `live/DayMap` | A person's day on the map: the stops, each visit's trip as one line, one pin for the time picked on the time bar, the day as a list of stops and trips |
+
+Rules of these boards:
+
+- An entry reads the same everywhere: where the customer stands in bold, then Concern, Promised and Next with
+  their labels in the quiet colour. The customer's own words are one quiet line with a rule at its left, never a
+  grey box.
+- The Next action card holds the action's own button and Log, and nothing else. The row under the cards holds
+  the other three of Call, WhatsApp, Visit and Quote, so no action is on the page twice.
+- Nothing stands under the name but one quiet line (the lead code, the area, the size). The rating is its picture
+  beside the name.
+- On the compare board the dashed line is the end of a 390 by 844 phone screen. The Activity's tabs start at
+  1308 px today and at 630 px proposed (measured on the two pages).
+- On the day's map nothing joins two stored positions. A solid line is a visit's trip only. The time bar marks
+  stops as ink blocks and trips as a green line; its thumb carries the time picked.
+
+To change them: edit `leads/gen/b_followup.py`, then `ARKA_OUT=<a folder> python3 build.py` and
+`python3 shot.py LeadPage2 LeadPageCompare LogSheet DayMap`, and copy the files back (the compare PNG is saved
+with 256 colours to keep it small).
