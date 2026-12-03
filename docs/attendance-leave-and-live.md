@@ -5,11 +5,14 @@ his answers of 11:09 pm and 11:32 pm (requests R88 and R89, notes 142 to 150): s
 by the person or by the CEO for anyone; and live location for the CEO, on a map, at no cost, working whenever he
 looks.
 
-- Status: nothing is built.
-  - Section 1, leave: **approved 1 Dec 2026, 11:32 pm (request R89)** with its five defaults; Anjali's backup is
-    the CEO. It is built when he says so.
-  - Section 2, live location: his decisions of R88 and R89 are in (the trail every 10 minutes, office phones at
-    any hour). The plan that carries them out is proposed, and its screens are drawn (`design/new-look/live/`).
+- Status: **sections 1 to 3 are built in Build 20** (2 Dec, request R90): leave, the trail every 10 minutes, live
+  location for the CEO, the office phones at any hour.
+  - Section 1, leave: approved 1 Dec 2026, 11:32 pm (request R89) with its five defaults; Anjali's backup is the
+    CEO.
+  - Section 2, live location: his decisions of R88 and R89, and the plan that carries them out; its screens are
+    in `design/new-look/live/`.
+  - Section 4 (3 Dec, request R93, notes 156 and 157), after his test: the day on the map without a ring for
+    every position, and a live pin that moves every few seconds. **Proposed, not approved. No code.**
 - It belongs to the attendance part of the sprint (`docs/PLAN.md`, section 4).
 - What exists today is read from `app/lib/modules/attendance/MODULE.md`, `app/lib/modules/location/MODULE.md`,
   `app/lib/modules/location/location_trail.dart` and `supabase/SCHEMA.md`.
@@ -266,3 +269,59 @@ The rules in the database, as always, and old phones keep working (no function c
   - A log row each time he watches (who, whom, from when to when). No screen for it.
   - The map on the phone and the PC, built from `app/lib/core/ui`, after its board is drawn and approved.
   - New error codes with plain words in the repository's `explain()`.
+
+## 4. After his test: the day on the map, and how fast live moves (proposed 3 Dec, request R93)
+
+He tested Build 20 and said (notes 156 and 157): the trail on the map is not robust; capture the trip of a visit,
+store a ping every 5 to 10 minutes as usual, and show a ping on the map only for the time he asks about, not every
+ping; otherwise live is fine, but the live pin moves only about once a minute. **Proposed, not approved. No code.**
+The board is `design/new-look/live/DayMap.png`.
+
+**What was found.** The day screen draws every 10-minute position as a ring and joins them with a dotted line. A
+real position is off by 10 to 50 m, some by far more, so a working day of 50 to 60 rings is a tangle around every
+place the person stood, and the dotted line says nothing true about the road taken.
+
+**The rule: store every position, draw only what answers a question.** The positions are stored as today (one
+every 10 minutes while checked in, at any hour on office phones for the CEO; the step is a setting of 5 to 60).
+The day's map draws three things and nothing else:
+
+| On the map | What it is | Why it is exact enough |
+| --- | --- | --- |
+| The stops | The places the phone stayed (5 minutes or more within about 100 m), numbered, with their list under the map, as today | A stop is many positions agreeing with each other |
+| The visit's trip | From Start the trip to I have reached, Arka keeps a position a minute and draws them as one line, named by the customer, with its minutes and its km | The phone is moving on a task Arka knows, with a start and an end that a person tapped |
+| Where at a time | A time bar under the map, the working day from end to end with the stops marked on it. He drags it, or taps a time: one pin shows where the phone was then, with the time of the position it comes from and how exact it is | One position is shown as one position, never as a road |
+
+- Between two stored positions the bar says so: "between 11:40 and 11:50 am", with both ends shown faintly.
+- Nothing is joined outside a visit's trip. No dotted line.
+- A weak position (worse than 100 m, or a jump no vehicle makes) is kept, but is not drawn and does not count in a
+  stop.
+- One line sums up the day: first and last seen, the stops, the visits, the km on trips.
+- Who sees it stays as built: those who see attendance, from check-in to check-out; the CEO at any hour.
+- Kept 7 days, as today.
+
+**Live, as he saw it (note 157).** Built in Build 20: while his map is open a moving phone sends every 5 seconds
+and a standing one every 30, with a safety send once a minute. A pin that moves once a minute means only the safety
+send arrives. Two likely causes, to be measured on each make of office phone: the phone's position stream goes
+quiet when Arka is in the background, or the phone reports no speed, so Arka takes a moving phone as standing.
+
+For the next build:
+
+- In live the service asks for the position itself every 5 seconds, and does not wait for the stream.
+- It sends on any move of 10 m or more, whatever the speed reading says; standing still, every 30 seconds.
+- The pin shows its age in seconds ("8 s ago"), so a slow phone is seen at once.
+- The safety send stays.
+
+**The build, when he says so.** The trip's positions go into the table of positions that exists, marked as a trip's
+with the visit they belong to, and are deleted with the rest after 7 days; the service keeps one a minute while a
+trip is open. A function gives a day as its stops, its trips and its stored positions; the time bar reads the
+positions on the phone, so dragging it asks nothing of the network. The day screen on the phone and the PC to its
+board, with screenshot tests. Old phones keep working: nothing changes its signature.
+
+**The decisions, with their defaults**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | The day's map | Stops, visit trips and one pin for the time picked. No ring for every position, no dotted line |
+| 2 | A visit's trip | A position a minute from Start the trip to I have reached, drawn as one line with its minutes and km |
+| 3 | How long positions are kept | 7 days, as today (30 is possible at no cost: about 60 rows a phone a day) |
+| 4 | Live | A moving pin every 5 seconds while his map is open, as designed. To confirm: that once a minute is too slow, not what he wants |

@@ -34,6 +34,9 @@ code is written yet: the leads are built first (Step 1), then the quotes and the
 - Sections 21 (follow-ups that cannot be gamed, request R58) and 22 (gaps found walking the workflow) are
   **proposed, not approved** (written down 28 Nov, 4:39 pm, request R59; notes 85 and 86). No code until his word.
   The project holds them as `claude/arka-follow-ups-and-gaps.md`.
+- Sections 23 and 24 were built in Build 19; section 25 (after the visit) is approved, locked and built in
+  Build 20. Section 26 (one talk, one entry: the follow-up record, the one Log sheet and the lead page on the
+  phone) is **proposed, not approved** (3 Dec, request R93; notes 159 and 160). No code until his word.
 
 ## 1. The problems and the answers in one view
 
@@ -1705,3 +1708,124 @@ price list she can quote from (piece Q4), so it waits.
 a meeting ends, with its results; the concern on the lead; the brief as a function over fields that exist; the cover
 call as a task kind. Old phones keep working: `lead_hand_back` keeps its signature, Try once makes a cover call and
 Take it gives the lead up. The numbers above are settings in Settings, Sales.
+
+## 26. One talk, one entry: the follow-up record and the lead page (proposed 3 Dec, request R93)
+
+He tested Build 20 and said (notes 159 and 160): the follow-up options are not clear, some are on the top of the
+lead page and some in the Activity; what is logged splits into two; on the phone the top of the lead page is
+cluttered, with a message of what to do right under the name; rework the screens and the follow-up record, as a
+solution or a design, with no code yet. This section is the answer. **Proposed, not approved. No code.** The boards
+are in `design/new-look/followup/` (drawn by `design/new-look/leads/gen/b_followup.py`).
+
+**What was found in Build 20**
+
+| What | Today |
+| --- | --- |
+| One talk is recorded in three places | The pick (where the customer stands) and the concern go to the lines under the name and under the buttons. The typed words go to the Activity, as a grey box under a title. The next step goes to the Next action card. No one place shows the whole talk |
+| A follow-up is answered from five places | Call (the row of four), Call now, Can't today, Log, and the menu (Give up the lead, Close). Three different sheets record it: How did the call go, Log what happened, Can't today, each asking other things in another order |
+| The lead page repeats itself | On the phone the same facts stand in up to six places before the Activity: two lines under the name, the chips, the Next action card, four lines under its buttons (Last contact, the executive's view, To the office, Waiting on), Progress with To win, and Why Hot. The Activity starts more than a screen and a half down |
+| The form is long and still has no place for the two things he asks of a remark | After a call: 6 results, 8 rows, 6 chips and free text. The concern and what we promised are not asked as such, so they come only when someone types them well |
+
+**The answer in one line.** One talk is one entry with the same four parts, made by taps and written as one
+sentence by Arka; it is recorded from one button and read in one place.
+
+**Part 1. The entry.** The four parts of the remark he asked his staff to write (request R91), as fields:
+
+| Part | How it is filled | In the sentence |
+| --- | --- | --- |
+| Where the customer stands | One of the eight picks of section 21, unchanged: ready to book, wants a visit, wants a quote or a new price, thinking it over, waiting on family or money, comparing installers, call me on a day, not interested | "Comparing installers." |
+| Concern | One pick from one list for the whole app, the list the feedback call has since Build 20 with two added: None, Price, Loan or money, Family to decide, Papers (the bill's name, the registry, the load), Technical, Trust, Other | "Concern: price." |
+| Promised | One pick: Nothing, The quote, A new price, The documents list, An answer, A visit; and a few words if needed ("with ZAM") | "Promised: quote with ZAM." |
+| Next action | Set by Arka's plan from the pick, as today (sections 21 and 24): who, what and when. Changed only inside those rules | "Next: Aryan calls Thu." |
+
+- Arka writes the sentence: "Comparing installers. Concern: price. Promised: quote with ZAM. Next: Aryan calls
+  Thu." The same words from every person, whatever they speak. Nobody has to type to leave a good remark.
+- One line may be typed, "In the customer's words", and it is never a must. The guide of note 153 opens from How to
+  write, beside that line. The four fields are the template, so the Template button of note 152 is not needed.
+- How the talk happened comes from what Arka saw (a call in the call log, with its minutes and its tick), else it
+  is picked: Call, WhatsApp, At the office, At the site. What counts as a talk stays as sections 21 and 24 say.
+- A promise is kept track of. Arka ticks it when it sees the thing done: the quote sent, the documents list sent on
+  WhatsApp from Arka, the visit booked, the call with the answer made. Not done by the end of the next working
+  day: it shows amber on the lead, and as a row on Needs attention.
+
+**Part 2. One button: Log.** The Next action card has two buttons and no more.
+
+| Button | What it does |
+| --- | --- |
+| The action itself | Call now for a call. For a visit Start the trip, only for the visit's own executive (note 155). For a quote, Make the quote |
+| Log | Opens one sheet, for everything else about the follow-up |
+
+The sheet asks first what happened, as three tiles and one link:
+
+| Choice | Then |
+| --- | --- |
+| Talked | The four parts on one screen: three taps and Save. A box, Saves as, shows the sentence before it is saved |
+| No answer | For a try Arka could not see. Saved as a note; it moves nothing (section 21). A call made from Arka that nobody answered logs itself with no sheet, as today (section 24) |
+| Not today | The honest choices of Can't today, unchanged (sections 24 and 25): the customer asked for another day; my day is full; waiting on our side; ask for a cover call |
+| Note only (a link) | One line, for something that is not a talk |
+
+- After a call from Arka that connected, the same sheet opens by itself on Talked, with the call's minutes.
+- The first call keeps its form (section 12): it ends with the same four parts.
+- Give up the lead and Close the lead stay in the menu: they are rare.
+- Gone from the page: the Call tile, the Log tile, Can't today as a button of its own, and the two forms that asked
+  different things.
+
+**Part 3. The lead page on the phone.** Top to bottom, and nothing else above the Activity:
+
+| Block | What it holds |
+| --- | --- |
+| The name | The ring, the name with the rating's picture beside it, and one quiet line: the lead code, the area, the size. Whose lead it is shows only when it is not yours. Nothing under the name says what to do |
+| Next action | What and when in two lines, and the two buttons of Part 2. Whose move it is stands in its label |
+| Where it stands | The newest entry: when, who, how (with the call log's tick), then where the customer stands, the concern and what we promised with its tick. The customer's words as one quiet line. What the office heard on the feedback call (section 25) is one amber line in the same card |
+| Actions | One small row: WhatsApp, Visit, Quote, Details |
+| Progress | One strip of the four parts with their ticks. A tap opens the Progress card as it is today |
+| Activity | Starts on the first screen |
+
+What moves, and where:
+
+| Today | Proposed |
+| --- | --- |
+| Two lines under the name (the brief) | The card Where it stands, and the Next action card. The brief is those two cards |
+| The chips: how they pay, the rating, with whom | The rating's picture beside the name; with whom in the Next action label; how they pay in Details |
+| Last contact, the executive's view, To the office, Waiting on | The card Where it stands |
+| "Follow-up 2 of 4 after the quote" | The Log sheet, beside the next action Arka sets |
+| Progress, four tall rows; To win | One strip that opens the card; To win goes (the concern and the promise say it) |
+| Why Hot, a card | Opens from the rating's picture |
+
+On the PC the same blocks: Next action and Where it stands above the Activity on the left, the facts on the right;
+the Log sheet is a centred dialog.
+
+**Part 4. The Activity.** One row for one entry.
+
+- The row's head: how (Call, 6 min, the call log's tick), who and when. Under it the sentence. The customer's words,
+  when typed, as one quiet line in the same row. No grey box, and no second row for the next action it set.
+- The lines Arka writes for itself (Details updated, Stage, Next action moved) show only under Changes.
+- A day's unanswered tries stay folded into one line, as today.
+- Entries made before this build stay as they are.
+
+**What does not change.** Every rule of sections 21, 23, 24 and 25: the eight picks, what counts as a talk, the
+three ways to move, the plan deciding the next action, the feedback call, cover calls and Give up the lead. The rows
+of My Day and of the Leads list. Who sees what.
+
+**The build, when he says so.** One build, the rules in the database as always, and old phones keep working (no
+function changes its signature: the new fields go inside the details that `lead_log` already takes).
+
+- The Activity line of a talk holds the whole entry: the pick it has today, and new, the concern, the promise and
+  the next action it set (the task, who, what, when).
+- The promise's tick is worked out by the database from what Arka sees; an open promise past its day is a row of
+  Needs attention.
+- The brief and the lines under the buttons are replaced by one read of the newest entry.
+- The three sheets become one. The lead page on the phone and the PC, and the Activity row, to their boards, with
+  screenshot tests.
+- The concern list becomes one list (the feedback call's, with None and Papers), changeable in Settings, Sales.
+
+**The decisions, with their defaults**
+
+| # | Decision | Default |
+| --- | --- | --- |
+| 1 | The one button's name | Log (the word the app has). Not Update: Updates is the page of app versions |
+| 2 | The concern list | None, Price, Loan or money, Family to decide, Papers, Technical, Trust, Other |
+| 3 | The promises | Nothing, The quote, A new price, The documents list, An answer, A visit |
+| 4 | A promise not kept | Amber on the lead after the next working day, and a row on Needs attention |
+| 5 | Progress on the phone | One strip that opens the card (it changes a board locked on 24 Nov); To win goes; Why Hot opens from the rating |
+| 6 | The Template button of note 152 | Not built: the four fields are the template. The guide of note 153 stays, for the one typed line |
