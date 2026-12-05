@@ -210,6 +210,9 @@ async function panels(T) {
 async function kit(T) {
   const { p, tap, scr, st, wait } = T;
   await T.open('demo=1&tab=solar');
+  // the sample site open and its panels placed (on a slow machine the list of plans shows first)
+  await p.waitForFunction(() => { const s = RP.app.state; return s.screen === 'edit' && s.res && !s.busy && s.res.ours.length > 0 && s.tab === 'solar'; }, null, { timeout: 60000 });
+  await wait(400);
   const cell = (label) => p.locator('.cd', { has: p.locator('small', { hasText: new RegExp('^' + label) }) }).first();
   let g = await p.evaluate(() => { const x = RP.app.state.res.ours[0]; return { size: x.size, kind: x.kind, legs: x.legs.length, steel: (x.steel || []).length, tilt: x.tiltDeg, low: x.front, top: x.back }; });
   ok('the demo stands on the kit: a 3 kW table, 4 columns, tilt 12.4', g.kind === 'prefab' && g.size === '2x3' && g.legs === 4 && Math.abs(g.tilt - 12.39) < 0.02 && g.steel > 15, g);
