@@ -77,7 +77,7 @@
   function walk(walls, extra, opts) {
     const n = walls.length + 1, issues = [];
     let slip = false;
-    if (walls.length < 2) return { ok: false, pts: [], walls: [], issues: ['Draw two walls or more.'] };
+    if (walls.length < 2) return { ok: false, pts: [], walls: [], issues: ['Add at least two walls.'] };
     const vec = (dir) => { const t = (DIRS[dir] * Math.PI) / 180; return [Math.round(Math.cos(t)), Math.round(Math.sin(t))]; };
     // the drawing as it stands: straight walls by their numbers, slanted ones to where they were tapped
     const rough = [[0, 0]];
@@ -114,7 +114,7 @@
         else if (!has(n - 1, 0)) need = { wall: n - 1 };
         else { for (let k = 0; k < n && !need; k++) { const x = k, y = (k + 2) % n; if (n > 3 && !has(x, y)) need = { a: x, b: y }; } }
       }
-      len.forEach((m, k) => { if (Math.abs(s.miss[k]) > 15) issues.push((m.diag ? 'The diagonal ' + (m.a + 1) + ' to ' + (m.b + 1) : 'Wall ' + (m.a + 1)) + ' does not agree with the others by ' + Math.round(Math.abs(s.miss[k])) + ' mm.'); });
+      len.forEach((m, k) => { if (Math.abs(s.miss[k]) > 15) issues.push((m.diag ? 'The diagonal ' + (m.a + 1) + ' to ' + (m.b + 1) : 'Wall ' + (m.a + 1)) + ' is inconsistent with the other measurements by ' + Math.round(Math.abs(s.miss[k])) + ' mm.'); });
     }
     const pts = P.map((p) => [Math.round(p[0]), Math.round(p[1])]);
     const out = [];
@@ -125,8 +125,8 @@
     }
     let area = 0;
     for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; }
-    if (Math.abs(area) < 1e4) issues.push('The walls do not make a shape yet.');
-    if (crosses(pts)) issues.push('The walls cross each other.');
+    if (Math.abs(area) < 1e4) issues.push('The walls do not enclose an area yet.');
+    if (crosses(pts)) issues.push('Walls cross each other.');
     return { ok: !issues.length, slip, pts, walls: out, exact, need, issues, diag: n >= 4 ? Math.round(Math.hypot(pts[2][0] - pts[0][0], pts[2][1] - pts[0][1])) : null };
   }
   /* why square walls do not close: which two sides differ, in mm */
@@ -137,9 +137,9 @@
     const hor = Math.abs(sum.r - sum.l), ver = Math.abs(sum.u - sum.d);
     const pick = Math.abs(dx) < Math.abs(dy) ? ['r', 'l', hor] : ['u', 'd', ver];
     const a = nums[pick[0]], b = nums[pick[1]];
-    const names = (x) => (x.length === 1 ? 'Wall ' + x[0] : 'Walls ' + x.join(' and '));
-    if (a.length && b.length) return names(a) + ' and ' + names(b).toLowerCase() + ' differ by ' + Math.round(pick[2]) + ' mm. Check one, or draw the last wall slanted.';
-    return 'The shape does not come back to its start: off by ' + Math.round(Math.min(Math.abs(dx), Math.abs(dy))) + ' mm.';
+    const side = (x) => (x.length === 1 ? 'wall ' + x[0] : 'walls ' + x.join(' + '));
+    if (a.length && b.length) return (a.length === 1 && b.length === 1 ? 'Walls ' + a[0] + ' and ' + b[0] : 'Opposite sides (' + side(a) + ' and ' + side(b) + ')') + ' differ by ' + Math.round(pick[2]).toLocaleString('en-IN') + ' mm. Check the lengths, or mark the last wall as slanted.';
+    return 'The shape does not close: off by ' + Math.round(Math.min(Math.abs(dx), Math.abs(dy))) + ' mm.';
   }
   function crosses(p) {
     const n = p.length, X = (a, b, c, d) => { const o = (u, v, w) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };

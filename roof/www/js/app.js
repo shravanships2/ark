@@ -93,13 +93,13 @@
         inp('customer', 'Customer name', 'text', 'Name'),
         inp('mobile', 'Mobile', 'tel', '10 digits'),
         inp('address', 'Address or area', 'text', 'Area, city'),
-        h('div', { class: 'lbl', text: 'Size of the house' }), size,
-        h('div', { class: 'lbl', text: 'Floors of the house' }), fl,
-        h('div', { class: 'lbl', text: 'The front of the house faces' }), fc,
-        h('p', { class: 'hint', text: 'Roughly, for now. The compass or the exact degrees are on the house card.' }),
+        h('div', { class: 'lbl', text: 'House size' }), size,
+        h('div', { class: 'lbl', text: 'Floors' }), fl,
+        h('div', { class: 'lbl', text: 'House facing (front)' }), fc,
+        h('p', { class: 'hint', text: 'Approximate is fine. Set exact degrees later on the house card.' }),
         h('div', { class: 'acts pad', style: { marginTop: '16px' } },
           h('button', { class: 'bt f bl', text: 'Start', onclick: () => { api.close(); A.newPlan(f); } }),
-          h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { draw: true }); } }, ic('ruler', 20), 'Start and draw the outline wall by wall'),
+          h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { draw: true }); } }, ic('ruler', 20), 'Start with a custom outline'),
           h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { picture: true }); } }, ic('image', 20), 'Start from a map picture')),
       ];
     } });
@@ -190,8 +190,8 @@
   };
 
   /* ---------- the panels placed by themselves ---------- */
-  /* what the placing depends on: the blocks, the direction, the solar settings, panels already there */
-  const layoutKey = (p) => JSON.stringify([p.blocks, p.site.faces, p.solar.target, p.solar.watt, p.solar.L, p.solar.W, p.solar.gap, p.solar.structure, p.solar.facing, p.solar.wallGap, p.tables.filter((t) => t.ours === false)]);
+  /* what the placing depends on: the blocks, the direction, the solar settings, existing panels */
+  const layoutKey = (p) => JSON.stringify([p.blocks, p.site.faces, p.solar.target, p.solar.watt, p.solar.L, p.solar.W, p.solar.gap, p.solar.structure, p.solar.sets || null, p.solar.kit || null, p.solar.facing, p.solar.wallGap, p.tables.filter((t) => t.ours === false)]);
   A.placePanels = async function (o) {
     o = o || {};
     const job = ++state.job;

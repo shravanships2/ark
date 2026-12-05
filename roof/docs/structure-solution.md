@@ -2,7 +2,7 @@
 
 Prefab kit measured from the dealer's drawings, Draw any shape, fit in a tight place, the design document.
 
-Written 5 Dec 2026, evening. Status: **sections 1 to 9 and 12 are BUILT in version 5.1.0** (Bharat, 5 Dec
+Written 5 Dec 2026, evening. Status: **sections 1 to 9 and 12 are BUILT in version 5.1.0, reworded in 5.1.1 (see section 17)** (Bharat, 5 Dec
 17:56: "now build the app"); section 17 says what is in and what is not. The papers (design document, site
 form, site pack: sections 10 and 11) and the sun extras are the next builds. The page he reads, with the drawings and a side view
 he can move, is the artifact "Roof Planner Structures" (https://claude.ai/artifact/12s3wQ2eVUP9URrX5iZ8Wq).
@@ -651,6 +651,16 @@ and civil block of a new plan. Finger tests: the panels flow on the kit, and a `
 
 A plan made before 5.1 keeps its cut structure (raised or low) and opens as it was; its Structure sheet
 offers the kit. Settings kept from before move the structure of a new plan to the kit once.
+
+**5.1.1 (5 Dec 2026, night), after Bharat's "use proper terms and headings, no AI slop lines":** every
+label of the new screens was reworded, so the labels quoted in sections 1 to 16 above are the 5.1.0 ones.
+The table of old and new labels is in `claude/roof-planner-5.1-kit-build.md` (project doc). In short:
+What fits is **Fit check**, play is **margin**, a table size is a **set**, Panels we fit is **Panel
+models**, glass outside a wall is **overhang**, Place again is **Auto layout**, Leave out panels is
+**Remove panels**, Panels already there is **Existing panels**. Also new in 5.1.1: `plan.solar.sets` (Solar,
+**Sets**: the combination of sets picked by hand, tried first by `placeKit`; a new size, panel or material
+clears it); a table can leave more than one column of places empty (3 panels on a 3 kW set); the card of
+Existing panels is plain (columns, rows, two heights, facing; shade only).
 
 Not built yet, in this order: the site form, the design document PDF and the site pack (sections 10, 11);
 the person for scale and the way past check (5.1); typing a side or a diagonal later in Shape with the

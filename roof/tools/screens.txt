@@ -21,3 +21,4 @@
 20-fits index.html?demo=1&tab=solar&sheet=fits 3
 21-draw index.html?demo=1&sel=b%3Amumty&draw=1 4
 22-kit index.html?demo=1&sheet=kit 3
+23-sets index.html?demo=1&tab=solar&sheet=sets 3

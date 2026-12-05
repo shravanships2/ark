@@ -64,7 +64,7 @@
     if (sh === 'fits') RP.solarui.fitsHere();
     if (sh === 'kit') RP.kitui.kit();
     if (sh === 'panels') RP.kitui.panels();
-    if (sh === 'structure' || sh === 'panel') { const c = [...document.querySelectorAll('.tray .cd')].find((x) => x.querySelector('small') && x.querySelector('small').textContent === (sh === 'panel' ? 'Panel' : 'Structure')); if (c) c.click(); }
+    if (sh === 'structure' || sh === 'panel' || sh === 'sets') { const c = [...document.querySelectorAll('.tray .cd')].find((x) => x.querySelector('small') && x.querySelector('small').textContent === ({ panel: 'Panel', structure: 'Structure', sets: 'Sets' })[sh]); if (c) c.click(); }
     if (q.get('draw') && A.state.sel && A.state.sel.kind === 'block') RP.draw.start(A.block(A.state.sel.id));
     if (sh === 'height') document.querySelector('.cards .cd:nth-child(3)').click();
     if (q.get('tool') === 'height') RP.tools.height({ kind: 'on', title: 'Height of the tank', onDone: () => {} });

@@ -23,7 +23,7 @@ Version 5.1 adds the prefabricated kit, the panels by size, Draw, walls of their
 | `www/js/app.js` | State and flow: the plans, every change with undo, the site worked out again, the panels placed in the background. |
 | `www/js/edit.js` | Fingers on the view: pick, hold to lift, drag with snapping and live distances, stretch, raise, turn, shape corners, tables moved and turned with a live fit check. |
 | `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards of a picked block or table. |
-| `www/js/draw.js`, `kitui.js` | Draw: an outline wall by wall with arrows and numbers on the tray. Settings for the panels and the kit. |
+| `www/js/draw.js`, `kitui.js` | Draw: an outline wall by wall with arrows and numbers on the tray. Settings for the panel models and the structure kit. |
 | `www/js/picture.js` | The map picture under the site and tracing buildings on it. |
 | `www/js/tools.js` | Measuring with the phone: heights by the camera and the tilt sensor, the compass. |
 | `www/js/ui.js`, `store.js`, `main.js` | Sheets and the number pad (mm, ft in, m); storage on the phone; start-up. |

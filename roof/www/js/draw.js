@@ -121,7 +121,7 @@
     const n = s.walls.length + 1;
     if (s.closed) { closedTray(t); return; }
     const c = s.cur, v = typed();
-    const head = c.to ? 'Wall ' + n + ', slanted: type its length, or leave it' : c.dir ? 'Wall ' + n + ' ' + ARROW[c.dir] + ': type its length' : s.tapping ? 'Tap the view where wall ' + n + ' ends' : 'Wall ' + n + ': tap an arrow, then type its length';
+    const head = c.to ? 'Wall ' + n + ', slanted: enter the length (optional)' : c.dir ? 'Wall ' + n + ' ' + ARROW[c.dir] + ': enter the length' : s.tapping ? 'Tap the view where wall ' + n + ' ends' : 'Wall ' + n + ': pick a direction, then enter the length';
     const dispText = c.raw ? (s.unit === 'ft' ? c.raw.replace("'", "' ") : s.unit === 'mm' ? U.mm(+c.raw) : c.raw) + (s.unit === 'mm' ? ' mm' : s.unit === 'm' ? ' m' : '') : '';
     t.appendChild(h('div', { class: 'dw-top' },
       h('div', { class: 'dw-say' }, h('small', { text: head }), h('b', { class: 'num' + (c.raw ? '' : ' dim'), text: dispText || '0' }), h('span', { class: 'num', text: v && s.unit !== 'mm' ? '= ' + U.mm(Math.round(v)) + ' mm' : v && v >= 305 ? '= ' + U.ft(v) : '' }),
@@ -130,7 +130,7 @@
     const sd = screenDirs();
     const arrow = (key, sym) => h('button', { class: 'dk ar' + (c.dir === sd[key] ? ' on' : ''), 'aria-label': 'Wall going ' + key, text: sym, onclick: () => { if (pending()) commit(); s.cur = { dir: sd[key], to: null, raw: '' }; s.tapping = false; A.redraw(); } });
     const key = (label, fn, cls, aria) => h('button', { class: 'dk ' + (cls || ''), 'aria-label': aria || null, onclick: fn }, label);
-    const digit = (d) => key(d, () => { if (!c.dir && !c.to) { toast('Tap an arrow first, or Slanted and then the view.'); return; } if (c.raw.length < 9) c.raw += d; A.redraw(); });
+    const digit = (d) => key(d, () => { if (!c.dir && !c.to) { toast('Pick a direction first, or use Slanted and tap the view.'); return; } if (c.raw.length < 9) c.raw += d; A.redraw(); });
     const ft = s.unit === 'ft';
     t.appendChild(h('div', { class: 'dw-pad' },
       h('div', { class: 'dw-ar' },
@@ -141,8 +141,8 @@
         digit('7'), digit('8'), digit('9'), key(ic('bksp', 20), () => { c.raw = c.raw.slice(0, -1); A.redraw(); }, 'fn', 'Delete'),
         digit('4'), digit('5'), digit('6'), key(s.unit === 'ft' ? 'ft in' : s.unit, () => { s.unit = s.unit === 'mm' ? 'ft' : s.unit === 'ft' ? 'm' : 'mm'; RP.ui.lastUnit = s.unit; c.raw = ''; A.redraw(); }, 'fn', 'Unit'),
         digit('1'), digit('2'), digit('3'), ft ? key("'", () => { if (c.raw && c.raw.indexOf("'") < 0) c.raw += "'"; A.redraw(); }, 'fn', 'Feet') : s.unit === 'm' ? key('.', () => { if (c.raw.indexOf('.') < 0) c.raw += c.raw ? '.' : '0.'; A.redraw(); }, 'fn') : key('', null, 'off'),
-        key(ic('undo', 20), undo, 'fn', 'Undo the last wall'), digit('0'), key('Next', () => { if (!commit()) toast(c.dir || c.to ? 'Type the length of this wall.' : 'Tap an arrow first.'); A.redraw(); }, 'go'), key('Close', close, 'go cl'))));
-    t.appendChild(h('p', { class: 'hint', text: s.walls.length >= 2 ? 'Close works out the last wall. Tap a wall above to change its length.' : 'Drawing the ' + s.label.toLowerCase() + ' from its corner 1. Arrow, number, arrow, number.' }));
+        key(ic('undo', 20), undo, 'fn', 'Undo the last wall'), digit('0'), key('Next', () => { if (!commit()) toast(c.dir || c.to ? 'Enter the length of this wall.' : 'Pick a direction first.'); A.redraw(); }, 'go'), key('Close', close, 'go cl'))));
+    t.appendChild(h('p', { class: 'hint', text: s.walls.length >= 2 ? 'Close calculates the last wall. Tap a wall above to edit its length.' : 'Outline of the ' + s.label.toLowerCase() + ', starting at corner 1. Pick a direction, then enter the length.' }));
   };
   function undo() {
     if (s.cur.dir || s.cur.to || s.cur.raw) s.cur = { dir: null, to: null, raw: '' };
@@ -152,13 +152,13 @@
   }
   function retype(i) {
     const w = s.walls[i];
-    pad({ title: 'Wall ' + (i + 1) + ' of the drawing', value: w.L || null, min: 20, max: 300000, allowEmpty: !w.dir, onDone: (v) => { if (v == null && w.dir) return; w.L = v == null ? null : Math.round(v); s.extra = { len: [] }; A.redraw(); } });
+    pad({ title: 'Wall ' + (i + 1) + ' length', value: w.L || null, min: 20, max: 300000, allowEmpty: !w.dir, onDone: (v) => { if (v == null && w.dir) return; w.L = v == null ? null : Math.round(v); s.extra = { len: [] }; A.redraw(); } });
   }
 
   /* ---------- closing ---------- */
   function close() {
     if (pending()) commit();
-    if (s.walls.length < 2) { toast('Draw two walls or more, then Close.'); return; }
+    if (s.walls.length < 2) { toast('Add at least two walls before closing.'); return; }
     s.closed = true;
     solve();
     A.redraw();
@@ -166,19 +166,19 @@
   function solve() { s.result = SF.walk(s.walls, s.extra, { slant: s.slant }); return s.result; }
   function closedTray(t) {
     const r = s.result || solve(), n = r.walls.length;
-    const say = !r.ok ? r.issues[0] : !r.exact ? 'Slanted walls need one more number from the tape to be exact.' : 'The shape closes. Gold numbers are worked out: check one with the tape.';
+    const say = !r.ok ? r.issues[0] : !r.exact ? 'One more tape measurement is needed for an exact shape.' : 'Shape closed. Values in gold are calculated: verify one with the tape.';
     t.appendChild(h('div', { class: 'selhead' }, h('span', { class: 'it soft', html: icon('ruler', 18) }), h('div', { class: 'm' }, h('b', { text: 'Draw · ' + s.label }), h('span', { text: n + ' walls' })), h('button', { class: 'cb gray', 'aria-label': 'Leave Draw', html: icon('x', 18, 2.4), onclick: D.stop })));
     t.appendChild(h('div', { class: 'nt ' + (r.ok ? (r.exact ? 'mint' : 'gold') : 'red'), text: say }));
     const rows = r.walls.map((w, i) => h('button', { class: 'chip' + (w.typed ? ' gy' : ' sel'), onclick: () => typeWall(i) }, 'Wall ' + (i + 1) + ' · ' + U.mm(w.L)));
     if (r.diag) rows.push(h('button', { class: 'chip sel', onclick: () => typeDiag(0, 2) }, 'Diagonal 1 to 3 · ' + U.mm(r.diag)));
     t.appendChild(h('div', { class: 'row' }, rows));
     const btns = [];
-    if (r.slip) btns.push(h('button', { class: 'bt tn', onclick: () => { s.slant = true; solve(); A.redraw(); } }, 'The last wall slants'));
-    if (r.ok && !r.exact && r.need) btns.push(h('button', { class: 'bt tn', onclick: () => (r.need.wall != null ? typeWall(r.need.wall) : typeDiag(r.need.a, r.need.b)) }, ic('ruler', 18), r.need.wall != null ? 'Type wall ' + (r.need.wall + 1) : 'Type diagonal ' + (r.need.a + 1) + ' to ' + (r.need.b + 1)));
-    if (r.ok) btns.push(h('button', { class: 'bt f', onclick: finish }, ic('check', 18), r.exact ? 'Use this shape' : 'Use it as drawn'));
-    btns.push(h('button', { class: 'bt tn', onclick: () => { s.closed = false; s.result = null; A.redraw(); } }, ic('pencil', 18), 'Back to the walls'));
+    if (r.slip) btns.push(h('button', { class: 'bt tn', onclick: () => { s.slant = true; solve(); A.redraw(); } }, 'Last wall is slanted'));
+    if (r.ok && !r.exact && r.need) btns.push(h('button', { class: 'bt tn', onclick: () => (r.need.wall != null ? typeWall(r.need.wall) : typeDiag(r.need.a, r.need.b)) }, ic('ruler', 18), r.need.wall != null ? 'Enter wall ' + (r.need.wall + 1) : 'Enter diagonal ' + (r.need.a + 1) + ' to ' + (r.need.b + 1)));
+    if (r.ok) btns.push(h('button', { class: 'bt f', onclick: finish }, ic('check', 18), r.exact ? 'Use this shape' : 'Use as drawn'));
+    btns.push(h('button', { class: 'bt tn', onclick: () => { s.closed = false; s.result = null; A.redraw(); } }, ic('pencil', 18), 'Edit walls'));
     t.appendChild(h('div', { class: 'btns' }, btns));
-    t.appendChild(h('p', { class: 'hint', html: '<b>Tap a number</b> to type what the tape reads. ' + n + ' walls' + (r.diag ? ', diagonal to check: ' + U.mm(r.diag) + ' mm.' : '.') }));
+    t.appendChild(h('p', { class: 'hint', html: '<b>Tap a value</b> to enter the tape measurement. ' + n + ' walls' + (r.diag ? ', check diagonal ' + U.mm(r.diag) + ' mm.' : '.') }));
   }
   function setLen(a, b, L, diag) {
     const n = s.walls.length + 1;
@@ -190,11 +190,11 @@
   }
   function typeWall(i) {
     const n = s.walls.length + 1, r = s.result;
-    pad({ title: 'Wall ' + (i + 1) + ', from the tape', sub: i === n - 1 ? 'The last wall, from corner ' + n + ' back to corner 1.' : 'From corner ' + (i + 1) + ' to corner ' + (i + 2) + '.', value: r ? r.walls[i].L : null, min: 20, max: 300000, onDone: (v) => setLen(i, (i + 1) % n, Math.round(v), false) });
+    pad({ title: 'Wall ' + (i + 1) + ', tape measurement', sub: i === n - 1 ? 'Last wall: corner ' + n + ' to corner 1.' : 'Corner ' + (i + 1) + ' to corner ' + (i + 2) + '.', value: r ? r.walls[i].L : null, min: 20, max: 300000, onDone: (v) => setLen(i, (i + 1) % n, Math.round(v), false) });
   }
   function typeDiag(a, b) {
     const r = s.result, cur = r ? Math.round(Math.hypot(r.pts[b][0] - r.pts[a][0], r.pts[b][1] - r.pts[a][1])) : null;
-    pad({ title: 'Diagonal, corner ' + (a + 1) + ' to corner ' + (b + 1), sub: 'Across the shape, from the tape. It fixes the angles.', value: cur, min: 20, max: 300000, onDone: (v) => setLen(a, b, Math.round(v), true) });
+    pad({ title: 'Diagonal, corner ' + (a + 1) + ' to corner ' + (b + 1), sub: 'Tape measurement across the shape. It fixes the corner angles.', value: cur, min: 20, max: 300000, onDone: (v) => setLen(a, b, Math.round(v), true) });
   }
   function finish() {
     const r = s.result, id = s.id;
@@ -219,6 +219,6 @@
     A.state.mode = null;
     SC.mark([]);
     A.redraw();
-    toast('Shape set: ' + n + ' walls.');
+    toast('Outline saved: ' + n + ' walls.');
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

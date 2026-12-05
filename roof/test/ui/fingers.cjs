@@ -8,6 +8,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 
 const PORT = 8790 + Math.floor(Math.random() * 100);
+// some flows only: node roof/test/ui/fingers.cjs kit panels
+const ONLY = process.argv.slice(2);
 const BASE = 'http://localhost:' + PORT + '/index.html';
 const out = [];
 let failed = 0;
@@ -196,7 +198,7 @@ async function panels(T) {
   await p.locator('#btnUndo').click(); await wait(400);
   // leave out a panel
   const cnt = (await st()).count;
-  await p.locator('.acts2 .chip', { hasText: 'Leave out panels' }).click(); await wait(500);
+  await p.locator('.acts2 .chip', { hasText: 'Remove panels' }).click(); await wait(500);
   const tt = (await T.tables()).find((t) => t.id === t0.id);
   const pn = await p.evaluate((id) => { const g = RP.app.state.res.tables.find((x) => x.id === id); const q = g.panels.find((x) => !x.skip); return q.mid; }, tt.id);
   await tap(...(await scr(pn[0], pn[1], pn[2])));
@@ -205,7 +207,7 @@ async function panels(T) {
   ok('a tap on the empty spot puts it back', (await st()).count === cnt, (await st()).count);
 }
 
-/* The prefabricated kit and what came with it: the panel picked by size, What fits here, the Steel
+/* The prefabricated kit and what came with it: the panel picked by size, Fit check, the sets, existing panels, the Steel
    view, a parapet wall by wall, a chajja, and a shape drawn wall by wall with arrows and numbers. */
 async function kit(T) {
   const { p, tap, scr, st, wait } = T;
@@ -225,10 +227,10 @@ async function kit(T) {
   ok('a 720 W panel is 2384 by 1303', so[0] === 720 && so[1] === 2384 && so[2] === 1303, so);
   ok('5 panels of 720 W stand on the 4 kW frames, three across', tb.length === 1 && tb[0].size === '2x4' && tb[0].cols === 3 && tb[0].count === 5, tb.map((t) => [t.size, t.cols, t.count]));
   await p.locator('#btnUndo').click(); await T.idle(); await wait(400);
-  // What fits here
-  await p.locator('button', { hasText: 'What fits' }).click(); await wait(700);
+  // Fit check
+  await p.locator('button', { hasText: 'Fit check' }).click(); await wait(700);
   const rows = await p.locator('.sheet .kv').allTextContents();
-  ok('What fits here lists the three table sizes', rows.length === 3 && rows.every((r) => /Fits, play|No:|Only with/.test(r)), rows);
+  ok('Fit check lists the three sets', rows.length === 3 && rows.every((r) => /Fits, margin|Does not fit:|Fits with/.test(r)), rows);
   const before = (await T.tables()).filter((t) => t.ours).length;
   const fitRow = p.locator('.sheet .kv.ok').first();
   if (await fitRow.count()) {
@@ -237,6 +239,25 @@ async function kit(T) {
     ok('a tap on a size that fits puts that table there', tb.length === before + 1 && tb.every((t) => t.ok), tb.map((t) => [t.size, t.ok, t.why]));
     await p.locator('#btnUndo').click(); await wait(500);
   } else { await p.locator('.sheet .cb').first().click(); await wait(300); }
+  // the sets of a bigger system: the app's choice, then a combination picked by hand
+  await p.locator('.tray .chip', { hasText: /^6 kW$/ }).click(); await T.idle(); await wait(500);
+  tb = (await T.tables()).filter((t) => t.ours);
+  ok('6 kW of 580 W: 11 panels on two 3 kW sets', tb.length === 2 && tb.every((t) => t.size === '2x3') && tb.reduce((a, t) => a + t.count, 0) === 11, tb.map((t) => [t.size, t.count]));
+  await cell('Sets').click(); await wait(400);
+  await p.locator('.sheet .kv', { hasText: '4 kW + 3 kW' }).click(); await T.idle(); await wait(600);
+  tb = (await T.tables()).filter((t) => t.ours);
+  ok('picked as a 4 kW and a 3 kW set: 8 and 3 panels', tb.map((t) => t.size + ':' + t.count).sort().join() === '2x3:3,2x4:8' && tb.every((t) => t.ok), tb.map((t) => [t.size, t.count, t.ok, t.why]));
+  await p.locator('.tray .chip', { hasText: /^3 kW$/ }).click(); await T.idle(); await wait(500);
+  ok('a new system size goes back to Automatic', (await p.evaluate(() => !RP.app.state.plan.solar.sets)) && (await T.tables()).filter((t) => t.ours).length === 1);
+  // existing panels: columns and rows by plus and minus, no structure asked
+  await p.evaluate(() => RP.app.select({ kind: 'table', id: RP.app.state.res.tables.find((g) => !g.ours).id })); await wait(500);
+  const th0 = (await T.tables()).find((t) => !t.ours).count;
+  await p.locator('.stp button[aria-label="Columns: one more"]').click(); await wait(400);
+  await p.locator('.stp button[aria-label="Rows: one more"]').click(); await wait(400);
+  const th1 = (await T.tables()).find((t) => !t.ours).count;
+  ok('existing panels: 4 by 2 becomes 5 by 3', th0 === 8 && th1 === 15, [th0, th1]);
+  const theirs = await p.locator('.cards .cd > small').allTextContents();
+  ok('the card of existing panels has five cells and no structure', theirs.join() === 'Columns,Rows,Low edge,High edge,Faces', theirs);
   // Steel view
   await p.evaluate(() => RP.app.select(null));
   await p.locator('#btnSteel').click(); await wait(300);
@@ -245,10 +266,10 @@ async function kit(T) {
   // a parapet wall by wall
   const ids = await p.evaluate(() => { const W = RP.app.state.res.W; return { house: W.house.id, mumty: W.list.find((w) => w.kind === 'mumty' && w.own).id }; });
   await p.evaluate((id) => { RP.app.state.tab = 'build'; RP.app.select({ kind: 'block', id }); }, ids.house);
-  ok('the house card says which way the house faces', await cell('House faces').count() === 1);
+  ok('the house card says which way the house faces', await cell('House facing').count() === 1);
   await cell('Parapet').click(); await wait(400);
   await p.locator('.sheet .kv', { hasText: 'Wall 1 ·' }).click(); await wait(400);
-  await p.locator('.kp-pre .chip', { hasText: 'No wall here' }).click(); await wait(600);
+  await p.locator('.kp-pre .chip', { hasText: 'No parapet' }).click(); await wait(600);
   let par = await p.evaluate((id) => RP.app.block(id).par.edges.map((e) => e.h), ids.house);
   ok('wall 1 has no parapet, the others keep theirs', par[0] === 0 && par[1] === 900 && par.length === 4, par);
   await cell('Parapet').click(); await wait(400);
@@ -289,8 +310,8 @@ async function kit(T) {
   await key('←'); for (const d of '2400') await key(d);
   await key('Close'); await wait(400);
   const note = await p.locator('.tray .nt').textContent();
-  ok('square walls that do not close are named', /Wall 1 and wall 3 differ by 1,?000 mm/.test(note), note);
-  await p.locator('button', { hasText: 'The last wall slants' }).click(); await wait(400);
+  ok('square walls that do not close are named', /Walls 1 and 3 differ by 1,000 mm/.test(note), note);
+  await p.locator('button', { hasText: 'Last wall is slanted' }).click(); await wait(400);
   await p.locator('button', { hasText: 'Use this shape' }).click(); await T.idle(); await wait(500);
   pts = await p.evaluate((id) => RP.app.block(id).b.pts, ids.mumty);
   const last = Math.round(Math.hypot(pts[0][0] - pts[3][0], pts[0][1] - pts[3][1]));
@@ -306,7 +327,7 @@ async function kit(T) {
   await key('←'); for (const d of '3000') await key(d);
   await key('Close'); await wait(400);
   const need = await p.locator('.tray .btns').textContent();
-  ok('a slanted wall: the app asks for the last wall from the tape', /Type wall 4/.test(need), need);
+  ok('a slanted wall: the app asks for the last wall from the tape', /Enter wall 4/.test(need), need);
   await p.locator('.cb.gray').first().click(); await wait(300);
   ok('leaving Draw changes nothing', (await st()).mode == null && (await p.evaluate((id) => RP.app.block(id).b.pts.length, ids.mumty)) === 4);
   // the settings of the kit and the panels open
@@ -468,7 +489,7 @@ async function late(T) {
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['kit', kit], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { out.push('== ' + name); await session(browser, fn); }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['kit', kit], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { if (ONLY.length && !ONLY.includes(name)) continue; out.push('== ' + name); await session(browser, fn); }
   } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
   console.log(failed ? failed + ' failed' : 'all passed');

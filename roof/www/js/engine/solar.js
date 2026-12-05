@@ -382,7 +382,7 @@
       const bb = G.bbox(g.steelFoot);
       for (const w of W.all || W.list) {
         if (w.own || w.shape === 'zone' || w.shape === 'tree' || !G.bbOverlap(w.bb, bb) || !G.overlap(w.poly, g.steelFoot)) continue;
-        return no('Over ' + (w.kind === 'neighbour' ? w.label : 'the ' + lower(w.label)), outMax, 'neighbour');
+        return no('Overhangs ' + (w.kind === 'neighbour' ? w.label : 'the ' + lower(w.label)), outMax, 'neighbour');
       }
       const wl = res.walls.find((x) => x.i === outAt);
       res.out.push({ i: outAt, mm: Math.round(outMax), above: wl ? wl.above : null });
@@ -397,13 +397,13 @@
   }
   /* the right check for the table: the kit's, or the cut structure's */
   const fits = (plan, g, W, S, others) => (g.kg ? checkKit(plan, g, W, S, others) : check(plan, g, W, S, others));
-  /* the fit of a kit table in a few words: "Fits. Glass 703 mm outside wall 1, 1,430 above it" */
+  /* the fit of a kit table in a few words: "Fits. Panels overhang wall 1 by 710 mm, clearance 1,282 mm" */
   function fitText(g) {
     const f = g.fit;
     if (!f) return '';
     if (!f.ok) return f.why;
-    if (f.out && f.out.length) { const o = f.out[0]; return 'Fits. Glass ' + mmT(o.mm) + ' mm outside wall ' + (o.i + 1) + (o.above != null ? ', ' + mmT(o.above) + ' mm above it' : ''); }
-    if (f.walls && f.walls.length) { const o = f.walls[0]; return 'Fits. Glass ' + mmT(o.over) + ' mm over wall ' + (o.i + 1) + ', ' + mmT(o.above) + ' mm above it'; }
+    if (f.out && f.out.length) { const o = f.out[0]; return 'Fits. Panels overhang wall ' + (o.i + 1) + ' by ' + mmT(o.mm) + ' mm' + (o.above != null ? ', clearance ' + mmT(o.above) + ' mm' : ''); }
+    if (f.walls && f.walls.length) { const o = f.walls[0]; return 'Fits. Panels extend ' + mmT(o.over) + ' mm over wall ' + (o.i + 1) + ', clearance ' + mmT(o.above) + ' mm'; }
     if (f.dz) return 'Lifted ' + f.dz + ' mm to pass over the ' + f.over.map((w) => w.label.toLowerCase()).join(' and ');
     return 'Fits';
   }
@@ -411,7 +411,7 @@
   /* every table of the plan, shaped and checked */
   function build(plan, W, S) {
     const all = plan.tables.map((t) => shape(plan, t, W));
-    all.forEach((g, i) => { g.name = (g.ours ? 'Table ' : 'Their panels ') + (all.filter((x) => x.ours === g.ours).indexOf(g) + 1); g.index = i; });
+    all.forEach((g, i) => { g.name = (g.ours ? 'Table ' : 'Existing panels ') + (all.filter((x) => x.ours === g.ours).indexOf(g) + 1); g.index = i; });
     for (const g of all) {
       const others = g.ours ? all.filter((o) => o.ours && o !== g) : [];
       g.fit = g.ours ? (g.kg ? checkKit(plan, g, W, S, others) : check(plan, g, W, S, others)) : { ok: true, dz: 0, over: [], legs: null };

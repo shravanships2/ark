@@ -51,7 +51,7 @@
     if (plan.site.faces == null) add('stop', 'Set which way the house faces: Build, Direction. The sun and the shade use it.');
     for (const g of res.ours) {
       if (!g.fit.ok) add('stop', g.name + ' does not fit: ' + g.fit.why + '.', { table: g.id });
-      else for (const o of g.fit.out || []) add('warn', g.name + ': glass ' + o.mm + ' mm past the outside of the house at wall ' + (o.i + 1) + '. Move it in, or tell the customer.', { table: g.id });
+      else for (const o of g.fit.out || []) add('warn', g.name + ': panels overhang the house by ' + U.mm(o.mm) + ' mm at wall ' + (o.i + 1) + '.', { table: g.id });
     }
     for (const w of W.list) {
       if (!w.parent || w.shape === 'zone') continue;

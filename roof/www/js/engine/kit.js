@@ -108,7 +108,7 @@
       underDrop: (hat + T + f.rafterDeep) / c,                 // from the glass top down to the rafter underside
       rearRise: rise, purlinPast: (line - glassW) / 2,
       blocksU: span + cv.l, blocksV: f.A + cv.w, diagBay: Math.hypot(z.J[0], f.A),
-      bad: rowGap < 5 ? 'This panel is too long for the kit: the two rows would overlap by ' + Math.round(5 - rowGap) + ' mm' : cols < 1 ? 'This panel is too wide for this table' : '',
+      bad: rowGap < 5 ? 'Panel too long for this kit: the two rows would overlap by ' + Math.round(5 - rowGap) + ' mm' : cols < 1 ? 'Panel too wide for this table' : '',
     };
     return g;
   }

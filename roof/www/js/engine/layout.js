@@ -68,7 +68,7 @@
      and again. Glass is never put past the outside of the house by the app itself. */
   async function placeKit(plan, S, W, surfs, want, maps, ctx) {
     const so = plan.solar, kit = so.kit || K.KIT, sizes = SO.sizesOf(plan).slice().reverse();   // biggest first
-    if (!sizes.length) return { placed: 0, want, why: 'This panel does not go on the kit. Pick another panel or structure: Solar, Structure.' };
+    if (!sizes.length) return { placed: 0, want, why: 'This panel does not fit the kit. Choose another panel or structure.' };
     const cap = (k) => K.slots(kit, k, so.W);
     const memo = new Map();
     const one = async (size, count, placed, pull) => {
@@ -89,10 +89,14 @@
         got.push(b); placed.push(b.g);
       }
       const n = keep(got);
-      return { placed: n, want, why: n ? '' : 'No table of the kit fits on the roof.' };
+      return { placed: n, want, why: n ? '' : 'No kit table fits on this roof.' };
     }
     let best = null;
-    for (const mix of K.mixes(kit, so.structure.set, so.W, want, 6).slice(0, 6)) {
+    // the sets picked by hand (Solar, Sets) are tried first; the app's own choice follows if they do not fit
+    const auto = K.mixes(kit, so.structure.set, so.W, want, 6).slice(0, 6);
+    const pick = Array.isArray(so.sets) && so.sets.length && so.sets.every((k) => sizes.includes(k)) ? so.sets.slice().sort((a, b) => cap(b) - cap(a)) : null;
+    const picked = pick && pick.reduce((a, k) => a + cap(k), 0) >= want ? { sizes: pick, slots: pick.reduce((a, k) => a + cap(k), 0), spare: pick.reduce((a, k) => a + cap(k), 0) - want, picked: true } : null;
+    for (const mix of (picked ? [picked] : []).concat(auto)) {
       for (const pull of mix.sizes.length > 1 ? PULLS : PULLS.slice(0, 1)) {
         const placed = [], got = [];
         for (let i = 0; i < mix.sizes.length; i++) {
@@ -103,7 +107,7 @@
           got.push(b); placed.push(b.g);
         }
         const n = got.reduce((a, b) => a + b.count, 0);
-        if (got.length === mix.sizes.length) { best = { got, n, whole: true }; break; }
+        if (got.length === mix.sizes.length) { best = { got, n, whole: true, note: picked && !mix.picked ? 'The chosen sets do not fit on this roof. Another combination was used.' : '' }; break; }
         if (n && (!best || n > best.n)) best = { got, n };
         if (!got.length) break;          // not even the first table: no other way of packing helps
       }
@@ -113,9 +117,9 @@
       // not even one table of a mix fits: the biggest single table that does
       for (const k of sizes) { const b = await one(k, Math.min(cap(k), want), []); if (ctx.cancelled()) return null; if (b) { best = { got: [b], n: b.count }; break; } }
     }
-    if (!best) return { placed: 0, want, why: 'No table of the kit fits on the roof. See Solar, What fits here.' };
+    if (!best) return { placed: 0, want, why: 'No kit table fits on this roof. See Fit check.' };
     const n = keep(best.got);
-    return { placed: n, want, why: n < want ? 'Only ' + n + ' of ' + want + ' panels fit with the tables of the kit.' : '' };
+    return { placed: n, want, why: n < want ? 'Only ' + n + ' of ' + want + ' panels fit with the kit tables.' : best.note || '' };
   }
 
   const sig = (placed) => placed.map((g) => (g.size || g.rows + 'x' + g.cols) + '@' + g.t.on + ',' + g.t.cx + ',' + g.t.cy + ',' + g.t.az).join(';');
@@ -230,10 +234,18 @@
       if (extra > 0) {
         const col = (c) => { const ids = []; for (let r = 0; r < R; r++) ids.push(r * C + c); return ids; };
         const sunOf = (i) => (best.vals[i] ? best.vals[i].sun - (best.vals[i].dec ? 1 : 0) : 0);
-        const pickFrom = (ids) => ids.slice().sort((a, b) => sunOf(a) - sunOf(b) || b - a).slice(0, extra);
-        const left = pickFrom(col(0)), right = pickFrom(col(C - 1));
+        const pickFrom = (ids, n) => ids.slice().sort((a, b) => sunOf(a) - sunOf(b) || b - a).slice(0, n);
         const sum = (ids) => ids.reduce((a, i) => a + sunOf(i), 0);
-        best.t.skip = sum(left) < sum(right) ? left : right;
+        // from the two ends inward, a whole column at a time, so the panels that stay are together
+        let lo = 0, hi = C - 1, todo = extra, skip = [];
+        while (todo > 0 && lo <= hi) {
+          const n = Math.min(R, todo), left = pickFrom(col(lo), n), right = pickFrom(col(hi), n);
+          const takeLeft = lo === hi || sum(left) < sum(right);
+          skip = skip.concat(takeLeft ? left : right);
+          if (n === R) { if (takeLeft) lo++; else hi--; }
+          todo -= n;
+        }
+        best.t.skip = skip;
       }
       best.g = SO.shape(plan, best.t, W);
       best.g.fit = SO.fits(plan, best.g, W, S, placed);
@@ -256,8 +268,8 @@
     if (kg.bad) return { ok: false, why: kg.bad };
     const bb = G.bbox(surf.inner.map((q) => g0.local(q)));
     const hu = kg.blocksU / 2, hv = kg.blocksV / 2, mid = (kg.vF + kg.vB) / 2;
-    if (bb[2] - bb[0] < 2 * hu) return { ok: false, why: 'its blocks need ' + mm(2 * hu) + ' across, the roof has ' + mm(bb[2] - bb[0]) };
-    if (bb[3] - bb[1] < 2 * hv) return { ok: false, why: 'its blocks need ' + mm(2 * hv) + ' front to back, the roof has ' + mm(bb[3] - bb[1]) };
+    if (bb[2] - bb[0] < 2 * hu) return { ok: false, why: 'civil blocks need ' + mm(2 * hu) + ' across, roof has ' + mm(bb[2] - bb[0]) };
+    if (bb[3] - bb[1] < 2 * hv) return { ok: false, why: 'civil blocks need ' + mm(2 * hv) + ' front to back, roof has ' + mm(bb[3] - bb[1]) };
     const step = 50, u0 = bb[0] + hu, v0 = bb[1] - mid + hv;
     const nu = Math.floor((bb[2] - hu - u0) / step) + 1, nv = Math.floor((bb[3] - mid - hv - v0) / step) + 1;
     const cell = new Int8Array(nu * nv), outMm = new Float32Array(nu * nv);
@@ -269,7 +281,7 @@
       if (fit.ok) { const o = fit.out && fit.out.length ? fit.out[0].mm : 0; cell[j * nu + i] = o ? 2 : 1; outMm[j * nu + i] = o; any |= o ? 2 : 1; }
       else if (!near || (fit.mm > 0 && (near.mm <= 0 || fit.mm < near.mm))) near = { why: fit.why, mm: fit.mm };
     }
-    if (!any) return { ok: false, why: near ? near.why.charAt(0).toLowerCase() + near.why.slice(1) : 'no place for its blocks' };
+    if (!any) return { ok: false, why: near ? near.why.charAt(0).toLowerCase() + near.why.slice(1) : 'no space for the civil blocks' };
     const want = any & 1 ? 1 : 2;       // places with all the glass inside the house first
     const seen = new Uint8Array(nu * nv);
     let best = null;
