@@ -16,6 +16,8 @@
   /* ---------- settings ---------- */
   A.loadSettings = async function () {
     const s = await RP.store.get('settings5');
+    // settings kept from before the kit: the structure of a new plan becomes the kit, the rest stays
+    if (s && (s.version | 0) < 6) { delete s.structure; s.version = 6; }
     A.S = PL.mergeDeep(PL.SETTINGS, s || {});
     RP.ui.lastUnit = A.S.unit || 'mm';
   };
@@ -225,7 +227,7 @@
     state.res = res;
     if (state.sel && ((state.sel.kind === 'block' && !res.W.by.has(state.sel.id)) || (state.sel.kind === 'table' && !res.tables.some((g) => g.id === state.sel.id)))) { state.sel = null; state.mode = null; }
     CAM.setWorld(res.W);
-    SC.build(res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    SC.build(res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
     A.sunNow();
     if (o.fit) CAM.fit(fitBox(res.W), { now: true });
     A.redraw();
@@ -250,10 +252,10 @@
     clearTimeout(state.shadeTimer);
     state.shadeDue = false;
     try { R.shadeOf(state.plan, A.S, res); } catch (e) { console.log('ROOFAPP error shade ' + (e && e.stack)); return; }
-    if (state.score) SC.build(res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    if (state.score) SC.build(res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
     A.redraw();
   };
-  A.rebuild = function () { if (state.res) SC.build(state.res, state.plan, { tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null }); RP.edit.refresh(); };
+  A.rebuild = function () { if (state.res) SC.build(state.res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null }); RP.edit.refresh(); };
 
   /* the sun at the plan's day and time */
   A.sunNow = function () {
@@ -327,6 +329,8 @@
       pill.hidden = false;
     }
     $('btnAdd').hidden = state.tab !== 'build' || !!state.sel || state.mode === 'trace';
+    $('btnSteel').hidden = !(res && res.tables.some((g) => g.kg));
+    $('btnSteel').classList.toggle('on', !!state.steel);
     for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === state.tab);
     renderTray();
     RP.edit.refresh();
@@ -358,7 +362,7 @@
     if (RP.ui.back()) return true;
     if (RP.tools && RP.tools.back()) return true;
     if (state.screen === 'edit') {
-      if (state.mode) { if (state.mode === 'trace') RP.picture.endTrace(); else A.setMode(null); return true; }
+      if (state.mode) { if (state.mode === 'trace') RP.picture.endTrace(); else if (state.mode === 'draw') RP.draw.stop(); else A.setMode(null); return true; }
       if (state.sel) { A.select(null); return true; }
       A.showHome();
       return true;
@@ -384,6 +388,10 @@
     $('btnFit').onclick = () => CAM.fit(A.fitBox());
     $('btnTop').innerHTML = icon('top', 20);
     $('btnTop').onclick = () => CAM.top(A.fitBox());
+    // Steel view: the glass see-through, so the columns, rafters and civil blocks show
+    $('btnSteel').innerHTML = icon('floors', 20);
+    $('btnSteel').onclick = () => { state.steel = !state.steel; A.rebuild(); A.redraw(); };
+    $('north').onclick = () => RP.build.direction();
     $('turnPad').innerHTML = icon('rotate', 22);
     CAM.bindPad($('turnPad'));
     $('btnAdd').append(ic('plus', 20), 'Add');

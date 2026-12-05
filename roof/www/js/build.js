@@ -124,6 +124,7 @@
 
   B.card = function (t, w) {
     const st = A.state, b = w.b, k = w.k, W = st.res.W;
+    if (st.mode === 'draw') { if (RP.draw.on()) { RP.draw.tray(t); return; } st.mode = null; }
     const head = h('div', { class: 'selhead' },
       h('span', { class: 'it soft', html: icon(k.icon || 'cube', 18) }),
       h('div', { class: 'm' }, h('b', { text: w.label }), h('span', { text: 'on ' + w.where + (w.own ? '' : ' · theirs') })),
@@ -131,6 +132,8 @@
     t.appendChild(head);
     if (st.mode === 'shape') { shapeTray(t, w); return; }
     const cells = [];
+    // the way the house faces sits on the house itself, where it is looked for
+    if (W.house && w.id === W.house.id) { const f = st.plan.site.faces; cells.push(cell('House faces', f == null ? 'Set it' : Math.round(f) + '° ' + RP.sun.compass(f), B.direction, f == null ? 'ask' : '')); }
     const m = b.m || {};
     const rect = b.pts && PL.isRect(b.pts);
     if (b.pts) {
@@ -156,11 +159,13 @@
     // where it is: from the walls of what it stands on, or the gap to our house
     for (const d of PL.wallDists(W, w)) cells.push(lenCell(d.inside ? 'From wall ' + (d.i + 1) : 'Gap to wall ' + (d.i + 1), Math.max(0, d.d), !!m.pos, () => typeDist(w, d)));
     if (k.lift || b.lift) cells.push(lenCell('Lift', b.lift || 0, true, () => pad({ title: 'Lift above what it stands on', sub: 'A chajja over a door, a tank on a stand.', value: b.lift || 0, min: 0, max: 30000, onDone: (v) => setBlock(b.id, (x) => { x.lift = v; }) })));
-    if (w.shape === 'prism' && (k.room || w.kind === 'balcony' || w.kind === 'wall')) cells.push(cell('Parapet', b.par && b.par.h ? A.len(b.par.h) : 'Off', () => parapet(w)));
+    if (w.shape === 'prism' && (k.room || w.kind === 'balcony' || w.kind === 'wall')) cells.push(cell('Parapet', w.par ? (w.par.same ? A.len(w.par.h) : 'Wall by wall') : 'Off', () => parapet(w)));
+    if (w.shape === 'prism' && k.room && b.pts) cells.push(cell('Chajja', b.ch && b.ch.out > 0 ? h('span', { class: 'ln' }, h('b', { class: 'num', text: U.mm(b.ch.out) }), h('small', { text: Array.isArray(b.ch.es) && b.ch.es.length === b.pts.length ? b.ch.es.filter(Boolean).length + (b.ch.es.filter(Boolean).length === 1 ? ' wall' : ' walls') : 'all round' })) : 'Off', () => chajja(w)));
     if (w.own && w.shape === 'prism' && k.room) cells.push(cell('Panels on it', (b.solar != null ? b.solar : k.solar) ? 'Yes' : 'No', () => setBlock(b.id, (x) => { x.solar = !(x.solar != null ? x.solar : k.solar); })));
     t.appendChild(h('div', { class: 'cards' }, cells));
     const acts = [];
     if (b.pts) acts.push(h('button', { class: 'chip', onclick: () => A.setMode('shape') }, ic('pencil', 16), 'Shape'));
+    if (b.pts) acts.push(h('button', { class: 'chip', onclick: () => RP.draw.start(w) }, ic('ruler', 16), 'Draw'));
     if (b.pts) acts.push(h('button', { class: 'chip', onclick: () => turnPad(w) }, ic('rotate', 16), 'Turn'));
     acts.push(h('button', { class: 'chip', onclick: () => copy(w) }, ic('copy', 16), 'Copy'));
     acts.push(h('button', { class: 'chip', onclick: () => del(w) }, ic('trash', 16), 'Delete'));
@@ -229,18 +234,47 @@
       });
     } });
   }
+  /* the parapet: one height for all walls, and any wall its own (or none) */
   function parapet(w) {
-    const b = w.b;
-    pick({ title: 'Parapet on the ' + w.label.toLowerCase(), sub: b.par && b.par.h ? U.mm(b.par.h) + ' high, ' + U.mm(b.par.t) + ' thick' : 'None now', options: [
-      { label: b.par && b.par.h ? 'Height ' + A.lenText(b.par.h) : 'Add a parapet', icon: 'height', value: 'h' },
-      { label: 'Thickness ' + A.lenText((b.par && b.par.t) || A.S.parapetT), icon: 'width', value: 't' },
-      { label: 'No parapet', icon: 'x', value: 'off', danger: true },
-    ], onPick: (v) => {
-      if (v === 'off') setBlock(w.id, (x) => { x.par = null; });
-      if (v === 'h') pad({ title: 'Parapet height', sub: 'From the roof to the top of the wall.', value: (b.par && b.par.h) || A.S.parapetH, min: 50, max: 3000, presets: [600, 900, 1050].map((x) => ({ label: U.mm(x) + ' · ' + U.ft(x), value: x })), onDone: (x) => setBlock(w.id, (y) => { y.par = { h: x, t: (y.par && y.par.t) || A.S.parapetT }; }) });
-      if (v === 't') pad({ title: 'Parapet thickness', sub: 'Brick with plaster: about 150 (a half brick) or 250 (a full brick).', value: (b.par && b.par.t) || A.S.parapetT, min: 50, max: 600, presets: [115, 150, 230, 250].map((x) => ({ label: U.mm(x), value: x })), onDone: (x) => setBlock(w.id, (y) => { y.par = { h: (y.par && y.par.h) || A.S.parapetH, t: x }; }) });
+    const b = w.b, n = w.poly.length;
+    const edges = w.par ? w.par.edges : null, all = (b.par && b.par.h) || 0, tAll = (b.par && b.par.t) || A.S.parapetT;
+    const setAll = (fn) => setBlock(w.id, (y) => { y.par = Object.assign({ h: A.S.parapetH, t: A.S.parapetT }, y.par || {}); fn(y.par); });
+    const wallH = (i) => (edges ? edges[i].h : 0);
+    sheet({ title: 'Parapet on the ' + w.label.toLowerCase(), sub: 'The wall round the roof. One height for all walls, and any wall its own.', content: (api) => {
+      const out = [h('div', { class: 'g' },
+        h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Parapet height, all walls', sub: 'From the roof to the top of the wall.', value: all || A.S.parapetH, min: 50, max: 3000, presets: [600, 900, 1050].map((x) => ({ label: U.mm(x) + ' · ' + U.ft(x), value: x })), onDone: (x) => setAll((par) => { par.h = x; delete par.hs; }) }); } }, h('span', { class: 'k', text: 'All walls' }), h('span', { class: 'vv', text: w.par ? (w.par.same ? A.lenText(w.par.h) : 'not the same') : 'None' })),
+        h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Parapet thickness', sub: 'Brick with plaster: about 150 (a half brick) or 250 (a full brick).', value: tAll, min: 50, max: 600, presets: [115, 130, 150, 230, 250].map((x) => ({ label: U.mm(x), value: x })), onDone: (x) => setAll((par) => { par.t = x; delete par.ts; }) }); } }, h('span', { class: 'k', text: 'Thickness' }), h('span', { class: 'vv', text: U.mm(tAll) + ' mm' })))];
+      if (b.pts) {
+        out.push(h('div', { class: 'lbl', text: 'Wall by wall' }));
+        out.push(h('div', { class: 'g' }, w.poly.map((_, i) => h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Parapet on wall ' + (i + 1), sub: 'Wall ' + (i + 1) + ' is ' + U.mm(Math.round(G.edge(w.poly, i).len)) + ' mm long. Its numbers show in Shape.', value: wallH(i) || all || A.S.parapetH, min: 50, max: 3000, presets: [{ label: 'No wall here', value: 0 }, { label: 'Same as all', value: -1 }].concat([600, 700, 900, 1050].map((x) => ({ label: U.mm(x), value: x }))), onDone: (x) => setAll((par) => {
+          const hs = Array.isArray(par.hs) && par.hs.length === n ? par.hs.slice() : new Array(n).fill(null);
+          hs[i] = x === -1 ? null : x;
+          if (hs.every((v) => v == null)) delete par.hs; else par.hs = hs;
+        }) }); } }, h('span', { class: 'k', text: 'Wall ' + (i + 1) + ' · ' + U.mm(Math.round(G.edge(w.poly, i).len)) + ' long' }), h('span', { class: 'vv', text: wallH(i) > 0 ? U.mm(wallH(i)) + ' mm' : 'None' })))));
+      }
+      out.push(h('div', { class: 'acts pad', style: { marginTop: '12px' } }, h('button', { class: 'bt gy bl', onclick: () => { api.close(); setBlock(w.id, (x) => { x.par = null; }); } }, 'No parapet at all')));
+      return out;
     } });
   }
+  /* a chajja: a thin slab out from the top of a wall, on any side or sides of any building */
+  function chajja(w) {
+    const b = w.b, n = w.poly.length, c = b.ch || {};
+    const has = (i) => c.out > 0 && (!Array.isArray(c.es) || c.es.length !== n || !!c.es[i]);
+    const set = (fn) => setBlock(w.id, (y) => { y.ch = Object.assign({ out: 600, t: 100, down: 0 }, y.ch || {}); fn(y.ch); if (!(y.ch.out > 0)) y.ch = null; });
+    sheet({ title: 'Chajja on the ' + w.label.toLowerCase(), sub: 'A slab that comes out from the wall. It throws shade, and a table must clear it.', content: (api) => [
+      h('div', { class: 'g' },
+        h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'How far the chajja comes out', sub: 'From the outside of the wall.', value: c.out || 600, min: 50, max: 3000, presets: [300, 450, 600, 900].map((x) => ({ label: U.mm(x), value: x })), onDone: (x) => set((ch) => { ch.out = x; }) }); } }, h('span', { class: 'k', text: 'Comes out' }), h('span', { class: 'vv', text: c.out > 0 ? U.mm(c.out) + ' mm' : 'No chajja' })),
+        h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Thickness of the chajja', value: c.t || 100, min: 30, max: 600, onDone: (x) => set((ch) => { ch.t = x; }) }); } }, h('span', { class: 'k', text: 'Thickness' }), h('span', { class: 'vv', text: U.mm(c.t || 100) + ' mm' })),
+        h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Its top below the top of the ' + w.label.toLowerCase(), sub: '0 when it is level with the roof slab.', value: c.down || 0, min: 0, max: 20000, onDone: (x) => set((ch) => { ch.down = x; }) }); } }, h('span', { class: 'k', text: 'Below the roof level' }), h('span', { class: 'vv', text: U.mm(c.down || 0) + ' mm' }))),
+      h('div', { class: 'lbl', text: 'On which walls' }),
+      h('div', { class: 'chips' }, [h('button', { class: 'chip' + (c.out > 0 && !Array.isArray(c.es) ? ' on' : ''), text: 'All round', onclick: () => { api.close(); set((ch) => { delete ch.es; }); } })].concat(
+        w.poly.map((_, i) => h('button', { class: 'chip' + (has(i) && Array.isArray(c.es) ? ' on' : ''), text: 'Wall ' + (i + 1), onclick: () => { api.close(); set((ch) => { const es = Array.isArray(ch.es) && ch.es.length === n ? ch.es.slice() : new Array(n).fill(false); es[i] = !es[i]; ch.es = es; if (!es.some(Boolean)) ch.out = 0; }); chajjaAgain(w.id); } })))),
+      h('div', { class: 'acts pad', style: { marginTop: '12px' } }, h('button', { class: 'bt gy bl', onclick: () => { api.close(); setBlock(w.id, (x) => { x.ch = null; }); } }, 'No chajja')),
+      h('p', { class: 'hint', text: 'The wall numbers show on the block in Shape. Wall 1 is the front.' }),
+    ] });
+  }
+  // picking walls one after another: the sheet comes back with the new state
+  function chajjaAgain(id) { setTimeout(() => { const w2 = A.block(id); if (w2 && w2.b.ch) chajja(w2); }, 220); }
   function turnPad(w) {
     const base = G.angDeg(G.edge(w.poly, 0).d);
     const P = w.parent ? A.block(w.parent) : null;

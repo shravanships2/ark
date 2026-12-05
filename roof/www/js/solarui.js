@@ -43,8 +43,8 @@
       cell('Wall gap', A.len(s.wallGap != null ? s.wallGap : A.S.wallGap), wallGap)));
     t.appendChild(h('div', { class: 'btns' },
       h('button', { class: 'bt f', onclick: () => A.placePanels() }, ic('wand', 18), st.busy ? 'Placing…' : 'Place again'),
-      h('button', { class: 'bt tn', onclick: () => P.addTable() }, ic('plus', 18), 'Add a table'),
-      S.kind === 'prefab' ? h('button', { class: 'bt tn', onclick: () => P.fitsHere() }, ic('target', 18), 'What fits here') : null));
+      h('button', { class: 'bt tn', onclick: () => P.addTable() }, ic('plus', 18), 'Add table'),
+      S.kind === 'prefab' ? h('button', { class: 'bt tn', onclick: () => P.fitsHere() }, ic('target', 18), 'What fits') : null));
     const ours = res.tables.filter((g) => g.ours);
     if (ours.length) {
       t.appendChild(h('div', { class: 'tlbl', text: (s.mode === 'hand' ? 'Placed by hand' : 'Placed by the app') + ' · tap one to move it' }));
@@ -120,7 +120,7 @@
         out.push(h('div', { class: 'g' }, cv('l', 'Length'), cv('w', 'Width'), cv('h', 'Height')));
         out.push(h('div', { class: 'lbl', text: 'With this panel' }));
         out.push(h('div', { class: 'g' },
-          h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Tables' }), h('span', { class: 'vv', text: sizes.length ? sizes.map((k) => sizeName(p, k) + ': ' + K.slots(kit, k, P0.W) + ' panels').join(', ') : 'none' })),
+          h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Tables' }), h('span', { class: 'vv', text: sizes.length ? sizes.map((k) => K.slots(kit, k, P0.W)).join(', ') + ' panels' : 'none' })),
           h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Tilt' }), h('span', { class: 'vv', text: g0.tiltDeg.toFixed(1) + '°' })),
           h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Glass above the roof' }), h('span', { class: 'vv', text: U.mm(Math.round(g0.lowEdge)) + ' to ' + U.mm(Math.round(g0.topEdge)) + ' mm' })),
           h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Glass past the columns' }), h('span', { class: 'vv', text: U.mm(Math.round(g0.pastFront)) + ' front, ' + U.mm(Math.round(g0.pastBack)) + ' back' }))));
@@ -216,7 +216,7 @@
     const sizeCell = h('div', { class: 'cd stepper' }, h('small', { text: 'Table' }), h('div', { class: 'stp' }, sizes.map((k) => h('button', { class: g.size === k ? 'on' : '', text: String(K.slots(kit, k, p.solar.W)), 'aria-label': sizeName(p, k) + ', ' + K.slots(kit, k, p.solar.W) + ' panels', onclick: () => setTable(g.id, (x) => { x.size = k; x.skip = []; }) }))));
     const blocks = [].concat(...g.legs.map((l) => l.sq));
     const cells = [sizeCell,
-      cell('Glass above roof', h('span', { class: 'ln' }, h('b', { class: 'num sm', text: U.mm(Math.round(g.front)) + ' to ' + U.mm(Math.round(g.back)) }), A.S.feet !== 'pad' ? h('small', { class: 'num', text: U.ft(g.front) + ' to ' + U.ft(g.back) }) : null), () => columnsSheet(g)),
+      cell('Glass, low · top', h('span', { class: 'ln' }, h('b', { class: 'num sm', text: U.mm(Math.round(g.front)) + ' · ' + U.mm(Math.round(g.back)) }), A.S.feet !== 'pad' ? h('small', { class: 'num', text: U.ft(g.front) + ' · ' + U.ft(g.back) }) : null), () => columnsSheet(g)),
       cell('Faces', h('span', { class: 'ln' }, h('b', { class: 'num', text: Math.round(g.facing) + '° ' + RP.sun.compass(g.facing) }), h('small', { class: 'num', text: 'tilt ' + g.tiltDeg.toFixed(1) + '°' })), () => facingPad(g))];
     if (g.surf) for (const d of PL.distsFrom(blocks, g.surf.inner, true)) cells.push(cell('Block to wall ' + (d.i + 1), A.len(d.d), () => typeDist(g, d, true)));
     cells.push(cell('Civil block', U.mm(g.kg.civil.h) + ' high', () => pad({ title: 'Height of the civil blocks of ' + g.name.toLowerCase(), sub: 'For this table. The usual one is under Solar, Structure.', value: g.kg.civil.h, min: 0, max: 1200, presets: [150, 300, 450, 600].map((v) => ({ label: U.mm(v), value: v })), onDone: (v) => setTable(g.id, (x) => { x.civil = { h: v }; }) })));
@@ -236,11 +236,13 @@
      walls, and the diagonal that proves the marking square */
   function columnsSheet(g) {
     const kg = g.kg, S = g.surf, f = kg.kit.frame;
-    const rows = g.legs.map((l) => {
-      const ds = S ? PL.distsFrom([[l.x, l.y]], S.inner, true) : [];
-      return h('div', { class: 'kv' }, h('span', { class: 'k', text: l.name + ' · ' + (l.front ? 'front, ' : 'back, ') + U.mm(l.len) }), h('span', { class: 'vv num', text: ds.map((d) => U.mm(d.d) + ' from wall ' + (d.i + 1)).join(', ') || 'on the roof' }));
-    });
-    sheet({ title: 'Columns of ' + g.name.toLowerCase(), sub: 'The middle of each civil block from the inside face of two walls. F: front (low) columns, B: back, numbered from the left seen from the front.', content: () => [
+    // every block from the same two walls: the ones nearest the table
+    const refs = S ? PL.distsFrom(g.blockFoot, S.inner, true) : [];
+    const from = (l, d) => Math.round(-((l.x - d.e.a[0]) * d.e.n[0] + (l.y - d.e.a[1]) * d.e.n[1]));
+    const rows = g.legs.slice().sort((a, b) => (a.front === b.front ? a.su - b.su : a.front ? -1 : 1)).map((l) =>
+      h('div', { class: 'kv' }, h('span', { class: 'k', text: l.name + ' · ' + U.mm(l.len) }), h('span', { class: 'vv num', text: refs.map((d) => U.mm(from(l, d))).join(' · ') || 'on the roof' })));
+    sheet({ title: 'Columns of ' + g.name.toLowerCase(), sub: 'F: front (low) columns, B: back, numbered from the left seen from the front.', content: () => [
+      h('div', { class: 'lbl', text: refs.length ? 'Middle of each block from ' + refs.map((d) => 'wall ' + (d.i + 1)).join(' · ') + ', inside face' : 'Blocks' }),
       h('div', { class: 'g' }, rows),
       h('div', { class: 'lbl', text: 'To check the marking' }),
       h('div', { class: 'g' },
@@ -262,7 +264,8 @@
     if (!surf || !surf.own) surf = W.house;
     if (!surf) { toast('Build the house first.'); return; }
     const dirs = RP.layout.directions(p, surf, W), south = G.norm360(W.faces - 180);
-    const azs = [...new Set(dirs.concat([south]).map((a) => Math.round(a * 10) / 10))];
+    // the ways the walls allow, exact south, and a quarter turn each way (east and west)
+    const azs = [...new Set(dirs.concat([south, G.norm360(dirs[0] + 90), G.norm360(dirs[0] - 90)]).map((a) => Math.round(a * 10) / 10))];
     const az = azPick != null ? azPick : azs[0];
     const others = st.res.ours;
     const list = SO.sizesOf(p).map((k) => ({ k, r: RP.layout.fitsHere(p, A.S, W, surf, k, az, others) }));

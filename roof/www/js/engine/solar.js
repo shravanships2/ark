@@ -17,6 +17,7 @@
 (function (root) {
   const RP = root.RP || (root.RP = {});
   const G = RP.geo, K = RP.kit;
+  const mmT = (v) => (RP.units ? RP.units.mm(Math.round(v)) : String(Math.round(v)));
   const rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI;
 
   const MAX_SPAN = 4877;   // 16 ft at most between two pairs of legs
@@ -312,7 +313,7 @@
         for (let i = 0; i < inner.length; i++) { const e = G.edge(inner, i), d = G.distSeg(q, e.a, e.b); if (!best || d < best.d) best = { d, i }; }
         if (!worst || best.d > worst.d) worst = best;
       }
-      if (worst && worst.d > 1) return no(legWord(leg) + ' is ' + Math.round(worst.d) + ' mm ' + (same && wallH(worst.i) > 0 ? 'on wall ' : 'off the roof at wall ') + (worst.i + 1), worst.d, 'leg');
+      if (worst && worst.d > 1) return no(legWord(leg) + ' is ' + mmT(worst.d) + ' mm ' + (same && wallH(worst.i) > 0 ? 'on wall ' : 'off the roof at wall ') + (worst.i + 1), worst.d, 'leg');
     }
     // 2. no block on a thing, a duct or a kept free area
     const obs = obstacles(g, W, 320);
@@ -336,8 +337,8 @@
         const lowSteel = lowOver(g, vmin, vmax), highGlass = glassTop(g, vmax, 0);
         if (top + clear <= lowSteel + 0.5) res.over.push(w);
         else if (w.z0 > g.base + 1 && w.z0 >= highGlass + clear - 0.5) res.under = (res.under || []).concat([w]);
-        else if (top < lowSteel) return no('Too low over the ' + name + ': ' + Math.round(top + clear - lowSteel) + ' mm short', top + clear - lowSteel, 'item');
-        else return no('The ' + name + ' is in the way: it is ' + Math.round(top - g.base) + ' mm high and the steel there is at ' + Math.round(lowSteel - g.base), top + clear - lowSteel, 'item');
+        else if (top < lowSteel) return no('Too low over the ' + name + ': ' + mmT(top + clear - lowSteel) + ' mm short', top + clear - lowSteel, 'item');
+        else return no('The ' + name + ' is in the way: it is ' + mmT(top - g.base) + ' mm high and the steel there is at ' + mmT(lowSteel - g.base), top + clear - lowSteel, 'item');
       }
       if (rearStrip && top + steelClear > rearLow && w.z0 < g.base + kg.colTopB && G.overlap(w.poly, rearStrip)) return no('The ' + name + ' is in the way of the rear bracing', 0, 'item');
       if (top + steelClear > sideLow && w.z0 < g.base + kg.colTopB) for (const su of kg.us) {
@@ -362,7 +363,7 @@
       const lowWall = strip.length >= 3 ? lowOver(g, ...span(strip)) : low;
       const wallTop = g.base + h;
       if (h > 0 && low < wallTop + clear - 0.5) {
-        if (sMin < -0.5) return no('Wall ' + (i + 1) + ' is too high to pass over: ' + Math.round(wallTop + clear - low) + ' mm short', wallTop + clear - low, 'wall');
+        if (sMin < -0.5) return no('Wall ' + (i + 1) + ' is too high to pass over: ' + mmT(wallTop + clear - low) + ' mm short', wallTop + clear - low, 'wall');
         return no((sMin < 1 ? 'Touches wall ' : 'Too close to wall ') + (i + 1) + ': ' + Math.round(Math.max(0, sMin)) + ' mm, ' + gapW + ' mm needed', gapW - sMin, 'wall');
       }
       if (sMin < -0.5) res.walls.push({ i, over: Math.round(-sMin), above: Math.round(lowWall - wallTop), h });
@@ -400,8 +401,8 @@
     const f = g.fit;
     if (!f) return '';
     if (!f.ok) return f.why;
-    if (f.out && f.out.length) { const o = f.out[0]; return 'Fits. Glass ' + o.mm + ' mm outside wall ' + (o.i + 1) + (o.above != null ? ', ' + o.above + ' mm above it' : ''); }
-    if (f.walls && f.walls.length) { const o = f.walls[0]; return 'Fits. Glass ' + o.over + ' mm over wall ' + (o.i + 1) + ', ' + o.above + ' mm above it'; }
+    if (f.out && f.out.length) { const o = f.out[0]; return 'Fits. Glass ' + mmT(o.mm) + ' mm outside wall ' + (o.i + 1) + (o.above != null ? ', ' + mmT(o.above) + ' mm above it' : ''); }
+    if (f.walls && f.walls.length) { const o = f.walls[0]; return 'Fits. Glass ' + mmT(o.over) + ' mm over wall ' + (o.i + 1) + ', ' + mmT(o.above) + ' mm above it'; }
     if (f.dz) return 'Lifted ' + f.dz + ' mm to pass over the ' + f.over.map((w) => w.label.toLowerCase()).join(' and ');
     return 'Fits';
   }

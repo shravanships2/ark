@@ -12,14 +12,14 @@
   const RP = root.RP || (root.RP = {});
 
   const PANELS = [
-    { id: 'waaree-144', make: 'Waaree', name: 'TOPCon 144 cell', watts: [580, 585], L: 2278, W: 1134, T: 35 },
-    { id: 'waaree-g12r', make: 'Waaree', name: 'TOPCon G12R', watts: [605, 615, 620, 630], L: 2382, W: 1134, T: 35 },
-    { id: 'adani-g12r', make: 'Adani', name: 'TOPCon G12R', watts: [615, 620, 625, 630], L: 2382, W: 1134, T: 30 },
-    { id: 'premier-g12r', make: 'Premier', name: 'TOPCon G12R', watts: [600, 620], L: 2382, W: 1134, T: 35 },
-    { id: 'avaada-g12', make: 'Avaada', name: 'TOPCon G12', watts: [720], L: 2384, W: 1303, T: 35 },
+    { id: 'waaree-144', make: 'Waaree', name: '144 cell', watts: [580, 585], L: 2278, W: 1134, T: 35 },
+    { id: 'waaree-g12r', make: 'Waaree', name: 'G12R', watts: [605, 615, 620, 630], L: 2382, W: 1134, T: 35 },
+    { id: 'adani-g12r', make: 'Adani', name: 'G12R', watts: [615, 620, 625, 630], L: 2382, W: 1134, T: 30 },
+    { id: 'premier-g12r', make: 'Premier', name: 'G12R', watts: [600, 620], L: 2382, W: 1134, T: 35 },
+    { id: 'avaada-g12', make: 'Avaada', name: 'G12', watts: [720], L: 2384, W: 1303, T: 35 },
     { id: 'reliance-hjt', make: 'Reliance', name: 'HJT', watts: [710], L: 2384, W: 1303, T: 35, check: true },
-    { id: 'waaree-hjt', make: 'Waaree', name: 'HJT NDCR', watts: [705], L: 2384, W: 1303, T: 35 },
-    { id: 'waaree-g12-dcr', make: 'Waaree', name: 'TOPCon DCR', watts: [710, 720], L: 2384, W: 1303, T: 35 },
+    { id: 'waaree-hjt', make: 'Waaree', name: 'HJT', watts: [705], L: 2384, W: 1303, T: 35 },
+    { id: 'waaree-g12-dcr', make: 'Waaree', name: 'G12 DCR', watts: [710, 720], L: 2384, W: 1303, T: 35 },
   ];
 
   /* panels of the same size, within a few mm, together: [{ L, W, panels: [...] }], most used first */

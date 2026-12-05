@@ -107,6 +107,7 @@
       if (hit && hit.kind === 'table' && hit.id === st.sel.id && hit.panel != null) { togglePanel(hit.id, hit.panel); return; }
       return;
     }
+    if (st.mode === 'draw') { RP.draw.tap(f); return; }
     if (st.mode === 'shape') return;
     if (!hit || hit.kind === 'ground' || hit.kind === 'picture') { A.select(null); return; }
     A.select({ kind: hit.kind, id: hit.id });
@@ -421,6 +422,7 @@
     if (!view || st.screen !== 'edit' || !st.res) return;
     if (drag) return;
     if (st.mode === 'trace') { RP.picture.placeMarks(layer, nodes); return; }
+    if (st.mode === 'draw') { RP.draw.labels(label, scr); return; }
     const sel = st.sel;
     if (!sel) return;
     if (sel.kind === 'block') blockHandles(A.block(sel.id));
@@ -429,6 +431,7 @@
   E.refresh = function () {
     const st = A.state;
     const marks = [];
+    if (st.mode === 'draw' && RP.draw.on()) { if (!drag) SC.mark(RP.draw.marks()); place(); return; }
     if (st.res && st.sel) {
       if (st.sel.kind === 'block') { const w = A.block(st.sel.id); if (w) marks.push({ poly: w.round ? G.circle(w.c[0], w.c[1], (w.b.d || 1000) / 2, 28) : w.poly, z: topZ(w), w: 80 }); }
       else { const g = A.table(st.sel.id); if (g) marks.push({ poly: g.foot, z: g.base, color: !g.fit.ok ? 'bad' : g.fit.out && g.fit.out.length ? 'warn' : 'ok', fill: true }); }
@@ -729,6 +732,8 @@
       pts.splice(i + 1, 0, [Math.round((a[0] + c[0]) / 2), Math.round((a[1] + c[1]) / 2)]);
       b.pts = pts;
       if (b.m) { const m = {}; for (const k of Object.keys(b.m)) { const mm = /^e(\d+)$/.exec(k); if (!mm) m[k] = b.m[k]; else { const j = +mm[1]; if (j < i) m[k] = 1; else if (j > i) m['e' + (j + 1)] = 1; } } b.m = m; }
+      // the two halves of the wall keep its parapet and its chajja
+      for (const arr of [b.par && b.par.hs, b.par && b.par.ts, b.ch && b.ch.es]) if (Array.isArray(arr) && arr.length === n) arr.splice(i + 1, 0, arr[i]);
     });
     corner = i + 1;
     buzz(10);
@@ -737,9 +742,10 @@
     if (!w.b.pts || w.b.pts.length <= 3) { toast('A shape needs three corners at least.'); return; }
     A.change((p) => {
       const b = p.blocks.find((x) => x.id === w.id);
-      const pts = G.ccw(b.pts);
+      const pts = G.ccw(b.pts), n0 = pts.length;
       pts.splice(i, 1);
       b.pts = pts;
+      for (const arr of [b.par && b.par.hs, b.par && b.par.ts, b.ch && b.ch.es]) if (Array.isArray(arr) && arr.length === n0) arr.splice(i, 1);
       if (b.m) b.m = Object.fromEntries(Object.entries(b.m).filter(([k]) => !/^e\d+$/.test(k)));
     });
     corner = null;

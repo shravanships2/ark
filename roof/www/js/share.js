@@ -4,7 +4,7 @@
 /* The Share tab and the sheets around a plan: the customer, the check list for the visit, the
    picture of the view, the numbers as a message, the plan file, the settings, a problem report. */
 (function (root) {
-  const RP = root.RP, A = RP.app, SC = RP.scene, PL = RP.plan, U = RP.units, R = RP.report;
+  const RP = root.RP, A = RP.app, SC = RP.scene, PL = RP.plan, U = RP.units, R = RP.report, K = RP.kit;
   const { h, icon, ic, sheet, toast, pick, pad, confirm } = RP.ui;
   const H = (RP.share = {});
   const native = () => root.RoofNative;
@@ -96,11 +96,18 @@
         lenRow('floorH', 'One floor', 'G, G+1, G+2 use it, ours and the neighbours', 2000, 6000),
         lenRow('parapetH', 'New parapets: height', 'A parapet is added only when you turn it on', 100, 3000),
         lenRow('parapetT', 'New parapets: thickness', null, 50, 600)),
-      h('div', { class: 'lbl', text: 'Panels' }),
+      h('div', { class: 'lbl', text: 'What we fit' }),
+      h('div', { class: 'g' },
+        row('Panels', 'Makes and sizes; the panel of a new plan', (K.panelById(S.panels, S.panel.id) ? K.panelById(S.panels, S.panel.id).make + ' ' : '') + S.panel.watt + ' W', () => { api.close(); setTimeout(RP.kitui.panels, 220); }),
+        row('Structure kit', 'Columns, rafter, purlins, tables: the numbers of the drawing', (S.kit.label || 'Prefab'), () => { api.close(); setTimeout(RP.kitui.kit, 220); }),
+        row('Structure of a new plan', null, S.structure.kind === 'prefab' ? 'Prefab kit, ' + ((S.kit.sets[S.structure.set] || {}).label || 'hot dip').toLowerCase() : 'Cut on site', () => pick({ title: 'Structure of a new plan', options: [['prefab', 'hdg', 'Prefab kit, hot dip'], ['prefab', 'zam', 'Prefab kit, ZAM'], ['raised', 'hdg', 'Cut on site, raised 6 × 8']].map(([k, set, l]) => ({ label: l, value: [k, set], on: S.structure.kind === k && (k !== 'prefab' || S.structure.set === set) })), onPick: (v) => { S.structure.kind = v[0]; S.structure.set = v[1]; if (v[0] === 'raised') { S.structure.front = 1829; S.structure.back = 2438; } A.saveSettings(); reopen(); } })),
+        row('Civil block', 'Under each column of the kit', U.mm(S.structure.civil.l) + ' × ' + U.mm(S.structure.civil.w) + ' × ' + U.mm(S.structure.civil.h), () => pick({ title: 'Civil block of a new plan', options: [['l', 'Length'], ['w', 'Width'], ['h', 'Height']].map(([k, l]) => ({ label: l + ' ' + U.mm(S.structure.civil[k]) + ' mm', value: k })), onPick: (k) => pad({ title: 'Civil block: ' + ({ l: 'length', w: 'width', h: 'height' })[k], value: S.structure.civil[k], min: k === 'h' ? 0 : 200, max: 1200, onDone: (v) => { S.structure.civil[k] = v; A.saveSettings(); reopen(); } }) }))),
+      h('div', { class: 'lbl', text: 'Rules for the panels' }),
       h('div', { class: 'g' },
         lenRow('wallGap', 'Gap from the wall', 'From the inside face of the wall to the panels', 0, 3000),
         lenRow('itemGap', 'Gap round things, low structure', null, 0, 3000),
-        lenRow('clearance', 'Raised panels above a thing under them', null, 0, 2000),
+        lenRow('clearance', 'Steel above a thing or a wall under it', 'A table passes over a wall only with this much room', 0, 2000),
+        lenRow('steelClear', 'Steel beside a thing', null, 0, 1000),
         row('Units a year per kW', 'For the estimate', U.num(S.unitsPerKwp), () => pad({ kind: 'int', unit: 'units', title: 'Units a year per kW', value: S.unitsPerKwp, min: 600, max: 2500, onDone: (v) => { S.unitsPerKwp = v; A.saveSettings(); reopen(); A.evaluate(); } })),
         row('Shade check on 21 December', 'From and to', R.hourText(S.checkFrom) + ' to ' + R.hourText(S.checkTo), () => pick({ title: 'Shade check hours', options: [[9, 15], [9.5, 15], [10, 15], [9, 16], [8.5, 15.5]].map(([a, b]) => ({ label: R.hourText(a) + ' to ' + R.hourText(b), value: [a, b], on: S.checkFrom === a && S.checkTo === b })), onPick: (v) => { S.checkFrom = v[0]; S.checkTo = v[1]; A.saveSettings(); A.evaluate(); } }))),
       h('div', { class: 'lbl', text: 'The app' }),

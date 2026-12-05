@@ -247,9 +247,10 @@
   let lastFit = { bb: null, o: {} };
   function fitPose(bb, o) {
     const b = bb || (W ? W.bb : [0, 0, 10000, 10000]);
-    const zTop = W ? Math.min(W.zmax, 30000) : 6000;
-    const c = SC.V((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, zTop * 0.4);
-    const R = Math.max(4, Math.hypot(b[2] - b[0], b[3] - b[1], zTop) / 2000);
+    // o.z: a close look at one thing at that height (Draw), not at the whole site with its tall neighbours
+    const near = o.z != null, zTop = near ? o.z : W ? Math.min(W.zmax, 30000) : 6000;
+    const c = SC.V((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, near ? o.z : zTop * 0.4);
+    const R = Math.max(near ? 1.2 : 4, Math.hypot(b[2] - b[0], b[3] - b[1], near ? 0 : zTop) / 2000);
     // a view with no size yet (the phone has not laid out the screen): a square view for now, and the
     // fit done again as soon as the view has its size
     const s = SC.size(), sized = s[0] > 1 && s[1] > 1, aspect = sized ? s[0] / s[1] : 1;

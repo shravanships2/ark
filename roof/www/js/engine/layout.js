@@ -213,6 +213,7 @@
             let score = 0;
             for (const v of vals) score += v.sun - (v.dec ? 0.6 : 0);
             score -= (fit.dz / 1000) * 0.03 * vals.length;
+            if (fit.walls) score -= 0.05 * fit.walls.length;      // glass over a wall only when the roof leaves no other place
             score -= Math.hypot(su - centre[0], sv - centre[1]) / 1e6;
             if (!best || score > best.score) {
               g.fit = fit; g.dz = fit.dz;
