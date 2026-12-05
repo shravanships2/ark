@@ -296,6 +296,15 @@ details. Not: what fits, play, table size, panels we fit, glass, place again, le
 
 ## 12. Not built yet, in the order planned
 
+**Next build first (Bharat, 5 Dec 23:02, after testing 5.2.0):**
+
+- The PDF's 3D pictures follow the view left on the screen (where he stopped the camera or the day).
+  They must ignore the screen state and always take the best angle by themselves: a fixed best pose per
+  page, the sun at a fixed good hour, never the last camera or the playing day.
+- The person in the PDF (side view, 3D views) must look like a real person, as in SolarSquare's document,
+  not a grey block.
+- Better 3D models of everything: house, mumty, parapet, tanks, trees, neighbours, panels, steel.
+
 1. Site pack for the team: marking sheet at a larger scale, material list (the count already equals the invoices).
 2. A person for scale in the 3D view; the way past check (600 mm); the green margin patch in the top view.
 3. Typing a side or a diagonal later in Shape, with the solver.
