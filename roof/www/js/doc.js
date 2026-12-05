@@ -178,7 +178,7 @@
   const around = (bb, padMm) => [bb[0] - padMm, bb[1] - padMm, bb[2] + padMm, bb[3] + padMm];
   /* is the way from the camera to the middle of the box free of buildings? */
   function clearView(W, bb, z) {
-    const c = CAM.state().pos, from = [c[0] * 1000, -c[2] * 1000, c[1] * 1000], to = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, z == null ? 1500 : z];
+    const c = CAM.state().pos, from = [c[0] * 1000, -c[2] * 1000, c[1] * 1000], to = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, z == null ? (W.house ? W.house.top : 0) + 800 : z];   // a point just above our roof
     for (let i = 0; i <= 10; i++) {
       const t = i / 12, q = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
       for (const w of W.list) if ((w.shape === 'prism' || w.shape === 'round') && q[2] < w.z1 + (w.par ? w.par.h : 0) && q[2] > w.z0 - 50 && q[0] > w.bb[0] && q[0] < w.bb[2] && q[1] > w.bb[1] && q[1] < w.bb[3] && G.inPoly(w.poly, q[0], q[1])) return false;
