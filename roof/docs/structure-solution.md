@@ -166,8 +166,8 @@ Two things the drawings show that the PI could not:
 
 - The 2x4's end columns stand at the edge of the glass (K 75), so its blocks need 4940 between walls while
   its glass is 4611. A 2x5 needs less room for its blocks (4800) than a 2x4.
-- ASK draws a 2382 panel. The app's default is 2278 x 1134. Which panel goes on this kit is the one answer
-  still needed (section 15).
+- ASK draws a 2382 panel. With a 2278 panel on the same holes the rows sit 122 apart, not 18. The app takes
+  either, and the 1303 wide ones (section 3.4).
 
 ### 3.3 Derived numbers (block 300, plate 5)
 
@@ -318,14 +318,14 @@ room, legs on a room's roof.
 
 - **What fits here** (Solar tab, before any table is placed, and from the table card). One list: every size
   the steel set has, for the facing chosen (south by default; chips for east, west and "along the house").
-  Each line: Fits with the play in mm, or No with the one reason and the mm ("blocks need 4,940, roof is
-  4,380"). A tap on a line that fits puts the table at the middle of its largest pocket.
+  Each line: Fits with the play in mm, or No with the one reason and the mm ("its blocks need 4,940 across,
+  the roof has 4,120"). A tap on a line that fits puts the table at the middle of its largest pocket.
 - **How.** For one size and facing: test the table centre on a 50 mm grid over the roof inside the walls
   with checks 1 to 5 and 7 (6 only marks). The centres that pass, joined, are the pockets. Play of a pocket
   = its extent along and across the table's own axes. About 22,000 centres on a 4.4 x 12.8 m roof, each a
   few rectangle tests: well under a second. Where nothing passes, the reason is the check that fails at
   the centre that passes most checks, with its smallest shortfall.
-- **Play** drawn as a green patch (the pocket) in the top view, with "play 255 x 415".
+- **Play** drawn as a green patch (the pocket) in the top view, with "play 100 x 250" (the patch: not built yet).
 - **Gaps while moving.** The picked table shows four gaps in mm, to the nearest wall or thing each way, for
   the blocks and for the glass; red when a check is broken.
 - **A person for scale.** A plain 1700 figure in the 3D view and the side view, switchable, placed beside
@@ -577,10 +577,10 @@ project.
 
 | Need | How | State |
 |---|---|---|
-| Kit geometry | the formulas of section 3.3 | worked; the page's side view runs on them |
-| Shape from the tape | closure check; Levenberg-Marquardt on sides, diagonals, square corners | trial, 6 cases, 3 to 4 steps |
-| Fit and play | the seven checks on a 50 mm grid, per size and facing | trial on the paper roof with rectangle rules |
-| Count against the PI | parts per table times tables | equals both PIs |
+| Kit geometry | the formulas of section 3.3 | built: `engine/kit.js` |
+| Shape from the tape | closure check; Levenberg-Marquardt on sides, diagonals and known directions | built: `engine/shapefit.js` |
+| Fit and play | the checks on a 50 mm grid, per size and facing | built: `layout.fitsHere`; the paper roof is a test |
+| Count against the PI | parts per table times tables | built: `kit.bom`, equals both PIs (the list on the screen comes with the papers) |
 | Sun and shade | NOAA formulas, rays from every panel | in build 16; real steel added to the casters |
 | 3D | the present engine; members from their sections | in build 16 |
 | PDF | canvas pages as JPEG, own writer | trial, valid file |
@@ -621,7 +621,7 @@ the next column; two bracings meet high on the middle column).
    sizes, civil blocks, derived geometry, the seven checks, What fits here, play, gaps, the person, way
    past, true steel, Steel view. Tests: the numbers of section 3.3 from the formulas; the paper roof gives
    one pocket for the 2x3 and none for the others; a 2x3 with its front blocks against a 700 wall is amber
-   with "703 outside"; against a 2200 wall it must stand back; a block on a tank fails with the mm and
+   with "710 outside"; against a 2200 wall it must stand back; a block on a tank fails with the mm and
    "Move it to fit" finds the place. He tests one 2x3 on a real roof against the tape: block places, top
    edge.
 3. **The papers.** Site form, signatures, the design document, the site pack. Tests: the PI acceptance
@@ -659,7 +659,8 @@ solver; direction from a shadow, shadow check, sun path, 5 minute steps, steel i
 
 ## Appendix A. Shape from the tape, trial code
 
-Not app code. Kept so the builder starts from something that ran.
+The first trial, kept for the record. The app's own version is `www/js/engine/shapefit.js`: the same fit,
+with the walls drawn by arrows held to their directions (`rel`) in place of square corners.
 
 ```js
 function solve(rough, meas, opt) {
