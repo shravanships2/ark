@@ -662,7 +662,7 @@ models**, glass outside a wall is **overhang**, Place again is **Auto layout**, 
 clears it); a table can leave more than one column of places empty (3 panels on a 3 kW set); the card of
 Existing panels is plain (columns, rows, two heights, facing; shade only).
 
-**5.2.0 (6 Dec 2026):** the design document of section 10 is built (`www/js/doc.js`: eleven pages, preview,
+**5.2.0 (5 Dec 2026):** the design document of section 10 is built (`www/js/doc.js`: eleven pages, preview,
 PDF by our own writer, Project details in place of the site form, which Bharat keeps on paper), sets joined
 by their purlins (`K.sizeOf('2x3+2x3')`, `K.options`), tree shapes and towers with partial shade, the guide
 with worked examples. `roof/CLAUDE.md` is the handover and the place to look first.

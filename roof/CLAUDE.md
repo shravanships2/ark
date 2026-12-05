@@ -6,9 +6,10 @@ what comes next.
 
 **Read this file first. Update it with every build**: the version line, section 5 for a new or changed
 feature, section 10 for a decision, sections 11 and 12 for what is open and what is next. The same text is
-kept in the Claude project "STG" as `claude/roof-planner-app.md`; write it there after each change here.
+kept in the Claude project "STG" as `claude/roof-planner-handover.md`; write it there after each change here.
+(`claude/roof-planner-app.md` in that project describes version 5.0 only.)
 
-Version now: **5.2.0** (6 Dec 2026). Branch `roof-planner`, folder `roof/`.
+Version now: **5.2.0** (5 Dec 2026). Branch `roof-planner`, folder `roof/`.
 
 ## 1. What it is
 
