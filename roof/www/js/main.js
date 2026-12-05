@@ -43,6 +43,7 @@
     if (q.get('tab')) A.setTab(q.get('tab'));
     if (q.get('score')) { A.state.score = true; A.rebuild(); }
     if (q.get('zone')) { A.state.zone = true; A.rebuild(); }
+    if (q.get('steel')) { A.state.steel = true; A.rebuild(); }
     const sel = q.get('sel');
     if (sel) {
       const [k, v] = sel.split(':');
@@ -60,6 +61,11 @@
     if (sh === 'checks') RP.share.checks();
     if (sh === 'settings') RP.share.settings();
     if (sh === 'direction') RP.build.direction();
+    if (sh === 'fits') RP.solarui.fitsHere();
+    if (sh === 'kit') RP.kitui.kit();
+    if (sh === 'panels') RP.kitui.panels();
+    if (sh === 'structure' || sh === 'panel') { const c = [...document.querySelectorAll('.tray .cd')].find((x) => x.querySelector('small') && x.querySelector('small').textContent === (sh === 'panel' ? 'Panel' : 'Structure')); if (c) c.click(); }
+    if (q.get('draw') && A.state.sel && A.state.sel.kind === 'block') RP.draw.start(A.block(A.state.sel.id));
     if (sh === 'height') document.querySelector('.cards .cd:nth-child(3)').click();
     if (q.get('tool') === 'height') RP.tools.height({ kind: 'on', title: 'Height of the tank', onDone: () => {} });
     if (q.get('tool') === 'compass') RP.tools.compass({ onDone: () => {} });

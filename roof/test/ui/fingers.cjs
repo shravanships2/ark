@@ -39,7 +39,7 @@ async function session(browser, fn) {
     // a plan point (mm) on the screen, in page pixels
     scr: (x, y, z) => p.evaluate(([x, y, z]) => { const r = document.getElementById('view').getBoundingClientRect(), s = RP.scene.toScreen(x, y, z); return s ? [r.left + s[0], r.top + s[1]] : null; }, [x, y, z]),
     blocks: () => p.evaluate(() => RP.app.state.res.W.list.map((w) => ({ id: w.id, kind: w.kind, own: w.own, c: w.c, top: w.top, z0: w.z0, h: w.h, on: w.parent, area: w.area, poly: w.poly, b: w.b }))),
-    tables: () => p.evaluate(() => RP.app.state.res.tables.map((g) => ({ id: g.id, ours: g.ours, on: g.on, cx: g.t.cx, cy: g.t.cy, az: g.t.az, count: g.count, ok: g.fit.ok, why: g.fit.why, base: g.base, back: g.back, rows: g.rows, cols: g.cols, foot: g.foot }))),
+    tables: () => p.evaluate(() => RP.app.state.res.tables.map((g) => ({ size: g.size, id: g.id, ours: g.ours, on: g.on, cx: g.t.cx, cy: g.t.cy, az: g.t.az, count: g.count, ok: g.fit.ok, why: g.fit.why, base: g.base, back: g.back, rows: g.rows, cols: g.cols, foot: g.foot }))),
     st: () => p.evaluate(() => { const s = RP.app.state; return { sel: s.sel, tab: s.tab, mode: s.mode, busy: s.busy, count: s.res.count, solar: s.plan.solar.mode, target: s.plan.solar.target, undo: s.undo.length, cam: RP.cam.state() }; }),
     idle: () => p.waitForFunction(() => RP.app.state.res && !RP.app.state.busy, null, { timeout: 30000 }),
     open: async (query) => { await p.goto(BASE + (query ? '?' + query : '')); await p.waitForFunction(() => window.RP && RP.app && (RP.app.state.screen === 'home' || (RP.app.state.res && !RP.app.state.busy && RP.app.state.res.count > 0))); await wait(900); },
@@ -146,13 +146,14 @@ async function panels(T) {
   await T.idle(); await wait(400);
   let s = await st();
   ok('5 kW places 9 panels of 580 W', s.count === 9, s.count);
-  // by hand: one column more on the picked table
+  // by hand: another table size of the kit on the picked table
   let tb = (await T.tables()).filter((t) => t.ours);
+  ok('one table of the kit, the 5 kW one with a place left empty', tb.length === 1 && tb[0].size === '2x5', tb.map((t) => t.size));
   await tap(...(await scr(tb[0].cx, tb[0].cy, tb[0].base + tb[0].back)));
   ok('a tap picks the table', ((await st()).sel || {}).kind === 'table', (await st()).sel);
-  await p.locator('.stp button', { hasText: '+' }).click(); await wait(500);
+  await p.locator('.stp button', { hasText: /^6$/ }).click(); await wait(500);
   s = await st();
-  ok('one column more makes it placed by hand', s.solar === 'hand', s.solar);
+  ok('another table size makes it placed by hand', s.solar === 'hand' && s.count === 6, [s.solar, s.count]);
   // the size asked again: placed again, by the app (the bug of build 11)
   await p.locator('.selhead .cb').click(); await wait(300);
   await p.locator('.chip', { hasText: '4 kW' }).click();
@@ -191,7 +192,7 @@ async function panels(T) {
   await wait(300);
   const t3 = (await T.tables()).find((t) => t.id === t0.id);
   const turned = Math.abs(((((t3.az - t2.az) % 360) + 540) % 360) - 180);
-  ok('the knob turns the table, or says why it cannot', /Faces|wall|roof|mumty|leg/i.test(during) && ((turned > 30 && t3.ok) || /stays as it was/.test(toast)), [t2.az, t3.az, during, toast]);
+  ok('the knob turns the table, or says why it cannot', /Faces|wall|roof|mumty|leg|block|way|over|low/i.test(during) && ((turned > 30 && t3.ok) || /stays as it was/.test(toast)), [t2.az, t3.az, during, toast]);
   await p.locator('#btnUndo').click(); await wait(400);
   // leave out a panel
   const cnt = (await st()).count;
@@ -202,6 +203,115 @@ async function panels(T) {
   ok('a tap leaves a panel out', (await st()).count === cnt - 1, [(await st()).count, cnt]);
   await tap(...(await scr(pn[0], pn[1], pn[2])));
   ok('a tap on the empty spot puts it back', (await st()).count === cnt, (await st()).count);
+}
+
+/* The prefabricated kit and what came with it: the panel picked by size, What fits here, the Steel
+   view, a parapet wall by wall, a chajja, and a shape drawn wall by wall with arrows and numbers. */
+async function kit(T) {
+  const { p, tap, scr, st, wait } = T;
+  await T.open('demo=1&tab=solar');
+  const cell = (label) => p.locator('.cd', { has: p.locator('small', { hasText: new RegExp('^' + label) }) }).first();
+  let g = await p.evaluate(() => { const x = RP.app.state.res.ours[0]; return { size: x.size, kind: x.kind, legs: x.legs.length, steel: (x.steel || []).length, tilt: x.tiltDeg, low: x.front, top: x.back }; });
+  ok('the demo stands on the kit: a 3 kW table, 4 columns, tilt 12.4', g.kind === 'prefab' && g.size === '2x3' && g.legs === 4 && Math.abs(g.tilt - 12.39) < 0.02 && g.steel > 15, g);
+  // a wider panel: the same frames carry fewer across
+  await cell('Panel').click(); await wait(400);
+  await p.locator('.sheet .chips', { hasText: 'Avaada' }).locator('.chip').first().click();
+  await T.idle(); await wait(500);
+  let tb = (await T.tables()).filter((t) => t.ours);
+  const so = await p.evaluate(() => { const s = RP.app.state.plan.solar; return [s.watt, s.L, s.W, s.panel]; });
+  ok('a 720 W panel is 2384 by 1303', so[0] === 720 && so[1] === 2384 && so[2] === 1303, so);
+  ok('5 panels of 720 W stand on the 4 kW frames, three across', tb.length === 1 && tb[0].size === '2x4' && tb[0].cols === 3 && tb[0].count === 5, tb.map((t) => [t.size, t.cols, t.count]));
+  await p.locator('#btnUndo').click(); await T.idle(); await wait(400);
+  // What fits here
+  await p.locator('button', { hasText: 'What fits' }).click(); await wait(700);
+  const rows = await p.locator('.sheet .kv').allTextContents();
+  ok('What fits here lists the three table sizes', rows.length === 3 && rows.every((r) => /Fits, play|No:|Only with/.test(r)), rows);
+  const before = (await T.tables()).filter((t) => t.ours).length;
+  const fitRow = p.locator('.sheet .kv.ok').first();
+  if (await fitRow.count()) {
+    await fitRow.click(); await wait(700);
+    tb = (await T.tables()).filter((t) => t.ours);
+    ok('a tap on a size that fits puts that table there', tb.length === before + 1 && tb.every((t) => t.ok), tb.map((t) => [t.size, t.ok, t.why]));
+    await p.locator('#btnUndo').click(); await wait(500);
+  } else { await p.locator('.sheet .cb').first().click(); await wait(300); }
+  // Steel view
+  await p.evaluate(() => RP.app.select(null));
+  await p.locator('#btnSteel').click(); await wait(300);
+  ok('Steel view shows the steel through the glass', await p.evaluate(() => RP.app.state.steel === true));
+  await p.locator('#btnSteel').click(); await wait(300);
+  // a parapet wall by wall
+  const ids = await p.evaluate(() => { const W = RP.app.state.res.W; return { house: W.house.id, mumty: W.list.find((w) => w.kind === 'mumty' && w.own).id }; });
+  await p.evaluate((id) => { RP.app.state.tab = 'build'; RP.app.select({ kind: 'block', id }); }, ids.house);
+  ok('the house card says which way the house faces', await cell('House faces').count() === 1);
+  await cell('Parapet').click(); await wait(400);
+  await p.locator('.sheet .kv', { hasText: 'Wall 1 ·' }).click(); await wait(400);
+  await p.locator('.kp-pre .chip', { hasText: 'No wall here' }).click(); await wait(600);
+  let par = await p.evaluate((id) => RP.app.block(id).par.edges.map((e) => e.h), ids.house);
+  ok('wall 1 has no parapet, the others keep theirs', par[0] === 0 && par[1] === 900 && par.length === 4, par);
+  await cell('Parapet').click(); await wait(400);
+  await p.locator('.sheet .kv', { hasText: 'Wall 2 ·' }).click(); await wait(400);
+  await T.press(['1', '5', '0', '0']);
+  par = await p.evaluate((id) => RP.app.block(id).par.edges.map((e) => e.h), ids.house);
+  ok('wall 2 is 1,500 high', par[1] === 1500 && par[2] === 900, par);
+  // a chajja on the mumty
+  await p.evaluate((id) => RP.app.select({ kind: 'block', id }), ids.mumty);
+  await cell('Chajja').click(); await wait(400);
+  await p.locator('.sheet .kv').first().click(); await wait(400);
+  await p.locator('.kp-pre .chip', { hasText: '600' }).click(); await wait(600);
+  let ex = await p.evaluate(() => RP.app.state.res.W.extra.map((c) => [c.label, Math.round(c.h)]));
+  ok('a chajja all round the mumty: four slabs', ex.length === 4 && ex[0][0] === 'Chajja of the mumty' && ex[0][1] === 100, ex);
+  await cell('Chajja').click(); await wait(400);
+  await p.locator('.sheet .chips .chip', { hasText: 'Wall 1' }).click(); await wait(900);
+  ex = await p.evaluate(() => RP.app.state.res.W.extra.length);
+  ok('on wall 1 only: one slab', ex === 1, ex);
+  if (await p.locator('.sheet .cb').count()) { await p.locator('.sheet .cb').first().click(); await wait(300); }
+  // Draw: the mumty again, wall by wall
+  await p.locator('.acts2 .chip', { hasText: 'Draw' }).click(); await wait(1300);
+  ok('Draw is on', (await st()).mode === 'draw');
+  const key = async (t) => { await p.locator('.dw-pad .dk', { hasText: new RegExp('^' + t + '$') }).first().click(); await wait(60); };
+  const before2 = await p.evaluate((id) => RP.app.block(id).b.pts[0], ids.mumty);
+  await key('→'); for (const d of '3400') await key(d);
+  await key('↑'); for (const d of '1450') await key(d);
+  await key('←'); for (const d of '3400') await key(d);
+  await key('Close'); await wait(400);
+  await p.locator('button', { hasText: 'Use this shape' }).click(); await T.idle(); await wait(500);
+  let pts = await p.evaluate((id) => RP.app.block(id).b.pts, ids.mumty);
+  const sides = pts.map((q, i) => Math.round(Math.hypot(pts[(i + 1) % pts.length][0] - q[0], pts[(i + 1) % pts.length][1] - q[1])));
+  ok('three walls drawn, the fourth worked out: 3,400 by 1,450', pts.length === 4 && sides.join() === '3400,1450,3400,1450' && pts[0][0] === before2[0] && pts[0][1] === before2[1], [pts, sides]);
+  ok('Draw is over and the chajja is all round again', (await st()).mode == null && (await p.evaluate(() => RP.app.state.res.W.extra.length)) === 4);
+  // a slip of the pad is asked about; a slanted last wall is taken when it is said to be one
+  await p.locator('.acts2 .chip', { hasText: 'Draw' }).click(); await wait(1300);
+  await key('→'); for (const d of '3400') await key(d);
+  await key('↑'); for (const d of '1450') await key(d);
+  await key('←'); for (const d of '2400') await key(d);
+  await key('Close'); await wait(400);
+  const note = await p.locator('.tray .nt').textContent();
+  ok('square walls that do not close are named', /Wall 1 and wall 3 differ by 1,?000 mm/.test(note), note);
+  await p.locator('button', { hasText: 'The last wall slants' }).click(); await wait(400);
+  await p.locator('button', { hasText: 'Use this shape' }).click(); await T.idle(); await wait(500);
+  pts = await p.evaluate((id) => RP.app.block(id).b.pts, ids.mumty);
+  const last = Math.round(Math.hypot(pts[0][0] - pts[3][0], pts[0][1] - pts[3][1]));
+  ok('a trapezium: the slanted wall comes to 1,761', pts.length === 4 && last === 1761, [pts, last]);
+  // a slanted wall by a tap on the view, then its length
+  await p.locator('.acts2 .chip', { hasText: 'Draw' }).click(); await wait(1300);
+  await key('→'); for (const d of '3000') await key(d);
+  await key('Slanted'); 
+  const o = await p.evaluate((id) => { const b = RP.app.block(id).b.pts, e = RP.geo.edge(b, 0); return { o: b[0], d: e.d, z: RP.app.block(id).z0 }; }, ids.mumty);
+  const at = (x, y) => scr(o.o[0] + o.d[0] * x - o.d[1] * y, o.o[1] + o.d[1] * x + o.d[0] * y, o.z);
+  await tap(...(await at(3300, 1400)));
+  for (const d of '1500') await key(d);
+  await key('←'); for (const d of '3000') await key(d);
+  await key('Close'); await wait(400);
+  const need = await p.locator('.tray .btns').textContent();
+  ok('a slanted wall: the app asks for the last wall from the tape', /Type wall 4/.test(need), need);
+  await p.locator('.cb.gray').first().click(); await wait(300);
+  ok('leaving Draw changes nothing', (await st()).mode == null && (await p.evaluate((id) => RP.app.block(id).b.pts.length, ids.mumty)) === 4);
+  // the settings of the kit and the panels open
+  await p.evaluate(() => RP.kitui.kit()); await wait(500);
+  ok('the kit numbers are in Settings', /2,732 mm/.test(await p.locator('.sheet').last().textContent()));
+  await p.locator('.sheet .cb').last().click(); await wait(300);
+  await p.evaluate(() => RP.kitui.panels()); await wait(500);
+  ok('the panels are in Settings, by size', /2,382 × 1,134/.test(await p.locator('.sheet').last().textContent()));
 }
 
 /* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
@@ -355,7 +465,7 @@ async function late(T) {
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { out.push('== ' + name); await session(browser, fn); }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['kit', kit], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { out.push('== ' + name); await session(browser, fn); }
   } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
   console.log(failed ? failed + ' failed' : 'all passed');

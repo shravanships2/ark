@@ -104,7 +104,7 @@
       base, colTopF: base + f.colFront, colTopB: base + f.colBack,
       front0: Z(lo, hat + T), back0: Z(hi, hat + T),          // the glass top at its low and high edge
       lowEdge: Z(lo, hat), topEdge: Z(hi, hat + T),            // the lowest and the highest point of the glass
-      pastFront: -X(lo, hat), pastBack: xh - f.A,
+      pastFront: -xl, pastBack: X(hi, hat) - f.A,              // the furthest points of the glass past the column centres
       underDrop: (hat + T + f.rafterDeep) / c,                 // from the glass top down to the rafter underside
       rearRise: rise, purlinPast: (line - glassW) / 2,
       blocksU: span + cv.l, blocksV: f.A + cv.w, diagBay: Math.hypot(z.J[0], f.A),

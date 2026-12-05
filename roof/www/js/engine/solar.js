@@ -286,6 +286,7 @@
     });
     return { ok: true, list: out, pairs: kg.us.length };
   }
+  const lower = (t) => t.toLowerCase().replace(/\bac\b/g, 'AC');
   const legWord = (l) => (l.front ? 'Front' : 'Back') + ' block ' + l.name.slice(1);
 
   /* is a kit table fit to build where it is: { ok, why, mm, kind, legs, over (things it stands over),
@@ -319,7 +320,7 @@
     const obs = obstacles(g, W, 320);
     for (const leg of L.list) for (const w of obs) {
       if (!G.overlap(w.poly, leg.sq)) continue;
-      return no(legWord(leg) + ' is on the ' + w.label.toLowerCase() + (w.shape === 'zone' ? ' area' : ''), 0, 'leg');
+      return no(legWord(leg) + ' is on the ' + lower(w.label) + (w.shape === 'zone' ? ' area' : ''), 0, 'leg');
     }
     // 3. nothing in the way of the steel, and room above what stands under the table
     const f = kg.kit.frame;
@@ -328,8 +329,8 @@
     const sideLow = g.base + kg.colTopB - f.side.colDown, sideV = kg.at(f.D + f.A / kg.cos - f.side.rafterBack, 0)[0];
     for (const w of obs) {
       if (w.shape === 'hole') continue;
-      if (w.shape === 'zone') { if (G.overlap(w.poly, g.foot)) return no('Over the ' + w.label.toLowerCase() + ' area', 0, 'item'); continue; }
-      const top = w.z1 + (w.par ? w.par.h : 0), name = w.label.toLowerCase();
+      if (w.shape === 'zone') { if (G.overlap(w.poly, g.foot)) return no('Over the ' + lower(w.label) + ' area', 0, 'item'); continue; }
+      const top = w.z1 + (w.par ? w.par.h : 0), name = lower(w.label);
       const part = G.clipConvex(G.ccw(w.poly), g.steelFoot);
       if (part.length >= 3 && Math.abs(G.area(part)) > 100) {
         let vmin = Infinity, vmax = -Infinity;
@@ -381,7 +382,7 @@
       const bb = G.bbox(g.steelFoot);
       for (const w of W.all || W.list) {
         if (w.own || w.shape === 'zone' || w.shape === 'tree' || !G.bbOverlap(w.bb, bb) || !G.overlap(w.poly, g.steelFoot)) continue;
-        return no('Over ' + (w.kind === 'neighbour' ? w.label : 'the ' + w.label.toLowerCase()), outMax, 'neighbour');
+        return no('Over ' + (w.kind === 'neighbour' ? w.label : 'the ' + lower(w.label)), outMax, 'neighbour');
       }
       const wl = res.walls.find((x) => x.i === outAt);
       res.out.push({ i: outAt, mm: Math.round(outMax), above: wl ? wl.above : null });

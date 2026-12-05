@@ -2,9 +2,9 @@
 
 Prefab kit measured from the dealer's drawings, Draw any shape, fit in a tight place, the design document.
 
-Written 5 Dec 2026, evening. Status: **SOLUTION ONLY, NO CODE.** Bharat said: "now find the whole solution
-for this ... everything you need to build libraries or maths everything do it here all the research and all
-don't code yet". Building starts when he says "build". The page he reads, with the drawings and a side view
+Written 5 Dec 2026, evening. Status: **sections 1 to 9 and 12 are BUILT in version 5.1.0** (Bharat, 5 Dec
+17:56: "now build the app"); section 17 says what is in and what is not. The papers (design document, site
+form, site pack: sections 10 and 11) and the sun extras are the next builds. The page he reads, with the drawings and a side view
 he can move, is the artifact "Roof Planner Structures" (https://claude.ai/artifact/12s3wQ2eVUP9URrX5iZ8Wq).
 This file is the same solution in the detail the builder needs. It builds on `blocks-solution.md`
 (version 5.0.0, build 16) and replaces issue 1 of this file (5 Dec, noon).
@@ -48,6 +48,21 @@ coordinator's paper site form and sketch):
 12. ASK's PDFs: "see the measurements from there too don't print all the marketing gimmick just the main
     things".
 13. "in the side view documents it says 0.6mm thickness of purlin but it's actually 0.9mm".
+
+5 Dec 17:56, the go-ahead and the answers:
+
+14. "chajja can be on any roof or mumty or neighbour or could be on any side or sides".
+15. The panels they fit: Waaree TOPCon 580, 585, 605, 615, 620, 630; Adani 615, 620, 625, 630; Premier 600,
+    620; Avaada 720; Reliance 710 HJT; Waaree NDCR 705 HJT; Waaree 710, 720 DCR. "find the common size ...
+    we can choose which panels to put on the structure find their dimensions make a common thing ... if the
+    dimensions are same".
+16. ASK's 2x3 top view: "can't do right now but for future keep it". "the ask solar can have minor mistake
+    ... so you update the measurements or maybe i can ... from the easy settings, also work on settings too
+    make them easy and configurable if we buy something in future."
+17. The ZAM column on the same holes: yes. The foot: "chemical anchoring". The rear bracing bolt heights:
+    "idk calculate it".
+18. "see about solar square learn what they are doing best ... if the design is good then keep in ours too."
+19. "now build the app. and we can draw simple shapes fast right??" (Yes: a rectangle stays two numbers.)
 
 ## 2. The two PIs
 
@@ -134,6 +149,19 @@ The 2x3 top view was not sent. Its column gap is derived two ways that agree: pu
 end, as on the 2x5, gives 2180; the 2440 bracing at the rise of the other two (1090 to 1117) gives 2169 to
 2183. Both 2180 and 725 carry `derived: true` in the kit until ASK's sheet confirms them.
 
+### 3.4 The panels, by size (makers' sheets, looked up 5 Dec 2026)
+
+| Size L x W x T | Panels | Across on 2x3, 2x4, 2x5 |
+|---|---|---|
+| 2382 x 1134 x 35 (Adani 30) | Waaree G12R 605, 615, 620, 630; Adani 615, 620, 625, 630; Premier 600, 620 | 3, 4, 5 |
+| 2384 x 1303 x 35 | Avaada 720; Reliance 710 HJT (size by the G12 132 cell format, to confirm); Waaree 705 HJT; Waaree 710, 720 DCR | 2, 3, 4 |
+| 2278 x 1134 x 35 | Waaree 144 cell 580, 585 | 3, 4, 5 |
+
+The first is the common size: ten of the seventeen watt ratings they named, and the panel ASK draws. All
+three have mounting holes 1400 apart, the pitch of the kit's purlin pairs. Panels across a table =
+floor((purlin line + 25) / (panel width + 25)). The list is data (`kit.PANELS`, then Settings, Panels we
+fit); a plan stores the panel it uses (id, watt, L, W, T).
+
 Two things the drawings show that the PI could not:
 
 - The 2x4's end columns stand at the edge of the glass (K 75), so its blocks need 4940 between walls while
@@ -161,8 +189,13 @@ row gap   = c1 - c0 - PL
 
 | Panel length PL | Rows apart | Glass on the rafter | Low edge | Top edge | Past front column | Past back column | Depth on plan |
 |---|---|---|---|---|---|---|---|
-| 2382 | 18 | -391 to 4391 | 1976 | 3036 | 983 | 948 | 4663 |
-| 2278 | 122 | -339 to 4339 | 1987 | 3025 | 932 | 897 | 4562 |
+| 2382 | 18 | -391 to 4391 | 1976 | 3036 | 990 | 956 | 4678 |
+| 2278 | 122 | -339 to 4339 | 1987 | 3025 | 940 | 905 | 4577 |
+
+"Past the column" is the furthest point of the glass: at the low end the top corner of the panel frame, at
+the high end its bottom corner (issue 2 first gave 983 and 948, the other corners). Over a wall in front
+the lowest thing is the rafter, not the glass: with the front blocks against a 130 thick, 700 high wall the
+rafter underside is 1,282 above the wall top and the glass ends 710 outside the house.
 
 Rafter underside above the roof: 1918 at its low end, 2047 at the front column, 2347 at mid length. Rafter
 top at its high end 2849. So a person walks under the whole table.
@@ -267,7 +300,7 @@ In this order; the first failure is the message, with the part, the wall or thin
    glass must keep `wallGap` 300 from the inside face.
 6. Outside the house. Glass or steel past the outer face of a wall, where there is no other building:
    **allowed by the geometry, never by a rule, and always told**: amber on the table, the mm in the fit
-   line ("Glass 703 outside wall 1, 1,430 above it"), and the line "Overhang: 703 past wall 1" on the
+   line ("Glass 710 mm outside wall 1, 1,282 mm above it"), and the line "Overhang: 710 past wall 1" on the
    design document's summary. Into or over another building's block: red, a failure.
 7. Our other tables: no member or glass crossing; purlin ends of two tables side by side may not meet.
 
@@ -306,10 +339,10 @@ His sketch, as read (to be confirmed with him; mm): roof 4380 (east to west) x 1
 parapet 130 thick 700 high; mumty 1710 x 6490, 2300 high, in one corner; a second mumty 1250 x 1370, 2280
 high; a chajja 230 x 1520 at 2050; a duct 1200 x 1720, 550 high, on the long wall; two AC units.
 
-Result with plain rectangle rules (blocks on the slab and on nothing, glass clear of anything it cannot
-pass over): a 2x3 facing south fits in exactly one pocket, between the duct and the second mumty, with play
-255 east to west and 415 north to south. A 2x4 and a 2x5 cannot face south: their blocks need 4940 and 4800
-and the roof is 4380 wide. This is the answer "What fits here" must give in one tap.
+Result, by the app's own checks (`layout.fitsHere`, a test in `blocks.test.js`): a 2x3 facing south fits
+in exactly one pocket, between the duct and the second mumty, with play 100 east to west and 250 north to
+south. A 2x4 and a 2x5 cannot face south: their blocks need 4940 and 4800 and the roof has 4120 between its
+walls. Facing east a 2x3 fits only with glass 710 outside the house, and the list says so.
 
 ## 6. Draw any shape
 
@@ -565,15 +598,18 @@ No new library. Everything runs on the phone with no network.
 
 ## 15. Open points
 
-1. Which panel goes on this kit: 2278 or 2382 long, and its watt. Until answered: 2382, as ASK draws it.
-   Changes the row gap (122 or 18) and the edge heights by about 10 mm.
-2. ASK's 2x3 top view, to confirm column gap 2180 and K 725.
-3. ZAM column 160x60 against hot dip 150x60: same holes, same drawing? Until answered: yes.
-4. Column foot: anchor bolts through the plate into the block, how many. Material list only.
-5. Rear bracing: heights of its two bolts. Look only.
-6. Bolts per joint (section 2). Material list only.
-7. The reading of "3. prefab no we won't do that" (no prefab column on a duct).
-8. The paper roof of section 5.2 as read from the sketch.
+Answered on 5 Dec 17:56: the panel (any of theirs, section 3.4), the ZAM column (same holes), the foot
+(chemical anchors), the rear bracing (worked out: top bolt 200 below the column top, it falls about 980 to
+the next column; two bracings meet high on the middle column).
+
+1. ASK's 2x3 top view, to confirm column gap 2180 and K 725 ("for future keep it"). One number in Settings.
+2. Chemical anchors a base plate: taken as 4. Material list only.
+3. The 1303 wide panels on purlins cut for 1134 wide ones: 2, 3 and 4 across. If longer purlins are bought
+   for them, their length goes into Settings, Structure kit, and the count follows.
+4. Waaree 605 to 630 taken as the 2382 long G12R panel (ASK draws 2382). The 2465 long 156 cell panel of
+   the same watts is refused by the kit (rows would overlap).
+5. Bolts per joint (section 2). Material list only.
+6. The paper roof of section 5.2 as read from the sketch.
 
 ## 16. Build order and tests
 
@@ -594,6 +630,32 @@ No new library. Everything runs on the phone with no network.
 4. **Sun extras.** Direction from a shadow, shadow check, sun path, 5 minute steps. Test: a stick at a
    known bearing returns that bearing from the engine's own sun. He tests the shadow check on a sunny roof.
 5. Later: the cutting structure (free lengths, legs on different levels, stepping aside), then Windows.
+
+## 17. What version 5.1.0 holds (built 5 Dec 2026)
+
+Engine (`www/js/engine/`): `kit.js` (the panels by size, the kit and its sizes, `geom`, `members`, `bom`,
+`mixes`), `shapefit.js` (`solve`, `walk`), `plan.js` (settings version 6 with `panels`, `kit`,
+`structure.kind 'prefab'`; `parOf` wall by wall; chajjas as `W.extra`, `W.all`), `solar.js` (a table with
+`size` is a kit table: `kitLegs`, `checkKit`, `lowOver`, `fits`, `fitText`, `sizesOf`), `layout.js`
+(`placeKit`: mixes of sizes, tables packed to a side so the next one finds room, never past the house line;
+`fitsHere`), `shade.js` (a caster per wall and per chajja), `geo.js` (`insetEdges`, `clipHalf`). 26 engine
+tests.
+
+Screens: Solar (panel by size, Prefab kit with steel set and civil block, What fits, the kit table card with
+its fit line, block distances, columns list for the mason), the scene (real steel, walls of their own
+height, chajja slabs, Steel view), Build (House faces on the house card and the north arrow, Parapet wall
+by wall, Chajja on any walls of any building, Draw), `draw.js` (arrows and pad on the tray, slanted walls
+by a tap, Close, the questions it asks), New plan (direction chips, "Start and draw the outline"),
+`kitui.js` (Settings: Panels we fit, Structure kit, table sizes, anchors), Settings rows for the structure
+and civil block of a new plan. Finger tests: the panels flow on the kit, and a `kit` flow of 20 checks.
+
+A plan made before 5.1 keeps its cut structure (raised or low) and opens as it was; its Structure sheet
+offers the kit. Settings kept from before move the structure of a new plan to the kit once.
+
+Not built yet, in this order: the site form, the design document PDF and the site pack (sections 10, 11);
+the person for scale and the way past check (5.1); typing a side or a diagonal later in Shape with the
+solver; direction from a shadow, shadow check, sun path, 5 minute steps, steel in the shade casters
+(section 9); the cutting structure.
 
 ## Appendix A. Shape from the tape, trial code
 

@@ -247,7 +247,7 @@ test('the kit: tilt, heights and reach as on the dealer drawing', () => {
   const g = K.geom(K.KIT, '2x3', B, { h: 300 });
   near(g.tiltDeg, 12.39, 0.01, 'tilt');
   near(g.lowEdge, 1976, 1, 'low edge'); near(g.topEdge, 3036, 1, 'top edge');
-  near(g.pastFront, 983, 1, 'glass past the front column'); near(g.pastBack, 948, 1, 'past the back column');
+  near(g.pastFront, 990, 1, 'glass past the front column'); near(g.pastBack, 956, 1, 'past the back column');
   assert.equal(g.rowGap, 18);
   const a = K.geom(K.KIT, '2x3', { L: 2278, W: 1134, T: 35 }, { h: 300 });
   assert.equal(a.rowGap, 122); near(a.lowEdge, 1987, 1); near(a.topEdge, 3025, 1);
@@ -399,27 +399,29 @@ test('the kit placed by the app: sizes from the count, never past the house line
   assert.equal(o2.placed, 8); assert.deepEqual(p2.tables.map((t) => t.size), ['2x5']);
 });
 
-test('the coordinator\'s paper roof: one pocket for a 2x3 facing south, none for the bigger tables', async () => {
-  // the roof turned so its long side runs north to south: 4380 across, 12810 deep, south at y = 0
-  const mk = (size) => {
-    const plan = PL.newPlan(SK, { l: 4380, w: 12810, floors: 1, faces: 180 });
-    Object.assign(plan.solar, B, { watt: 620, facing: 'south', target: { panels: K.slots(K.KIT, size, B.W) } });
-    const h = plan.blocks[0];
-    h.par = { h: 700, t: 130 };
-    const add = (kind, x0, x1, y0, y1, hh) => { const b = PL.makeBlock(plan, kind, [(x0 + x1) / 2, (y0 + y1) / 2], { on: h.id, l: x1 - x0, w: y1 - y0, h: hh }); plan.blocks.push(b); };
-    add('mumty', 2670, 4380, 6320, 12810, 2300); add('mumty', 3130, 4380, 4950, 6320, 2280);
-    add('box', 0, 1200, 2320, 4040, 550); add('ac', 0, 900, 1920, 2320, 550); add('ac', 0, 1100, 12310, 12810, 600);
-    plan.solar.structure.set = 'hdg';
-    return plan;
-  };
-  const p3 = mk('2x3'), o3 = await LY.place(p3, SK, {});
-  assert.equal(o3.placed, 6, o3.why);
+test('the coordinator\'s paper roof: one small pocket for a 2x3 facing south, none for the bigger tables', () => {
+  // the paper has south up: the far end of the plan (y = 12810) is the south, so the front wall at y = 0 faces north
+  const plan = PL.newPlan(SK, { l: 4380, w: 12810, floors: 1, faces: 0 });
+  Object.assign(plan.solar, B, { watt: 620 });
+  const h = plan.blocks[0];
+  h.par = { h: 700, t: 130 };
+  const add = (kind, x0, x1, y0, y1, hh) => plan.blocks.push(PL.makeBlock(plan, kind, [(x0 + x1) / 2, (y0 + y1) / 2], { on: h.id, l: x1 - x0, w: y1 - y0, h: hh }));
+  add('mumty', 2670, 4380, 6320, 12810, 2300); add('mumty', 3130, 4380, 4950, 6320, 2280);
+  add('box', 0, 1200, 2320, 4040, 550); add('ac', 0, 900, 1920, 2320, 550); add('ac', 0, 1100, 12310, 12810, 600);
+  const W = PL.world(plan, SK), south = G.norm360(W.faces - 180);
+  const r3 = LY.fitsHere(plan, SK, W, W.house, '2x3', south, []);
+  assert.ok(r3.ok && !r3.out, JSON.stringify(r3));
+  assert.ok(r3.playU <= 300 && r3.playV <= 500, 'a tight place: ' + r3.playU + ' x ' + r3.playV);
+  // the place it gives does fit
+  plan.tables.push(SO.makeTable(plan, h.id, r3.at, south, null, null, '2x3'));
+  assert.ok(R.evaluate(plan, SK).tables[0].fit.ok);
   for (const size of ['2x4', '2x5']) {
-    const p = mk(size);
-    p.tables.push(SO.makeTable(p, p.blocks[0].id, [2190, 3000], 0, null, null, size));
-    const g = R.evaluate(p, SK).tables[0];
-    assert.ok(!g.fit.ok, size + ' should not fit across 4380');
+    const r = LY.fitsHere(plan, SK, W, W.house, size, south, []);
+    assert.ok(!r.ok); assert.match(r.why, /its blocks need 4,[89]\d0 across, the roof has 4,120/);
   }
+  // facing east it fits only with glass outside the house, and that is said
+  const e = LY.fitsHere(plan, SK, W, W.house, '2x3', G.norm360(W.faces - 90), []);
+  assert.ok(e.ok && e.out > 0);
 });
 
 test('Draw: square walls close by themselves, and a slip is named', () => {

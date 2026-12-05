@@ -8,19 +8,22 @@ It sits in this repository next to Arka and shares nothing with it but the look 
 Arka's folders (`app/`, `supabase/`, `tool/`) and builds are not touched by anything here.
 
 The solution this version builds is in `docs/blocks-solution.md` (Bharat's yes on 2 Dec 2026).
+Version 5.1 adds the prefabricated kit, the panels by size, Draw, walls of their own height and chajjas:
+`docs/structure-solution.md` (his "now build the app" on 5 Dec 2026), section 17 for what is in.
 
 ## What is where
 
 | Folder | What it holds |
 |---|---|
 | `www/` | The app itself: pages, styles and scripts. The same files run in a browser. |
-| `www/js/engine/` | The engine, no screen in it: `units` (mm, feet and inches, metres), `geo` (outlines), `sun`, `plan` (blocks standing on blocks, the site stacked), `solar` (tables of panels, their legs, whether they fit), `shade` (rays to the sun against every block), `layout` (the panels placed by themselves), `report` (issues, check list, the message). |
+| `www/js/engine/` | The engine, no screen in it: `units` (mm, feet and inches, metres), `geo` (outlines), `sun`, `plan` (blocks standing on blocks, the site stacked), `kit` (the panels we fit by size, the prefabricated kit and its tables), `shapefit` (an outline from tape lengths and diagonals), `solar` (tables of panels, their legs or kit columns, whether they fit), `shade` (rays to the sun against every block), `layout` (the panels placed by themselves), `report` (issues, check list, the message). |
 | `www/js/vendor/` | The 3D drawing library (three.js), bundled, so the app works with no network. |
 | `www/js/scene.js` | The 3D site: every block and table its own group, materials, the sun and its shadows, picking. |
 | `www/js/camera.js` | The camera like a map: one finger slides, pinch zooms where the fingers are, twist turns, two fingers up tilt, double tap comes closer; never inside a block. |
 | `www/js/app.js` | State and flow: the plans, every change with undo, the site worked out again, the panels placed in the background. |
 | `www/js/edit.js` | Fingers on the view: pick, hold to lift, drag with snapping and live distances, stretch, raise, turn, shape corners, tables moved and turned with a live fit check. |
 | `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards of a picked block or table. |
+| `www/js/draw.js`, `kitui.js` | Draw: an outline wall by wall with arrows and numbers on the tray. Settings for the panels and the kit. |
 | `www/js/picture.js` | The map picture under the site and tracing buildings on it. |
 | `www/js/tools.js` | Measuring with the phone: heights by the camera and the tilt sensor, the compass. |
 | `www/js/ui.js`, `store.js`, `main.js` | Sheets and the number pad (mm, ft in, m); storage on the phone; start-up. |

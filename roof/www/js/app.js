@@ -73,7 +73,7 @@
 
   /* ---------- a new plan ---------- */
   A.newPlanSheet = function () {
-    const f = { customer: '', mobile: '', address: '', l: 9000, w: 12000, floors: 2 };
+    const f = { customer: '', mobile: '', address: '', l: 9000, w: 12000, floors: 2, faces: null };
     const s = sheet({ title: 'New plan', sub: 'The house starts as one block. Shape it and add the rest on the site.', tall: true, content: (api) => {
       const inp = (key, label, type, ph) => h('div', { class: 'field' }, h('label', { text: label }), h('input', { class: 'inp', type: type || 'text', placeholder: ph || '', value: f[key], oninput: (e) => { f[key] = e.target.value; } }));
       const size = h('div', { class: 'wg two' });
@@ -85,25 +85,34 @@
       const fl = h('div', { class: 'chips' });
       const drawFl = () => { fl.innerHTML = ''; [1, 2, 3, 4].forEach((n) => fl.appendChild(h('button', { class: 'chip' + (f.floors === n ? ' on' : ''), text: n === 1 ? 'G' : 'G+' + (n - 1), onclick: () => { f.floors = n; drawFl(); } }))); };
       drawFl();
+      // which way the front looks out: asked here so the sun is right from the first minute; may be left for later
+      const fc = h('div', { class: 'chips' });
+      const drawFc = () => { fc.innerHTML = ''; [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]].forEach(([l, d]) => fc.appendChild(h('button', { class: 'chip' + (f.faces === d ? ' on' : ''), text: l, onclick: () => { f.faces = f.faces === d ? null : d; drawFc(); } }))); };
+      drawFc();
       return [
         inp('customer', 'Customer name', 'text', 'Name'),
         inp('mobile', 'Mobile', 'tel', '10 digits'),
         inp('address', 'Address or area', 'text', 'Area, city'),
         h('div', { class: 'lbl', text: 'Size of the house' }), size,
         h('div', { class: 'lbl', text: 'Floors of the house' }), fl,
+        h('div', { class: 'lbl', text: 'The front of the house faces' }), fc,
+        h('p', { class: 'hint', text: 'Roughly, for now. The compass or the exact degrees are on the house card.' }),
         h('div', { class: 'acts pad', style: { marginTop: '16px' } },
           h('button', { class: 'bt f bl', text: 'Start', onclick: () => { api.close(); A.newPlan(f); } }),
+          h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { draw: true }); } }, ic('ruler', 20), 'Start and draw the outline wall by wall'),
           h('button', { class: 'bt tn bl', onclick: () => { api.close(); A.newPlan(f, { picture: true }); } }, ic('image', 20), 'Start from a map picture')),
       ];
     } });
     return s;
   };
   A.newPlan = async function (f, o) {
-    const p = PL.newPlan(A.S, { customer: f.customer, mobile: f.mobile, address: f.address, l: f.l, w: f.w, floors: f.floors, measured: !!f.m });
+    const p = PL.newPlan(A.S, { customer: f.customer, mobile: f.mobile, address: f.address, l: f.l, w: f.w, floors: f.floors, measured: !!f.m, faces: f.faces });
     p.site.executive = A.S.executive || '';
     await RP.store.savePlan(p);
     await A.openPlan(p.id);
     if (o && o.picture) RP.picture.choose();
+    // a house that is not a rectangle: straight into Draw on its outline
+    if (o && o.draw && state.res && state.res.W.house) { state.tab = 'build'; A.select({ kind: 'block', id: state.res.W.house.id }); RP.draw.start(state.res.W.house); }
   };
 
   /* ---------- one plan ---------- */
