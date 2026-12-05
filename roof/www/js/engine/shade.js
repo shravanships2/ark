@@ -44,7 +44,7 @@
   function prism(poly, z0, z1, id) { return { poly, z0, z1, bb: G.bbox(poly), id }; }
   function casters(W, tables, opts) {
     const o = opts || {}, out = [];
-    for (const w of W.list) {
+    for (const w of W.all || W.list) {
       const up = o.boost ? o.boost(w) || 0 : 0;
       if (w.shape === 'zone') continue;
       if (w.shape === 'hole') {
@@ -62,7 +62,7 @@
       if (w.par) {
         const p = w.poly, q = w.inner, n = p.length;
         if (q && q.length === n)
-          for (let i = 0; i < n; i++) out.push(prism(G.ccw([p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]]), w.z1, w.z1 + w.par.h + up, w.id));
+          for (let i = 0; i < n; i++) { const pe = w.par.edges ? w.par.edges[i] : w.par; if (pe.h > 0) out.push(prism(G.ccw([p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]]), w.z1, w.z1 + pe.h + up, w.id)); }
       }
     }
     for (const g of tables || []) {

@@ -7,7 +7,7 @@
    back, z up. site.faces is the compass bearing the front of our house faces. */
 (function (root) {
   const RP = root.RP || (root.RP = {});
-  const G = RP.geo;
+  const G = RP.geo, K = RP.kit;
 
   const SETTINGS = {
     version: 5,
@@ -16,13 +16,18 @@
     parapetH: 900, parapetT: 150,
     wallGap: 300,          // panels from the inside face of the wall (parapet)
     itemGap: 300,          // low panels from things on the roof
-    clearance: 150,        // raised panels above a thing under them
+    clearance: 150,        // raised panels above a thing under them, and above a wall they pass over
+    steelClear: 50,        // steel of a table from a thing beside it
+    walkway: 600,          // less than this between a civil block and a wall or thing: no way past
     roomClear: 300,        // a raised structure above a room it passes over
     feet: 'cards',         // feet beside mm: 'cards' (on the cards too) or 'pad' (on the pad only)
     eyeH: 1520,
     unitsPerKwp: 1500,
-    panel: { watt: 580, L: 2278, W: 1134, T: 35, gap: 20 },
-    structure: { kind: 'raised', front: 1829, back: 2438, rows: 2, portrait: true, steel: 'gi' },
+    panel: { id: 'waaree-144', watt: 580, L: 2278, W: 1134, T: 35, gap: 20 },
+    panels: JSON.parse(JSON.stringify(K.PANELS)),   // the panels we fit; more can be added in Settings
+    // prefab: the kit below, its tables fixed. raised and low: a structure cut on site, by its edge heights
+    structure: { kind: 'prefab', set: 'hdg', civil: { l: 300, w: 300, h: 300 }, front: 1829, back: 2438, rows: 2, portrait: true, steel: 'gi' },
+    kit: JSON.parse(JSON.stringify(K.KIT)),
     facing: 'walls',
     checkFrom: 9, checkTo: 15,
     location: { name: 'Agra', lat: 27.18, lon: 78.01, tz: 5.5 },
@@ -99,7 +104,7 @@
       v: 5, id: 'plan-' + now.slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 7), created: now, updated: now,
       site: { customer: o.customer || '', mobile: o.mobile || '', address: o.address || '', city: s.location.name, lat: s.location.lat, lon: s.location.lon, faces: o.faces == null ? null : o.faces, executive: s.executive || '', notes: '' },
       blocks: [], tables: [],
-      solar: { target: o.target || { kw: 3 }, watt: s.panel.watt, L: s.panel.L, W: s.panel.W, T: s.panel.T, gap: s.panel.gap, structure: clone(s.structure), facing: s.facing, mode: 'auto', wallGap: null },
+      solar: { target: o.target || { kw: 3 }, panel: s.panel.id || null, watt: s.panel.watt, L: s.panel.L, W: s.panel.W, T: s.panel.T, gap: s.panel.gap, structure: clone(s.structure), kit: clone(s.kit), facing: s.facing, mode: 'auto', wallGap: null },
       picture: null, view: { day: '12-21', time: 10 }, verify: { done: false },
     };
     const l = o.l || 9000, w = o.w || 12000;
@@ -146,7 +151,11 @@
     p.tables = (p.tables || []).filter((t) => t && t.id);
     const so = p.solar || {};
     p.solar = Object.assign({ target: { kw: 3 }, watt: s.panel.watt, L: s.panel.L, W: s.panel.W, T: s.panel.T, gap: s.panel.gap, facing: s.facing, mode: 'auto', wallGap: null }, so);
+    // a plan made before the kit keeps the structure it was drawn with (its own kind, raised or low)
     p.solar.structure = Object.assign(clone(s.structure), so.structure || {});
+    p.solar.structure.civil = Object.assign({}, K.CIVIL, p.solar.structure.civil || {});
+    if (!p.solar.kit) p.solar.kit = clone(s.kit);
+    if (p.solar.T == null) p.solar.T = 35;
     p.view = Object.assign({ day: '12-21', time: 10 }, p.view || {});
     p.verify = p.verify || { done: false };
     for (const b of p.blocks) { if (!b.m) b.m = {}; if (b.lift == null) b.lift = 0; if (b.pts) b.pts = G.ccw(b.pts); if (b.kind === 'duct' && b.cover === 'grill') b.cover = 'tattar'; }
@@ -158,6 +167,39 @@
   const outline = (b) => (b.pts ? G.ccw(b.pts) : G.circle(b.cx, b.cy, b.d / 2, 24));
   const floorHOf = (b, S) => b.floorH || S.floorH;
   const heightOf = (b, S) => (b.floors ? b.floors * floorHOf(b, S) : b.h || 0);
+
+  /* the parapet of a block, wall by wall: b.par = { h, t, hs: [height of wall i, or null for h; 0: no
+     parapet on that wall], ts: [thickness, or null for t] }. Returns { h (the highest), t, edges } */
+  function parOf(b, n, s) {
+    const p = b.par;
+    if (!p) return null;
+    const hs = Array.isArray(p.hs) && p.hs.length === n ? p.hs : null, ts = Array.isArray(p.ts) && p.ts.length === n ? p.ts : null;
+    const edges = [];
+    for (let i = 0; i < n; i++) edges.push({ h: Math.max(0, hs && hs[i] != null ? hs[i] : p.h || 0), t: (ts && ts[i]) || p.t || s.parapetT });
+    const h = Math.max(...edges.map((e) => e.h));
+    if (!(h > 0)) return null;
+    return { h, t: Math.max(...edges.filter((e) => e.h > 0).map((e) => e.t)), edges, same: edges.every((e) => e.h === edges[0].h && e.t === edges[0].t) };
+  }
+  /* the chajjas of a block: b.ch = { out (how far it comes out), t (its thickness), down (its top below
+     the top of the block), es: [true for a wall that has one], or none for every wall } */
+  function chajjas(w) {
+    const c = w.b.ch;
+    if (!c || !(c.out > 0) || w.shape !== 'prism' || w.round) return [];
+    const p = w.poly, n = p.length, has = (i) => !Array.isArray(c.es) || c.es.length !== n || !!c.es[(i + n) % n];
+    const out = [], z1 = w.z1 - (c.down || 0), z0 = z1 - (c.t || 100);
+    for (let i = 0; i < n; i++) {
+      if (!has(i)) continue;
+      const e = G.edge(p, i), prev = G.edge(p, (i + n - 1) % n), next = G.edge(p, (i + 1) % n);
+      // at an outside corner shared with the next chajja the slab runs on to fill the corner
+      const x0 = has(i - 1) && prev.d[0] * e.d[1] - prev.d[1] * e.d[0] > 0.01 ? c.out : 0;
+      const a = [e.a[0] - e.d[0] * x0, e.a[1] - e.d[1] * x0], b = e.b;
+      const poly = G.ccw([a, b, [b[0] + e.n[0] * c.out, b[1] + e.n[1] * c.out], [a[0] + e.n[0] * c.out, a[1] + e.n[1] * c.out]]);
+      out.push({ id: w.id + '~c' + i, of: w.id, wall: i, virtual: true, b: { kind: 'chajja', m: { h: 1 } }, k: { label: 'Chajja', shape: 'prism', item: true, group: w.k.group }, kind: 'chajja', shape: 'prism',
+        parent: w.parent, kids: [], poly, bb: G.bbox(poly), c: G.centroid(poly), area: Math.abs(G.area(poly)), round: false, depth: w.depth, base: w.base, z0, z1, h: z1 - z0, top: z1, par: null, inner: poly,
+        root: w.root, own: w.own, label: 'Chajja of the ' + w.label.toLowerCase(), holes: [], where: w.where });
+    }
+    return out;
+  }
 
   function world(plan, S) {
     const s = S || SETTINGS;
@@ -190,8 +232,8 @@
       else if (w.shape === 'hole') { w.z0 = w.base; w.h = b.kerb || 0; w.z1 = w.z0 + w.h; }
       else w.z1 = w.z0 + w.h;
       w.top = w.shape === 'hole' || w.shape === 'zone' ? w.base : w.z1;
-      w.par = b.par && b.par.h > 0 && (w.shape === 'prism') ? { h: b.par.h, t: b.par.t || s.parapetT } : null;
-      w.inner = w.par ? G.inset(w.poly, w.par.t) || w.poly : w.poly;
+      w.par = w.shape === 'prism' && !w.round ? parOf(b, w.poly.length, s) : null;
+      w.inner = w.par ? G.insetEdges(w.poly, w.par.edges.map((e) => (e.h > 0 ? e.t : 0))) || w.poly : w.poly;
       w.root = P ? P.root : w.id;
       w.own = P ? W.by.get(w.root).own : b.own != null ? b.own : w.k.own != null ? w.k.own : w.k.group !== 'around';
       if (P) P.kids.push(w.id);
@@ -218,6 +260,10 @@
       w.holes = w.kids.map((id) => W.by.get(id)).filter((x) => x.shape === 'hole');
       w.where = w.parent ? W.by.get(w.parent).label : 'the ground';
     }
+    // a chajja on a side of a block: a thin slab out from its wall, a thing of its own for the shade and the fit
+    W.extra = [];
+    for (const w of W.list) for (const c of chajjas(w)) W.extra.push(c);
+    W.all = W.extra.length ? W.list.concat(W.extra) : W.list;
     W.ours = W.list.filter((w) => w.own);
     W.house = W.roots.find((w) => w.own && w.k.group === 'house') || W.roots.find((w) => w.own) || null;
     // site.faces is the way the front of our house (its wall 1) looks out; the sun works with the
@@ -227,6 +273,8 @@
     let bb = null;
     for (const w of W.list) bb = bb ? [Math.min(bb[0], w.bb[0]), Math.min(bb[1], w.bb[1]), Math.max(bb[2], w.bb[2]), Math.max(bb[3], w.bb[3])] : w.bb.slice();
     W.bb = bb || [0, 0, 10000, 10000];
+    for (const w of W.extra) bb = [Math.min(bb[0], w.bb[0]), Math.min(bb[1], w.bb[1]), Math.max(bb[2], w.bb[2]), Math.max(bb[3], w.bb[3])];
+    W.bb = bb || W.bb;
     W.zmax = Math.max(1000, ...W.list.map((w) => w.z1 + (w.par ? w.par.h : 0)));
     return W;
   }
@@ -319,6 +367,6 @@
 
   const HOW_ERR = { tape: 20, laser: 10, typed: 50, floors: 500, phone: 400, traced: 300, finger: 600 };
 
-  RP.plan = { SETTINGS, KINDS, LITRES, panelSize, kindOf, makeBlock, newPlan, samplePlan, normalise, world, outline, heightOf, floorHOf, descendants, moveBy, turnBy, stretchPts, edgeLenPts, isRect, wallDists, distsFrom, newId, clone, mergeDeep, HOW_ERR };
+  RP.plan = { SETTINGS, KINDS, LITRES, panelSize, parOf, kindOf, makeBlock, newPlan, samplePlan, normalise, world, outline, heightOf, floorHOf, descendants, moveBy, turnBy, stretchPts, edgeLenPts, isRect, wallDists, distsFrom, newId, clone, mergeDeep, HOW_ERR };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.plan;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

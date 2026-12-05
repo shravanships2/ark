@@ -117,7 +117,8 @@
       if (!t) return;
       const s = new Set(t.skip || []);
       if (s.has(i)) s.delete(i); else s.add(i);
-      if (s.size >= t.rows * t.cols) return;
+      const tg = A.state.res.tables.find((x) => x.id === tid);
+      if (s.size >= (tg ? tg.rows * tg.cols : t.rows * t.cols)) return;
       t.skip = [...s].sort((a, b) => a - b);
       if (t.ours !== false) p.solar.mode = 'hand';
     }, { keepPanels: true });
@@ -279,7 +280,10 @@
         const others = st.res.tables.filter((x) => x.ours && !drag.list.includes(x) && x.on === on);
         const tg = (usable ? edgesOf(usable) : []).concat(...others.map((o) => edgesOf(G.inset(o.foot, -100) || o.foot)));
         const moved = g.foot.map((v) => [v[0] + dx, v[1] + dy]);
-        const s = snap(moved, tg, thr);
+        // a kit table: its civil blocks catch the inside of the walls first, then its glass the wall
+        // gap line and the outside of the house
+        let s = g.blockFoot && surf ? snap(g.blockFoot.map((v) => [v[0] + dx, v[1] + dy]), edgesOf(surf.inner), thr) : [0, 0, false];
+        if (!s[2]) s = snap(moved, g.kg && surf ? tg.concat(edgesOf(surf.poly)) : tg, thr);
         dx += s[0]; dy += s[1];
         if (!s[2]) { const gsh = gridShift([g.t.cx + dx, g.t.cy + dy], g.u, gridStep(k)); dx += gsh[0]; dy += gsh[1]; }
         if (s[2] && !drag.snapped) buzz(6);
@@ -291,19 +295,20 @@
         for (const x of drag.list) {
           const t2 = Object.assign({}, x.t, { cx: x.t.cx + dx, cy: x.t.cy + dy, on: x === g ? on : x.t.on });
           const g2 = SO.shape(st.plan, t2, W);
-          const f2 = x.ours ? SO.check(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && !drag.list.includes(o))) : { ok: true, dz: 0 };
+          const f2 = x.ours ? SO.fits(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && !drag.list.includes(o))) : { ok: true, dz: 0 };
+          g2.fit = f2;
           if (!fit || (fit.ok && !f2.ok)) fit = f2;
           if (x === g) first = { g2, f2 };
-          marks.push({ poly: g2.foot, z: g2.base, color: f2.ok ? 'ok' : 'bad', fill: true });
+          marks.push({ poly: g2.foot, z: g2.base, color: !f2.ok ? 'bad' : f2.out && f2.out.length ? 'warn' : 'ok', fill: true });
         }
         drag.fit = fit;
         SC.mark(marks);
         const g2 = first.g2;
         SC.shift(drag.keys, dx, dy, g2.base - g.base + ((first.f2.dz || 0) - (g.dz || 0)));
-        const ds = g2.surf ? PL.distsFrom(g2.foot, g2.surf.inner, true) : [];
-        drag.tag = fit.ok ? ['Fits'].concat(ds.map((d) => U.mm(d.d) + ' from wall ' + (d.i + 1))) : [fit.why];
+        const ds = g2.surf ? PL.distsFrom(g2.blockFoot || g2.foot, g2.surf.inner, true) : [];
+        drag.tag = fit.ok ? [g2.kg ? SO.fitText(g2) : 'Fits'].concat(ds.map((d) => (g2.kg ? 'Blocks ' : '') + U.mm(d.d) + ' from wall ' + (d.i + 1))) : [fit.why];
         drag.bad = !fit.ok;
-        drag.at = [g.t.cx + dx, g.t.cy + dy, g2.base + g2.t.back + (first.f2.dz || 0)];
+        drag.at = [g.t.cx + dx, g.t.cy + dy, g2.base + g2.back0 + (first.f2.dz || 0)];
       }
       place();
       return;
@@ -426,7 +431,7 @@
     const marks = [];
     if (st.res && st.sel) {
       if (st.sel.kind === 'block') { const w = A.block(st.sel.id); if (w) marks.push({ poly: w.round ? G.circle(w.c[0], w.c[1], (w.b.d || 1000) / 2, 28) : w.poly, z: topZ(w), w: 80 }); }
-      else { const g = A.table(st.sel.id); if (g) marks.push({ poly: g.foot, z: g.base, color: g.fit.ok ? 'ok' : 'bad', fill: true }); }
+      else { const g = A.table(st.sel.id); if (g) marks.push({ poly: g.foot, z: g.base, color: !g.fit.ok ? 'bad' : g.fit.out && g.fit.out.length ? 'warn' : 'ok', fill: true }); }
     }
     if (!drag) SC.mark(marks);
     place();
@@ -489,7 +494,7 @@
 
   function tableHandles(g) {
     if (!g) return;
-    const top = g.base + (g.t.back || 0) + (g.dz || 0);
+    const top = g.base + (g.back0 || 0) + (g.dz || 0);
     let best = null;
     for (const v of g.foot) { const s = scr(v[0], v[1], top); if (s && (!best || s[0] - s[1] > best[0] - best[1])) best = s; }
     const cs = scr(g.t.cx, g.t.cy, top);
@@ -643,7 +648,7 @@
     } };
   }
   function tableTurn(g, start) {
-    const z = g.base + (g.t.back || 0), c = [g.t.cx, g.t.cy];
+    const z = g.base + (g.back0 || 0), c = [g.t.cx, g.t.cy];
     const g0 = SC.planeAt(start[0], start[1], z);
     if (!g0) return {};
     const st = A.state, W = st.res.W;
@@ -666,7 +671,7 @@
       last = d;
       const t2 = Object.assign({}, g.t, { az: G.norm360((g.t.az || 0) + d) });
       const g2 = SO.shape(st.plan, t2, W);
-      fit = g.ours ? SO.check(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && o !== g)) : { ok: true };
+      fit = g.ours ? SO.fits(st.plan, g2, W, A.S, st.res.tables.filter((o) => o.ours && o !== g)) : { ok: true };
       SC.mark([{ poly: g2.foot, z: g2.base, color: fit.ok ? 'ok' : 'bad', fill: true }]);
       SC.shift(['t:' + g.id], 0, 0, (fit.dz || 0) - (g.dz || 0), (d * Math.PI) / 180, c);
       drag.at = [c[0], c[1], z]; drag.bad = !fit.ok;

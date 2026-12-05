@@ -133,6 +133,36 @@
     return out;
   }
 
+  /* the same, each wall pushed in by its own distance (0: that wall stays) */
+  function insetEdges(p, ds) {
+    const n = p.length;
+    if (!ds || ds.length !== n) return inset(p, (ds && ds[0]) || 0);
+    if (ds.every((d) => !d)) return p.map((v) => v.slice());
+    const lines = [];
+    for (let i = 0; i < n; i++) { const e = edge(p, i), d = ds[i] || 0; lines.push({ o: [e.a[0] - e.n[0] * d, e.a[1] - e.n[1] * d], d: e.d }); }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const L0 = lines[(i + n - 1) % n], L1 = lines[i];
+      out.push(lineX(L0.o, L0.d, L1.o, L1.d) || L1.o.slice());
+    }
+    if (area(p) > 0 && area(out) <= EPS) return null;
+    for (let i = 0; i < n; i++) {
+      const e0 = edge(p, i), a = out[i], b = out[(i + 1) % n];
+      if ((b[0] - a[0]) * e0.d[0] + (b[1] - a[1]) * e0.d[1] < -1) return null;
+    }
+    return out;
+  }
+  /* the part of a convex outline on the side of the line through a where (q - a) . n <= d */
+  function clipHalf(p, a, n, d) {
+    const out = [], f = (q) => (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1] - d;
+    for (let i = 0; i < p.length; i++) {
+      const q = p[i], r = p[(i + 1) % p.length], fq = f(q), fr = f(r);
+      if (fq <= 0) out.push(q);
+      if ((fq < 0 && fr > 0) || (fq > 0 && fr < 0)) { const t = fq / (fq - fr); out.push([q[0] + (r[0] - q[0]) * t, q[1] + (r[1] - q[1]) * t]); }
+    }
+    return out;
+  }
+
   const rot = (v, c, a) => {
     const s = Math.sin(a), co = Math.cos(a), x = v[0] - c[0], y = v[1] - c[1];
     return [c[0] + x * co - y * s, c[1] + x * s + y * co];
@@ -191,6 +221,6 @@
   const norm360 = (a) => ((a % 360) + 360) % 360;
   const round = (p) => p.map((v) => [Math.round(v[0]), Math.round(v[1])]);
 
-  RP.geo = { EPS, area, ccw, centroid, bbox, bbOverlap, inPoly, segX, segHitsPoly, overlap, inside, distSeg, distToPoly, polyDist, edge, lineX, inset, rot, rect, circle, clipConvex, selfCrosses, tidy, angDeg, norm180, norm360, round };
+  RP.geo = { EPS, area, ccw, centroid, bbox, bbOverlap, inPoly, segX, segHitsPoly, overlap, inside, distSeg, distToPoly, polyDist, edge, lineX, inset, insetEdges, clipHalf, rot, rect, circle, clipConvex, selfCrosses, tidy, angDeg, norm180, norm360, round };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.geo;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

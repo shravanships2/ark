@@ -104,6 +104,9 @@
       lid: mat('lid', () => std('#4A5058', { roughness: 0.6 })),
       steel: mat('steel', () => std('#9AA3AB', { roughness: 0.45, metalness: 0.55 })),
       hdg: mat('hdg', () => std('#7E878F', { roughness: 0.5, metalness: 0.6 })),
+      zam: mat('zam', () => std('#A9B2B9', { roughness: 0.38, metalness: 0.6 })),
+      gal: mat('gal', () => std('#C9D1D6', { roughness: 0.28, metalness: 0.7 })),
+      glassSee: mat('glassSee', () => std('#FFFFFF', { map: panelTex(), roughness: 0.32, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false })),
       civil: mat('civil', () => std('#BDB5A6')),
       ac: mat('ac', () => std('#E2E5E8', { roughness: 0.6 })),
       white: mat('white', () => std('#F2F2F0', { roughness: 0.7 })),
@@ -162,6 +165,23 @@
     g.deleteAttribute('uv');
     return g;
   }
+  /* a stick from a to b (mm, 3D) that is not upright: w wide (level) and t deep (in the upright
+     plane of the stick), the way a rafter or a purlin lies */
+  function stick(a, b, w, t) {
+    const A = V(a[0], a[1], a[2]), B = V(b[0], b[1], b[2]);
+    const ex = new T.Vector3().subVectors(B, A), len = ex.length();
+    ex.normalize();
+    const ez = new T.Vector3().crossVectors(ex, new T.Vector3(0, 1, 0));
+    if (ez.lengthSq() < 1e-8) return beam(a, b, w, t);
+    ez.normalize();
+    const ey = new T.Vector3().crossVectors(ez, ex);
+    const g = new T.BoxGeometry(len, t / 1000, w / 1000).toNonIndexed();
+    const mx = new T.Matrix4().makeBasis(ex, ey, ez);
+    mx.setPosition(A.clone().add(B).multiplyScalar(0.5));
+    g.applyMatrix4(mx);
+    g.deleteAttribute('uv');
+    return g;
+  }
   function boxAt(x, y, z0, sx, sy, sz, a) {
     const g = new T.BoxGeometry(sx / 1000, sz / 1000, sy / 1000).toNonIndexed();
     g.rotateY(a || 0);
@@ -208,7 +228,23 @@
       } else {
         const g = extrude(w.poly, w.z0, w.z1, holes);
         add(mesh(g, [slabM, wallM])); add(edges(g, edgeM));
-        if (w.par && w.inner) { const p = ring(w.poly, w.inner, w.z1, w.z1 + w.par.h); add(mesh(p, [copeM, wallM])); add(edges(p, edgeM)); }
+        if (w.par && w.inner) {
+          if (w.par.same !== false || w.inner.length !== w.poly.length) { const p = ring(w.poly, w.inner, w.z1, w.z1 + w.par.h); add(mesh(p, [copeM, wallM])); add(edges(p, edgeM)); }
+          else {
+            // each wall its own height; a wall runs on through the corner where its neighbour is lower or absent
+            const n = w.poly.length, E = w.par.edges;
+            for (let i = 0; i < n; i++) {
+              if (!(E[i].h > 0)) continue;
+              const e = G.edge(w.poly, i), t = E[i].t, pv = E[(i + n - 1) % n], nx = E[(i + 1) % n];
+              const a = pv.h >= E[i].h ? w.inner[i] : [e.a[0] - e.n[0] * t, e.a[1] - e.n[1] * t];
+              const b = nx.h > E[i].h ? w.inner[(i + 1) % n] : [e.b[0] - e.n[0] * t, e.b[1] - e.n[1] * t];
+              const p = extrude(G.ccw([e.a, e.b, b, a]), w.z1, w.z1 + E[i].h);
+              add(mesh(p, [copeM, wallM])); add(edges(p, edgeM));
+            }
+          }
+        }
+        // its chajjas: thin slabs out from the walls
+        for (const c of (W && W.extra) || []) if (c.of === w.id) { const p = extrude(c.poly, c.z0, c.z1); add(mesh(p, [slabM, wallM])); add(edges(p, edgeM)); }
       }
     } else if (w.shape === 'round') {
       const r = (w.b.d || 1000) / 2000, h = w.h / 1000;
@@ -334,8 +370,8 @@
       geo.setAttribute('position', new T.Float32BufferAttribute([...c[0].toArray(), ...c[1].toArray(), ...c[2].toArray(), ...c[0].toArray(), ...c[2].toArray(), ...c[3].toArray()], 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
       geo.computeVertexNormals();
-      let gm = m.glass;
-      const tint = opts.tint && opts.tint(g, p);
+      let gm = opts.see ? m.glassSee : m.glass;
+      const tint = !opts.see && opts.tint && opts.tint(g, p);
       if (tint) gm = mat('glass:' + tint, () => std(tint, { map: mat('lightCells', panelTexLight), roughness: 0.5 }));
       const pm = add(mesh(geo, gm), 'panel');
       pm.userData.panel = p.i;
@@ -344,8 +380,9 @@
       const cb = p.corners.map((q) => V(q[0] + off[0], q[1] + off[1], q[2] + off[2]));
       b.setAttribute('position', new T.Float32BufferAttribute([...cb[0].toArray(), ...cb[2].toArray(), ...cb[1].toArray(), ...cb[0].toArray(), ...cb[3].toArray(), ...cb[2].toArray()], 3));
       b.computeVertexNormals();
-      add(mesh(b, m.back), 'panel').userData.panel = p.i;
+      if (!opts.see) add(mesh(b, m.back), 'panel').userData.panel = p.i;
     }
+    if (g.steel) { kitSteel(g, opts, m, add); return grp; }
     // the steel: legs, a rafter over each pair, purlins under each row, braces; civil blocks
     const steel = [], civil = [];
     const legs = g.legs || [];
@@ -378,6 +415,23 @@
     return grp;
   }
 
+  /* the steel of a kit table, every member at its true size and place: columns on their plates and
+     civil blocks, rafters beside the column tops, hat purlins, side and rear bracing */
+  function kitSteel(g, opts, m, add) {
+    const set = opts.set === 'zam' ? 'zam' : 'hdg';
+    const by = { main: [], side: [], rear: [], purlin: [], concrete: [], plate: [] };
+    const P = (q) => { const xy = g.at(q[0], q[1]); return [xy[0], xy[1], g.base + q[2]]; };
+    for (const s of g.steel) {
+      const a = P(s.a), b = P(s.b);
+      if (s.type === 'block' || s.type === 'plate' || s.type === 'column') {
+        const geo = boxAt(a[0], a[1], a[2], s.w, s.h, b[2] - a[2], g.a);
+        by[s.type === 'block' ? 'concrete' : s.type === 'plate' ? 'plate' : 'main'].push(geo);
+      } else by[s.fin === 'main' ? 'main' : s.fin].push(stick(a, b, s.w, s.h));
+    }
+    const mats = { main: set === 'zam' ? m.zam : m.hdg, side: m.hdg, rear: m.zam, purlin: m.gal, concrete: m.civil, plate: m.steel };
+    for (const k of Object.keys(by)) if (by[k].length) add(mesh(merge(by[k]), mats[k]), 'steel');
+  }
+
   /* ---------- the build ---------- */
   function clearGroup(grp) {
     grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -394,7 +448,7 @@
       world.add(grp);
     }
     for (const g of res.tables) {
-      const grp = tableGroup(g, { steel: plan.solar.structure.steel, tint: o.tint, showEmpty: o.showEmpty && o.showEmpty === g.id });
+      const grp = tableGroup(g, { steel: plan.solar.structure.steel, set: plan.solar.structure.set, see: o.see, tint: o.tint, showEmpty: o.showEmpty && o.showEmpty === g.id });
       groups.set('t:' + g.id, grp);
       world.add(grp);
     }
@@ -419,7 +473,7 @@
   SC.rebuildTable = function (g, plan, opts) {
     const key = 't:' + g.id, old = groups.get(key);
     if (old) clearGroup(old);
-    const grp = tableGroup(g, Object.assign({ steel: plan.solar.structure.steel }, opts || {}));
+    const grp = tableGroup(g, Object.assign({ steel: plan.solar.structure.steel, set: plan.solar.structure.set }, opts || {}));
     groups.set(key, grp);
     world.add(grp);
     pickables = pickables.filter((x) => !(x.userData.kind === 'table' && x.userData.id === g.id));

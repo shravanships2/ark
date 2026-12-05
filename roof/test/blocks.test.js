@@ -3,10 +3,12 @@
    the panels placed by themselves.   node --test roof/test/blocks.test.js */
 const test = require('node:test');
 const assert = require('node:assert');
-for (const f of ['units', 'geo', 'sun', 'plan', 'solar', 'shade', 'layout', 'report']) require('../www/js/engine/' + f + '.js');
+for (const f of ['units', 'geo', 'sun', 'kit', 'plan', 'solar', 'shade', 'layout', 'report']) require('../www/js/engine/' + f + '.js');
 const { units: U, geo: G, plan: PL, solar: SO, shade: SH, layout: LY, report: R } = globalThis.RP;
 const RP = globalThis.RP;
-const S = PL.mergeDeep(PL.SETTINGS, {});
+// the older tests are about a structure cut on site (raised 6 x 8); the kit has its own tests below
+const S = PL.mergeDeep(PL.SETTINGS, { structure: { kind: 'raised' } });
+const SK = PL.mergeDeep(PL.SETTINGS, {});
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
 
 test('lengths: the pad units to mm and back', () => {
@@ -234,4 +236,220 @@ test('the duct (tattar): legs may stand on its cover, not in an open one', () =>
   duct.cover = 'open';
   g = SO.build(p, PL.world(p, S), S)[0];
   assert.ok(g.fit.ok ? g.legs.every((L) => !RP.geo.inPoly(duct.pts, L.x, L.y)) : /leg/.test(g.fit.why), 'no leg in an open duct');
+});
+
+/* ---------- the prefabricated kit, the panels, walls of their own height, chajjas, Draw ---------- */
+require('../www/js/engine/shapefit.js');
+const K = RP.kit, SF = RP.shapefit;
+const B = { L: 2382, W: 1134, T: 35 };     // the panel ASK draws: Waaree, Adani and Premier G12R
+
+test('the kit: tilt, heights and reach as on the dealer drawing', () => {
+  const g = K.geom(K.KIT, '2x3', B, { h: 300 });
+  near(g.tiltDeg, 12.39, 0.01, 'tilt');
+  near(g.lowEdge, 1976, 1, 'low edge'); near(g.topEdge, 3036, 1, 'top edge');
+  near(g.pastFront, 983, 1, 'glass past the front column'); near(g.pastBack, 948, 1, 'past the back column');
+  assert.equal(g.rowGap, 18);
+  const a = K.geom(K.KIT, '2x3', { L: 2278, W: 1134, T: 35 }, { h: 300 });
+  assert.equal(a.rowGap, 122); near(a.lowEdge, 1987, 1); near(a.topEdge, 3025, 1);
+  // a taller civil block lifts everything by the same amount
+  near(K.geom(K.KIT, '2x3', B, { h: 450 }).topEdge - g.topEdge, 150, 0.01);
+  // a panel too long for the two purlin pairs is refused
+  assert.ok(K.geom(K.KIT, '2x3', { L: 2465, W: 1134, T: 35 }, {}).bad);
+});
+
+test('the kit: panels across follow the panel width', () => {
+  assert.deepEqual(['2x3', '2x4', '2x5'].map((k) => K.across(K.KIT, k, 1134)), [3, 4, 5]);
+  assert.deepEqual(['2x3', '2x4', '2x5'].map((k) => K.across(K.KIT, k, 1303)), [2, 3, 4]);
+  const gr = K.groups();
+  assert.equal(gr.length, 3);
+  assert.equal(gr[0].label, '2382 × 1134');                 // the size most of our panels share
+  assert.equal(gr[0].panels.length, 3);
+});
+
+test('the kit: the material list equals both invoices', () => {
+  const list = (t) => K.bomSum(Object.entries(t).flatMap(([k, n]) => Array.from({ length: n }, () => K.bom(K.KIT, k, { panels: K.slots(K.KIT, k, 1134) }))));
+  const h = list({ '2x5': 8, '2x4': 8, '2x3': 20 });
+  assert.deepEqual(h.columns, { 1800: 88, 2400: 88 });
+  assert.deepEqual(h.purlins, { 2470: 64, 3050: 64, 3630: 80 });
+  assert.deepEqual(h.rear, { 2440: 20, 2500: 16, 2575: 16 });
+  assert.equal(h.rafters, 88); assert.equal(h.side, 88);
+  assert.equal(h.m10, 1336); assert.equal(h.m8, 1312);     // ordered 1400 and 1350
+  const z = list({ '2x5': 10, '2x3': 20 });
+  assert.deepEqual(z.columns, { 1800: 70, 2400: 70 });
+  assert.deepEqual(z.purlins, { 3050: 80, 3630: 80 });
+  assert.deepEqual(z.rear, { 2440: 20, 2500: 20 });
+  assert.equal(z.m10, 1060); assert.equal(z.m8, 1040);
+  assert.deepEqual(K.mixes(K.KIT, 'hdg', 1134, 14)[0].sizes, ['2x4', '2x3']);
+  assert.deepEqual(K.mixes(K.KIT, 'zam', 1134, 8)[0].sizes, ['2x5']);
+});
+
+/* a house l x w with one parapet height, the panel ASK draws, one 2x3 with its middle at (cx, cy) */
+function kitSite(l, w, parH, at, edit) {
+  const plan = PL.newPlan(SK, { l, w, floors: 1, faces: 180 });
+  Object.assign(plan.solar, B, { watt: 620 });
+  const house = plan.blocks[0];
+  if (parH) house.par = { h: parH, t: 130 };
+  if (edit) edit(plan, house);
+  const t = SO.makeTable(plan, house.id, at, 0, null, null, '2x3');
+  plan.tables.push(t);
+  const res = R.evaluate(plan, SK);
+  return { plan, res, g: res.tables[0], house };
+}
+const KG = K.geom(K.KIT, '2x3', B, { h: 300 });
+const cyFor = (frontColY) => frontColY - KG.vF;      // the table's middle for a front column at y
+
+test('a kit table by a low wall: its glass passes over it, and that is told', () => {
+  // front blocks against a 700 wall: the column 280 from the outside of the wall
+  const { g } = kitSite(8000, 12000, 700, [4000, cyFor(280)]);
+  assert.ok(g.fit.ok, g.fit.why);
+  assert.equal(g.kind, 'prefab'); assert.equal(g.count, 6); assert.equal(g.legs.length, 4);
+  near(g.fit.out[0].mm, 710, 3, 'outside the house');
+  assert.equal(g.fit.out[0].i, 0);
+  near(g.fit.walls[0].above, 1282, 5, 'above the wall');   // the rafter is what is lowest over the wall
+  assert.match(SO.fitText(g), /^Fits\. Glass 7\d\d mm outside wall 1/);
+  // standing back so the glass ends inside the wall: nothing to tell
+  const b = kitSite(8000, 12000, 700, [4000, cyFor(1300)]).g;
+  assert.ok(b.fit.ok); assert.equal(b.fit.out.length, 0); assert.equal(b.fit.walls.length, 0);
+});
+
+test('a kit table by a high wall must stand back', () => {
+  let g = kitSite(8000, 12000, 2200, [4000, cyFor(280)]).g;
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /Wall 1 is too high to pass over/);
+  g = kitSite(8000, 12000, 2200, [4000, cyFor(130 + 990 + 100)]).g;        // glass 100 from the wall
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /Too close to wall 1/);
+  g = kitSite(8000, 12000, 2200, [4000, cyFor(130 + 990 + 320)]).g;
+  assert.ok(g.fit.ok, g.fit.why);
+});
+
+test('each wall its own parapet: the front low, the others high', () => {
+  const { g, res, house } = kitSite(8000, 12000, 2200, [4000, cyFor(280)], (plan, h) => { h.par.hs = [700, null, null, null]; });
+  const w = res.W.by.get(house.id);
+  assert.deepEqual(w.par.edges.map((e) => e.h), [700, 2200, 2200, 2200]);
+  assert.ok(g.fit.ok, g.fit.why);
+  // no parapet on the front wall: the roof runs to the edge there
+  const w2 = kitSite(8000, 12000, 900, [4000, 6000], (plan, h) => { h.par.hs = [0, null, null, null]; }).res.W.by.get(house.id) || null;
+  const s2 = kitSite(8000, 12000, 900, [4000, 6000], (plan, h) => { h.par.hs = [0, null, null, null]; });
+  const inner = s2.res.W.by.get(s2.house.id).inner;
+  near(Math.min(...inner.map((q) => q[1])), 0, 0.5); near(Math.min(...inner.map((q) => q[0])), 130, 0.5);
+  // the casters carry one wall prism per wall with a parapet
+  const cs = SH.casters(s2.res.W, []);
+  assert.equal(cs.filter((c) => c.z1 > 3200 + 800).length, 3);
+});
+
+test('a civil block may not stand on a wall, a tank, a duct or a kept free area', () => {
+  let g = kitSite(8000, 12000, 700, [4000, cyFor(240)]).g;                     // 40 on the wall
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /Front block \d is 40 mm on wall 1/);
+  const put = (kind, o) => kitSite(8000, 12000, 700, [4000, 6000], (plan, h) => { plan.blocks.push(PL.makeBlock(plan, kind, [4000 - 1090, 6000 + KG.vF], Object.assign({ on: h.id }, o || {}))); }).g;
+  g = put('tank'); assert.ok(!g.fit.ok); assert.match(g.fit.why, /Front block 1 is on the tank/);
+  g = put('duct'); assert.ok(!g.fit.ok); assert.match(g.fit.why, /is on the duct/);
+  g = put('free'); assert.ok(!g.fit.ok); assert.match(g.fit.why, /keep free area/);
+});
+
+test('things under a kit table need room below the steel', () => {
+  const mid = (kind, o) => kitSite(8000, 12000, 700, [4000, 6000], (plan, h) => { plan.blocks.push(PL.makeBlock(plan, kind, [4000, 6000], Object.assign({ on: h.id }, o || {}))); }).g;
+  let g = mid('box', { l: 600, w: 600, h: 1500 });
+  assert.ok(g.fit.ok, g.fit.why); assert.equal(g.fit.over.length, 1);
+  g = mid('box', { l: 600, w: 600, h: 2300 });
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /box|thing/i);
+  // a tall thing right behind a back column, between the back columns: the rear bracing
+  g = kitSite(8000, 12000, 700, [4000, 6000], (plan, h) => { plan.blocks.push(PL.makeBlock(plan, 'box', [4000, 6000 + KG.vB + 30], { on: h.id, l: 300, w: 100, h: 1900 })); }).g;
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /rear bracing/);
+});
+
+test('a chajja on a side of a mumty is a slab of its own: for the fit and for the shade', () => {
+  const site = kitSite(8000, 12000, 700, [4000, 5000], (plan, h) => {
+    const m = PL.makeBlock(plan, 'mumty', [4000, 10500], { on: h.id, l: 3000, w: 2500, h: 3000 });
+    m.ch = { out: 600, t: 100, down: 0, es: [true, false, false, false] };       // its front wall only
+    plan.blocks.push(m);
+  });
+  const W = site.res.W;
+  assert.equal(W.extra.length, 1);
+  const c = W.extra[0];
+  assert.equal(c.label, 'Chajja of the mumty'); near(c.z1, 3200 + 3000, 1); near(c.h, 100, 0.1);
+  near(Math.min(...c.poly.map((q) => q[1])), 10500 - 1250 - 600, 1);
+  assert.ok(SH.casters(W, []).some((x) => x.id === c.id));
+  // every side: four slabs that meet at the corners
+  site.plan.blocks[1].ch.es = null;
+  assert.equal(PL.world(site.plan, SK).extra.length, 4);
+  // a table whose top edge would run into the slab is stopped (a lower slab it would pass over)
+  const t = site.plan.tables[0];
+  t.cy = 10500 - 1250 - 600 - KG.Dv / 2 + 300;
+  const g = R.evaluate(site.plan, SK).tables[0];
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /chajja of the mumty/);
+});
+
+test('glass may never be over a neighbour', () => {
+  const g = kitSite(8000, 12000, 700, [4000, cyFor(280)], (plan) => { const n = PL.makeBlock(plan, 'neighbour', [4000, -3000], { l: 8000, w: 6000, floors: 1 }); plan.blocks.push(n); }).g;
+  assert.ok(!g.fit.ok); assert.match(g.fit.why, /^Over Neighbour/);
+});
+
+test('the kit placed by the app: sizes from the count, never past the house line', async () => {
+  const plan = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
+  Object.assign(plan.solar, B, { watt: 620, target: { panels: 14 } });
+  plan.blocks[0].par = { h: 900, t: 150 };
+  const out = await LY.place(plan, SK, {});
+  assert.equal(out.placed, 14);
+  assert.deepEqual(plan.tables.map((t) => t.size).sort(), ['2x3', '2x4']);
+  const res = R.evaluate(plan, SK);
+  for (const g of res.ours) { assert.ok(g.fit.ok, g.fit.why); assert.equal(g.fit.out.length, 0); }
+  // 1303 wide panels: the same frames carry 2, 3 and 4 across
+  const p2 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
+  Object.assign(p2.solar, { L: 2384, W: 1303, T: 35, watt: 720, target: { panels: 8 } });
+  const o2 = await LY.place(p2, SK, {});
+  assert.equal(o2.placed, 8); assert.deepEqual(p2.tables.map((t) => t.size), ['2x5']);
+});
+
+test('the coordinator\'s paper roof: one pocket for a 2x3 facing south, none for the bigger tables', async () => {
+  // the roof turned so its long side runs north to south: 4380 across, 12810 deep, south at y = 0
+  const mk = (size) => {
+    const plan = PL.newPlan(SK, { l: 4380, w: 12810, floors: 1, faces: 180 });
+    Object.assign(plan.solar, B, { watt: 620, facing: 'south', target: { panels: K.slots(K.KIT, size, B.W) } });
+    const h = plan.blocks[0];
+    h.par = { h: 700, t: 130 };
+    const add = (kind, x0, x1, y0, y1, hh) => { const b = PL.makeBlock(plan, kind, [(x0 + x1) / 2, (y0 + y1) / 2], { on: h.id, l: x1 - x0, w: y1 - y0, h: hh }); plan.blocks.push(b); };
+    add('mumty', 2670, 4380, 6320, 12810, 2300); add('mumty', 3130, 4380, 4950, 6320, 2280);
+    add('box', 0, 1200, 2320, 4040, 550); add('ac', 0, 900, 1920, 2320, 550); add('ac', 0, 1100, 12310, 12810, 600);
+    plan.solar.structure.set = 'hdg';
+    return plan;
+  };
+  const p3 = mk('2x3'), o3 = await LY.place(p3, SK, {});
+  assert.equal(o3.placed, 6, o3.why);
+  for (const size of ['2x4', '2x5']) {
+    const p = mk(size);
+    p.tables.push(SO.makeTable(p, p.blocks[0].id, [2190, 3000], 0, null, null, size));
+    const g = R.evaluate(p, SK).tables[0];
+    assert.ok(!g.fit.ok, size + ' should not fit across 4380');
+  }
+});
+
+test('Draw: square walls close by themselves, and a slip is named', () => {
+  let s = SF.walk([{ dir: 'r', L: 4380 }, { dir: 'u', L: 12810 }, { dir: 'l', L: 4380 }]);
+  assert.ok(s.ok); assert.deepEqual(s.pts, [[0, 0], [4380, 0], [4380, 12810], [0, 12810]]);
+  assert.equal(s.walls[3].L, 12810); assert.equal(s.walls[3].typed, false); assert.equal(s.diag, 13538);
+  s = SF.walk([{ dir: 'r', L: 4380 }, { dir: 'u', L: 12810 }, { dir: 'l', L: 4830 }]);
+  assert.ok(!s.ok); assert.match(s.issues[0], /Wall 1 and wall 3 differ by 450 mm/);
+  // an L shape: five walls drawn, the sixth worked out
+  s = SF.walk([{ dir: 'r', L: 8000 }, { dir: 'u', L: 5000 }, { dir: 'l', L: 3500 }, { dir: 'u', L: 4000 }, { dir: 'l', L: 4500 }]);
+  assert.ok(s.ok); assert.equal(s.walls[5].L, 9000);
+});
+
+test('Draw: slanted walls from tape lengths and a diagonal, no angle asked', () => {
+  // a trapezium: three square walls, the app works out the slanted one
+  let s = SF.walk([{ dir: 'r', L: 6000 }, { dir: 'u', L: 4000 }, { dir: 'l', L: 5000 }]);
+  assert.ok(!s.ok && s.slip);                       // asked first: a slip, or does the last wall slant?
+  s = SF.walk([{ dir: 'r', L: 6000 }, { dir: 'u', L: 4000 }, { dir: 'l', L: 5000 }], null, { slant: true });
+  assert.ok(s.ok); assert.equal(s.walls[3].L, 4123); assert.equal(s.walls[3].slant, true);
+  // any four sided roof: two walls tapped roughly with their lengths; then the last wall and a diagonal typed
+  const walls = [{ dir: 'r', L: 5206 }, { to: [6300, 3500], L: 3954 }, { to: [-100, 4900], L: 6343 }];
+  s = SF.walk(walls);
+  assert.equal(s.exact, false); assert.deepEqual(s.need, { wall: 3 });
+  s = SF.walk(walls, { len: [{ a: 3, b: 0, L: 4612 }] });
+  assert.equal(s.exact, false); assert.deepEqual(s.need, { a: 0, b: 2 });
+  s = SF.walk(walls, { len: [{ a: 3, b: 0, L: 4612 }, { a: 0, b: 2, L: 7082, diag: true }] });
+  assert.ok(s.ok, s.issues.join(' ')); assert.equal(s.exact, true);
+  const truth = [[0, 0], [5200, 0], [5900, 3900], [-400, 4600]];           // the readings were up to 10 mm off
+  s.pts.forEach((p, i) => assert.ok(Math.hypot(p[0] - truth[i][0], p[1] - truth[i][1]) < 25, 'corner ' + (i + 1) + ' ' + p));
+  // numbers that cannot all be right are named
+  s = SF.walk(walls, { len: [{ a: 3, b: 0, L: 4612 }, { a: 0, b: 2, L: 7082, diag: true }, { a: 1, b: 3, L: 9000, diag: true }] });
+  assert.ok(!s.ok); assert.match(s.issues.join(' '), /does not agree/);
 });

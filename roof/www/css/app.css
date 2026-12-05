@@ -205,3 +205,12 @@ body{overflow:hidden;position:fixed;top:0;right:0;bottom:0;left:0}
 .dial .read{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .dial .read b{font-size:54px;line-height:60px;font-weight:700;letter-spacing:-0.03em}
 .dial .read span{font-size:17px;font-weight:600;color:rgba(255,255,255,.85)}
+/* build 17: panels by size, the kit, what fits here */
+.chipl{font-size:13px;font-weight:600;color:var(--ink2);min-width:124px;display:inline-flex;align-items:center}
+.sheet .chips+.chips{padding-top:8px}
+.selhead .m span.amb{color:#8A5A00;font-weight:600}
+.sheet-body .hint{font-size:12.5px;line-height:17px;color:var(--ink2);padding:8px 20px 0;margin:0}
+.hint.red{color:var(--late)}
+.kv.ok .vv,.kv.no .vv{white-space:normal;text-align:right;max-width:64%;font-weight:600}
+.kv.ok .vv{color:var(--tintd)}.kv.no .vv{color:var(--late);font-weight:500}
+.kv.no{opacity:1}.kv.no .k{color:var(--ink2)}

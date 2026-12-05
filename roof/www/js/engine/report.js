@@ -49,7 +49,10 @@
     const out = [], W = res.W;
     const add = (level, text, ref) => out.push({ level, text, ref });
     if (plan.site.faces == null) add('stop', 'Set which way the house faces: Build, Direction. The sun and the shade use it.');
-    for (const g of res.ours) if (!g.fit.ok) add('stop', g.name + ' does not fit: ' + g.fit.why + '.', { table: g.id });
+    for (const g of res.ours) {
+      if (!g.fit.ok) add('stop', g.name + ' does not fit: ' + g.fit.why + '.', { table: g.id });
+      else for (const o of g.fit.out || []) add('warn', g.name + ': glass ' + o.mm + ' mm past the outside of the house at wall ' + (o.i + 1) + '. Move it in, or tell the customer.', { table: g.id });
+    }
     for (const w of W.list) {
       if (!w.parent || w.shape === 'zone') continue;
       const P = W.by.get(w.parent);
@@ -80,6 +83,7 @@
 
   function structureText(plan, g) {
     const st = g || plan.solar.structure;
+    if (st.kind === 'prefab') { const kit = plan.solar.kit || RP.kit.KIT, set = kit.sets[plan.solar.structure.set] || kit.sets.hdg; return 'prefab kit, ' + set.label.toLowerCase() + (g && g.size ? ', ' + ((kit.sizes[g.size] || {}).label || g.size) + ' table' : ''); }
     const kind = st.kind === 'low' ? 'low' : 'raised';
     return kind + ' ' + U.ft(st.front) + ' × ' + U.ft(st.back) + ', ' + (st.rows || plan.solar.structure.rows) + (st.rows === 1 ? ' row' : ' rows');
   }
@@ -92,7 +96,8 @@
     lines.push('Your rooftop solar plan from ST Green Energy:');
     lines.push('• ' + kwText(res.kwp) + ', ' + res.count + ' panels of ' + plan.solar.watt + ' W');
     const g0 = res.ours[0];
-    if (g0) lines.push('• Structure: ' + (g0.kind === 'low' ? 'low' : 'raised') + ', tilt ' + Math.round(g0.tiltDeg) + '°, steel ' + (plan.solar.structure.steel === 'hdg' ? 'hot dip galvanised' : 'GI'));
+    if (g0 && g0.kind === 'prefab') lines.push('• Structure: prefabricated, ' + (plan.solar.structure.set === 'zam' ? 'ZAM coated steel' : 'hot dip galvanised steel') + ', tilt ' + Math.round(g0.tiltDeg) + '°, panels ' + U.ft(g0.front) + ' to ' + U.ft(g0.back) + ' above the roof');
+    else if (g0) lines.push('• Structure: ' + (g0.kind === 'low' ? 'low' : 'raised') + ', tilt ' + Math.round(g0.tiltDeg) + '°, steel ' + (plan.solar.structure.steel === 'hdg' ? 'hot dip galvanised' : 'GI'));
     if (res.units != null) lines.push('• About ' + U.num(Math.round(res.units / 10) * 10) + ' units a year*');
     if (res.shade) lines.push(res.shade.decPanels ? '• ' + res.shade.decPanels + ' panels get some shade on 21 December' : '• No shade on the panels on 21 December from ' + hourText(S.checkFrom) + ' to ' + hourText(S.checkTo));
     if (plan.site.executive) lines.push('Measured by our expert ' + plan.site.executive + '.');
