@@ -51,14 +51,14 @@
       plate: [200, 200, 5],
     },
     panelGapX: 25,                  // between panels, side by side
-    lap: 150,                       // two purlins on the middle rafter
+    lap: 150,                       // two purlins on the middle rafter, and at the joint of two sets
     rearTop: 200,                   // rear bracing: its top bolt below the column top (worked out, look only)
     rearHole: 25,                   // its bolt holes from its ends
     anchors: 4,                     // chemical anchors through each base plate
     sizes: {
-      '2x3': { label: '3 kW', J: [2180], K: 725, purlin: [3630], rear: 2440, derived: true },
-      '2x4': { label: '4 kW', J: [2320, 2320], K: 75, purlin: [2470, 2470], rear: 2575 },
-      '2x5': { label: '5 kW', J: [2250, 2250], K: 725, purlin: [3050, 3050], rear: 2500 },
+      '2x3': { label: '3 kW', kw: 3, J: [2180], K: 725, purlin: [3630], rear: 2440, derived: true },
+      '2x4': { label: '4 kW', kw: 4, J: [2320, 2320], K: 75, purlin: [2470, 2470], rear: 2575 },
+      '2x5': { label: '5 kW', kw: 5, J: [2250, 2250], K: 725, purlin: [3050, 3050], rear: 2500 },
     },
     sets: {
       hdg: { label: 'Hot dip', sizes: ['2x3', '2x4', '2x5'], column: 'C 150×60×15×2 hot dip', rafter: 'C 75×40×15×2 hot dip', side: 'hot dip', rear: 'C 75×40×15×1.6 ZAM', purlin: 'hat 70, galvalume 0.9' },
@@ -69,7 +69,35 @@
   const CIVIL = { l: 300, w: 300, h: 300 };
   const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-  const lineOf = (kit, key) => { const z = kit.sizes[key]; return sum(z.purlin) - (z.purlin.length - 1) * kit.lap; };
+  /* A set by its key, or sets joined by their purlins into one table: '2x3+2x3' (6 kW as two 3 kW
+     sets). The purlins of two sets lap by kit.lap at the joint (the three holes at each purlin end), so
+     the columns on the two sides of a joint stand lead + lead - lap apart, where lead is the purlin past
+     the end column of a set. Where that comes to nothing (the 4 kW set, lead 75) the two sets share a
+     frame. Only sets whose two ends match are joined, so the table stays even about its middle. */
+  const partsOf = (key) => String(key || '').split('+');
+  const kwOf = (z) => (z && (z.kw || parseFloat(z.label))) || 0;
+  const lineOfSet = (kit, z) => sum(z.purlin) - (z.purlin.length - 1) * kit.lap;
+  const leadOf = (kit, z) => (lineOfSet(kit, z) - sum(z.J)) / 2;
+  function sizeOf(kit, key) {
+    const one = kit.sizes[key];
+    if (one) return one;
+    const keys = partsOf(key);
+    if (keys.length < 2 || keys.length > 4 || !keys.every((k) => kit.sizes[k])) return null;
+    const zs = keys.map((k) => kit.sizes[k]);
+    if (Math.abs(leadOf(kit, zs[0]) - leadOf(kit, zs[zs.length - 1])) > 1) return null;
+    const J = [], purlin = [], bays = [];
+    zs.forEach((z, i) => {
+      if (i) { const gap = leadOf(kit, zs[i - 1]) + leadOf(kit, z) - kit.lap; if (gap > 1) { J.push(gap); bays.push({ rear: 0, joint: true }); } }
+      z.J.forEach((j, b) => { J.push(j); bays.push({ rear: z.rear, at: b, of: z.J.length }); });
+      purlin.push(...z.purlin);
+    });
+    return { label: zs.map((z) => z.label || '').join(' + '), kw: zs.reduce((a, z) => a + kwOf(z), 0), J, purlin, rear: zs[0].rear, bays, joined: keys };
+  }
+  /* the bays of a set, one between each two frames: { rear (length of its rear bracing, 0: none), at, of } */
+  const baysOf = (z) => z.bays || z.J.map((j, b) => ({ rear: z.rear, at: b, of: z.J.length }));
+  const joinKey = (kit, keys) => { const k = keys.join('+'); return keys.length > 1 && sizeOf(kit, k) ? k : null; };
+
+  const lineOf = (kit, key) => { const z = sizeOf(kit, key); return z ? lineOfSet(kit, z) : 0; };
   /* panels side by side on a table size: as many as the purlin line carries */
   const across = (kit, key, pw) => Math.max(0, Math.floor((lineOf(kit, key) + kit.panelGapX) / (pw + kit.panelGapX)));
   const slots = (kit, key, pw) => 2 * across(kit, key, pw);
@@ -78,7 +106,7 @@
      v runs on the roof from the middle of the glass towards the high edge, u along the rows,
      z up from the roof the table stands on. */
   function geom(kit, key, P, civil) {
-    const f = kit.frame, z = kit.sizes[key];
+    const f = kit.frame, z = sizeOf(kit, key);
     if (!z) return null;
     const cv = Object.assign({}, CIVIL, civil || {});
     const th = Math.atan((f.colBack - f.colFront) / f.A), c = Math.cos(th), s = Math.sin(th);
@@ -94,9 +122,10 @@
     const line = lineOf(kit, key), span = sum(z.J), frames = z.J.length + 1;
     const us = [-span / 2];
     for (const j of z.J) us.push(us[us.length - 1] + j);
-    const hole = z.rear - 2 * (kit.rearHole || 0), rise = Math.sqrt(Math.max(0, hole * hole - z.J[0] * z.J[0]));
+    // the rear bracing of a bay falls from one column to the next: the biggest fall of the table
+    const rise = Math.max(0, ...baysOf(z).map((b, i) => (b.rear ? Math.sqrt(Math.max(0, (b.rear - 2 * (kit.rearHole || 0)) ** 2 - z.J[i] * z.J[i])) : 0)));
     const g = {
-      key, label: z.label, kit, civil: cv, panel: P, th, tilt: th, tiltDeg: (th * 180) / Math.PI, cos: c, sin: s,
+      key, label: z.label, joined: z.joined || null, Js: z.J.slice(), kit, civil: cv, panel: P, th, tilt: th, tiltDeg: (th * 180) / Math.PI, cos: c, sin: s,
       rows: 2, cols, count: 2 * cols, glassW, line, span, frames, us,
       Ls: hi - lo, Dv: xh - xl, rowGap, lo, hi,
       vF: -xm, vB: f.A - xm,
@@ -133,8 +162,8 @@
       const along = f.D + f.A / g.cos - f.side.rafterBack, q = g.at(along, -f.rafterDeep / 2);
       add('side', [u, g.vB, g.colTopB - f.side.colDown], [u, q[0], q[1]], 32, 32, 'side', { frame: i });
     });
-    // hat purlins: four lines, one or two pieces each
-    const z = kit.sizes[g.key];
+    // hat purlins: four lines, one or more pieces each, lapped
+    const z = sizeOf(kit, g.key);
     for (let k = 0; k < f.E.length; k++) {
       const p = g.at(f.E[k], f.hat.h / 2);
       let u0 = -g.line / 2;
@@ -146,11 +175,15 @@
     }
     // rear bracing: between the back columns, high at one and low at the next; with three frames the
     // two meet high on the middle column
-    const zt = g.colTopB - (kit.rearTop || 200), zb = zt - g.rearRise;
+    // (a set of three frames); the bay at the joint of two sets has none
+    const zt = g.colTopB - (kit.rearTop || 200), bays = baysOf(z);
     for (let i = 0; i + 1 < g.us.length; i++) {
-      const hiLeft = g.us.length === 3 ? i === 1 : true;
+      const bay = bays[i];
+      if (!bay || !bay.rear) continue;
+      const hole = bay.rear - 2 * (kit.rearHole || 0), zb = zt - Math.sqrt(Math.max(0, hole * hole - z.J[i] * z.J[i]));
+      const hiLeft = bay.of === 2 ? bay.at === 1 : true;
       const a = [g.us[i], g.vB + 40, hiLeft ? zt : zb], b = [g.us[i + 1], g.vB + 40, hiLeft ? zb : zt];
-      add('rear', a, b, 40, 75, 'rear', { bay: i, nominal: z.rear });
+      add('rear', a, b, 40, 75, 'rear', { bay: i, nominal: bay.rear });
     }
     return out;
   }
@@ -158,7 +191,14 @@
   /* what one table needs from the store: { columns: {1800: n, 2400: n}, rafters, purlins: {len: n},
      side, rear: {len: n}, plates, blocks, anchors, m10, m8, panels, concrete (cubic metres) } */
   function bom(kit, key, opts) {
-    const o = opts || {}, f = kit.frame, z = kit.sizes[key];
+    const o = opts || {}, f = kit.frame, z = sizeOf(kit, key);
+    if (z.joined) {
+      // sets joined into one table: what the sets hold, and the bolts of the purlin joints between them
+      const all = bomSum(z.joined.map((k) => bom(kit, k, { civil: o.civil })));
+      all.panels = o.panels || 0;
+      all.m8 += all.panels * kit.bolts.m8.panel + (z.joined.length - 1) * f.E.length * kit.bolts.m8.purlinJoint;
+      return all;
+    }
     const frames = z.J.length + 1, bays = z.J.length, lines = f.E.length;
     const cv = Object.assign({}, CIVIL, o.civil || {});
     const panels = o.panels != null ? o.panels : 0;
@@ -201,6 +241,35 @@
     return out;
   }
 
-  RP.kit = { PANELS, KIT, CIVIL, groups, panelById, lineOf, across, slots, geom, members, bom, bomSum, mixes };
+  /* The ways to carry n panels, the one to try first at the top:
+     [{ tables: [keys of the tables], sets: [the sets they are made of], joined, slots, spare, nominal }].
+     Sets whose names add up to the system come first (6 kW: 3 kW + 3 kW, as the dealer sells them and
+     the team fits them), joined into one table before separate tables; after them the fewest empty
+     places, then the fewest sets. kw: the size asked in kW, when it was asked in kW. */
+  function options(kit, setKey, pw, n, kw, maxTables) {
+    const set = kit.sets[setKey] || kit.sets.hdg;
+    const keys = set.sizes.filter((k) => kit.sizes[k] && slots(kit, k, pw) > 0).sort((a, b) => slots(kit, b, pw) - slots(kit, a, pw));
+    if (!keys.length) return [];
+    const small = slots(kit, keys[keys.length - 1], pw), out = [], seen = new Set();
+    const nominal = (sets) => !!kw && Math.abs(sets.reduce((a, k) => a + kwOf(kit.sizes[k]), 0) - kw) < 0.01;
+    const push = (tables, sets, joined) => {
+      const total = tables.reduce((a, k) => a + slots(kit, k, pw), 0), id = tables.join(',');
+      if (total < n || seen.has(id)) return;
+      seen.add(id);
+      out.push({ tables, sizes: tables, sets, joined, slots: total, spare: total - n, nominal: nominal(sets) });
+    };
+    for (const m of mixes(kit, setKey, pw, n, maxTables)) push(m.sizes, m.sizes, false);
+    const walk = (i, list) => {
+      if (list.length >= 2) { const k = joinKey(kit, list); if (k && slots(kit, k, pw) - n < small) push([k], list.slice(), true); }
+      if (list.length >= 3) return;
+      for (let j = i; j < keys.length; j++) { list.push(keys[j]); walk(j, list); list.pop(); }
+    };
+    walk(0, []);
+    const mixed = (o) => (new Set(o.sets).size === 1 ? 0 : 1);
+    out.sort((a, b) => (b.nominal - a.nominal) || (a.nominal ? a.sets.length - b.sets.length || mixed(a) - mixed(b) || b.joined - a.joined : a.spare - b.spare || a.sets.length - b.sets.length || b.joined - a.joined));
+    return out;
+  }
+
+  RP.kit = { PANELS, KIT, CIVIL, groups, panelById, lineOf, across, slots, geom, members, bom, bomSum, mixes, options, sizeOf, partsOf, baysOf, joinKey, kwOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.kit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

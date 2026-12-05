@@ -1,0 +1,675 @@
+/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+   Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
+   not for copying or redistribution without his written permission. */
+/* The design document: the plan as A4 pages the customer reads and signs and the team builds from.
+   Project details, the top view, 3D views, the roof with its sizes, what stands around the roof,
+   the structure plan with the column positions, the side view, the steel by colour, sun and shade,
+   notes and approval. Every page is drawn on a canvas (3D pictures from the scene, drawings and
+   text in 2D), shown in a preview, and the pages are joined into a PDF by a small writer of our own:
+   one JPEG a page. No library, no network. */
+(function (root) {
+  const RP = root.RP, A = RP.app, SC = RP.scene, CAM = RP.cam, PL = RP.plan, U = RP.units, R = RP.report, K = RP.kit, G = RP.geo, SH = RP.shade;
+  const { h, ic, sheet, toast } = RP.ui;
+  const hourText = (t) => { const hh = Math.floor(t), m = Math.round((t - hh) * 60); return (hh % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (hh < 12 ? ' am' : ' pm'); };
+  const D = (RP.doc = {});
+  const PW = 1240, PH = 1754, MX = 70, TOP = 150, BOT = PH - 120;   // A4 at 150 dots an inch
+  const C = { ink: '#1C1C1E', ink2: '#5A5A60', ink3: '#8E8E93', line: '#D6D6DB', soft: '#F5F6F3', green: '#2E7D32', greenD: '#1B5E20', mint: '#E7F3E8', gold: '#F9B233', red: '#C4261D', blue: '#1F5FBF', purple: '#7B4BB7', wall: '#3A3A40' };
+  const font = (w, px) => w + ' ' + px + 'px Inter, system-ui, sans-serif';
+  const mm = (v) => U.mm(Math.round(v));
+  const kwText = (v) => String(Math.round(v * 100) / 100);
+  const rad = (d) => (d * Math.PI) / 180;
+
+  /* ---------- what the pages say ---------- */
+  const FIELDS = { id: '', inverter: '', payment: '', excess: '', offering: '', chCable: 0, chInverter: 0, chFee: 0, dc: 0, ac: 0, la: 0, earth: 0, conduit: 0, notes: '', must: '' };
+  const docOf = (p) => Object.assign({}, FIELDS, p.doc || {});
+  const COMPANY = { name: 'ST Green Energy', tag: 'Solar Done Right', phone: '97626 69501 · 97626 69702', web: 'stgreenenergy.in', notes: '' };
+  const company = () => Object.assign({}, COMPANY, A.S.company || {});
+  const projectId = (p) => docOf(p).id || 'STG-' + String(p.id || '').replace(/^plan-/, '').toUpperCase();
+  const setLabel = (kit, key) => { const z = K.sizeOf(kit, key); return z ? z.label + (z.joined ? ' joined' : ' set') : key; };
+  function structureText(p, res) {
+    const st = p.solar.structure, kit = p.solar.kit || K.KIT;
+    if (st.kind !== 'prefab') return 'Site-cut structure, ' + (st.steel === 'hdg' ? 'hot dip galvanised' : 'GI');
+    const set = kit.sets[st.set] || kit.sets.hdg, t = res.ours.filter((g) => g.size).map((g) => setLabel(kit, g.size));
+    return 'Prefab kit, ' + set.label.toLowerCase() + (t.length ? ' · ' + t.join(', ') : '');
+  }
+  function overhangText(res) {
+    const out = [];
+    for (const g of res.ours) for (const o of (g.fit && g.fit.out) || []) out.push(mm(o.mm) + ' mm past wall ' + (o.i + 1) + (res.ours.length > 1 ? ' (' + g.name + ')' : ''));
+    return out.length ? out.join(', ') : 'None';
+  }
+  const panelText = (p) => { const x = K.panelById(A.S.panels, p.solar.panel); return (x ? x.make + ' ' + x.name + ', ' : '') + p.solar.watt + ' W'; };
+  const northVec = (W) => { const t = rad(-W.faces - 180); return [Math.sin(t), Math.cos(t)]; };
+  const bearing = (W, v) => G.norm360((Math.atan2(v[0], v[1]) * 180) / Math.PI + W.faces + 180);
+  const dateText = () => new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  /* ---------- drawing ---------- */
+  function text(ctx, s, x, y, o) {
+    o = o || {};
+    ctx.font = font(o.w || 400, o.px || 22); ctx.fillStyle = o.c || C.ink; ctx.textAlign = o.al || 'left'; ctx.textBaseline = o.bl || 'alphabetic';
+    ctx.fillText(String(s), x, y);
+    return ctx.measureText(String(s)).width;
+  }
+  /* text broken into lines of at most maxW; returns the y under the last line */
+  function wrap(ctx, s, x, y, maxW, lh, o) {
+    o = o || {};
+    ctx.font = font(o.w || 400, o.px || 22);
+    for (const para of String(s || '').split('\n')) {
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        const t = line ? line + ' ' + word : word;
+        if (line && ctx.measureText(t).width > maxW) { text(ctx, line, x, y, o); y += lh; line = word; } else line = t;
+      }
+      if (line) { text(ctx, line, x, y, o); y += lh; }
+    }
+    return y;
+  }
+  const seg = (ctx, a, b) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+  function path(ctx, pts, close) { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); if (close !== false) ctx.closePath(); }
+  function shape(ctx, pts, o) { path(ctx, pts); if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); } if (o.stroke) { ctx.strokeStyle = o.stroke; ctx.lineWidth = o.lw || 2; ctx.setLineDash(o.dash || []); ctx.stroke(); ctx.setLineDash([]); } }
+  /* a dimension between two page points, its line `off` pixels along the unit normal n */
+  function dim(ctx, a, b, n, off, label, o) {
+    o = o || {};
+    const a2 = [a[0] + n[0] * off, a[1] + n[1] * off], b2 = [b[0] + n[0] * off, b[1] + n[1] * off], px = o.px || 19;
+    ctx.strokeStyle = o.c || C.ink2; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    const e = off >= 0 ? 7 : -7;
+    seg(ctx, a, [a2[0] + n[0] * e, a2[1] + n[1] * e]); seg(ctx, b, [b2[0] + n[0] * e, b2[1] + n[1] * e]); seg(ctx, a2, b2);
+    const dx = b2[0] - a2[0], dy = b2[1] - a2[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    for (const q of [a2, b2]) seg(ctx, [q[0] - (ux + n[0]) * 6, q[1] - (uy + n[1]) * 6], [q[0] + (ux + n[0]) * 6, q[1] + (uy + n[1]) * 6]);
+    // the number reads from the bottom or from the right of the page, never upside down
+    let ang = Math.atan2(dy, dx);
+    if (ang > Math.PI / 2 - 0.01) ang -= Math.PI; else if (ang < -Math.PI / 2 - 0.01) ang += Math.PI;
+    ctx.save();
+    ctx.translate((a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2); ctx.rotate(ang);
+    ctx.font = font(600, px);
+    const w = ctx.measureText(label).width;
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-w / 2 - 5, -px * 0.72, w + 10, px * 1.36);
+    ctx.fillStyle = o.tc || C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 0, 1);
+    ctx.restore();
+  }
+  /* a round mark with a letter or number */
+  function tag(ctx, p, s, o) {
+    o = o || {};
+    const r = o.r || 17;
+    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = o.fill || C.green; ctx.fill();
+    text(ctx, s, p[0], p[1] + 1, { w: 700, px: r * 1.05, c: '#FFFFFF', al: 'center', bl: 'middle' });
+  }
+  /* plan mm to page pixels, the front of the house at the bottom of the box */
+  function fit2d(bb, box, padPx) {
+    const s = Math.min((box.w - 2 * padPx) / Math.max(1, bb[2] - bb[0]), (box.h - 2 * padPx) / Math.max(1, bb[3] - bb[1]));
+    const ox = box.x + box.w / 2 - (s * (bb[0] + bb[2])) / 2, oy = box.y + box.h / 2 + (s * (bb[1] + bb[3])) / 2;
+    return { s, P: (p) => [ox + s * p[0], oy - s * p[1]], N: (n) => [n[0], -n[1]] };
+  }
+  function northArrow(ctx, W, x, y) {
+    const n = northVec(W), a = Math.atan2(n[0], n[1]);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    path(ctx, [[0, -34], [13, 6], [0, -2], [-13, 6]]); ctx.fillStyle = C.red; ctx.fill();
+    ctx.restore();
+    text(ctx, 'N', x + Math.sin(a) * 50, y - Math.cos(a) * 50 + 1, { w: 700, px: 22, al: 'center', bl: 'middle' });
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = C.ink; ctx.fill();
+  }
+  function scaleBar(ctx, T, x, y) {
+    const steps = [500, 1000, 2000, 5000, 10000, 20000], len = steps.find((v) => v * T.s > 110) || 20000;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3; seg(ctx, [x, y], [x + len * T.s, y]);
+    ctx.lineWidth = 2; seg(ctx, [x, y - 7], [x, y + 7]); seg(ctx, [x + len * T.s, y - 7], [x + len * T.s, y + 7]);
+    text(ctx, len / 1000 + ' m', x + (len * T.s) / 2, y - 12, { px: 18, w: 600, al: 'center' });
+  }
+  /* a picture set into a box, kept whole, with a hairline round it */
+  function picture(ctx, img, box) {
+    ctx.fillStyle = C.soft; ctx.fillRect(box.x, box.y, box.w, box.h);
+    if (img) {
+      const s = Math.min(box.w / img.width, box.h / img.height), w = img.width * s, hh = img.height * s;
+      ctx.drawImage(img, box.x + (box.w - w) / 2, box.y + (box.h - hh) / 2, w, hh);
+    } else text(ctx, 'The 3D view is not available on this phone', box.x + box.w / 2, box.y + box.h / 2, { al: 'center', c: C.ink3 });
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.strokeRect(box.x, box.y, box.w, box.h);
+  }
+  /* rows of name and value; returns the y under the table */
+  function kvTable(ctx, x, y, w, title, rows, o) {
+    o = o || {};
+    const rh = o.rh || 50, split = o.split || 0.42;
+    if (title) { text(ctx, title, x, y + 26, { w: 700, px: 24, c: C.greenD }); y += 42; }
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; seg(ctx, [x, y], [x + w, y]);
+    for (const [k, v] of rows) {
+      text(ctx, k, x + 14, y + rh / 2 + 1, { px: 21, c: C.ink2, bl: 'middle' });
+      ctx.font = font(600, 21);
+      let val = String(v == null || v === '' ? 'To be confirmed' : v);
+      const maxW = w * (1 - split) - 20;
+      while (ctx.measureText(val).width > maxW && val.length > 8) val = val.slice(0, -2);
+      if (val !== String(v == null || v === '' ? 'To be confirmed' : v)) val += '…';
+      text(ctx, val, x + w * split, y + rh / 2 + 1, { px: 21, w: 600, bl: 'middle', c: v == null || v === '' ? C.ink3 : C.ink });
+      y += rh;
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; seg(ctx, [x, y], [x + w, y]);
+    }
+    return y;
+  }
+  /* a table with columns: cols [{ t, w (share), al }], rows of cells; returns the y under it */
+  function grid(ctx, x, y, w, cols, rows, o) {
+    o = o || {};
+    const rh = o.rh || 44, px = o.px || 20, xs = [];
+    let cx = x;
+    for (const c of cols) { xs.push(cx); cx += w * c.w; }
+    ctx.fillStyle = C.soft; ctx.fillRect(x, y, w, rh);
+    cols.forEach((c, i) => text(ctx, c.t, c.al === 'right' ? xs[i] + w * c.w - 12 : xs[i] + 12, y + rh / 2 + 1, { px: px - 1, w: 700, c: C.ink2, bl: 'middle', al: c.al || 'left' }));
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; seg(ctx, [x, y], [x + w, y]);
+    y += rh;
+    for (const r of rows) {
+      r.forEach((v, i) => { if (v && v.tag) tag(ctx, [xs[i] + 28, y + rh / 2], v.tag, { r: 15, fill: v.fill }); else text(ctx, v == null ? '' : v, cols[i].al === 'right' ? xs[i] + w * cols[i].w - 12 : xs[i] + 12, y + rh / 2 + 1, { px, w: i === 1 && o.bold !== false ? 600 : 400, bl: 'middle', al: cols[i].al || 'left' }); });
+      y += rh;
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; seg(ctx, [x, y], [x + w, y]);
+    }
+    return y;
+  }
+  function frame(ctx, title, p, n, N) {
+    const co = company();
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, PW, PH);
+    ctx.beginPath(); ctx.arc(MX + 17, 77, 17, 0, 7); ctx.fillStyle = C.gold; ctx.fill();
+    const w = text(ctx, co.name.toUpperCase(), MX + 48, 90, { w: 700, px: 34, c: C.greenD });
+    const tw = text(ctx, title, PW - MX, 90, { w: 600, px: 32, al: 'right' });
+    ctx.font = font(400, 20);
+    if (co.tag && MX + 48 + w + 16 + ctx.measureText(co.tag).width < PW - MX - tw - 30) text(ctx, co.tag, MX + 48 + w + 16, 90, { px: 20, c: C.ink3 });
+    ctx.strokeStyle = C.green; ctx.lineWidth = 3; seg(ctx, [MX, 118], [PW - MX, 118]);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; seg(ctx, [MX, PH - 92], [PW - MX, PH - 92]);
+    text(ctx, [co.web, co.phone].filter(Boolean).join('   ·   '), MX, PH - 58, { px: 18, c: C.ink2 });
+    text(ctx, [p.site.customer, projectId(p), 'Page ' + n + ' of ' + N].filter(Boolean).join('   ·   '), PW - MX, PH - 58, { px: 18, c: C.ink2, al: 'right' });
+    text(ctx, 'Made with Roof Planner. Developed by Shravan Chaudhary.', PW / 2, PH - 28, { px: 15, c: C.ink3, al: 'center' });
+  }
+  const caption = (ctx, s, y) => wrap(ctx, s, MX, y, PW - 2 * MX, 30, { px: 21, c: C.ink2 });
+
+  /* ---------- 3D pictures ---------- */
+  const around = (bb, padMm) => [bb[0] - padMm, bb[1] - padMm, bb[2] + padMm, bb[3] + padMm];
+  /* is the way from the camera to the middle of the box free of buildings? */
+  function clearView(W, bb, z) {
+    const c = CAM.state().pos, from = [c[0] * 1000, -c[2] * 1000, c[1] * 1000], to = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, z == null ? 1500 : z];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 12, q = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+      for (const w of W.list) if ((w.shape === 'prism' || w.shape === 'round') && q[2] < w.z1 + (w.par ? w.par.h : 0) && q[2] > w.z0 - 50 && q[0] > w.bb[0] && q[0] < w.bb[2] && q[1] > w.bb[1] && q[1] < w.bb[3] && G.inPoly(w.poly, q[0], q[1])) return false;
+    }
+    // a tree or a tower close to the line of sight and taller than it there
+    const dx = to[0] - from[0], dy = to[1] - from[1], L2 = dx * dx + dy * dy || 1;
+    for (const w of W.list) {
+      if (w.shape !== 'tree' && w.shape !== 'tower') continue;
+      const t = ((w.c[0] - from[0]) * dx + (w.c[1] - from[1]) * dy) / L2;
+      if (t < 0.02 || t > 0.9) continue;
+      const d = Math.hypot(from[0] + dx * t - w.c[0], from[1] + dy * t - w.c[1]);
+      if (d < (w.b.d || 3000) / 2 + 2500 && w.z1 > from[2] + (to[2] - from[2]) * t - 1500) return false;
+    }
+    return true;
+  }
+  /* pose.tries: other poses to use when a building stands in the way of the first */
+  function snap(w, hh, pose) {
+    return SC.shot(w, hh, () => {
+      const st = A.state, hour = pose.hour;
+      if (hour != null) SC.setSun(SH.sunAt(A.S.location, st.res.W.faces, '12-21', hour)); else A.sunNow();
+      for (const q of [pose].concat(pose.tries || [])) {
+        CAM.fit(pose.bb, Object.assign({ now: true }, pose, q));
+        if (pose.top || !pose.tries || clearView(st.res.W, pose.bb, pose.z)) break;
+      }
+    });
+  }
+  /* views of the whole roof from the side the panels face: left of it, right of it, then higher */
+  function corner(res, side) {
+    const g = res.ours[0], y0 = g ? yawTo(g.v) : 0;
+    const list = [0.6, -0.6, 1.2, -1.2, 2.4, -2.4].map((d) => ({ yaw: y0 + d * side, pitch: 0.55 })).concat([{ yaw: y0 + 0.6 * side, pitch: 0.95 }]);
+    return Object.assign({ bb: A.fitBox(), tries: list.slice(1) }, list[0]);
+  }
+  const yawTo = (v) => Math.atan2(-v[0], v[1]);   // the view turned to look along the plan direction v
+  const tablesBox = (res) => { const pts = [].concat(...res.ours.map((g) => g.steelFoot || g.foot)); return pts.length ? G.bbox(pts) : A.fitBox(); };
+
+  /* ---------- the pages ---------- */
+  function cover(ctx, x) {
+    const { p, res, S } = x, sh = res.shade;
+    picture(ctx, snap(1100, 700, corner(res, 1)), { x: MX, y: TOP, w: PW - 2 * MX, h: 700 });
+    let y = TOP + 700 + 70;
+    text(ctx, 'Rooftop solar design', MX, y, { w: 700, px: 52, c: C.greenD });
+    y += 56;
+    text(ctx, p.site.customer || 'Customer', MX, y, { w: 600, px: 34 });
+    y += 38;
+    if (p.site.address) y = wrap(ctx, p.site.address, MX, y, PW - 2 * MX, 30, { px: 23, c: C.ink2 }) + 4;
+    text(ctx, [projectId(p), dateText(), p.site.executive ? 'Prepared by ' + p.site.executive : ''].filter(Boolean).join('   ·   '), MX, y + 8, { px: 21, c: C.ink3 });
+    y += 54;
+    const g0 = res.ours[0];
+    const facts = [
+      [kwText(res.kwp) + ' kWp', 'System size'],
+      [res.count + ' × ' + p.solar.watt + ' W', 'Panels'],
+      [g0 ? Math.round(g0.tiltDeg * 10) / 10 + '° · ' + Math.round(g0.facing) + '° ' + RP.sun.compass(g0.facing) : 'Not placed', 'Tilt and facing'],
+      [sh ? Math.round(sh.score * 100) + '%' : 'Not counted', 'Sun score'],
+      [res.units != null ? U.num(Math.round(res.units / 10) * 10) + '*' : 'Not counted', 'Units a year*'],
+      [g0 ? mm(g0.front) + ' to ' + mm(g0.back) + ' mm' : 'Not placed', 'Panel height above roof'],
+    ];
+    const cw = (PW - 2 * MX - 2 * 22) / 3;
+    facts.forEach(([v, k], i) => {
+      const bx = MX + (i % 3) * (cw + 22), by = y + Math.floor(i / 3) * 142;
+      ctx.fillStyle = C.soft; ctx.fillRect(bx, by, cw, 120);
+      ctx.fillStyle = C.green; ctx.fillRect(bx, by, 6, 120);
+      text(ctx, v, bx + 26, by + 58, { w: 700, px: 32 });
+      text(ctx, k, bx + 26, by + 94, { px: 20, c: C.ink2 });
+    });
+    y += 2 * 142 + 30;
+    text(ctx, 'Structure: ' + structureText(p, res), MX, y, { px: 23, w: 600 });
+    wrap(ctx, '*Estimate, from the sun data for ' + (S.location.name || 'Agra') + ' and the roof as measured. Actual generation depends on weather, cleaning and grid availability.', MX, y + 42, PW - 2 * MX, 28, { px: 19, c: C.ink2 });
+  }
+  function details(ctx, x) {
+    const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, rupee = (v) => (v ? '₹ ' + U.num(v) : '₹ 0');
+    let y = kvTable(ctx, MX, TOP + 10, w, 'Project details', [
+      ['Customer name', p.site.customer], ['Project ID', projectId(p)],
+      ['Project capacity', kwText(res.kwp) + ' kWp · ' + res.count + ' panels, ' + panelText(p)],
+      ['Structure type', structureText(p, res)], ['Inverter location', d.inverter], ['Payment type', d.payment],
+      ['Excess cable', d.excess], ['Overhang', overhangText(res)], ['Offering type', d.offering],
+    ]);
+    y = kvTable(ctx, MX, y + 44, w, 'Additional charges', [
+      ['Extra cable cost', rupee(d.chCable)], ['Inverter location charge', rupee(d.chInverter)], ['Convenience fee', rupee(d.chFee)],
+      ['Total additional charges', rupee((+d.chCable || 0) + (+d.chInverter || 0) + (+d.chFee || 0))],
+    ]);
+    text(ctx, 'Cable and conduit lengths', MX, y + 70, { w: 700, px: 24, c: C.greenD });
+    y = grid(ctx, MX, y + 86, w, ['DC', 'AC', 'LA', 'Earthing', 'Conduit'].map((t) => ({ t: t + ' (m)', w: 0.2 })), [[d.dc, d.ac, d.la, d.earth, d.conduit].map((v) => (v ? U.num(v) : '0'))], { bold: false });
+    const notes = [co.notes, d.notes].filter((s) => s && s.trim()).join('\n');
+    if (notes) { text(ctx, 'Additional notes', MX, y + 70, { w: 700, px: 24, c: C.greenD }); wrap(ctx, notes, MX, y + 110, w, 31, { px: 21 }); }
+  }
+  function topView(ctx, x) {
+    const { p, res } = x, box = { x: MX, y: TOP, w: PW - 2 * MX, h: 1180 };
+    picture(ctx, snap(1100, 1180, { bb: A.fitBox(), top: true }), box);
+    northArrow(ctx, res.W, box.x + box.w - 80, box.y + 96);
+    let y = box.y + box.h + 44;
+    const g0 = res.ours[0];
+    y = grid(ctx, MX, y, PW - 2 * MX, [{ t: 'Table', w: 0.16 }, { t: 'Set', w: 0.3 }, { t: 'Panels', w: 0.14 }, { t: 'Tilt', w: 0.12 }, { t: 'Facing', w: 0.12 }, { t: 'Height (mm)', w: 0.16 }],
+      res.ours.slice(0, 5).map((g) => [g.name, g.size ? setLabel(p.solar.kit || K.KIT, g.size) : g.rows + ' × ' + g.cols, String(g.count), Math.round(g.tiltDeg * 10) / 10 + '°', Math.round(g.facing) + '° ' + RP.sun.compass(g.facing), mm(g.front) + ' to ' + mm(g.back)]), { px: 19 });
+    if (!g0) caption(ctx, 'No panels are placed yet.', y + 40);
+  }
+  function isoViews(ctx, x) {
+    const hh = 690, w = PW - 2 * MX;
+    picture(ctx, snap(1100, hh, corner(x.res, 1)), { x: MX, y: TOP, w, h: hh });
+    picture(ctx, snap(1100, hh, corner(x.res, -1)), { x: MX, y: TOP + hh + 30, w, h: hh });
+    caption(ctx, 'The roof from two sides, with the shadows of 21 December at ' + hourText(x.p.view && x.p.view.time != null ? x.p.view.time : 10) + '.', TOP + 2 * hh + 76);
+  }
+
+  /* the roof and what stands on it: outlines, wall lengths, a mark on every item */
+  function roofPlan(ctx, W, box, o) {
+    o = o || {};
+    const H = W.house, T = fit2d(H.bb, box, o.pad || 120);
+    shape(ctx, H.poly.map(T.P), { fill: '#FAFAF7', stroke: C.wall, lw: 4 });
+    if (H.par) shape(ctx, H.inner.map(T.P), { stroke: C.ink3, lw: 1.5 });
+    const n = H.poly.length;
+    for (let i = 0; i < n; i++) {
+      const e = G.edge(H.poly, i);
+      if (o.walls !== false) dim(ctx, T.P(e.a), T.P(e.b), T.N(e.n), 46, mm(e.len), { px: 20 });
+      const mid = T.P([(e.a[0] + e.b[0]) / 2 - e.n[0] * 0, (e.a[1] + e.b[1]) / 2]);
+      text(ctx, 'Wall ' + (i + 1) + (i === 0 ? ' (front)' : ''), mid[0] + T.N(e.n)[0] * (o.walls === false ? 34 : 88), mid[1] + T.N(e.n)[1] * (o.walls === false ? 34 : 88) + 1, { px: 17, c: C.ink3, al: 'center', bl: 'middle' });
+    }
+    return T;
+  }
+  function drawBlock(ctx, T, w, o) {
+    const pts = w.poly.map(T.P);
+    shape(ctx, pts, { fill: o.fill || '#E9EBE6', stroke: o.stroke || C.ink2, lw: o.lw || 2, dash: w.shape === 'zone' || w.shape === 'hole' ? [7, 5] : [] });
+  }
+  const sizeText = (w) => (w.round ? '⌀ ' + mm(w.b.d || 0) : mm(G.edge(w.poly, 0).len) + ' × ' + mm(G.edge(w.poly, 1).len)) + (w.shape === 'zone' ? '' : ' × ' + mm(w.h) + ' h');
+  function roofDims(ctx, x) {
+    const { res } = x, W = res.W, H = W.house, box = { x: MX, y: TOP, w: PW - 2 * MX, h: 900 };
+    const T = roofPlan(ctx, W, box), items = W.list.filter((w) => w.own && w.id !== H.id && w.shape !== 'zone').slice(0, 14);
+    items.forEach((w, i) => { drawBlock(ctx, T, w, {}); tag(ctx, T.P(w.c), String(i + 1), { r: 15 }); });
+    northArrow(ctx, W, box.x + box.w - 70, box.y + 80);
+    scaleBar(ctx, T, box.x + 20, box.y + box.h - 24);
+    let y = box.y + box.h + 30;
+    const par = H.par ? (H.par.same ? 'Parapet ' + mm(H.par.h) + ' high, ' + mm(H.par.t) + ' thick on all walls.' : 'Parapet by wall: ' + H.par.edges.map((e, i) => (i + 1) + ': ' + (e.h > 0 ? mm(e.h) : 'none')).join(', ') + ' (mm high).') : 'No parapet entered.';
+    y = caption(ctx, 'Roof area ' + (H.area / 1e6).toFixed(1) + ' m². ' + par + ' Lengths in mm, outside to outside.', y + 8) + 12;
+    if (items.length) grid(ctx, MX, y, PW - 2 * MX, [{ t: 'No.', w: 0.08 }, { t: 'On the roof', w: 0.27 }, { t: 'Size (mm)', w: 0.33 }, { t: 'From the walls (mm)', w: 0.32 }],
+      items.map((w, i) => [{ tag: String(i + 1) }, w.label, sizeText(w), w.parent && w.parent !== H.id ? 'On the ' + W.by.get(w.parent).label.toLowerCase() : PL.wallDists(W, w).slice(0, 2).map((d) => 'wall ' + (d.i + 1) + ': ' + mm(Math.max(0, d.d))).join(', ')]), { rh: Math.min(44, Math.floor((BOT - y - 50) / (items.length + 1))), px: 19 });
+  }
+  function shadowObjects(ctx, x) {
+    const { res } = x, W = res.W, H = W.house, w0 = PW - 2 * MX;
+    const things = W.list.filter((w) => !w.own && !w.parent).slice(0, 12);
+    picture(ctx, snap(1100, 560, Object.assign(corner(res, 1), { bb: W.bb, tries: null })), { x: MX, y: TOP, w: w0, h: 560 });
+    const box = { x: MX, y: TOP + 590, w: w0, h: 500 };
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.strokeRect(box.x, box.y, box.w, box.h);
+    const T = fit2d(things.length ? W.bb : H.bb, box, 50);
+    shape(ctx, H.poly.map(T.P), { fill: C.mint, stroke: C.green, lw: 3 });
+    const hc = T.P(H.c); text(ctx, 'Our roof', hc[0], hc[1], { px: 18, w: 600, c: C.greenD, al: 'center', bl: 'middle' });
+    things.forEach((w, i) => { drawBlock(ctx, T, w, { fill: '#E3E4E8' }); tag(ctx, T.P(w.c), String.fromCharCode(65 + i), { r: 15, fill: C.ink2 }); });
+    northArrow(ctx, W, box.x + box.w - 60, box.y + 70);
+    scaleBar(ctx, T, box.x + 20, box.y + box.h - 22);
+    let y = box.y + box.h + 34;
+    if (!things.length) { caption(ctx, 'Nothing taller than the roof is entered around it.', y + 10); return; }
+    const roof = H.top;
+    grid(ctx, MX, y, w0, [{ t: '', w: 0.08 }, { t: 'Around the roof', w: 0.3 }, { t: 'Height above our roof (mm)', w: 0.26 }, { t: 'Gap to our house (mm)', w: 0.2 }, { t: 'Side', w: 0.16 }],
+      things.map((w, i) => {
+        const top = Math.max(...W.list.filter((k) => k.root === w.id).map((k) => k.z1 + (k.par ? k.par.h : 0)));
+        // the gap: the nearest the two outlines come to each other
+        let gap = Infinity;
+        for (const v of w.poly) gap = Math.min(gap, G.inPoly(H.poly, v[0], v[1]) ? 0 : G.distToPoly(H.poly, v));
+        for (const v of H.poly) gap = Math.min(gap, G.inPoly(w.poly, v[0], v[1]) ? 0 : G.distToPoly(w.poly, v));
+        return [{ tag: String.fromCharCode(65 + i), fill: C.ink2 }, w.label, top > roof + 50 ? mm(top - roof) : 'Not higher than our roof', gap < 30 ? 'Touching' : mm(gap), RP.sun.compass(bearing(W, [w.c[0] - H.c[0], w.c[1] - H.c[1]]))];
+      }), { rh: Math.min(44, Math.floor((BOT - y - 30) / (things.length + 1))), px: 19 });
+  }
+  /* the columns of every table on the roof, with what the mason needs to mark them */
+  function structurePlan(ctx, x) {
+    const { p, res } = x, W = res.W, box = { x: MX, y: TOP, w: PW - 2 * MX, h: 930 };
+    const T = roofPlan(ctx, W, box, { walls: false, pad: 110 });
+    for (const w of W.list) if (w.own && w.id !== W.house.id && w.shape !== 'zone') drawBlock(ctx, T, w, { fill: '#EFEFEA', stroke: C.ink3, lw: 1.5 });
+    const rows = [];
+    for (const g of res.ours) {
+      shape(ctx, (g.foot || []).map(T.P), { stroke: C.ink3, lw: 1.5, dash: [8, 6] });
+      const at = (q) => T.P(g.at(q[0], q[1]));
+      for (const s of g.steel || []) {
+        if (s.type === 'rafter' || s.type === 'purlin' || s.type === 'rear') { ctx.strokeStyle = SC.CODE[s.type]; ctx.lineWidth = s.type === 'rear' ? 2 : 4; ctx.setLineDash(s.type === 'rear' ? [6, 5] : []); seg(ctx, at(s.a), at(s.b)); ctx.setLineDash([]); }
+      }
+      const refs = g.blockFoot && g.surf ? PL.distsFrom(g.blockFoot, g.surf.inner, true).slice(0, 2) : [];
+      const from = (l, d) => Math.round(-((l.x - d.e.a[0]) * d.e.n[0] + (l.y - d.e.a[1]) * d.e.n[1]));
+      const legs = g.legs.slice().sort((a, b) => (a.front === b.front ? (a.su || 0) - (b.su || 0) : a.front ? -1 : 1));
+      for (const l of legs) {
+        const sq = l.sq ? l.sq.map(T.P) : G.rect(l.x, l.y, 200, 200, 0).map(T.P);
+        shape(ctx, sq, { fill: '#C9C9C2', stroke: C.ink, lw: 1.5 });
+        const c = T.P([l.x, l.y]);
+        ctx.beginPath(); ctx.arc(c[0], c[1], 5, 0, 7); ctx.fillStyle = SC.CODE.column; ctx.fill();
+        if (l.name) text(ctx, l.name, c[0] + 12, c[1] - 12, { px: 17, w: 700 });
+        if (rows.length < 16 && l.name) rows.push([g.name, l.name, mm(l.len), refs.map((d) => 'wall ' + (d.i + 1) + ': ' + mm(from(l, d))).join(', ') || 'On the roof']);
+      }
+      // the nearest block to each of the two walls, drawn as a dimension
+      for (const d of refs) {
+        const l = legs.slice().sort((a, b) => from(a, d) - from(b, d))[0];
+        if (!l) continue;
+        const dist = from(l, d), a = T.P([l.x, l.y]), b = T.P([l.x + d.e.n[0] * dist, l.y + d.e.n[1] * dist]), n = T.N(d.e.d);
+        dim(ctx, a, b, n, 26, mm(dist), { px: 18, tc: C.blue, c: C.blue });
+      }
+      if (g.kg && legs.length >= 4) {
+        const F = legs.filter((l) => l.front), Bk = legs.filter((l) => !l.front), n = T.N([-g.v[0], -g.v[1]]);
+        for (let i = 0; i + 1 < F.length; i++) dim(ctx, T.P([F[i].x, F[i].y]), T.P([F[i + 1].x, F[i + 1].y]), n, 54, mm(Math.hypot(F[i + 1].x - F[i].x, F[i + 1].y - F[i].y)), { px: 18 });
+        dim(ctx, T.P([F[F.length - 1].x, F[F.length - 1].y]), T.P([Bk[Bk.length - 1].x, Bk[Bk.length - 1].y]), T.N(g.u), 54, mm(g.kg.kit.frame.A), { px: 18 });
+        ctx.strokeStyle = C.ink3; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); seg(ctx, T.P([F[0].x, F[0].y]), T.P([Bk[1].x, Bk[1].y])); ctx.setLineDash([]);
+      }
+    }
+    northArrow(ctx, W, box.x + box.w - 70, box.y + 80);
+    scaleBar(ctx, T, box.x + 20, box.y + box.h - 24);
+    let y = box.y + box.h + 26;
+    const g0 = res.ours.find((g) => g.kg);
+    const key = [['column', 'Columns on civil blocks'], ['rafter', 'Rafters'], ['purlin', 'Purlins'], ['rear', 'Rear bracing']];
+    let kx = MX;
+    for (const [k, t] of key) { ctx.fillStyle = SC.CODE[k]; ctx.fillRect(kx, y, 26, 12); kx += 36; kx += text(ctx, t, kx, y + 12, { px: 18, c: C.ink2 }) + 28; }
+    y += 40;
+    if (g0) y = caption(ctx, 'F: front (low) columns. B: back columns. Numbered left to right, seen from the front. Block centres are measured from the inside face of the walls. Check diagonal F1 to B2: ' + mm(g0.kg.diagBay) + ' mm. Civil block ' + mm(g0.kg.civil.l) + ' × ' + mm(g0.kg.civil.w) + ' × ' + mm(g0.kg.civil.h) + ' mm.', y + 6) + 6;
+    if (rows.length) grid(ctx, MX, y, PW - 2 * MX, [{ t: 'Table', w: 0.16 }, { t: 'Column', w: 0.12 }, { t: 'Length (mm)', w: 0.18 }, { t: 'Block centre from the walls (mm)', w: 0.54 }], rows, { rh: Math.min(40, Math.floor((BOT - y - 10) / (rows.length + 1))), px: 18 });
+    else if (!res.ours.length) caption(ctx, 'No panels are placed yet.', y + 10);
+  }
+  /* one frame of the kit from its side, to scale, with the heights */
+  function sideDrawing(ctx, g, box) {
+    const kg = g.kg, f = kg.kit.frame, cv = kg.civil, P = kg.panel, hat = f.hat.h, Tk = P.T || 35;
+    const v0 = kg.at(kg.lo, hat)[0], v1 = kg.at(kg.hi, hat)[0], vMin = v0 - 1700, vMax = v1 + 600, zMax = kg.topEdge + 350;
+    const s = Math.min(box.w / (vMax - vMin), box.h / (zMax + 260)), ox = box.x + (box.w - s * (vMax - vMin)) / 2 - s * vMin, oy = box.y + box.h - 150;
+    const Q = (v, z) => [ox + s * v, oy - s * z], at = (a, m) => { const q = kg.at(a, m); return Q(q[0], q[1]); };
+    // the roof
+    ctx.fillStyle = '#ECECE6'; ctx.fillRect(Q(vMin, 0)[0], oy, s * (vMax - vMin), 26);
+    ctx.strokeStyle = C.wall; ctx.lineWidth = 3; seg(ctx, Q(vMin, 0), Q(vMax, 0));
+    for (const [v, top] of [[kg.vF, kg.colTopF], [kg.vB, kg.colTopB]]) {
+      if (cv.h > 0) shape(ctx, [Q(v - cv.w / 2, 0), Q(v + cv.w / 2, 0), Q(v + cv.w / 2, cv.h), Q(v - cv.w / 2, cv.h)], { fill: '#C9C9C2', stroke: C.ink2, lw: 1.5 });
+      shape(ctx, [Q(v - f.colW / 2, kg.base), Q(v + f.colW / 2, kg.base), Q(v + f.colW / 2, top), Q(v - f.colW / 2, top)], { fill: SC.CODE.column, stroke: C.ink, lw: 1 });
+    }
+    shape(ctx, [at(0, 0), at(f.rafter, 0), at(f.rafter, -f.rafterDeep), at(0, -f.rafterDeep)], { fill: SC.CODE.rafter, stroke: C.ink, lw: 1 });
+    const along = f.D + f.A / kg.cos - f.side.rafterBack;
+    ctx.strokeStyle = SC.CODE.side; ctx.lineWidth = 4; seg(ctx, Q(kg.vB, kg.colTopB - f.side.colDown), at(along, -f.rafterDeep / 2));
+    for (const e of f.E) shape(ctx, [at(e - 35, 0), at(e + 35, 0), at(e + 35, hat), at(e - 35, hat)], { fill: SC.CODE.purlin, stroke: C.ink, lw: 1 });
+    for (const [a0, a1] of [[kg.lo, kg.lo + P.L], [kg.hi - P.L, kg.hi]]) shape(ctx, [at(a0, hat), at(a1, hat), at(a1, hat + Tk), at(a0, hat + Tk)], { fill: '#22303C', stroke: C.ink, lw: 1 });
+    // a person, 1.7 m
+    const px = vMin + 650;
+    ctx.fillStyle = '#9AA0A6';
+    ctx.beginPath(); ctx.arc(Q(px, 1580)[0], Q(px, 1580)[1], s * 120, 0, 7); ctx.fill();
+    ctx.fillRect(Q(px - 190, 0)[0], Q(px, 1440)[1], s * 380, s * 1440);
+    text(ctx, '1.7 m', Q(px, 0)[0], oy + 50, { px: 17, c: C.ink3, al: 'center' });
+    // the heights and the lengths
+    const lowP = at(kg.lo, hat), hiP = at(kg.hi, hat + Tk);
+    dim(ctx, [lowP[0], oy], lowP, [-1, 0], 34, mm(kg.lowEdge), { px: 19 });
+    dim(ctx, [hiP[0], oy], hiP, [1, 0], 34, mm(kg.topEdge), { px: 19 });
+    dim(ctx, Q(kg.vF, 0), Q(kg.vB, 0), [0, 1], 62, mm(f.A), { px: 19 });
+    dim(ctx, [lowP[0], oy], Q(kg.vF, 0), [0, 1], 62, mm(kg.pastFront), { px: 18 });
+    dim(ctx, Q(kg.vB, 0), [hiP[0], oy], [0, 1], 62, mm(kg.pastBack), { px: 18 });
+    dim(ctx, [lowP[0], oy], [hiP[0], oy], [0, 1], 112, mm(hiP[0] / s - lowP[0] / s) + ' on plan', { px: 19 });
+    text(ctx, mm(f.colFront), Q(kg.vF, 0)[0] + 16, Q(0, kg.base + f.colFront / 2)[1], { px: 18, w: 600, c: C.blue });
+    text(ctx, mm(f.colBack), Q(kg.vB, 0)[0] + 16, Q(0, kg.base + f.colBack / 2)[1], { px: 18, w: 600, c: C.blue });
+    const tp = at(f.rafter * 0.5, hat + Tk + 240);
+    text(ctx, 'Tilt ' + Math.round(kg.tiltDeg * 10) / 10 + '°', tp[0], tp[1], { px: 21, w: 700, al: 'center' });
+  }
+  function sideViews(ctx, x) {
+    const { res } = x, g = res.ours.find((k) => k.kg) || res.ours[0], w = PW - 2 * MX;
+    if (!g) { caption(ctx, 'No panels are placed yet.', TOP + 60); return; }
+    const bb = around(G.bbox(g.steelFoot || g.foot), 900), z = g.base + 1500, hw = (w - 24) / 2;
+    const back = [-g.u[0], -g.u[1]], y0 = yawTo(g.v), up = { yaw: y0 + 0.9, pitch: 0.45 };
+    picture(ctx, snap(538, 520, { bb, yaw: y0, pitch: 0.1, z, tries: [{ yaw: y0 + 0.5, pitch: 0.3 }, { yaw: y0 - 0.5, pitch: 0.3 }, up] }), { x: MX, y: TOP, w: hw, h: 520 });
+    picture(ctx, snap(538, 520, { bb, yaw: yawTo(g.u), pitch: 0.1, z, tries: [{ yaw: yawTo(back), pitch: 0.1 }, { yaw: yawTo(g.u) - 0.5, pitch: 0.3 }, { yaw: yawTo(back) + 0.5, pitch: 0.3 }, { yaw: y0 - 0.9, pitch: 0.45 }] }), { x: MX + hw + 24, y: TOP, w: hw, h: 520 });
+    text(ctx, 'From the front', MX, TOP + 554, { px: 20, c: C.ink2 });
+    text(ctx, 'From the side', MX + hw + 24, TOP + 554, { px: 20, c: C.ink2 });
+    const box = { x: MX, y: TOP + 600, w, h: 760 };
+    if (g.kg) {
+      sideDrawing(ctx, g, box);
+      caption(ctx, g.name + ', one frame from the side, to scale. Heights are above the roof the table stands on, with a civil block of ' + mm(g.kg.civil.h) + ' mm. Lengths in mm.', box.y + box.h + 40);
+    } else caption(ctx, g.name + ': low edge ' + mm(g.front) + ' mm and high edge ' + mm(g.back) + ' mm above the roof, tilt ' + Math.round(g.tiltDeg * 10) / 10 + '°.', box.y + 60);
+  }
+  function colourCoding(ctx, x) {
+    const { p, res } = x, kit = p.solar.kit || K.KIT, set = kit.sets[p.solar.structure.set] || kit.sets.hdg, w = PW - 2 * MX;
+    SC.build(res, p, { code: true, noGlass: true });
+    let img = null;
+    try { img = snap(1100, 760, { bb: around(tablesBox(res), 700), yaw: 0.7, pitch: 0.5, z: (res.ours[0] ? res.ours[0].base : 0) + 1200 }); } finally { A.rebuild(); }
+    picture(ctx, img, { x: MX, y: TOP, w, h: 760 });
+    const g = res.ours.find((k) => k.kg), f = kit.frame;
+    if (!g) { caption(ctx, 'This plan uses a site-cut structure. Member colours apply to the prefab kit.', TOP + 810); return; }
+    const z = K.sizeOf(kit, g.size), cv = g.kg.civil;
+    const rows = [
+      ['column', 'Columns', set.column, mm(f.colFront) + ' front, ' + mm(f.colBack) + ' back'],
+      ['rafter', 'Rafters', set.rafter, mm(f.rafter)],
+      ['purlin', 'Purlins', set.purlin, [...new Set(z.purlin)].map(mm).join(', ') + ', lapped ' + mm(kit.lap)],
+      ['side', 'Side bracing', f.side.sec + ', ' + set.side, 'One per frame'],
+      ['rear', 'Rear bracing', set.rear, [...new Set(K.baysOf(z).filter((b) => b.rear).map((b) => b.rear))].map(mm).join(', ')],
+      ['plate', 'Base plates', mm(f.plate[0]) + ' × ' + mm(f.plate[1]) + ' × ' + f.plate[2], 'Chemical anchors'],
+      ['block', 'Civil blocks', 'Concrete', mm(cv.l) + ' × ' + mm(cv.w) + ' × ' + mm(cv.h)],
+    ];
+    const y = grid(ctx, MX, TOP + 800, w, [{ t: '', w: 0.08 }, { t: 'Member', w: 0.2 }, { t: 'Section and finish', w: 0.42 }, { t: 'Length (mm)', w: 0.3 }], rows.map(([k, n, s, l]) => [{ tag: ' ', fill: SC.CODE[k] }, n, s, l]), { px: 19, rh: 48 });
+    caption(ctx, 'Fasteners: SS 304 nuts and bolts. Structure for ' + g.name + ': ' + setLabel(kit, g.size) + '.', y + 44);
+  }
+  function sunShade(ctx, x) {
+    const { p, res, S } = x, sh = res.shade, w = PW - 2 * MX, cw = (w - 2 * 20) / 3;
+    [9, 12, 15].forEach((hr, i) => {
+      const bx = MX + i * (cw + 20);
+      picture(ctx, snap(353, 420, { bb: A.fitBox(), top: true, hour: hr }), { x: bx, y: TOP, w: cw, h: 420 });
+      text(ctx, '21 December, ' + hourText(hr), bx, TOP + 452, { px: 20, w: 600 });
+    });
+    A.sunNow();
+    let y = TOP + 500;
+    y = caption(ctx, '21 December is the day of the longest shadows. If the panels are clear on this day they are clear all year.', y + 8) + 10;
+    const dec = sh ? (sh.decPanels ? sh.decPanels + ' of ' + res.count : 'None') : 'Not counted';
+    y = kvTable(ctx, MX, y, w, 'Sun and shade', [
+      ['System size', kwText(res.kwp) + ' kWp, ' + res.count + ' panels of ' + p.solar.watt + ' W'],
+      ['Sun score, whole year', sh ? Math.round(sh.score * 100) + '%' : 'Not counted'],
+      ['Panels with shade on 21 December, ' + hourText(S.checkFrom) + ' to ' + hourText(S.checkTo), dec],
+      ['Estimated generation*', res.units != null ? U.num(Math.round(res.units / 10) * 10) + ' units a year*' : 'Not counted'],
+    ], { split: 0.6 });
+    y = wrap(ctx, '*Estimate, from the sun data for ' + (S.location.name || 'Agra') + ' and the roof as measured. Actual generation depends on weather, cleaning and grid availability. Sun score: the share of the year\'s direct sun that reaches the panels, 100% with no shade at all.', MX, y + 44, w, 29, { px: 20, c: C.ink2 });
+    const warn = res.issues.filter((q) => q.level === 'warn' || q.level === 'bad').slice(0, 6);
+    if (warn.length) { text(ctx, 'Design checks', MX, y + 46, { w: 700, px: 24, c: C.greenD }); y += 84; for (const q of warn) y = wrap(ctx, '•  ' + q.text, MX, y, w, 30, { px: 21 }) + 4; }
+  }
+  function notesPage(ctx, x) {
+    const { p } = x, d = docOf(p), w = PW - 2 * MX;
+    let y = TOP + 40;
+    const block = (title, s, empty) => {
+      text(ctx, title, MX, y, { w: 700, px: 24, c: C.greenD });
+      y = wrap(ctx, s && s.trim() ? s : empty, MX, y + 42, w, 32, { px: 22, c: s && s.trim() ? C.ink : C.ink3 }) + 36;
+    };
+    block('Notes', [p.site.notes, d.notes].filter((s) => s && s.trim()).join('\n'), 'No notes.');
+    block('Before installation, the customer will arrange', d.must, 'Nothing listed.');
+    y = Math.max(y + 40, BOT - 420);
+    text(ctx, 'Approval', MX, y, { w: 700, px: 24, c: C.greenD });
+    y = wrap(ctx, 'I have seen this design: the place of the panels, their height and the structure. Work will be done as shown here.', MX, y + 42, w, 32, { px: 22 }) + 40;
+    const bw = (w - 60) / 2;
+    [['For ' + company().name, p.site.executive], ['Customer', p.site.customer]].forEach(([t, name], i) => {
+      const bx = MX + i * (bw + 60);
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.5; seg(ctx, [bx, y + 150], [bx + bw, y + 150]);
+      text(ctx, t, bx, y + 186, { px: 21, w: 600 });
+      text(ctx, (name || 'Name') + '   ·   Date', bx, y + 218, { px: 19, c: C.ink3 });
+    });
+  }
+
+  const PAGES = [
+    ['Design summary', cover], ['Project details', details], ['Top view', topView], ['3D views', isoViews], ['Roof dimensions', roofDims],
+    ['Shadow objects', shadowObjects], ['Structure plan', structurePlan], ['Side view', sideViews],
+    ['Structure colour coding', colourCoding], ['Sun and shade', sunShade], ['Notes and approval', notesPage],
+  ];
+  D.pageNames = () => PAGES.map((q) => q[0]);
+
+  /* Draws every page; onPage({ n, N, title, blob, url }) as each is ready. Resolves to the list. */
+  D.build = async function (onPage) {
+    const st = A.state, p = st.plan;
+    if (!p || !st.res) return [];
+    A.select(null); A.setMode(null);
+    if (!st.res.shade) { try { R.shadeOf(p, A.S, st.res); } catch (e) { /* the pages say "not counted" */ } }
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* the system font then */ }
+    const cam = CAM.state(), x = { p, res: st.res, S: A.S }, out = [];
+    const cv = document.createElement('canvas');
+    cv.width = PW; cv.height = PH;
+    const ctx = cv.getContext('2d');
+    try {
+      for (let i = 0; i < PAGES.length; i++) {
+        const [title, draw] = PAGES[i];
+        frame(ctx, title, p, i + 1, PAGES.length);
+        try { draw(ctx, x); } catch (e) { console.log('ROOFAPP error doc page ' + title + ' ' + (e && e.stack)); text(ctx, 'This page could not be drawn.', MX, TOP + 60, { c: C.red }); }
+        const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.86));
+        const page = { n: i + 1, N: PAGES.length, title, blob, url: URL.createObjectURL(blob) };
+        out.push(page);
+        if (onPage) onPage(page);
+        await new Promise((ok) => setTimeout(ok, 0));
+      }
+    } finally {
+      CAM.setState(cam); A.sunNow(); A.rebuild(); SC.request();
+    }
+    return out;
+  };
+
+  /* ---------- the PDF: one JPEG a page ---------- */
+  D.pdf = async function (pages, title) {
+    const W = 595.28, H = 841.89, parts = [], offs = [];
+    let pos = 0;
+    const enc = (s) => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; };
+    const put = (x) => { const b = typeof x === 'string' ? enc(x) : x; parts.push(b); pos += b.length; };
+    const obj = (n, body, stream) => { offs[n] = pos; put(n + ' 0 obj\n' + body + '\n'); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const n = pages.length, kids = pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + kids + '] >>');
+    for (let i = 0; i < n; i++) {
+      const j = new Uint8Array(await pages[i].blob.arrayBuffer()), q = 3 + i * 3, content = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+      obj(q, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + (q + 1) + ' 0 R >> >> /Contents ' + (q + 2) + ' 0 R >>');
+      obj(q + 1, '<< /Type /XObject /Subtype /Image /Width ' + PW + ' /Height ' + PH + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + j.length + ' >>', j);
+      obj(q + 2, '<< /Length ' + content.length + ' >>', content);
+    }
+    const info = 3 + n * 3, safe = String(title || 'Design').replace(/[^A-Za-z0-9 .,-]/g, ' ');
+    obj(info, '<< /Title (' + safe + ') /Producer (ST Green Roof Planner) >>');
+    const xref = pos, count = info + 1;
+    put('xref\n0 ' + count + '\n0000000000 65535 f \n');
+    for (let i = 1; i < count; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+    put('trailer\n<< /Size ' + count + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    const all = new Uint8Array(pos);
+    let o = 0;
+    for (const b of parts) { all.set(b, o); o += b.length; }
+    return all;
+  };
+  const base64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+
+  /* ---------- the preview: every page before it is sent ---------- */
+  let view = null;
+  D.close = function () { if (!view) return; for (const q of view.pages) URL.revokeObjectURL(q.url); view.el.remove(); view = null; };
+  D.open = function () {
+    D.close();
+    const p = A.state.plan;
+    if (!p) return;
+    const list = h('div', { class: 'docv-pages' }), note = h('span', { class: 'docv-note', text: 'Preparing the pages…' });
+    const send = h('button', { class: 'bt f', disabled: true, onclick: () => D.share() }, ic('file', 18), 'Share PDF');
+    const el = h('div', { class: 'docv' },
+      h('div', { class: 'docv-bar' }, h('button', { class: 'ib', 'aria-label': 'Close the document', onclick: D.close }, ic('x', 22)), h('div', { class: 'docv-tt' }, h('b', { text: 'Design document' }), note)),
+      list,
+      h('div', { class: 'docv-foot' }, h('button', { class: 'bt tn', onclick: () => D.details(() => D.open()) }, ic('pencil', 18), 'Project details'), send));
+    document.body.appendChild(el);
+    view = { el, pages: [], done: false };
+    const mine = view;
+    D.build((q) => {
+      if (view !== mine) { URL.revokeObjectURL(q.url); return; }
+      mine.pages.push(q);
+      list.appendChild(h('div', { class: 'docv-page' }, h('img', { src: q.url, alt: q.title }), h('small', { text: q.n + '. ' + q.title })));
+      note.textContent = 'Page ' + q.n + ' of ' + q.N;
+    }).then(() => { if (view !== mine) return; mine.done = true; send.disabled = false; note.textContent = mine.pages.length + ' pages. Check them, then share.'; });
+  };
+  D.share = async function () {
+    if (!view || !view.done) return;
+    const p = A.state.plan, name = ((p.site.customer || 'design').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'design') + '-solar-design.pdf';
+    const bytes = await D.pdf(view.pages, 'Solar design ' + (p.site.customer || ''));
+    RP.share.file(name, 'application/pdf', 'data:application/pdf;base64,' + base64(bytes), 'Solar design for ' + (p.site.customer || 'your roof') + ' from ' + company().name + '.');
+  };
+
+  /* ---------- the roof as it is sketched on paper at the site (the examples of the guide) ---------- */
+  D.sketch = function (plan, w, hh) {
+    const W = PL.world(plan, A.S), H = W.house, cv = document.createElement('canvas'), INK = '#1D3E8A', BG = '#FFFDF4';
+    cv.width = w; cv.height = hh;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = BG; ctx.fillRect(0, 0, w, hh);
+    if (!H) return cv;
+    const out = W.list.filter((k) => !k.own && !k.parent);
+    let bb = H.bb.slice();
+    if (out.length) { const lim = around(H.bb, 8000); bb = [Math.max(lim[0], W.bb[0]), Math.max(lim[1], W.bb[1]), Math.min(lim[2], W.bb[2]), Math.min(lim[3], W.bb[3])]; }
+    const k = w / 520, T = fit2d(bb, { x: 0, y: 0, w, h: hh }, (out.length ? 46 : 80) * k);
+    const note = (s, q, o) => { o = Object.assign({ px: 16, w: 600, c: INK, al: 'center', bl: 'middle' }, o || {}); o.px = Math.round(o.px * k); ctx.font = font(o.w, o.px); const tw = ctx.measureText(s).width; const x = Math.max(tw / 2 + 6, Math.min(w - tw / 2 - 6, q[0])), y = Math.max(14, Math.min(hh - 14, q[1])); ctx.fillStyle = BG; ctx.globalAlpha = 0.85; ctx.fillRect(x - tw / 2 - 4, y - o.px * 0.7, tw + 8, o.px * 1.4); ctx.globalAlpha = 1; text(ctx, s, x, y + 1, o); };
+    for (const k of out) {
+      shape(ctx, k.poly.map(T.P), { fill: 'rgba(29,62,138,0.07)', stroke: INK, lw: 1.5, dash: [7, 5] });
+      note(k.label + (k.b.floors ? ', G+' + (k.b.floors - 1) : ', ' + mm(k.h) + ' high'), T.P(k.c), { px: 15, w: 500 });
+    }
+    shape(ctx, H.poly.map(T.P), { fill: '#FFFFFF', stroke: INK, lw: 3.5 });
+    if (H.par) shape(ctx, H.inner.map(T.P), { stroke: INK, lw: 1 });
+    for (let i = 0; i < H.poly.length; i++) { const e = G.edge(H.poly, i); dim(ctx, T.P(e.a), T.P(e.b), T.N(e.n), (out.length ? -24 : 30) * k, mm(e.len), { px: Math.round(17 * k), c: INK, tc: INK }); }
+    const items = W.list.filter((k) => k.own && k.id !== H.id);
+    for (const k of items) shape(ctx, k.poly.map(T.P), { fill: 'rgba(29,62,138,0.10)', stroke: INK, lw: 2, dash: k.shape === 'hole' || k.shape === 'zone' ? [6, 4] : [] });
+    for (const k of items) { if (k.parent !== H.id && k.area < 4e6) continue; const big = k.area > 2.5e6 && Math.min(k.bb[2] - k.bb[0], k.bb[3] - k.bb[1]) * T.s > 100 * (w / 520); note(big ? k.label : k.label.split(' ')[0], T.P(k.c), { px: 15 }); if (big) note(sizeText(k), [T.P(k.c)[0], T.P(k.c)[1] + 20 * (w / 520)], { px: 13, w: 500 }); }
+    const e0 = G.edge(H.poly, 0), f = T.P([(e0.a[0] + e0.b[0]) / 2, (e0.a[1] + e0.b[1]) / 2]), n0 = T.N(e0.n);
+    note('FRONT', [f[0] + n0[0] * (out.length ? 16 : 58) * k, f[1] + n0[1] * (out.length ? 16 : 58) * k], { px: 14, w: 700 });
+    if (H.par) note('Parapet ' + (H.par.same ? mm(H.par.h) : 'by wall'), [T.P(H.c)[0], T.P([0, H.bb[1]])[1] - (out.length ? 50 : 22) * k], { px: 14, w: 500 });
+    northArrow(ctx, W, w - 56, 70);
+    return cv;
+  };
+
+  /* ---------- project details: what the first pages say and the app cannot work out ---------- */
+  D.details = function (after) {
+    const p = A.state.plan, f = docOf(p);
+    sheet({ title: 'Project details', sub: 'Shown on the design document. Capacity, structure and overhang come from the design.', tall: true, content: (api) => {
+      const inp = (key, label, o) => {
+        o = o || {};
+        const input = h(o.area ? 'textarea' : 'input', { class: 'inp' + (o.area ? ' area' : ''), type: o.num ? 'number' : 'text', inputmode: o.num ? 'decimal' : null, placeholder: o.ph || '', value: f[key] || (o.num ? '' : ''), oninput: (e) => { f[key] = o.num ? +e.target.value || 0 : e.target.value; } });
+        if (o.area) input.value = f[key] || '';
+        return h('div', { class: 'field' }, h('label', { text: label }), input,
+          o.chips ? h('div', { class: 'chips', style: { marginTop: '6px' } }, o.chips.map((c) => h('button', { class: 'chip', text: c, onclick: () => { f[key] = c; input.value = c; } }))) : null);
+      };
+      const two = (a, b) => h('div', { class: 'two' }, a, b);
+      return [
+        inp('id', 'Project ID', { ph: projectId(Object.assign({}, p, { doc: null })) }),
+        inp('inverter', 'Inverter location', { chips: ['Ground floor', 'First floor', 'Terrace'] }),
+        inp('payment', 'Payment type', { chips: ['Cash', 'Bank transfer', 'EMI', 'Loan'] }),
+        inp('excess', 'Excess cable', { chips: ['No', 'Yes'] }),
+        inp('offering', 'Offering type'),
+        h('div', { class: 'lbl', text: 'Additional charges (₹)' }),
+        two(inp('chCable', 'Extra cable cost', { num: true }), inp('chInverter', 'Inverter location charge', { num: true })),
+        inp('chFee', 'Convenience fee', { num: true }),
+        h('div', { class: 'lbl', text: 'Cable and conduit lengths (m)' }),
+        two(inp('dc', 'DC', { num: true }), inp('ac', 'AC', { num: true })),
+        two(inp('la', 'LA', { num: true }), inp('earth', 'Earthing', { num: true })),
+        inp('conduit', 'Conduit', { num: true }),
+        inp('notes', 'Notes for this project', { area: true }),
+        inp('must', 'Before installation, the customer will arrange', { area: true, ph: 'One point per line' }),
+        h('div', { class: 'acts pad' }, h('button', { class: 'bt f bl', text: 'Save', onclick: () => {
+          api.close();
+          A.change((pp) => { pp.doc = {}; for (const k of Object.keys(FIELDS)) { const v = typeof FIELDS[k] === 'number' ? +f[k] || 0 : String(f[k] || '').trim(); if (v) pp.doc[k] = v; } }, { keepPanels: true });
+          if (after) after();
+        } })),
+      ];
+    } });
+  };
+  /* the company lines on every page, and notes that go on every document (Settings) */
+  D.companySheet = function () {
+    const S = A.S, f = company();
+    sheet({ title: 'Company on documents', sub: 'Printed at the top and the foot of every page of the design document.', tall: true, content: (api) => {
+      const inp = (key, label, area) => { const i = h(area ? 'textarea' : 'input', { class: 'inp' + (area ? ' area' : ''), type: 'text', value: f[key] || '', oninput: (e) => { f[key] = e.target.value; } }); if (area) i.value = f[key] || ''; return h('div', { class: 'field' }, h('label', { text: label }), i); };
+      return [inp('name', 'Company name'), inp('tag', 'Line beside the name'), inp('phone', 'Phone numbers'), inp('web', 'Website'), inp('notes', 'Standard notes on every document', true),
+        h('div', { class: 'acts pad' }, h('button', { class: 'bt f bl', text: 'Save', onclick: () => { api.close(); S.company = {}; for (const k of Object.keys(COMPANY)) S.company[k] = String(f[k] || '').trim(); A.saveSettings(); toast('Saved'); } }))];
+    } });
+  };
+  D.company = company;
+  D.docOf = docOf;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

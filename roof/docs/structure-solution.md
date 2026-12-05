@@ -662,7 +662,12 @@ models**, glass outside a wall is **overhang**, Place again is **Auto layout**, 
 clears it); a table can leave more than one column of places empty (3 panels on a 3 kW set); the card of
 Existing panels is plain (columns, rows, two heights, facing; shade only).
 
-Not built yet, in this order: the site form, the design document PDF and the site pack (sections 10, 11);
+**5.2.0 (6 Dec 2026):** the design document of section 10 is built (`www/js/doc.js`: eleven pages, preview,
+PDF by our own writer, Project details in place of the site form, which Bharat keeps on paper), sets joined
+by their purlins (`K.sizeOf('2x3+2x3')`, `K.options`), tree shapes and towers with partial shade, the guide
+with worked examples. `roof/CLAUDE.md` is the handover and the place to look first.
+
+Not built yet, in this order: the site pack (marking sheet, material list; the site form is dropped);
 the person for scale and the way past check (5.1); typing a side or a diagonal later in Shape with the
 solver; direction from a shadow, shadow check, sun path, 5 minute steps, steel in the shade casters
 (section 9); the cutting structure.

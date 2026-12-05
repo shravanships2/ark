@@ -383,6 +383,64 @@ test('glass may never be over a neighbour', () => {
   assert.ok(!g.fit.ok); assert.match(g.fit.why, /^Overhangs Neighbour/);
 });
 
+test('trees and towers: the shape decides the shadow, leaves and lattice stop a share of the sun', async () => {
+  const make = (add) => {
+    const plan = PL.newPlan(SK, { l: 9000, w: 12000, floors: 1, faces: 180 });
+    Object.assign(plan.solar, B, { watt: 580, target: { kw: 3 } });
+    plan.tables.push(SO.makeTable(plan, plan.blocks[0].id, [4500, 4000], 0, null, null, '2x3'));
+    if (add) add(plan);
+    const res = R.evaluate(plan, SK);
+    R.shadeOf(plan, SK, res);
+    return res.shade;
+  };
+  const tree = (o) => (plan) => { const b = PL.makeBlock(plan, 'tree', [4500, -3500], { d: 7000, h: 12000 }); Object.assign(b, o); plan.blocks.push(b); };
+  const open = make(null), dense = make(tree({})), thin = make(tree({ leaves: 'thin' })), palm = make(tree({ form: 'palm', trunk: 10000, d: 3500 }));
+  assert.ok(open.score > 0.995 && open.decPanels === 0);
+  assert.ok(dense.decPanels > 0 && dense.score < thin.score && thin.score < open.score, [dense.score, thin.score, open.score].join(' '));
+  assert.equal(thin.decPanels, 0);                       // under half the sun stopped: not counted as in shade, but the units are less
+  assert.ok(palm.score > dense.score);                   // a bare trunk with a small crown at the top
+  // a crown of each form: the tall one is leaves from near the ground, the palm only at the top
+  assert.ok(PL.treeOf({ form: 'tall', trunk: 500, d: 2500 }, 9000).slices[0].z0 === 500);
+  assert.ok(PL.treeOf({ form: 'palm', trunk: 99999, d: 3000 }, 10000).trunk <= 9200);
+  assert.ok(PL.treeOf({ form: 'wide', d: 9000 }, 10000).slices[0].r > PL.treeOf({ form: 'wide', d: 9000 }, 10000).slices[5].r);
+  // a lattice tower to the south: a thin net of shadow, a single pole: a full narrow one
+  const tower = (o) => (plan) => { const b = PL.makeBlock(plan, 'tower', [4500, -6000], { h: 30000 }); Object.assign(b, o); plan.blocks.push(b); };
+  const lat = make(tower({})), mono = make(tower({ form: 'mono', d: 900, top: 450 }));
+  assert.equal(lat.decPanels, 0); assert.ok(lat.score < open.score && lat.score > dense.score, lat.score + ' ' + open.score);
+  assert.ok(mono.score < open.score);
+  const tw = PL.towerOf({ d: 3000, top: 900 }, 30000);
+  assert.equal(tw.form, 'lattice'); assert.ok(tw.parts[0].op === 0.6 && tw.parts[1].op === 0.25 && tw.parts[1].w === 3000);
+});
+
+test('sets joined by their purlins: frames, bracing, places, what the store gives', () => {
+  const kit = K.KIT;
+  // two 3 kW sets: purlins 3,630 + 3,630 lapped 150; the columns at the joint stand 725 + 725 - 150 apart
+  const z = K.sizeOf(kit, '2x3+2x3');
+  assert.deepEqual(z.J, [2180, 1300, 2180]); assert.equal(K.lineOf(kit, '2x3+2x3'), 7110); assert.equal(z.kw, 6);
+  assert.deepEqual([K.across(kit, '2x3+2x3', 1134), K.across(kit, '2x3+2x3', 1303)], [6, 5]);
+  const g = K.geom(kit, '2x3+2x3', B, { h: 300 });
+  assert.deepEqual(g.us, [-2830, -650, 650, 2830]); assert.equal(g.count, 12); near(g.topEdge, KG.topEdge, 0.01);
+  const m = K.members(g);
+  assert.deepEqual(m.filter((x) => x.type === 'rear').map((x) => [x.bay, x.nominal]), [[0, 2440], [2, 2440]]);   // none across the joint
+  assert.equal(m.filter((x) => x.type === 'column').length, 8); assert.equal(m.filter((x) => x.type === 'purlin').length, 8);
+  // the 4 kW set has its end columns 75 from the purlin ends: two of them share the frame at the joint
+  assert.deepEqual(K.sizeOf(kit, '2x4+2x4').J, [2320, 2320, 2320, 2320]);
+  assert.deepEqual(K.sizeOf(kit, '2x5+2x5').J, [2250, 2250, 1300, 2250, 2250]);
+  // ends that do not match are not joined: the table would sit off its middle
+  assert.equal(K.sizeOf(kit, '2x3+2x4'), null); assert.equal(K.joinKey(kit, ['2x3', '2x4']), null);
+  // what the store gives is the two sets, with the bolts of the four purlin joints
+  const b2 = K.bom(kit, '2x3+2x3', { panels: 10 }), b1 = K.bom(kit, '2x3', { panels: 0 });
+  assert.equal(b2.rafters, 2 * b1.rafters); assert.deepEqual(b2.purlins, { 3630: 8 }); assert.equal(b2.m8, 10 * 4 + 4 * 4);
+  // the choice for a system: the sets that add up to it first, joined before separate
+  const first = (watt, kw) => K.options(kit, 'hdg', 1134, Math.ceil((kw * 1000) / watt - 1e-9), kw, 6)[0].tables;
+  assert.deepEqual(first(620, 3), ['2x3']); assert.deepEqual(first(620, 5), ['2x5']);
+  assert.deepEqual(first(620, 6), ['2x3+2x3']); assert.deepEqual(first(580, 6), ['2x3+2x3']);
+  assert.deepEqual(first(620, 8), ['2x4+2x4']); assert.deepEqual(first(620, 10), ['2x5+2x5']);
+  assert.deepEqual(K.options(kit, 'zam', 1134, 13, 8, 6)[0].tables, ['2x5+2x3']);
+  // asked in panels, not kW: fewest empty places as before
+  assert.deepEqual(K.options(kit, 'hdg', 1134, 10, null, 6)[0].tables, ['2x5']);
+});
+
 test('the kit placed by the app: sizes from the count, never past the house line', async () => {
   const plan = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(plan.solar, B, { watt: 620, target: { panels: 14 } });
@@ -407,13 +465,21 @@ test('the kit placed by the app: sizes from the count, never past the house line
   p11.solar.sets = ['2x3', '2x4'];
   const o11 = await LY.place(p11, SK, {});
   assert.equal(o11.placed, 11); assert.deepEqual(p11.tables.map((t) => t.size), ['2x4', '2x3']); assert.equal(p11.tables[1].skip.length, 3);
-  // sets picked by hand: 6 kW as two 3 kW sets, not the one 5 kW set the app would take
+  // 6 kW is two 3 kW sets joined by their purlins into one table (Bharat, 5 Dec); picked by hand they
+  // stand as two tables, and on a roof too narrow for the joined table the app takes two by itself
   const p6 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(p6.solar, B, { watt: 620, target: { kw: 6 } });
-  assert.deepEqual((await LY.place(p6, SK, {})) && p6.tables.map((t) => t.size), ['2x5']);
+  const j6 = await LY.place(p6, SK, {});
+  assert.equal(j6.placed, 10); assert.deepEqual(p6.tables.map((t) => t.size), ['2x3+2x3']); assert.equal(p6.tables[0].skip.length, 2);
+  const r6 = R.evaluate(p6, SK);
+  assert.ok(r6.ours[0].fit.ok, r6.ours[0].fit.why); assert.equal(r6.ours[0].legs.length, 8);
   p6.solar.sets = ['2x3', '2x3'];
   const o6 = await LY.place(p6, SK, {});
   assert.equal(o6.placed, 10); assert.deepEqual(p6.tables.map((t) => t.size), ['2x3', '2x3']);
+  const n6 = PL.newPlan(SK, { l: 6400, w: 16000, floors: 1, faces: 180 });
+  Object.assign(n6.solar, B, { watt: 620, target: { kw: 6 } });
+  const s6 = await LY.place(n6, SK, {});
+  assert.equal(s6.placed, 10); assert.deepEqual(n6.tables.map((t) => t.size), ['2x3', '2x3']);
   assert.equal(p6.tables.reduce((a, t) => a + t.skip.length, 0), 2);
   // 1303 wide panels: the same frames carry 2, 3 and 4 across
   const p2 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });

@@ -1,5 +1,8 @@
 # Roof Planner (phone), version 5: Blocks
 
+**Start with `CLAUDE.md` in this folder**: the handover with the goal, every feature, the engine's rules,
+the decisions, the open points and what comes next. It is updated with every build.
+
 The ST Green Roof Planner as an Android app for the site executive: the house and everything around it
 built as blocks in 3D, sizes in millimetres, the panels placed by the app or by hand, the sun and the
 shade worked out from the geometry, the result shared from the phone.
@@ -10,6 +13,8 @@ Arka's folders (`app/`, `supabase/`, `tool/`) and builds are not touched by anyt
 The solution this version builds is in `docs/blocks-solution.md` (Bharat's yes on 2 Dec 2026).
 Version 5.1 adds the prefabricated kit, the panels by size, Draw, walls of their own height and chajjas:
 `docs/structure-solution.md` (his "now build the app" on 5 Dec 2026), section 17 for what is in.
+Version 5.2 adds sets joined by their purlins, tree shapes and towers with partial shade, the design
+document (PDF) with its preview, project details, and the guide with worked examples.
 
 ## What is where
 
@@ -24,6 +29,8 @@ Version 5.1 adds the prefabricated kit, the panels by size, Draw, walls of their
 | `www/js/edit.js` | Fingers on the view: pick, hold to lift, drag with snapping and live distances, stretch, raise, turn, shape corners, tables moved and turned with a live fit check. |
 | `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards of a picked block or table. |
 | `www/js/draw.js`, `kitui.js` | Draw: an outline wall by wall with arrows and numbers on the tray. Settings for the panel models and the structure kit. |
+| `www/js/doc.js` | The design document: eleven A4 pages drawn on a canvas (3D pictures and drawings), the preview, the PDF writer, project details. |
+| `www/js/guide.js` | How to use: the work in five steps and worked examples, each a plan built by code. |
 | `www/js/picture.js` | The map picture under the site and tracing buildings on it. |
 | `www/js/tools.js` | Measuring with the phone: heights by the camera and the tilt sensor, the compass. |
 | `www/js/ui.js`, `store.js`, `main.js` | Sheets and the number pad (mm, ft in, m); storage on the phone; start-up. |

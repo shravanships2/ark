@@ -11,11 +11,16 @@
   const WATTS = [540, 545, 550, 580, 590, 600, 610, 620];
   const cell = (label, value, onclick, cls) => h('button', { class: 'cd' + (cls ? ' ' + cls : ''), onclick }, h('small', { text: label }), typeof value === 'string' ? h('b', { text: value }) : value);
   const kitOf = (p) => p.solar.kit || K.KIT;
-  const sizeName = (p, key) => { const z = kitOf(p).sizes[key]; return (z && z.label) || key; };
+  const isJoined = (key) => String(key).includes('+');
+  /* sets counted by name: "2 × 3 kW", "4 kW + 3 kW" */
+  const partsText = (p, keys) => { const kit = kitOf(p), n = {}; for (const k of keys) n[k] = (n[k] || 0) + 1; return Object.keys(n).sort((a, b) => K.slots(kit, b, p.solar.W) - K.slots(kit, a, p.solar.W)).map((k) => (n[k] > 1 ? n[k] + ' × ' : '') + ((kit.sizes[k] || {}).label || k)).join(' + '); };
+  /* a table by its sets: "3 kW", or "2 × 3 kW joined" for sets joined by their purlins */
+  const sizeName = (p, key) => (isJoined(key) ? partsText(p, K.partsOf(key)) + ' joined' : (kitOf(p).sizes[key] || {}).label || key);
+  const tableName = (p, key) => sizeName(p, key) + (isJoined(key) ? '' : ' set');
   const setName = (p) => { const x = kitOf(p).sets[p.solar.structure.set]; return x ? x.label : 'Hot dip'; };
   const panelName = (s) => { const x = K.panelById(A.S.panels, s.panel); return (x ? x.make + ' ' : '') + s.watt + ' W'; };
-  /* the sets of the kit by name: "5 kW", "2 × 3 kW", "4 kW + 3 kW" */
-  const setsText = (p, keys) => { const kit = kitOf(p), n = {}; for (const k of keys) n[k] = (n[k] || 0) + 1; return Object.keys(n).sort((a, b) => K.slots(kit, b, p.solar.W) - K.slots(kit, a, p.solar.W)).map((k) => (n[k] > 1 ? n[k] + ' × ' : '') + sizeName(p, k)).join(' + '); };
+  /* the tables of a system by their sets: "5 kW", "2 × 3 kW joined", "4 kW + 3 kW" (separate tables) */
+  const setsText = (p, tables) => { const j = tables.filter(isJoined), s = tables.filter((k) => !isJoined(k)); return j.map((k) => sizeName(p, k)).concat(s.length ? [partsText(p, s)] : []).join(' + '); };
   const structName = (st) => { const k = SO.STRUCTURES.find((x) => x.kind === st.kind && Math.abs(x.front - st.front) < 30 && Math.abs(x.back - st.back) < 30); return k ? k.label : (st.kind === 'low' ? 'Low ' : 'Raised ') + U.ft(st.front) + ' × ' + U.ft(st.back); };
 
   P.tray = function (t) {
@@ -79,23 +84,24 @@
       if (swap) { p.tables = p.tables.filter((t) => t.ours === false); p.solar.mode = 'auto'; return; }
       const sizes = S.kind === 'prefab' ? SO.sizesOf(p) : [];
       for (const t of p.tables) if (t.ours !== false) {
-        if (t.size) { if (sizes.length && !sizes.includes(t.size)) t.size = sizes.find((k) => K.slots(kitOf(p), k, p.solar.W) >= K.slots(kitOf(p), t.size, p.solar.W)) || sizes[sizes.length - 1]; continue; }
+        if (t.size) { if (sizes.length && !K.partsOf(t.size).every((x) => sizes.includes(x))) t.size = sizes.find((k) => K.slots(kitOf(p), k, p.solar.W) >= K.slots(kitOf(p), t.size, p.solar.W)) || sizes[sizes.length - 1]; continue; }
         t.front = S.front; t.back = S.back; t.kind = S.kind; t.portrait = S.portrait; if (again === 'rows') t.rows = S.rows;
       }
     }, { placeAgain: !hand || again === true || swap, keepPanels: hand && !swap });
   }
-  /* The sets of the kit for this system: the app's own choice, or a combination picked by hand
-     (6 kW as two 3 kW sets, say). A set is named as the dealer names it; its places depend on the
-     width of the panel. */
+  /* The sets of the kit for this system: the app's own choice, or a combination picked by hand.
+     Sets can be joined by their purlins into one table (6 kW as two 3 kW sets) or stand as separate
+     tables. A set is named as the dealer names it; its places depend on the width of the panel. */
   function setsSheet() {
     const p = A.state.plan, s = p.solar, kit = kitOf(p), want = SO.panelsWanted(p);
     const sizes = SO.sizesOf(p), cur = Array.isArray(s.sets) && s.sets.length ? setsText(p, s.sets) : null;
-    const mixes = want === Infinity ? [] : K.mixes(kit, s.structure.set, s.W, want, 6).slice(0, 8);
+    const mixes = want === Infinity ? [] : K.options(kit, s.structure.set, s.W, want, s.target && s.target.kw, 6).slice(0, 9);
+    const how = (m) => (m.joined ? 'One table, purlins joined' : m.tables.length > 1 ? m.tables.length + ' separate tables' : 'One table');
     sheet({ title: 'Sets', sub: want === Infinity ? 'Set a system size in kW or panels to choose the sets.' : want + ' panels of ' + s.watt + ' W. Places per set: ' + sizes.map((k) => sizeName(p, k) + ' ' + K.slots(kit, k, s.W)).join(', ') + '.', content: (api) => [
       h('div', { class: 'g' },
-        h('button', { class: 'kv' + (cur ? '' : ' ok'), onclick: () => { api.close(); setSolar((x) => { delete x.sets; }, true); } }, h('span', { class: 'k' }, 'Automatic' + (cur ? '' : ' ✓'), h('small', { text: 'Fewest empty places, then fewest tables' })), h('span', { class: 'vv', text: mixes.length ? setsText(p, mixes[0].sizes) : '' })),
-        mixes.map((m) => { const name = setsText(p, m.sizes); return h('button', { class: 'kv' + (cur === name ? ' ok' : ''), onclick: () => { api.close(); setSolar((x) => { x.sets = m.sizes.slice(); }, true); } }, h('span', { class: 'k', text: name + (cur === name ? ' ✓' : '') }), h('span', { class: 'vv', text: m.slots + ' places' + (m.spare ? ', ' + m.spare + ' empty' : '') })); })),
-      h('p', { class: 'hint', text: 'If the chosen sets do not fit on the roof, the app uses another combination and says so.' }),
+        h('button', { class: 'kv' + (cur ? '' : ' ok'), onclick: () => { api.close(); setSolar((x) => { delete x.sets; }, true); } }, h('span', { class: 'k' }, 'Automatic' + (cur ? '' : ' ✓'), h('small', { text: 'Sets that add up to the system, joined if the roof allows' })), h('span', { class: 'vv', text: mixes.length ? setsText(p, mixes[0].tables) : '' })),
+        mixes.map((m) => { const name = setsText(p, m.tables); return h('button', { class: 'kv' + (cur === name ? ' ok' : ''), onclick: () => { api.close(); setSolar((x) => { x.sets = m.tables.slice(); }, true); } }, h('span', { class: 'k' }, name + (cur === name ? ' ✓' : ''), h('small', { text: how(m) })), h('span', { class: 'vv', text: m.slots + ' places' + (m.spare ? ', ' + m.spare + ' empty' : '') })); })),
+      h('p', { class: 'hint', text: 'Joined: the purlins of the sets are lapped ' + U.mm(kit.lap) + ' mm and bolted, so the sets stand as one table. If the chosen sets do not fit on the roof, the app uses another combination and says so.' }),
     ] });
   }
   /* the panel models, grouped by size: models of one size stand on the kit the same way */
@@ -193,7 +199,7 @@
     const warn = g.fit.ok && g.fit.out && g.fit.out.length;
     t.appendChild(h('div', { class: 'selhead' },
       h('span', { class: 'it ' + (g.fit.ok ? (warn ? 'yl' : 'soft') : 'rd'), html: icon(g.fit.ok && !warn ? 'panel' : 'alert', 18) }),
-      h('div', { class: 'm' }, h('b', { text: g.name + (g.size ? ' · ' + sizeName(p, g.size) + ' set' : '') + ' · ' + g.count + ' panels' + (g.ours ? ', ' + R.kwText(g.kw) : '') }), h('span', { class: g.fit.ok ? (warn ? 'amb' : '') : 'red', text: status })),
+      h('div', { class: 'm' }, h('b', { text: g.name + (g.size ? ' · ' + tableName(p, g.size) : '') + ' · ' + g.count + ' panels' + (g.ours ? ', ' + R.kwText(g.kw) : '') }), h('span', { class: g.fit.ok ? (warn ? 'amb' : '') : 'red', text: status })),
       h('button', { class: 'cb gray', 'aria-label': 'Done', html: icon('x', 18, 2.4), onclick: () => A.select(null) })));
     if (st.mode === 'panels') {
       t.appendChild(h('p', { class: 'hint', html: '<b>Tap a panel</b> to remove it. Tap an empty place to add it back.' }));
@@ -258,7 +264,7 @@
     const st = A.state, p = st.plan, kit = kitOf(p), sizes = SO.sizesOf(p);
     const sizeCell = h('div', { class: 'cd stepper' }, h('small', { text: 'Set (places)' }), h('div', { class: 'stp' }, sizes.map((k) => h('button', { class: g.size === k ? 'on' : '', text: String(K.slots(kit, k, p.solar.W)), 'aria-label': sizeName(p, k) + ', ' + K.slots(kit, k, p.solar.W) + ' panels', onclick: () => setTable(g.id, (x) => { x.size = k; x.skip = []; }) }))));
     const blocks = [].concat(...g.legs.map((l) => l.sq));
-    const cells = [sizeCell,
+    const cells = [isJoined(g.size) ? cell('Sets', sizeName(p, g.size), setsSheet) : sizeCell,
       cell('Height, low · high', h('span', { class: 'ln' }, h('b', { class: 'num sm', text: U.mm(Math.round(g.front)) + ' · ' + U.mm(Math.round(g.back)) }), A.S.feet !== 'pad' ? h('small', { class: 'num', text: U.ft(g.front) + ' · ' + U.ft(g.back) }) : null), () => columnsSheet(g)),
       cell('Faces', h('span', { class: 'ln' }, h('b', { class: 'num', text: Math.round(g.facing) + '° ' + RP.sun.compass(g.facing) }), h('small', { class: 'num', text: 'tilt ' + g.tiltDeg.toFixed(1) + '°' })), () => facingPad(g))];
     if (g.surf) for (const d of PL.distsFrom(blocks, g.surf.inner, true)) cells.push(cell('Blocks to wall ' + (d.i + 1), A.len(d.d), () => typeDist(g, d, true)));
@@ -290,7 +296,7 @@
       h('div', { class: 'lbl', text: 'Marking checks' }),
       h('div', { class: 'g' },
         h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Column spacing, front to back' }), h('span', { class: 'vv num', text: U.mm(f.A) + ' mm' })),
-        h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Column spacing along the table' }), h('span', { class: 'vv num', text: kg.kit.sizes[kg.key].J.map((j) => U.mm(j)).join(' + ') + ' mm' })),
+        h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Column spacing along the table' }), h('span', { class: 'vv num', text: kg.Js.map((j) => U.mm(Math.round(j))).join(' + ') + ' mm' })),
         h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Diagonal F1 to B2' }), h('span', { class: 'vv num', text: U.mm(Math.round(kg.diagBay)) + ' mm' })),
         h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Civil block' }), h('span', { class: 'vv num', text: U.mm(kg.civil.l) + ' × ' + U.mm(kg.civil.w) + ' × ' + U.mm(kg.civil.h) + ' mm' })),
         h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Panel overhang past the columns' }), h('span', { class: 'vv num', text: U.mm(Math.round(kg.pastFront)) + ' front, ' + U.mm(Math.round(kg.pastBack)) + ' back' }))),
@@ -311,15 +317,17 @@
     const azs = [...new Set(dirs.concat([south, G.norm360(dirs[0] + 90), G.norm360(dirs[0] - 90)]).map((a) => Math.round(a * 10) / 10))];
     const az = azPick != null ? azPick : azs[0];
     const others = st.res.ours;
-    const list = SO.sizesOf(p).map((k) => ({ k, r: RP.layout.fitsHere(p, A.S, W, surf, k, az, others) }));
+    // every set, and two of each joined into one table
+    const keys = SO.sizesOf(p), pairs = keys.map((k) => K.joinKey(kit, [k, k])).filter(Boolean);
+    const list = keys.concat(pairs).map((k) => ({ k, r: RP.layout.fitsHere(p, A.S, W, surf, k, az, others) }));
     sheet({ title: 'Fit check', sub: 'Roof: ' + surf.label + '. Margin: how far the table can still move, along × across, in mm.', content: (api) => [
       h('div', { class: 'chips' }, azs.map((a) => { const f = G.norm360(W.faces - a); return h('button', { class: 'chip' + (Math.abs(a - az) < 0.06 ? ' on' : ''), text: 'Facing ' + Math.round(f) + '° ' + RP.sun.compass(f), onclick: () => { api.close(); P.fitsHere(a); } }); })),
       h('div', { class: 'g', style: { marginTop: '10px' } }, list.map(({ k, r }) => h('button', { class: 'kv' + (r.ok ? ' ok' : ' no'), disabled: r.ok ? null : true, onclick: () => {
         api.close();
         let id = null;
         A.change((pp) => { const t = SO.makeTable(pp, surf.id, r.at, az, null, null, k); pp.tables.push(t); pp.solar.mode = 'hand'; id = t.id; }, { keepPanels: true });
-        if (id) { A.state.tab = 'solar'; A.select({ kind: 'table', id }); toast(sizeName(p, k) + ' set placed. Margin ' + U.mm(r.playU) + ' × ' + U.mm(r.playV) + ' mm.'); }
-      } }, h('span', { class: 'k', text: sizeName(p, k) + ' set · ' + K.slots(kit, k, p.solar.W) + ' panels' }), h('span', { class: 'vv', text: r.ok ? (r.out ? 'Fits with ' + U.mm(r.out) + ' mm overhang past the house' : 'Fits, margin ' + U.mm(r.playU) + ' × ' + U.mm(r.playV)) : 'Does not fit: ' + r.why })))),
+        if (id) { A.state.tab = 'solar'; A.select({ kind: 'table', id }); toast(tableName(p, k) + ' placed. Margin ' + U.mm(r.playU) + ' × ' + U.mm(r.playV) + ' mm.'); }
+      } }, h('span', { class: 'k', text: tableName(p, k) + ' · ' + K.slots(kit, k, p.solar.W) + ' panels' }), h('span', { class: 'vv', text: r.ok ? (r.out ? 'Fits with ' + U.mm(r.out) + ' mm overhang past the house' : 'Fits, margin ' + U.mm(r.playU) + ' × ' + U.mm(r.playV)) : 'Does not fit: ' + r.why })))),
       h('p', { class: 'hint', text: 'Tap a set that fits to place it.' }),
     ] });
   };

@@ -56,7 +56,7 @@
     for (const w of W.list) {
       if (!w.parent || w.shape === 'zone') continue;
       const P = W.by.get(w.parent);
-      if (P.shape === 'round' || P.shape === 'tree') continue;
+      if (P.shape === 'round' || P.shape === 'tree' || P.shape === 'tower') continue;
       if (!G.inside(w.poly, P.poly, 30)) add('warn', 'The ' + w.label.toLowerCase() + ' goes over the edge of the ' + P.label.toLowerCase() + '.', { block: w.id });
     }
     if (res.want !== Infinity && res.count < res.want && res.count > 0) add('warn', res.count + ' panels placed; ' + res.want + ' needed for ' + targetText(plan) + '.');
@@ -83,7 +83,7 @@
 
   function structureText(plan, g) {
     const st = g || plan.solar.structure;
-    if (st.kind === 'prefab') { const kit = plan.solar.kit || RP.kit.KIT, set = kit.sets[plan.solar.structure.set] || kit.sets.hdg; return 'prefab kit, ' + set.label.toLowerCase() + (g && g.size ? ', ' + ((kit.sizes[g.size] || {}).label || g.size) + ' table' : ''); }
+    if (st.kind === 'prefab') { const kit = plan.solar.kit || RP.kit.KIT, set = kit.sets[plan.solar.structure.set] || kit.sets.hdg; return 'prefab kit, ' + set.label.toLowerCase() + (g && g.size ? ', ' + ((RP.kit.sizeOf(kit, g.size) || {}).label || g.size) + (g.size.includes('+') ? ' joined' : ' set') : ''); }
     const kind = st.kind === 'low' ? 'low' : 'raised';
     return kind + ' ' + U.ft(st.front) + ' × ' + U.ft(st.back) + ', ' + (st.rows || plan.solar.structure.rows) + (st.rows === 1 ? ' row' : ' rows');
   }

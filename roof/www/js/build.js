@@ -34,7 +34,7 @@
   const GROUPS = [
     ['House', ['floor', 'part', 'room', 'mumty', 'wall', 'chajja', 'balcony']],
     ['On the roof', ['duct', 'tank', 'stand', 'ac', 'heater', 'dish', 'shed', 'pots', 'free', 'box']],
-    ['Around', ['neighbour', 'nmumty', 'tree', 'pole', 'hoarding']],
+    ['Around', ['neighbour', 'nmumty', 'tree', 'tower', 'pole', 'ohtank', 'hoarding']],
     ['Solar', ['table', 'theirs']],
   ];
   const LABEL = { nmumty: 'Neighbour with mumty', table: 'Our panels', theirs: 'Existing panels' };
@@ -53,7 +53,7 @@
       const w = W.by.get(hit.id);
       // standing on a surface that can hold things; a thing on the roof goes onto the roof under it
       let x = w;
-      while (x && (x.round || x.shape === 'zone' || x.shape === 'hole' || x.shape === 'tree' || (x.k.item && x.shape !== 'sheet'))) x = x.parent ? W.by.get(x.parent) : null;
+      while (x && (x.round || x.shape === 'zone' || x.shape === 'hole' || x.shape === 'tree' || x.shape === 'tower' || (x.k.item && x.shape !== 'sheet'))) x = x.parent ? W.by.get(x.parent) : null;
       if (x) { on = x.id; at = hit.p.slice(0, 2); }
     }
     if (!at) { const g = SC.planeAt(s[0] / 2, s[1] / 2, 0); at = g || (W.house ? W.house.c : [0, 0]); }
@@ -145,7 +145,7 @@
         cells.push(cell('Shape', pts.length + ' walls', () => A.setMode('shape')));
         cells.push(cell('Area', h('b', { class: 'num', text: (w.area / 1e6).toFixed(1) + ' m²' }), () => A.setMode('shape')));
       }
-    } else cells.push(lenCell(w.shape === 'tree' ? 'Crown' : 'Size', b.d, !!m.d, () => pad({ title: (w.shape === 'tree' ? 'Crown of the ' : 'Size of the ') + w.label.toLowerCase(), sub: 'Across, outside to outside.', value: b.d, min: 20, max: 60000, onDone: (v) => setBlock(b.id, (x) => { x.d = v; x.m = Object.assign({}, x.m, { d: 1 }); }) })));
+    } else cells.push(lenCell(w.shape === 'tree' ? 'Crown' : w.shape === 'tower' ? 'Base' : 'Size', b.d, !!m.d, () => pad({ title: (w.shape === 'tree' ? 'Crown width, ' : w.shape === 'tower' ? 'Base width, ' : 'Size of the ') + w.label.toLowerCase(), sub: w.shape === 'tower' ? 'Leg to leg at the ground, or the width of the pole.' : 'Across, outside to outside.', value: b.d, min: 20, max: 60000, onDone: (v) => setBlock(b.id, (x) => { x.d = v; x.m = Object.assign({}, x.m, { d: 1 }); }) })));
     if (w.shape !== 'zone' && w.shape !== 'hole') {
       const fl = b.floors ? floorsWord(b.floors) + ' · ' : '';
       cells.push(cell('Height', h('span', { class: 'ln' }, h('b', { class: 'num', text: fl + U.mm(w.h) }), A.S.feet !== 'pad' ? h('small', { class: 'num', text: U.ft(w.h) }) : null), () => typeHeight(w), m.h || b.how === 'tape' || b.how === 'laser' || b.how === 'typed' ? '' : 'ask'));
@@ -155,7 +155,17 @@
       cells.push(lenCell('Kerb', b.kerb || 0, true, () => pad({ title: 'Kerb round the duct', sub: 'A low wall round the opening, if there is one. 0 when it is flush with the roof.', value: b.kerb || 0, min: 0, max: 2000, onDone: (v) => setBlock(b.id, (x) => { x.kerb = v; }) })));
     }
     if (w.kind === 'tank' || w.kind === 'stand') cells.push(cell('Litres', String(b.litres || 1000), () => pick({ title: 'Tank size', options: Object.keys(PL.LITRES).map((l) => ({ label: l + ' litres', sub: U.mm(PL.LITRES[l][0]) + ' across, ' + U.mm(PL.LITRES[l][1]) + ' high', value: +l, on: +l === (b.litres || 1000) })), onPick: (v) => setBlock(b.id, (x) => { x.litres = v; x.d = PL.LITRES[v][0]; x.h = PL.LITRES[v][1]; }) })));
-    if (w.shape === 'tree') cells.push(lenCell('Trunk', b.trunk || 2500, true, () => pad({ title: 'Trunk to the first branches', value: b.trunk || 2500, min: 0, max: 30000, onDone: (v) => setBlock(b.id, (x) => { x.trunk = v; }) })));
+    if (w.shape === 'tree') {
+      const T0 = PL.TREES, form = T0[b.form] ? b.form : 'round', leaves = PL.LEAVES[b.leaves] ? b.leaves : 'dense';
+      cells.push(lenCell('Trunk', b.trunk == null ? 2500 : b.trunk, true, () => pad({ title: 'Trunk to the first branches', sub: 'Height where the leaves begin. 0 if they begin at the ground.', value: b.trunk == null ? 2500 : b.trunk, min: 0, max: 30000, onDone: (v) => setBlock(b.id, (x) => { x.trunk = v; }) })));
+      cells.push(cell('Shape', T0[form].short, () => pick({ title: 'Tree shape', sub: 'The shape decides the shadow. Height, crown width and trunk can be typed after.', options: Object.keys(T0).map((k) => ({ label: T0[k].label, value: k, on: k === form })), onPick: (v) => setBlock(b.id, (x) => { x.form = v; const hh = x.h || 7000; x.trunk = Math.round((hh * T0[v].trunk) / 50) * 50; if (!(x.m && x.m.d)) x.d = Math.round((hh * T0[v].d) / 100) * 100; }) })));
+      cells.push(cell('Leaves', leaves === 'dense' ? 'Dense' : 'Thin', () => pick({ title: 'Leaves', sub: 'A dense crown stops about 85% of the direct sun, a thin or bare one about 45%.', options: Object.keys(PL.LEAVES).map((k) => ({ label: PL.LEAVES[k].label, value: k, on: k === leaves })), onPick: (v) => setBlock(b.id, (x) => { x.leaves = v; }) })));
+    }
+    if (w.shape === 'tower') {
+      const form = PL.TOWERS[b.form] ? b.form : 'lattice', t = PL.towerOf(b, w.h);
+      cells.push(cell('Type', form === 'lattice' ? 'Lattice' : 'Single pole', () => pick({ title: 'Tower type', sub: 'A lattice casts a thin net of shadow, counted as a quarter shade. A single pole casts a full, narrow shadow.', options: Object.keys(PL.TOWERS).map((k) => ({ label: PL.TOWERS[k].label, value: k, on: k === form })), onPick: (v) => setBlock(b.id, (x) => { x.form = v; if (v === 'mono') { x.d = Math.min(x.d || 3000, 900); x.top = Math.round(x.d * 0.5); } else { x.d = Math.max(x.d || 0, 2000); x.top = 900; } }) })));
+      cells.push(lenCell('Top', t.top, true, () => pad({ title: 'Width at the top', value: t.top, min: 100, max: 10000, onDone: (v) => setBlock(b.id, (x) => { x.top = v; }) })));
+    }
     // where it is: from the walls of what it stands on, or the gap to our house
     for (const d of PL.wallDists(W, w)) cells.push(lenCell(d.inside ? 'From wall ' + (d.i + 1) : 'Gap to wall ' + (d.i + 1), Math.max(0, d.d), !!m.pos, () => typeDist(w, d)));
     if (k.lift || b.lift) cells.push(lenCell('Lift', b.lift || 0, true, () => pad({ title: 'Lift above what it stands on', sub: 'A chajja over a door, a tank on a stand.', value: b.lift || 0, min: 0, max: 30000, onDone: (v) => setBlock(b.id, (x) => { x.lift = v; }) })));

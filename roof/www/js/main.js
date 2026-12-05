@@ -32,8 +32,10 @@
   /* for checks and pictures of the screens:
      index.html?demo=1&tab=solar&sel=t:1&view=top&time=15&sheet=add&shape=1&panels=1&score=1&zone=1 */
   async function demo(q) {
-    const p = RP.plan.samplePlan(A.S);
+    // example=tight: a worked example of the guide in place of the sample site; kw=6: its system size
+    const p = (q.get('example') && RP.guide.plan(q.get('example'))) || RP.plan.samplePlan(A.S);
     p.id = 'demo';
+    if (q.get('kw')) p.solar.target = { kw: Number(q.get('kw')) };
     await RP.store.savePlan(p);
     await A.openPlan('demo');
     for (let i = 0; i < 400 && (A.state.busy || !A.state.plan.tables.some((t) => t.ours)); i++) await new Promise((r) => setTimeout(r, 50));
@@ -62,6 +64,10 @@
     if (sh === 'settings') RP.share.settings();
     if (sh === 'direction') RP.build.direction();
     if (sh === 'fits') RP.solarui.fitsHere();
+    if (sh === 'doc') RP.doc.open();
+    if (sh === 'details') RP.doc.details();
+    if (sh === 'guide') RP.guide.open();
+    if (sh && sh.indexOf('guide-') === 0) RP.guide.example(sh.slice(6));
     if (sh === 'kit') RP.kitui.kit();
     if (sh === 'panels') RP.kitui.panels();
     if (sh === 'structure' || sh === 'panel' || sh === 'sets') { const c = [...document.querySelectorAll('.tray .cd')].find((x) => x.querySelector('small') && x.querySelector('small').textContent === ({ panel: 'Panel', structure: 'Structure', sets: 'Sets' })[sh]); if (c) c.click(); }

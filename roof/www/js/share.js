@@ -22,6 +22,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     toast('Saved as ' + name);
   }
+  H.file = shareFile;
   function shareText(text) {
     const N = native();
     if (N && N.shareText) { N.shareText(text); return; }
@@ -48,11 +49,13 @@
     const st = A.state, p = st.plan;
     const tile = (ico, label, sub, fn) => h('button', { class: 'tile wide', onclick: fn }, ic(ico, 24), h('span', { text: label }), h('small', { text: sub }));
     t.appendChild(h('div', { class: 'row' },
+      tile('file', 'Design PDF', 'all views', () => RP.doc.open()),
       tile('image', 'Picture', 'of this view', H.picture),
       tile('wa', 'Message', 'with the numbers', H.message),
       tile('file', 'Plan file', 'to keep or send', () => H.planFile()),
       tile('list', 'Check list', countChecks() + ' of 5 done', H.checks)));
     t.appendChild(h('div', { class: 'g', style: { marginTop: '10px' } },
+      h('button', { class: 'kv', onclick: () => RP.doc.details() }, h('span', { class: 'k' }, 'Project details', h('small', { text: 'Inverter, payment, charges, cable lengths, notes' })), h('span', { class: 'vv', html: icon('chev', 18) })),
       h('button', { class: 'kv', onclick: H.customer }, h('span', { class: 'k' }, 'Customer', h('small', { text: [p.site.mobile, p.site.address].filter(Boolean).join(' · ') || 'Name, mobile, address' })), h('span', { class: 'vv', text: p.site.customer || 'Add' })),
       h('button', { class: 'kv', onclick: H.settings }, h('span', { class: 'k' }, 'Settings', h('small', { text: 'Your name, floor height, wall gap, feet' })), h('span', { class: 'vv', html: icon('chev', 18) })),
       h('button', { class: 'kv', onclick: H.report }, h('span', { class: 'k' }, 'Report a problem', h('small', { text: 'Sends the plan and what the app did to the office' })), h('span', { class: 'vv', html: icon('chev', 18) }))));
@@ -96,6 +99,8 @@
         lenRow('floorH', 'Floor height', 'Used for G, G+1, G+2 on every building', 2000, 6000),
         lenRow('parapetH', 'Parapet height', 'Default when a parapet is added', 100, 3000),
         lenRow('parapetT', 'Parapet thickness', null, 50, 600)),
+      h('div', { class: 'lbl', text: 'Documents' }),
+      h('div', { class: 'g' }, row('Company on documents', 'Name, phone, website and standard notes on the design document', RP.doc.company().name, () => { api.close(); RP.doc.companySheet(); })),
       h('div', { class: 'lbl', text: 'Equipment' }),
       h('div', { class: 'g' },
         row('Panel models', 'Makes, wattages and sizes. Default panel for new plans', (K.panelById(S.panels, S.panel.id) ? K.panelById(S.panels, S.panel.id).make + ' ' : '') + S.panel.watt + ' W', () => { api.close(); setTimeout(RP.kitui.panels, 220); }),
@@ -130,19 +135,20 @@
   H.planMenu = function () {
     pick({ title: A.state.plan.site.customer || 'This plan', options: [
       { label: 'Customer', icon: 'user', value: 'c' }, { label: 'Check list', icon: 'list', value: 'k' },
+      { label: 'Design document (PDF)', icon: 'file', value: 'o' }, { label: 'How to use', icon: 'info', value: 'g' },
       { label: 'Picture of the view', icon: 'image', value: 'p' }, { label: 'Plan file', icon: 'file', value: 'f' },
       { label: 'Settings', icon: 'gear', value: 's' }, { label: 'Delete this plan', icon: 'trash', value: 'd', danger: true },
     ], onPick: async (v) => {
-      if (v === 'c') H.customer(); if (v === 'k') H.checks(); if (v === 'p') H.picture(); if (v === 'f') H.planFile(); if (v === 's') H.settings();
+      if (v === 'c') H.customer(); if (v === 'k') H.checks(); if (v === 'p') H.picture(); if (v === 'f') H.planFile(); if (v === 's') H.settings(); if (v === 'o') RP.doc.open(); if (v === 'g') RP.guide.open();
       if (v === 'd' && (await confirm({ title: 'Delete this plan?', text: 'It will be removed from this phone.', yes: 'Delete', danger: true }))) { const id = A.state.plan.id; A.state.plan = null; await RP.store.deletePlan(id); A.showHome(); }
     } });
   };
   H.homeMenu = function () {
     pick({ title: 'Roof Planner', options: [
-      { label: 'Import a plan file', icon: 'download', value: 'i' }, { label: 'Settings', icon: 'gear', value: 's' },
+      { label: 'How to use', icon: 'info', value: 'g' }, { label: 'Import a plan file', icon: 'download', value: 'i' }, { label: 'Settings', icon: 'gear', value: 's' },
       { label: 'Open the sample site', icon: 'house', value: 'd' }, { label: 'Check this phone', icon: 'phone', value: 't' },
     ], onPick: (v) => {
-      if (v === 'i') H.importPlan(); if (v === 's') H.settings(); if (v === 't') location.href = 'selftest.html';
+      if (v === 'i') H.importPlan(); if (v === 's') H.settings(); if (v === 't') location.href = 'selftest.html'; if (v === 'g') RP.guide.open();
       if (v === 'd') { const p = PL.samplePlan(A.S); RP.store.savePlan(p).then(() => A.openPlan(p.id)); }
     } });
   };

@@ -3,6 +3,7 @@
    not for copying or redistribution without his written permission. */
 /* Sun and shade, worked out from the geometry, not from the picture. A point on a panel is in
    shade when the line from it to the sun meets a block, a parapet, a tree crown or another panel.
+   Most things stop the sun whole. A tree crown and a lattice tower stop a share of it (`op`).
    The 3D view draws its shadows with the same sun, so what is seen is what is counted. */
 (function (root) {
   const RP = root.RP || (root.RP = {});
@@ -52,8 +53,15 @@
         continue;
       }
       if (w.shape === 'tree') {
-        const r = (w.b.d || 4000) / 2;
-        out.push(prism(G.circle(w.c[0], w.c[1], r, 14), w.z0 + Math.min(w.b.trunk || 2500, w.h * 0.6), w.z1 + up, w.id));
+        // the trunk whole, the crown in slices of its own outline, stopping the share its leaves stop
+        const t = RP.plan.treeOf(w.b, w.h);
+        if (t.trunk > 0) out.push(prism(G.circle(w.c[0], w.c[1], t.trunkR, 6), w.z0, w.z0 + t.trunk, w.id));
+        t.slices.forEach((s, i) => out.push(Object.assign(prism(G.circle(w.c[0], w.c[1], s.r, 12), w.z0 + s.z0, w.z0 + s.z1 + (i === t.slices.length - 1 ? up : 0), w.id), { op: t.op })));
+        continue;
+      }
+      if (w.shape === 'tower') {
+        const t = RP.plan.towerOf(w.b, w.h);
+        for (const s of t.parts) out.push(Object.assign(prism(G.rect(w.c[0], w.c[1], s.w, s.w, 0), w.z0 + s.z0, w.z0 + s.z1, w.id), s.op < 1 ? { op: s.op } : {}));
         continue;
       }
       if (w.shape === 'sheet') { out.push(prism(w.poly, w.z1 - 60, w.z1 + up, w.id)); continue; }
@@ -93,10 +101,22 @@
     if (Math.max(ax, bx) < c.bb[0] || Math.min(ax, bx) > c.bb[2] || Math.max(ay, by) < c.bb[1] || Math.min(ay, by) > c.bb[3]) return false;
     return G.segHitsPoly([ax, ay], [bx, by], c.poly);
   }
-  function blocked(P, s, cs) {
-    for (let i = 0; i < cs.length; i++) if (hits(P, s, cs[i])) return true;
-    return false;
+  /* how much of the sun is stopped on the way to P: 0 none, 1 all. One tree or tower counts once,
+     however many of its parts the line passes through (its densest part first in the list). */
+  function shadeAt(P, s, cs) {
+    let clear = 1, seen = null;
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i];
+      if (c.op < 1 && seen && seen.indexOf(c.id) >= 0) continue;
+      if (!hits(P, s, c)) continue;
+      if (!(c.op < 1)) return 1;
+      clear *= 1 - c.op;
+      (seen || (seen = [])).push(c.id);
+    }
+    return 1 - clear;
   }
+  /* in shade, for the 21 December check and for choosing a place: half the sun or more is stopped */
+  const blocked = (P, s, cs) => shadeAt(P, s, cs) >= 0.5;
   /* casters that can reach a point at height z at all */
   const above = (cs, z) => cs.filter((c) => c.z1 > z);
 
@@ -138,7 +158,7 @@
           const cosI = p.n[0] * t.s[0] + p.n[1] * t.s[1] + p.n[2] * t.s[2];
           if (cosI <= 0) continue;
           const w = t.dni * cosI;
-          for (const P of pts) { tot[t.m] += w; if (!blocked(P, t.s, cs)) lit[t.m] += w; }
+          for (const P of pts) { tot[t.m] += w; lit[t.m] += w * (1 - shadeAt(P, t.s, cs)); }
         }
         let el = 0, den = 0;
         for (let m = 0; m < 12; m++) { const lb = tot[m] > 0 ? 1 - lit[m] / tot[m] : 0; el += MONTH_KWH[m] * BEAM_SHARE[m] * lb; den += MONTH_KWH[m]; }
@@ -175,7 +195,7 @@
         for (let k = 0; k < 2; k++) {
           const P = [x, y, lv[k]];
           let lit = 0;
-          for (let q = 0; q < year.length; q++) if (wts[q] > 0 && !blocked(P, year[q].s, cs[k])) lit += wts[q];
+          for (let q = 0; q < year.length; q++) if (wts[q] > 0) lit += wts[q] * (1 - shadeAt(P, year[q].s, cs[k]));
           sun[k][j * nx + i] = tw > 0 ? lit / tw : 1;
           let d = 0;
           for (const t of dec) if (blocked(P, t.s, cs[k])) { d = 1; break; }

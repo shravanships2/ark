@@ -22,3 +22,7 @@
 21-draw index.html?demo=1&sel=b%3Amumty&draw=1 4
 22-kit index.html?demo=1&sheet=kit 3
 23-sets index.html?demo=1&tab=solar&sheet=sets 3
+24-joined index.html?demo=1&example=joined&tab=solar&sel=t:1 3
+25-around index.html?demo=1&example=around&tab=build 3
+26-guide index.html?demo=1&sheet=guide-tight 3
+27-doc index.html?demo=1&kw=6&sheet=doc 8

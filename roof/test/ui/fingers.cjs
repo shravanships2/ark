@@ -230,7 +230,7 @@ async function kit(T) {
   // Fit check
   await p.locator('button', { hasText: 'Fit check' }).click(); await wait(700);
   const rows = await p.locator('.sheet .kv').allTextContents();
-  ok('Fit check lists the three sets', rows.length === 3 && rows.every((r) => /Fits, margin|Does not fit:|Fits with/.test(r)), rows);
+  ok('Fit check lists the three sets and two of each joined', rows.length === 6 && rows.filter((r) => /joined/.test(r)).length === 3 && rows.every((r) => /Fits, margin|Does not fit:|Fits with/.test(r)), rows);
   const before = (await T.tables()).filter((t) => t.ours).length;
   const fitRow = p.locator('.sheet .kv.ok').first();
   if (await fitRow.count()) {
@@ -242,7 +242,10 @@ async function kit(T) {
   // the sets of a bigger system: the app's choice, then a combination picked by hand
   await p.locator('.tray .chip', { hasText: /^6 kW$/ }).click(); await T.idle(); await wait(500);
   tb = (await T.tables()).filter((t) => t.ours);
-  ok('6 kW of 580 W: 11 panels on two 3 kW sets', tb.length === 2 && tb.every((t) => t.size === '2x3') && tb.reduce((a, t) => a + t.count, 0) === 11, tb.map((t) => [t.size, t.count]));
+  ok('6 kW of 580 W: 11 panels on two 3 kW sets joined into one table', tb.length === 1 && tb[0].size === '2x3+2x3' && tb[0].count === 11 && tb[0].ok, tb.map((t) => [t.size, t.count, t.ok, t.why]));
+  await p.evaluate(() => RP.app.select({ kind: 'table', id: RP.app.state.res.ours[0].id })); await wait(400);
+  ok('the card of a joined table names its sets', /2 × 3 kW joined/.test(await p.locator('.selhead').innerText()) && (await T.cell('Sets').count()) === 1, await p.locator('.selhead').innerText());
+  await p.evaluate(() => RP.app.select(null)); await wait(300);
   await cell('Sets').click(); await wait(400);
   await p.locator('.sheet .kv', { hasText: '4 kW + 3 kW' }).click(); await T.idle(); await wait(600);
   tb = (await T.tables()).filter((t) => t.ours);
@@ -340,6 +343,61 @@ async function kit(T) {
 
 /* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
    Turn pad turns; none of it moves a block. */
+/* Version 5.2: the guide and its examples, tree shapes and the tower, the design document. */
+async function more(T) {
+  const { p, wait } = T;
+  // the guide from the home screen: an example with its sketch and steps, opened as a plan
+  await T.open('');
+  await p.locator('#homeMenu').click(); await wait(400);
+  await p.locator('.sheet button', { hasText: 'How to use' }).click(); await wait(500);
+  ok('the guide lists five worked examples', (await p.locator('.sheet .kv').count()) === 5);
+  await p.locator('.sheet .kv', { hasText: 'two 3 kW sets joined' }).click(); await wait(800);
+  const fig = await p.evaluate(() => { const i = document.querySelector('.gd-fig'); return i ? [i.naturalWidth, i.naturalHeight, i.complete] : null; });
+  ok('an example shows the sketch from the site and its steps', fig && fig[0] === 760 && fig[1] > 400 && (await p.locator('.gd-steps li').count()) >= 5, fig);
+  await p.locator('.sheet .bt', { hasText: 'Open this example' }).click();
+  await p.waitForFunction(() => RP.app.state.screen === 'edit' && RP.app.state.res && !RP.app.state.busy && RP.app.state.res.ours.length > 0, null, { timeout: 30000 }); await wait(600);
+  let tb = (await T.tables()).filter((t) => t.ours);
+  ok('the 6 kW example opens with two 3 kW sets joined, 10 panels of 620 W', tb.length === 1 && tb[0].size === '2x3+2x3' && tb[0].count === 10 && tb[0].ok, tb.map((t) => [t.size, t.count, t.ok, t.why]));
+  // trees and the tower
+  await T.open('demo=1&example=around&tab=build');
+  let bl = await T.blocks();
+  const tree = bl.find((b) => b.kind === 'tree'), tower = bl.find((b) => b.kind === 'tower');
+  ok('the example has trees of two shapes and a mobile tower', bl.filter((b) => b.kind === 'tree').map((b) => b.b.form).sort().join() === 'tall,wide' && tower && tower.h === 30000);
+  await p.evaluate((id) => RP.app.select({ kind: 'block', id }), tree.id); await wait(500);
+  await T.cell('Shape').click(); await wait(400);
+  await p.locator('.sheet .opt, .sheet button', { hasText: 'Palm' }).first().click(); await T.idle(); await wait(500);
+  bl = await T.blocks();
+  const palm = bl.find((b) => b.id === tree.id).b;
+  ok('a tree changes to a palm: a long trunk and a small crown', palm.form === 'palm' && palm.trunk > 0.7 * palm.h, palm);
+  await T.cell('Leaves').click(); await wait(400);
+  await p.locator('.sheet .opt, .sheet button', { hasText: 'Thin' }).first().click(); await T.idle(); await wait(400);
+  ok('its leaves can be thin', (await T.blocks()).find((b) => b.id === tree.id).b.leaves === 'thin');
+  await p.evaluate((id) => RP.app.select({ kind: 'block', id }), tower.id); await wait(500);
+  ok('the tower card has its type and top width', (await T.cell('Type').count()) === 1 && (await T.cell('Top').count()) === 1);
+  await p.evaluate(() => RP.app.select(null)); await wait(300);
+  // the design document: project details, the preview, the PDF
+  await p.evaluate(() => RP.app.setTab('share')); await wait(400);
+  await p.locator('.kv', { hasText: 'Project details' }).click(); await wait(500);
+  await p.locator('.sheet .chip', { hasText: 'Ground floor' }).click();
+  await p.locator('.sheet .chip', { hasText: 'EMI' }).click();
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await T.idle(); await wait(400);
+  const d = await p.evaluate(() => RP.app.state.plan.doc);
+  ok('project details are kept on the plan', d && d.inverter === 'Ground floor' && d.payment === 'EMI', d);
+  await p.locator('.tile', { hasText: 'Design PDF' }).click();
+  await p.waitForFunction(() => { const b = document.querySelector('.docv-foot .bt.f'); return b && !b.disabled; }, null, { timeout: 60000 });
+  const pages = await p.locator('.docv-page img').count();
+  ok('the preview shows all eleven pages before anything is sent', pages === 11 && /11 pages/.test(await p.locator('.docv-note').innerText()), pages);
+  const pdf = await p.evaluate(async () => {
+    const pages = await RP.doc.build(), bytes = await RP.doc.pdf(pages, 'Test');
+    let head = '', tail = ''; for (let i = 0; i < 8; i++) head += String.fromCharCode(bytes[i]); for (let i = bytes.length - 6; i < bytes.length; i++) tail += String.fromCharCode(bytes[i]);
+    return { n: pages.length, small: Math.min(...pages.map((q) => q.blob.size)), size: bytes.length, head, tail, titles: pages.map((q) => q.title) };
+  });
+  ok('the PDF holds eleven pages, each a picture', pdf.n === 11 && pdf.small > 15000 && pdf.head === '%PDF-1.4' && /%%EOF/.test(pdf.tail) && pdf.size > 300000, pdf);
+  ok('its pages are the views asked for', ['Project details', 'Top view', '3D views', 'Roof dimensions', 'Shadow objects', 'Structure plan', 'Side view', 'Structure colour coding'].every((t) => pdf.titles.includes(t)), pdf.titles);
+  await p.locator('.docv-bar .ib').click(); await wait(300);
+  ok('the preview closes', (await p.locator('.docv').count()) === 0);
+}
+
 async function camera(T) {
   const { p, tap, drag, st, wait } = T;
   await T.open('demo=1');
@@ -489,7 +547,7 @@ async function late(T) {
   await new Promise((r) => setTimeout(r, 800));
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['kit', kit], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { if (ONLY.length && !ONLY.includes(name)) continue; out.push('== ' + name); await session(browser, fn); }
+    for (const [name, fn] of [['blocks', blocks], ['panels', panels], ['kit', kit], ['more', more], ['camera', camera], ['rest', rest], ['picture', picture], ['late', late]]) { if (ONLY.length && !ONLY.includes(name)) continue; out.push('== ' + name); await session(browser, fn); }
   } finally { await browser.close(); srv.kill(); }
   console.log(out.join('\n'));
   console.log(failed ? failed + ' failed' : 'all passed');

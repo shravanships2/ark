@@ -116,6 +116,7 @@
       leaf: mat('leaf', () => std('#5F8E48')),
       trunk: mat('trunk', () => std('#6B4A2F')),
       crown: mat('crown', () => std('#5E8C4A', { roughness: 1 })),
+      crownThin: mat('crownThin', () => std('#7FA668', { roughness: 1, transparent: true, opacity: 0.72 })),
       glass: mat('glass', () => std('#FFFFFF', { map: panelTex(), roughness: 0.32, metalness: 0.15 })),
       back: mat('back', () => std('#EDEDEA', { roughness: 0.8 })),
       zone: mat('zone', () => new T.MeshBasicMaterial({ map: hatch('rgba(46,125,50,.8)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })),
@@ -248,7 +249,7 @@
       }
     } else if (w.shape === 'round') {
       const r = (w.b.d || 1000) / 2000, h = w.h / 1000;
-      if (w.kind === 'tank' || w.kind === 'stand') {
+      if (w.kind === 'tank' || w.kind === 'stand' || w.kind === 'ohtank') {
         const c = new T.CylinderGeometry(r, r, h, 28);
         c.translate(w.c[0] / 1000, (w.z0 + w.h / 2) / 1000, -w.c[1] / 1000);
         add(mesh(c, m.tank));
@@ -258,7 +259,7 @@
         for (const y of [0.25, 0.5, 0.75]) { const band = new T.TorusGeometry(r * 1.005, 0.012, 4, 28); band.rotateX(Math.PI / 2); band.translate(w.c[0] / 1000, (w.z0 + w.h * y) / 1000, -w.c[1] / 1000); add(mesh(band, m.lid, false)); }
         if (w.kind === 'stand' || (w.b.lift || 0) > 150) {
           const l = [];
-          for (const a of [45, 135, 225, 315]) { const x = w.c[0] + Math.cos((a * Math.PI) / 180) * r * 900, y = w.c[1] + Math.sin((a * Math.PI) / 180) * r * 900; l.push(beam([x, y, w.base], [x, y, w.z0], 60, 60)); }
+          for (const a of [45, 135, 225, 315]) { const x = w.c[0] + Math.cos((a * Math.PI) / 180) * r * 900, y = w.c[1] + Math.sin((a * Math.PI) / 180) * r * 900; l.push(beam([x, y, w.base], [x, y, w.z0], Math.max(60, r * 140), Math.max(60, r * 140))); }
           l.push(boxAt(w.c[0], w.c[1], w.z0 - 60, r * 2200, r * 2200, 60));
           add(mesh(merge(l), m.steel));
         }
@@ -287,15 +288,43 @@
       const um = add(mesh(under, roofM));
       um.castShadow = true;
     } else if (w.shape === 'tree') {
-      const r = (w.b.d || 4000) / 2000, h = w.h / 1000, trunkH = Math.min(w.b.trunk || 2500, w.h * 0.6) / 1000;
-      const t = new T.CylinderGeometry(r * 0.07, r * 0.1, trunkH + 0.4, 10);
-      t.translate(w.c[0] / 1000, w.z0 / 1000 + (trunkH + 0.4) / 2, -w.c[1] / 1000);
+      // the trunk, and the crown turned from the outline of its form
+      const tr = RP.plan.treeOf(w.b, w.h), r = tr.R / 1000, trunkH = tr.trunk / 1000, crownH = tr.crownH / 1000, tw = tr.trunkR / 1000;
+      const t = new T.CylinderGeometry(tw * 0.8, tw * 1.25, trunkH + crownH * 0.35, 10);
+      t.translate(w.c[0] / 1000, w.z0 / 1000 + (trunkH + crownH * 0.35) / 2, -w.c[1] / 1000);
       add(mesh(t, m.trunk));
-      const crownH = h - trunkH;
-      const c = new T.IcosahedronGeometry(1, 2);
-      c.scale(r, crownH / 2, r);
-      c.translate(w.c[0] / 1000, w.z0 / 1000 + trunkH + crownH / 2, -w.c[1] / 1000);
-      add(mesh(c, m.crown));
+      const pts = [];
+      for (let i = 0; i <= 14; i++) { const q = i / 14; pts.push(new T.Vector2(Math.max(0.001, r * tr.F.r(q)), q * crownH)); }
+      pts[0].x = 0.001; pts[14].x = 0.001;
+      const c = new T.LatheGeometry(pts, 14);
+      c.translate(w.c[0] / 1000, w.z0 / 1000 + trunkH, -w.c[1] / 1000);
+      add(mesh(c, tr.op < 0.6 ? m.crownThin : m.crown));
+    } else if (w.shape === 'tower') {
+      const tw = RP.plan.towerOf(w.b, w.h), cx = w.c[0], cy = w.c[1], z0 = w.z0, H = w.h, parts = [];
+      const wid = (q) => tw.base + (tw.top - tw.base) * q;
+      if (tw.form === 'mono') {
+        const g = new T.CylinderGeometry(tw.top / 2000, tw.base / 2000, H / 1000, 14);
+        g.translate(cx / 1000, (z0 + H / 2) / 1000, -cy / 1000);
+        add(mesh(g, m.steel));
+      } else {
+        // four legs, a ring and a cross on each face of every stage
+        const n = Math.max(4, Math.min(14, Math.round(H / 3000))), leg = Math.max(70, tw.base * 0.035), br = leg * 0.55;
+        const corner = (q, k) => { const s = wid(q) / 2; return [cx + (k === 0 || k === 3 ? -s : s), cy + (k < 2 ? -s : s), z0 + H * q]; };
+        for (let k = 0; k < 4; k++) parts.push(beam(corner(0, k), corner(1, k), leg, leg));
+        for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
+          const a = corner(i / n, k), b = corner(i / n, (k + 1) % 4), c2 = corner((i + 1) / n, k), d = corner((i + 1) / n, (k + 1) % 4);
+          parts.push(beam(c2, d, br, br), beam(a, d, br, br), beam(b, c2, br, br));
+        }
+        add(mesh(merge(parts), m.steel));
+      }
+      // the antennas: three panels round the top and a dish below them
+      const ant = [];
+      for (const a of [30, 150, 270]) { const s = tw.top / 2 + 260, x = cx + Math.cos((a * Math.PI) / 180) * s, y = cy + Math.sin((a * Math.PI) / 180) * s; ant.push(boxAt(x, y, z0 + H - Math.min(tw.head, 2600), 300, 300, Math.min(tw.head * 0.6, 2200), (a * Math.PI) / 180)); }
+      add(mesh(merge(ant), m.white));
+      const dish = new T.CylinderGeometry(0.45, 0.45, 0.12, 16);
+      dish.rotateZ(Math.PI / 2);
+      dish.translate((cx + tw.top / 2 + 200) / 1000, (z0 + H - tw.head) / 1000, -cy / 1000);
+      add(mesh(dish, m.white));
     } else if (w.shape === 'zone') {
       const z = add(mesh(flat(w.poly, w.base + 8), m.zone, false));
       z.receiveShadow = false;
@@ -355,6 +384,7 @@
     const steelM = opts.steel === 'hdg' ? m.hdg : m.steel;
     // the glass, one mesh a panel so each can be coloured by its sun or picked
     for (const p of g.panels) {
+      if (opts.noGlass) break;
       if (p.skip) {
         if (opts.showEmpty) {
           const geo = new T.BufferGeometry().setFromPoints([p.corners[0], p.corners[1], p.corners[2], p.corners[0], p.corners[2], p.corners[3]].map((c) => V(c[0], c[1], c[2] + 5)));
@@ -417,8 +447,20 @@
 
   /* the steel of a kit table, every member at its true size and place: columns on their plates and
      civil blocks, rafters beside the column tops, hat purlins, side and rear bracing */
+  const P0 = (g, q) => { const xy = g.at(q[0], q[1]); return [xy[0], xy[1], g.base + q[2]]; };
+  const CODE = { column: '#1F5FBF', rafter: '#2E7D32', purlin: '#C4261D', side: '#F29A1F', rear: '#7B4BB7', block: '#B9B9B2', plate: '#4A4A50' };
+  const codeMats = {};
+  const codeMat = (k) => codeMats[k] || (codeMats[k] = new T.MeshStandardMaterial({ color: CODE[k] || '#888888', roughness: 0.7, metalness: 0.1 }));
+  SC.CODE = CODE;
   function kitSteel(g, opts, m, add) {
     const set = opts.set === 'zam' ? 'zam' : 'hdg';
+    if (opts.code) {
+      // the design document: every kind of member in a colour of its own
+      const kinds = {};
+      for (const s of g.steel) { const a = P0(g, s.a), b = P0(g, s.b); (kinds[s.type] || (kinds[s.type] = [])).push(s.type === 'block' || s.type === 'plate' || s.type === 'column' ? boxAt(a[0], a[1], a[2], s.w, s.h, b[2] - a[2], g.a) : stick(a, b, s.w, s.h)); }
+      for (const k of Object.keys(kinds)) add(mesh(merge(kinds[k]), codeMat(k)), 'steel');
+      return;
+    }
     const by = { main: [], side: [], rear: [], purlin: [], concrete: [], plate: [] };
     const P = (q) => { const xy = g.at(q[0], q[1]); return [xy[0], xy[1], g.base + q[2]]; };
     for (const s of g.steel) {
@@ -448,7 +490,7 @@
       world.add(grp);
     }
     for (const g of res.tables) {
-      const grp = tableGroup(g, { steel: plan.solar.structure.steel, set: plan.solar.structure.set, see: o.see, tint: o.tint, showEmpty: o.showEmpty && o.showEmpty === g.id });
+      const grp = tableGroup(g, { steel: plan.solar.structure.steel, set: plan.solar.structure.set, see: o.see, code: o.code, noGlass: o.noGlass, tint: o.tint, showEmpty: o.showEmpty && o.showEmpty === g.id });
       groups.set('t:' + g.id, grp);
       world.add(grp);
     }
@@ -627,7 +669,7 @@
     if (v.z > 1) return null;
     return [(v.x + 1) * 0.5 * r.width, (1 - v.y) * 0.5 * r.height];
   };
-  SC.size = () => { const r = el.getBoundingClientRect(); return [r.width, r.height]; };
+  SC.size = () => { if (shotSize) return shotSize; const r = el.getBoundingClientRect(); return [r.width, r.height]; };
   /* metres on the screen at a point: pixels per mm, for snapping by screen distance */
   SC.pxPerMm = function (x, y, z) {
     const a = SC.toScreen(x, y, z), b = SC.toScreen(x + 1000, y, z), c = SC.toScreen(x, y + 1000, z);
@@ -655,6 +697,33 @@
     for (const f of listeners) f();
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
+  };
+  /* A picture of the scene at a size of its own, for the design document: the view is drawn once at
+     w by h pixels and copied to a canvas, then the screen view is put back as it was. setup() places
+     the camera and the sun once that size is in force. */
+  let shotSize = null;
+  SC.shot = function (w, h, setup) {
+    if (!SC.ok || SC.lost) return null;
+    const pr = renderer.getPixelRatio(), aspect = camera.aspect;
+    let out = null;
+    shotSize = [w, h];
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      if (setup) setup();
+      renderer.render(scene, camera);
+      out = document.createElement('canvas');
+      out.width = w; out.height = h;
+      out.getContext('2d').drawImage(renderer.domElement, 0, 0, w, h);
+    } finally {
+      shotSize = null;
+      renderer.setPixelRatio(pr);
+      camera.aspect = aspect;
+      resize();
+    }
+    return out;
   };
   SC.quality = function (q) {
     if (!SC.ok) return;

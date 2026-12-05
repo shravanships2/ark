@@ -61,10 +61,43 @@
     box: { label: 'Other thing', group: 'roof', shape: 'prism', l: 1000, w: 1000, h: 1000, item: true, icon: 'cube' },
     neighbour: { label: 'Neighbour', group: 'around', shape: 'prism', l: 9000, w: 12000, floors: 2, room: true, own: false, icon: 'house' },
     tree: { label: 'Tree', group: 'around', shape: 'tree', d: 4000, h: 7000, trunk: 2500, own: false, item: true, icon: 'tree' },
+    // a mobile tower: a lattice on four legs, or a single pole, with antennas at its top
+    tower: { label: 'Mobile tower', group: 'around', shape: 'tower', d: 3000, top: 900, h: 30000, own: false, item: true, icon: 'tower' },
+    ohtank: { label: 'Overhead tank', group: 'around', shape: 'round', d: 5000, h: 3500, lift: 12000, own: false, item: true, icon: 'tank' },
     pole: { label: 'Pole', group: 'around', shape: 'round', d: 250, h: 9000, own: false, item: true, icon: 'height' },
     hoarding: { label: 'Hoarding', group: 'around', shape: 'prism', l: 6000, w: 200, h: 3000, lift: 3000, own: false, item: true, icon: 'image' },
   };
   const LITRES = { 500: [820, 1050], 1000: [1100, 1250], 1500: [1250, 1450], 2000: [1400, 1550] };
+
+  /* Trees. The crown runs from the top of the trunk to the top of the tree. r(t): its half width at t
+     (0 the bottom of the crown, 1 its top) as a share of half the crown's width. trunk and d: the
+     trunk and the crown of a fresh tree of that form, as shares of its height.
+     Leaves: how much of the straight sunlight the crown stops. Measured under trees in full leaf:
+     65 to 95%; under bare or thin crowns: 30 to 50%. */
+  const TREES = {
+    round: { short: 'Round', label: 'Round crown', r: (t) => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), trunk: 0.35, d: 0.55 },
+    tall: { short: 'Tall', label: 'Tall and narrow (Ashoka)', r: (t) => Math.min(1, 0.55 + 6 * t) * Math.min(1, 1.9 * (1 - t)) ** 0.7, trunk: 0.06, d: 0.22 },
+    wide: { short: 'Wide', label: 'Wide and spreading (Neem, Peepal)', r: (t) => Math.min(1, 0.5 + 5 * t) * Math.sqrt(Math.max(0, 1 - t * t)), trunk: 0.4, d: 1 },
+    palm: { short: 'Palm', label: 'Palm', r: (t) => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), trunk: 0.82, d: 0.35 },
+  };
+  const LEAVES = { dense: { label: 'Dense leaves', op: 0.85 }, thin: { label: 'Thin or few leaves', op: 0.45 } };
+  /* a tree block of height h: { form, trunk, crownH, R (half the crown), op, slices: [{ z0, z1, r }] } above its foot */
+  function treeOf(b, h) {
+    const F = TREES[b.form] || TREES.round, L = LEAVES[b.leaves] || LEAVES.dense;
+    const trunk = Math.max(0, Math.min(b.trunk == null ? 2500 : b.trunk, h * 0.92)), crownH = h - trunk, R = (b.d || 4000) / 2, n = 6, slices = [];
+    for (let i = 0; i < n; i++) slices.push({ z0: trunk + (crownH * i) / n, z1: trunk + (crownH * (i + 1)) / n, r: Math.max(40, R * F.r((i + 0.5) / n)) });
+    return { form: TREES[b.form] ? b.form : 'round', F, trunk, crownH, R, op: L.op, trunkR: Math.max(60, Math.min(450, R * 0.08)), slices };
+  }
+  /* Towers. A lattice lets most of the sun through: its shadow is a thin net, taken as a quarter of the
+     light (an assumption, not a measurement). The antennas at the top are taken as 60%. A single pole
+     is solid. { form, base, top (widths), head (height of the antenna part), parts: [{ z0, z1, w, op }] } */
+  const TOWERS = { lattice: { label: 'Lattice on four legs', op: 0.25 }, mono: { label: 'Single pole', op: 1 } };
+  function towerOf(b, h) {
+    const form = TOWERS[b.form] ? b.form : 'lattice', base = b.d || 3000, top = Math.min(base, b.top || (form === 'mono' ? Math.max(250, base * 0.4) : 900));
+    const head = Math.min(h * 0.2, 4500), n = 4, parts = [{ z0: h - head, z1: h, w: top + 1400, op: 0.6 }];
+    for (let i = 0; i < n; i++) { const a = i / n, c = (i + 1) / n, w = base + (top - base) * a; parts.push({ z0: h * a, z1: Math.min(h * c, h - head * 0.5), w, op: TOWERS[form].op }); }
+    return { form, base, top, head, parts };
+  }
   const kindOf = (b) => KINDS[b.kind] || KINDS.room;
 
   let seq = 0;
@@ -86,11 +119,12 @@
   function makeBlock(plan, kind, at, opts) {
     const k = KINDS[kind] || KINDS.room, o = opts || {};
     const b = { id: newId(plan, 'b'), kind, on: o.on || null, lift: o.lift != null ? o.lift : k.lift || 0, m: {} };
-    if (k.shape === 'round' || k.shape === 'tree') { b.cx = Math.round(at[0]); b.cy = Math.round(at[1]); b.d = o.d || k.d; }
+    if (k.shape === 'round' || k.shape === 'tree' || k.shape === 'tower') { b.cx = Math.round(at[0]); b.cy = Math.round(at[1]); b.d = o.d || k.d; }
     else b.pts = G.round(G.rect(at[0], at[1], o.l || k.l, o.w || k.w, o.a || 0));
     if (k.floors) b.floors = o.floors || k.floors;
     if (k.shape !== 'zone' && k.shape !== 'hole') b.h = o.h || k.h || 3000;
     if (k.trunk) b.trunk = k.trunk;
+    if (k.top) b.top = k.top;
     if (k.litres) b.litres = k.litres;
     if (k.shape === 'hole') { b.kerb = k.kerb; b.cover = k.cover; }
     if (k.own != null) b.own = k.own;
@@ -367,6 +401,6 @@
 
   const HOW_ERR = { tape: 20, laser: 10, typed: 50, floors: 500, phone: 400, traced: 300, finger: 600 };
 
-  RP.plan = { SETTINGS, KINDS, LITRES, panelSize, parOf, kindOf, makeBlock, newPlan, samplePlan, normalise, world, outline, heightOf, floorHOf, descendants, moveBy, turnBy, stretchPts, edgeLenPts, isRect, wallDists, distsFrom, newId, clone, mergeDeep, HOW_ERR };
+  RP.plan = { SETTINGS, KINDS, LITRES, TREES, LEAVES, TOWERS, treeOf, towerOf, panelSize, parOf, kindOf, makeBlock, newPlan, samplePlan, normalise, world, outline, heightOf, floorHOf, descendants, moveBy, turnBy, stretchPts, edgeLenPts, isRect, wallDists, distsFrom, newId, clone, mergeDeep, HOW_ERR };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.plan;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

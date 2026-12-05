@@ -93,8 +93,9 @@
     }
     let best = null;
     // the sets picked by hand (Solar, Sets) are tried first; the app's own choice follows if they do not fit
-    const auto = K.mixes(kit, so.structure.set, so.W, want, 6).slice(0, 6);
-    const pick = Array.isArray(so.sets) && so.sets.length && so.sets.every((k) => sizes.includes(k)) ? so.sets.slice().sort((a, b) => cap(b) - cap(a)) : null;
+    // the app's own choice: the sets that add up to the system joined into one table, then as separate tables, then the rest
+    const auto = K.options(kit, so.structure.set, so.W, want, so.target && so.target.kw, 6).slice(0, 8);
+    const pick = Array.isArray(so.sets) && so.sets.length && so.sets.every((k) => K.sizeOf(kit, k) && K.partsOf(k).every((x) => sizes.includes(x))) ? so.sets.slice().sort((a, b) => cap(b) - cap(a)) : null;
     const picked = pick && pick.reduce((a, k) => a + cap(k), 0) >= want ? { sizes: pick, slots: pick.reduce((a, k) => a + cap(k), 0), spare: pick.reduce((a, k) => a + cap(k), 0) - want, picked: true } : null;
     for (const mix of (picked ? [picked] : []).concat(auto)) {
       for (const pull of mix.sizes.length > 1 ? PULLS : PULLS.slice(0, 1)) {
