@@ -2007,6 +2007,48 @@ sent nothing for 15 minutes (one each 15 minutes; `private.wake_quiet`); then, i
 of a checked-in phone, now one a phone a day (R89, decision 4). The nightly `private.trail_prune` also clears the
 wakes after a day and the live rows and watches older than the trail.
 
+### SuryaX on the leads (request R94, 7 Dec 2026)
+
+Migration `20261207100000_suryax_roof_plans.sql`. SuryaX is ST Green's roof design app (repository
+`shravanships2/suryax`; the Roof Planner until 5.4). From its version 6.0 it logs in with the person's Arka login,
+works on Arka's leads and keeps its plans here. The solution: `docs/arka-link-solution.md` of that repository.
+
+**The right.** `suryax.use` ("Use SuryaX", area `team`, scope `person`): switched on a person's page (People, the
+person's rights) with `staff_set_right`, by `people.manage`. SuryaX opens only for its holders. The migration gives
+it to every active holder of `people.manage`, so the admin can start.
+
+**`roof_plans`**, one row per SuryaX plan. Read by whoever sees the lead (full or watch, `can_see_lead(lead, true)`)
+and by View everything; written only by the functions below. In the live feed.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | text not null | the plan's own id in SuryaX (`plan-...`; letters, digits, `_` and `-`, 4 to 80) |
+| lead_id | uuid not null | the lead it belongs to; never changes |
+| version | int not null | 1 on the first save, one more on each |
+| plan | jsonb not null | the whole plan as SuryaX keeps it, without the map picture; at most 1.5 MB |
+| summary | jsonb not null | for lists and the lead page: `kwp`, `panels`, `panel` (make, model, watt in words), `structure` (in words), `sets`, `tilt`, `faces`, `low_mm`, `high_mm`, `fits` (boolean), `overhang` (words or null), `units` (a year, estimate), `score` (sun score, %), `customer`, `executive` |
+| title | text | the customer's name as written in the plan |
+| app_version | text | the SuryaX version that saved it |
+| pdf_link | text | a link to the design PDF kept elsewhere, when there is one (none yet) |
+| pdf_at | timestamptz | when that PDF was made |
+| made_by, made_at | uuid, timestamptz not null | the first save |
+| updated_by, updated_at | uuid, timestamptz not null | the newest save |
+
+Only the plan is kept, no PDF or video (Shravan, 7 Dec: the space): SuryaX makes the PDF and the video again from
+the plan.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `suryax_me()` | jsonb | any login | `{staff_id, name, phone, active, use}`: the person for "Prepared by", and whether SuryaX is open to them (`use`); null for a login with no person |
+| `suryax_leads(p_query text = null, p_limit int = 40)` | jsonb (array) | `suryax.use` | The leads the person works (full access), open, in Nurture or won: today's visits of the person first (`visit_today`, the earliest first), then by the next action, then the newest. `p_query` finds by the code (with or without the letters), the name, or 3 or more digits of a phone. Each: `id`, `code`, `name`, `phone`, `area`, `address`, `stage`, `status`, `visit_today`, `plans` (how many) |
+| `suryax_lead(p_lead uuid)` | jsonb | `suryax.use`, full or watch access | The lead's facts for a plan: `id`, `code`, `name`, `phones`, `address`, `area`, `lat`, `lng`, `floors`, `discom`, `sanctioned_kw`, `phase`, `roof_type`, `stage`, `status`, `works` (full access), `requirement` (the newest active line: `system_kw`, `system_type`, `panel_brand`, `panel_watt`, `panel_count`, `structure_material`, `structure_mounting`, `structure_height`, `line`, `version`, `name`; null when none), `plans` (those on the lead, newest first, with `summary`, `updated_by` as a name) |
+| `roof_plan_save(p_id text, p_lead uuid, p_base int, p_plan jsonb, p_summary jsonb = '{}', p_title text = null, p_app text = null)` | jsonb | `suryax.use`, full access | Saves the whole plan. `p_base`: the version the phone started from, 0 for a new plan. A new plan is version 1; a save from the newest version makes the next one. Answers `{id, lead_id, version, updated_at}`. `stale_version` when another save came first (the newest version in the error's detail): nothing is overwritten. `other_lead` when the plan is on another lead |
+| `roof_plan_get(p_id text)` | jsonb | `suryax.use`, full or watch access (or View everything) | The whole plan to open it on another phone: `id`, `lead_id`, `code`, `lead_name`, `version`, `plan`, `summary`, `title`, `updated_at`, `updated_by` (a name) |
+| `roof_plans_mine(p_limit int = 200)` | jsonb (array) | `suryax.use` | The plans the person made or saved last, and those on the leads they work, newest first, without the plans themselves: `id`, `lead_id`, `code`, `lead_name`, `version`, `title`, `summary`, `updated_at`, `updated_by` |
+
+New error codes: `suryax_off` (the login has no Use SuryaX), `stale_version` (another phone saved the plan first;
+the detail holds the newest version), `other_lead` (the plan belongs to another lead), `plan_too_big` (over 1.5 MB).
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `front` (`a`, `c`; Build 20),
@@ -2177,3 +2219,7 @@ revised (a changed quote, Rev 2), again (the same quote once more), option (anot
 | `check_done` | the spot check is already recorded (Build 18) |
 | `too_short` | a call shorter than the minimum talk time is a try, never Connected (Build 19) |
 | `plan_decides` | the plan decides the type of the next step; another type needs `leads.all` (Build 19) |
+| `suryax_off` | the login has no Use SuryaX (`suryax.use`): SuryaX stays closed (R94) |
+| `stale_version` | the roof plan was saved from another phone first; the error's detail holds the newest version (R94) |
+| `other_lead` | the roof plan belongs to another lead (R94) |
+| `plan_too_big` | a roof plan over 1.5 MB (R94) |

@@ -1715,9 +1715,10 @@ ok('the catalogue: New leads for roles, Watch the sales team\'s leads and tasks 
   && !rightBy('leads.sales_team') && !rightBy('team.follow'));
 ok('the owner keeps five rights', rightRows.filter(r => r.owner_locked).map(r => r.key).sort().join(',') === 'jobs.all,leads.all,money.all,people.manage,settings.edit');
 const personRights = async (name) => (await all(`select right_key from public.staff_rights where staff_id = $1 order by right_key`, [who[name].staff])).map(r => r.right_key).join(',');
+// (Shravan, holding People and roles, also has Use SuryaX since 7 Dec 2026: 20261207100000_suryax_roof_plans.sql)
 ok('the holders moved: Anjali has New leads from her role and both watch switches; both Shravans watch the tasks',
   (await rightsOf('telecaller')).includes('leads.new') && await personRights('Anjali') === 'leads.watch,tasks.watch'
-  && await personRights('Shravan (Manager)') === 'tasks.watch' && await personRights('Shravan') === 'tasks.watch');
+  && await personRights('Shravan (Manager)') === 'tasks.watch' && await personRights('Shravan') === 'suryax.use,tasks.watch');
 ok('every staff member reads the person rights', (await asAll('Saurav', `select 1 from public.staff_rights`)).length >= 4);
 ok('only People switch them', /not_allowed/.test(await err('Anjali', `select public.staff_set_right($1, 'leads.watch', false)`, [who.Anjali.staff])));
 ok('a role right is not switched for one person: unknown_right', /unknown_right/.test(await err('Shravan', `select public.staff_set_right($1, 'leads.all', true)`, [who.Aryan.staff])));
@@ -4862,6 +4863,86 @@ console.log('\nBuild 20: live location: the phone\'s key, the 10-minute points, 
   ok('signed out, only the service\'s call opens: the map\'s functions need a session',
     /permission denied/.test(await anonErr(`select public.live_watch()`)) && /permission denied/.test(await anonErr(`select * from public.location_latest()`))
     && /permission denied/.test(await anonErr(`select public.device_key_register($1)`, [KB])));
+}
+
+
+console.log('\nSuryaX on the leads: Use SuryaX, the leads to pick, the plans kept on the lead (request R94)');
+{
+  const anonErr = async (sql, params = []) => { await db.exec('set role anon'); try { return await fails(sql, params); } finally { await db.exec('reset role'); } };
+  const sx = (await all(`select key, scope, area from public.rights where key = 'suryax.use'`))[0];
+  ok('Use SuryaX is a right of one person, switched on the person\'s page', sx && sx.scope === 'person' && sx.area === 'team', JSON.stringify(sx));
+  ok('whoever holds People and roles has it from the start; a sales executive does not',
+    (await asOne('Shravan', `select public.suryax_me() as m`)).m.use === true
+    && (await asOne('Gaurav', `select public.suryax_me() as m`)).m.use === false);
+  const SL = await asOne('Anjali', `select * from public.lead_create('Surya Prakash', '9811199901', 'Kamla Nagar', 'call', '{}', $1)`, [who.Gaurav.staff]);
+  const SLother = await asOne('Anjali', `select * from public.lead_create('Other Lead', '9811199902', 'Sikandra', 'call', '{}', $1)`, [who.Aryan.staff]);
+  ok('without the switch SuryaX is closed to him', /suryax_off/.test(await err('Gaurav', `select public.suryax_leads()`))
+    && /suryax_off/.test(await err('Gaurav', `select public.roof_plans_mine()`)));
+  ok('only People and roles switch it', /not_allowed/.test(await err('Gaurav', `select public.staff_set_right($1, 'suryax.use', true)`, [who.Gaurav.staff])));
+  for (const n of ['Gaurav', 'Aryan', 'Anjali']) await asOne('Shravan', `select public.staff_set_right($1, 'suryax.use', true)`, [who[n].staff]);
+  ok('switched on, his login opens SuryaX with his name', (await asOne('Gaurav', `select public.suryax_me() as m`)).m.name === 'Gaurav');
+
+  // the leads to pick from: those he works, found by the code's number, the name or part of the phone number
+  const code = (await one(`select code from public.leads where id = $1`, [SL.id])).code;
+  const num = code.replace(/\D/g, '');
+  const pick = async (q) => (await asOne('Gaurav', `select public.suryax_leads($1) as r`, [q])).r;
+  const all1 = (await asOne('Gaurav', `select public.suryax_leads() as r`)).r;
+  ok('he picks from the leads he works, not another executive\'s', all1.some((l) => l.id === SL.id) && !all1.some((l) => l.id === SLother.id), JSON.stringify(all1.map((l) => l.code)));
+  ok('a lead is found by its code with or without the letters, its name, or part of its phone number',
+    (await pick(num)).some((l) => l.id === SL.id) && (await pick(code)).some((l) => l.id === SL.id)
+    && (await pick('surya pra')).some((l) => l.id === SL.id) && (await pick('99901')).some((l) => l.id === SL.id)
+    && (await pick('zzzz')).length === 0);
+  await asOne('Gaurav', `select * from public.requirement_save($1, null, $2::jsonb, 'visit')`, [SL.id, JSON.stringify({
+    system_type: 'on_grid', system_kw: 3, subsidy: 'central_and_state', panel_brand: 'Waaree', panel_watt: '620', panel_count: 5,
+    panel_in_list: true, structure_material: 'zam', structure_mounting: 'elevated', structure_height: '6x8' })]);
+  const facts = (await asOne('Gaurav', `select public.suryax_lead($1) as r`, [SL.id])).r;
+  ok('the lead\'s facts for a new plan: its code, name, phone, and the newest requirement\'s size, panel and structure',
+    facts.code === code && facts.name === 'Surya Prakash' && facts.phones[0] === '9811199901' && facts.works === true
+    && Number(facts.requirement.system_kw) === 3 && facts.requirement.panel_watt === '620' && facts.requirement.structure_material === 'zam'
+    && facts.plans.length === 0, JSON.stringify(facts));
+  ok('another executive\'s lead is not open to him', /not_allowed/.test(await err('Gaurav', `select public.suryax_lead($1)`, [SLother.id])));
+
+  // saving: the whole plan, its version counted; a save from an older version is refused, never overwritten
+  const plan = { v: 5, id: 'plan-sx001', site: { customer: 'Surya Prakash' }, blocks: [], tables: [] };
+  const summary = { kwp: 3.1, panels: 5, panel: 'Waaree 620 W', structure: 'Prefab kit, ZAM, 3 kW set', fits: true };
+  const save = (name, id, lead, base, p = plan) => asOne(name, `select public.roof_plan_save($1, $2, $3, $4::jsonb, $5::jsonb, 'Surya Prakash', '6.0.0') as r`,
+    [id, lead, base, JSON.stringify(p), JSON.stringify(summary)]);
+  const s1 = (await save('Gaurav', 'plan-sx001', SL.id, 0)).r;
+  const s2 = (await save('Gaurav', 'plan-sx001', SL.id, 1)).r;
+  ok('the first save keeps the plan on the lead as version 1, the next as version 2', s1.version === 1 && s2.version === 2 && s1.lead_id === SL.id, JSON.stringify([s1, s2]));
+  const stale = await as('Gaurav', async () => { try { await db.query(`select public.roof_plan_save('plan-sx001', $1, 1, '{"v": 5}'::jsonb)`, [SL.id]); return null; } catch (e) { return e; } });
+  ok('a save from an older version is refused with the newest version, and nothing is overwritten',
+    stale && /stale_version/.test(stale.message) && stale.detail === '2'
+    && (await one(`select version, plan->'site'->>'customer' as c from public.roof_plans where id = 'plan-sx001'`)).c === 'Surya Prakash');
+  const SL2 = await asOne('Anjali', `select * from public.lead_create('Second Lead', '9811199903', 'Agra', 'call', '{}', $1)`, [who.Gaurav.staff]);
+  ok('a plan stays on its lead', /other_lead/.test(await err('Gaurav', `select public.roof_plan_save('plan-sx001', $1, 2, '{"v": 5}'::jsonb)`, [SL2.id])));
+  ok('only whoever works the lead saves a plan on it', /not_allowed/.test(await err('Aryan', `select public.roof_plan_save('plan-sx002', $1, 0, '{"v": 5}'::jsonb)`, [SL.id]))
+    && /not_allowed/.test(await err('Anjali', `select public.roof_plan_save('plan-sx002', $1, 0, '{"v": 5}'::jsonb)`, [SL.id])));
+  ok('a plan bigger than 1.5 MB is refused, and a name that is not an id',
+    /plan_too_big/.test(await err('Gaurav', `select public.roof_plan_save('plan-sx003', $1, 0, $2::jsonb)`, [SL.id, JSON.stringify({ v: 5, big: 'x'.repeat(1600000) })]))
+    && /invalid_value/.test(await err('Gaurav', `select public.roof_plan_save('a b', $1, 0, '{"v": 5}'::jsonb)`, [SL.id])));
+
+  // reading: whoever sees the lead; the lead page reads the table itself
+  const got = (await asOne('Anjali', `select public.roof_plan_get('plan-sx001') as r`)).r;
+  ok('whoever watches the lead opens the plan, with the lead\'s code and who saved it last',
+    got.version === 2 && got.code === code && got.updated_by === 'Gaurav' && got.plan.site.customer === 'Surya Prakash', JSON.stringify({ ...got, plan: undefined }));
+  ok('another executive does not', /not_allowed/.test(await err('Aryan', `select public.roof_plan_get('plan-sx001')`)));
+  ok('row security: the table shows the plan to those who see the lead only',
+    (await asAll('Gaurav', `select id, summary from public.roof_plans`)).length === 1 && (await asAll('Anjali', `select id from public.roof_plans`)).length === 1
+    && (await asAll('Aryan', `select id from public.roof_plans`)).length === 0 && (await asAll('View Only', `select id from public.roof_plans`)).length === 1);
+  ok('nobody writes the table directly', /permission denied/.test(await err('Gaurav', `insert into public.roof_plans (id, lead_id, plan, made_by, made_at, updated_by, updated_at)
+    values ('plan-x1', $1, '{}', $2, now(), $2, now())`, [SL.id, who.Gaurav.staff]))
+    && /permission denied/.test(await err('Gaurav', `update public.roof_plans set version = 9`)));
+  const mine = (await asOne('Gaurav', `select public.roof_plans_mine() as r`)).r;
+  ok('a new phone lists his plans, with the lead\'s code, newest first', mine.length === 1 && mine[0].id === 'plan-sx001' && mine[0].code === code && mine[0].version === 2);
+  ok('the lead\'s facts now list its plan', (await asOne('Gaurav', `select public.suryax_lead($1) as r`, [SL.id])).r.plans[0].id === 'plan-sx001');
+  ok('the new private functions are closed to staff and the public ones to the signed out',
+    /permission denied/.test(await err('Gaurav', `select private.roof_plan_save($1, now(), 'plan-x2', $2, 0, '{}'::jsonb, '{}'::jsonb, null, null)`, [who.Gaurav.staff, SL.id]))
+    && /permission denied/.test(await err('Gaurav', `select private.suryax_need($1)`, [who.Gaurav.staff]))
+    && /permission denied/.test(await anonErr(`select public.suryax_leads()`)) && /permission denied/.test(await anonErr(`select public.roof_plan_get('plan-sx001')`)));
+  await asOne('Shravan', `select public.staff_set_right($1, 'suryax.use', false)`, [who.Gaurav.staff]);
+  ok('switched off, SuryaX closes for him; his plan stays on the lead', /suryax_off/.test(await err('Gaurav', `select public.roof_plans_mine()`))
+    && (await one(`select count(*)::int as n from public.roof_plans where lead_id = $1`, [SL.id])).n === 1);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
