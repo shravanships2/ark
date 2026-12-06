@@ -268,6 +268,8 @@ body{overflow:hidden;position:fixed;top:0;right:0;bottom:0;left:0}
 .inp.area{height:96px;padding:12px 14px;line-height:21px;resize:none;font-family:inherit;display:block}
 .inp.area.tall{height:300px}
 /* Settings, Additional notes: one box a point, numbered */
+.logo-box{background:#fff;border:1px solid rgba(60,60,67,.18);border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:center;min-height:76px}
+.logo-pv{display:block;max-height:64px;max-width:100%}
 .pts{padding:4px 12px 0 16px}
 .pt-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
 .pt-n{flex:0 0 22px;padding-top:13px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}

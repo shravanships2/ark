@@ -22,17 +22,16 @@
   /* ---------- what the pages say ---------- */
   const FIELDS = { id: '', inverter: '', payment: '', excess: '', offering: '', chCable: 0, chInverter: 0, chFee: 0, dc: 0, ac: 0, la: 0, earth: 0, conduit: 0, notes: '', must: '' };
   const docOf = (p) => Object.assign({}, FIELDS, p.doc || {});
-  /* The company's standing points, printed numbered under Additional notes on page 2 of every
-     document (Settings, Design PDF). These are the first ones, on the topics of SolarSquare's page:
-     the blanks are for ST Green's own amounts. */
+  /* The company's standing points, printed numbered under Additional Note on page 2 of every
+     document (App settings, Design PDF). For now, at Bharat's word (7 Dec 2026): points 1, 3 and 5
+     of SolarSquare's page, word for word. */
   const POINTS = [
-    'Additional charges are added to the project cost and are paid with the design approval payment.',
-    'The inverter is planned on the ground floor. An inverter on the terrace is charged ₹ ____ extra.',
-    'For each floor above G+2, ____ m of cable and conduit is added to the budget.',
-    'A convenience fee of ₹ ____ is charged for EMI through a bank.',
-    'The shortest cable route is assumed. Extra cable for a route the customer asks for is charged separately.',
+    'Additional charges to be included in the project cost and to be paid along with Design Approval Payment',
+    '16-20 meters will be added in the Budgets for each floor beyond G+2 including all cables and conduits',
+    'We have assumed the shortest possible cable routing. Any extra cable consumed due to extra cable routing as per customer\u2019s request will be charged separately and must be settled with payment milestone following Design Approval',
   ].join('\n');
-  const COMPANY = { name: 'ST Green Energy', phone: '97626 69501 · 97626 69702', web: 'stgreenenergy.in', points: POINTS };
+  // logo: a picture chosen in App settings, Company (a PNG data URL); empty means the ST Green logo
+  const COMPANY = { name: 'ST Green Energy', phone: '97626 69501 · 97626 69702', web: 'stgreenenergy.in', points: POINTS, logo: '' };
   const company = () => Object.assign({}, COMPANY, A.S.company || {});
   const pointsOf = (co) => String(co.points || '').split('\n').map((t) => t.trim()).filter(Boolean);
   /* the Notes and approval page: the last page of the PDF, a separate PDF to print and sign, or none */
@@ -40,9 +39,17 @@
   const approval = () => (APPROVAL[A.S.approval] ? A.S.approval : 'last');
   const APP = { name: 'SuryaX', line: 'Solar Roof Planner', by: 'Shravan Chaudhary' };
   /* the pictures the pages carry: the company's logo and the icon of the app */
-  const ART = { logo: 'img/stg-logo.svg', icon: 'img/app-icon.png' }, art = {};
-  const loadArt = () => Promise.all(Object.keys(ART).map((k) => (art[k] ? null : new Promise((ok) => { const im = new Image(); im.onload = () => { art[k] = im; ok(); }; im.onerror = () => ok(); im.src = ART[k]; }))));
-  const projectId = (p) => docOf(p).id || 'STG-' + String(p.id || '').replace(/^plan-/, '').toUpperCase();
+  const ART = { logo: 'img/stg-logo.svg', icon: 'img/app-icon.png' }, art = {}, artSrc = {};
+  const logoSrc = () => company().logo || ART.logo;
+  const srcOf = (k) => (k === 'logo' ? logoSrc() : ART[k]);
+  const loadArt = () => Promise.all(Object.keys(ART).map((k) => (art[k] && artSrc[k] === srcOf(k) ? null : new Promise((ok) => {
+    const im = new Image(), src = srcOf(k);
+    im.onload = () => { art[k] = im; artSrc[k] = src; ok(); };
+    im.onerror = () => { art[k] = null; ok(); };
+    im.src = src;
+  }))));
+  // the ST Green ID (the lead code in Arka) as typed in Project details; no number is made up in its place
+  const projectId = (p) => String(docOf(p).id || '').trim();
   const setLabel = (kit, key) => { const z = K.sizeOf(kit, key); return z ? z.label + (z.joined ? ' joined' : ' set') : key; };
   function structureText(p, res) {
     const st = p.solar.structure, kit = p.solar.kit || K.KIT;
@@ -50,10 +57,10 @@
     const set = kit.sets[st.set] || kit.sets.hdg, t = res.ours.filter((g) => g.size).map((g) => setLabel(kit, g.size));
     return 'Prefab kit, ' + set.label.toLowerCase() + (t.length ? ' · ' + t.join(', ') : '');
   }
-  function overhangText(res) {
+  function overhangText(res, none) {
     const out = [];
     for (const g of res.ours) for (const o of (g.fit && g.fit.out) || []) out.push(mm(o.mm) + ' mm past wall ' + (o.i + 1) + (res.ours.length > 1 ? ' (' + g.name + ')' : ''));
-    return out.length ? out.join(', ') : 'None';
+    return out.length ? (none ? 'Overhang, ' : '') + out.join(', ') : none || 'None';
   }
   const panelText = (p) => { const x = K.panelById(A.S.panels, p.solar.panel); return (x ? x.make + ' ' + x.name + ', ' : '') + p.solar.watt + ' W'; };
   const northVec = (W) => { const t = rad(-W.faces - 180); return [Math.sin(t), Math.cos(t)]; };
@@ -159,6 +166,37 @@
     }
     return y;
   }
+  /* A table as on SolarSquare's project details page: every cell boxed in black, the names (first
+     column) in bold; o.head: the first row is a heading, bold on both sides; o.boldLast: the last row
+     bold (a total). Returns the y under it. */
+  function boxTable(ctx, x, y, w, rows, o) {
+    o = o || {};
+    const rh = o.rh || 52, xs = x + w * (o.split || 0.38), px = o.px || 22;
+    rows.forEach(([k, v], i) => {
+      const bold = (o.head && i === 0) || (o.boldLast && i === rows.length - 1), none = v == null || v === '';
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, rh); seg(ctx, [xs, y], [xs, y + rh]);
+      text(ctx, k, x + 14, y + rh / 2 + 1, { px, w: 700, bl: 'middle' });
+      const full = String(none ? 'To be confirmed' : v);
+      let val = full;
+      ctx.font = font(bold ? 700 : 400, px);
+      while (ctx.measureText(val).width > x + w - xs - 28 && val.length > 8) val = val.slice(0, -2);
+      if (val !== full) val += '…';
+      text(ctx, val, xs + 14, y + rh / 2 + 1, { px, w: bold ? 700 : 400, bl: 'middle', c: none ? C.ink3 : C.ink });
+      y += rh;
+    });
+    return y;
+  }
+  /* the same look with columns: the names in a bold row, one row of values under them */
+  function boxGrid(ctx, x, y, w, head, vals, o) {
+    o = o || {};
+    const rh = o.rh || 52, px = o.px || 22, cw = w / head.length;
+    [head, vals].forEach((row, r) => row.forEach((t, i) => {
+      const cx = x + i * cw;
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(cx, y + r * rh, cw, rh);
+      text(ctx, String(t), cx + 14, y + r * rh + rh / 2 + 1, { px, w: r ? 400 : 700, bl: 'middle' });
+    }));
+    return y + 2 * rh;
+  }
   /* a table with columns: cols [{ t, w (share), al }], rows of cells; returns the y under it */
   function grid(ctx, x, y, w, cols, rows, o) {
     o = o || {};
@@ -182,7 +220,10 @@
   function frame(ctx, title, p, n, N, sheet) {
     const co = company();
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, PW, PH);
-    if (art.logo) { const hh = 84, w = (art.logo.width / art.logo.height) * hh; ctx.drawImage(art.logo, MX - 2, 104 - hh, w, hh); marks.logo = true; }
+    if (art.logo && art.logo.width && art.logo.height) {
+      const r = art.logo.width / art.logo.height, hh = Math.min(84, 520 / r);
+      ctx.drawImage(art.logo, MX - 2, 104 - hh, hh * r, hh); marks.logo = true;
+    }
     else { ctx.beginPath(); ctx.arc(MX + 17, 77, 17, 0, 7); ctx.fillStyle = C.gold; ctx.fill(); text(ctx, co.name.toUpperCase(), MX + 48, 90, { w: 700, px: 34, c: C.greenD }); }
     text(ctx, title, PW - MX, 90, { w: 600, px: 32, al: 'right' });
     ctx.strokeStyle = C.green; ctx.lineWidth = 3; seg(ctx, [MX, 118], [PW - MX, 118]);
@@ -266,30 +307,30 @@
     text(ctx, 'Developed by', PW - MX - nw - 8, yb, { px: 20, c: C.ink2, al: 'right' });
     marks.credit = true;
   }
-  /* The same rows, in the same order, as the project details page of SolarSquare's document: the
-     details, the additional charges, the company's standing points (numbered), the cable lengths.
-     Every row is printed, also a charge or a length of nothing; a detail nobody typed says so. */
+  /* Page 2 as SolarSquare's project details page (Bharat, 7 Dec 2026: "the table like them exactly"):
+     the same rows with the same names in the same order, each table boxed in black with the names in
+     bold, the additional charges in rupees as plain numbers under "In Rupees/-", the company's standing
+     points numbered under Additional Note, then the cable lengths. Every row is printed, also a charge
+     or a length of nothing; a detail nobody typed says so. */
   function details(ctx, x) {
-    const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, rupee = (v) => (v ? '₹ ' + U.num(v) : '₹ 0');
-    let y = kvTable(ctx, MX, TOP + 10, w, 'Project details', [
-      ['Customer name', p.site.customer], ['Project ID', projectId(p)],
-      ['Project capacity', kwText(res.kwp) + ' kWp · ' + res.count + ' panels, ' + panelText(p)],
-      ['Structure type', structureText(p, res)], ['Inverter location', d.inverter], ['Payment type', d.payment],
-      ['Excess cable', d.excess], ['Overhang', overhangText(res)], ['Offering type', d.offering],
-    ], { rh: 46 });
-    y = kvTable(ctx, MX, y + 40, w, 'Additional charges', [
-      ['Extra cable cost', rupee(d.chCable)], ['Inverter location charge', rupee(d.chInverter)], ['Convenience fee', rupee(d.chFee)],
-      ['Total additional charges', rupee((+d.chCable || 0) + (+d.chInverter || 0) + (+d.chFee || 0))],
-    ], { rh: 46 });
+    const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, n = (v) => (v ? U.num(v) : '0');
+    let y = boxTable(ctx, MX, TOP + 24, w, [
+      ['Client Name', p.site.customer], ['ST Green Id', projectId(p)], ['Project Capacity', kwText(res.kwp) + ' kWp'],
+      ['Structure Type', structureText(p, res)], ['Inverter Location', d.inverter], ['Payment Type', d.payment],
+      ['Excess Cable Consumption', d.excess], ['Overhang Possibility', overhangText(res, 'Not Overhang')], ['Offering Type', d.offering],
+    ]);
+    y = boxTable(ctx, MX, y + 46, w, [
+      ['Additional Charges', 'In Rupees/-'], ['Extra Cable Cost', n(d.chCable)], ['Inverter Location Charge', n(d.chInverter)],
+      ['Convenience fees', n(d.chFee)], ['Total Additional Charges', n((+d.chCable || 0) + (+d.chInverter || 0) + (+d.chFee || 0))],
+    ], { head: true, boldLast: true });
     const points = pointsOf(co);
     if (points.length) {
-      text(ctx, 'Additional notes', MX, y + 66, { w: 700, px: 24, c: C.greenD });
-      y += 104;
-      points.forEach((t, i) => { text(ctx, i + 1 + '.', MX + 6, y, { px: 20, c: C.ink2 }); y = wrap(ctx, t, MX + 40, y, w - 46, 28, { px: 20 }) + 8; });
-      y -= 42;
+      text(ctx, 'Additional Note', MX - 8, y + 72, { w: 700, px: 27 });
+      y += 120;
+      points.forEach((t, i) => { text(ctx, i + 1 + '.', MX + 24, y, { px: 22 }); y = wrap(ctx, t, MX + 58, y, w - 64, 32, { px: 22 }) + 8; });
+      y -= 40;
     }
-    text(ctx, 'Cable and conduit lengths', MX, y + 70, { w: 700, px: 24, c: C.greenD });
-    y = grid(ctx, MX, y + 86, w, ['DC', 'AC', 'LA', 'Earthing', 'Conduit'].map((t) => ({ t: t + ' (m)', w: 0.2 })), [[d.dc, d.ac, d.la, d.earth, d.conduit].map((v) => (v ? U.num(v) : '0'))], { bold: false });
+    y = boxGrid(ctx, MX + 20, y + 96, w - 40, ['DC', 'AC', 'LA', 'Earthing', 'Conduit'], [d.dc, d.ac, d.la, d.earth, d.conduit].map(n));
     // the Notes and approval page not in this PDF: the project's notes are printed here, never lost
     if (approval() === 'last') return;
     for (const [title, s] of [['Notes', [p.site.notes, d.notes].filter((t) => t && t.trim()).join('\n')], ['Before installation, the customer will arrange', d.must]]) {
@@ -676,7 +717,7 @@
       note.textContent = 'Page ' + q.n + ' of ' + q.N;
     }).then(async () => {
       if (view !== mine) return;
-      // Settings, Notes and approval page: Separate PDF. It comes after the pages, with its own button
+      // App settings, Design PDF, Notes and approval page: Separate PDF. It comes after the pages, with its own button
       if (sep) {
         const [q] = await D.build(null, { sheet: true });
         if (view !== mine) { if (q) URL.revokeObjectURL(q.url); return; }
@@ -735,7 +776,7 @@
   /* ---------- project details: what the first pages say and the app cannot work out ---------- */
   D.details = function (after) {
     const p = A.state.plan, f = docOf(p);
-    sheet({ title: 'Project details', sub: 'Shown on the design document. Capacity, structure and overhang come from the design.', tall: true, content: (api) => {
+    sheet({ title: 'Project details', sub: 'This customer only, printed on page 2 of the design PDF. Capacity, structure and overhang come from the design.', tall: true, content: (api) => {
       const inp = (key, label, o) => {
         o = o || {};
         const input = h(o.area ? 'textarea' : 'input', { class: 'inp' + (o.area ? ' area' : ''), type: o.num ? 'number' : 'text', inputmode: o.num ? 'decimal' : null, placeholder: o.ph || '', value: f[key] || (o.num ? '' : ''), oninput: (e) => { f[key] = o.num ? +e.target.value || 0 : e.target.value; } });
@@ -745,14 +786,14 @@
       };
       const two = (a, b) => h('div', { class: 'two' }, a, b);
       return [
-        inp('id', 'Project ID', { ph: projectId(Object.assign({}, p, { doc: null })) }),
+        inp('id', 'ST Green ID', { ph: 'The lead code in Arka, for example AG1042' }),
         inp('inverter', 'Inverter location', { chips: ['Ground floor', 'First floor', 'Terrace'] }),
         inp('payment', 'Payment type', { chips: ['Cash', 'Bank transfer', 'EMI', 'Loan'] }),
-        inp('excess', 'Excess cable', { chips: ['No', 'Yes'] }),
+        inp('excess', 'Excess cable consumption', { chips: ['No', 'Yes'] }),
         inp('offering', 'Offering type'),
         h('div', { class: 'lbl', text: 'Additional charges (₹)' }),
         two(inp('chCable', 'Extra cable cost', { num: true }), inp('chInverter', 'Inverter location charge', { num: true })),
-        inp('chFee', 'Convenience fee', { num: true }),
+        inp('chFee', 'Convenience fees', { num: true }),
         h('div', { class: 'lbl', text: 'Cable and conduit lengths (m)' }),
         two(inp('dc', 'DC', { num: true }), inp('ac', 'AC', { num: true })),
         two(inp('la', 'LA', { num: true }), inp('earth', 'Earthing', { num: true })),
@@ -767,17 +808,53 @@
       ];
     } });
   };
-  /* the company lines on every page, and notes that go on every document (Settings) */
-  /* Settings, Design PDF: the company at the head and the foot of the pages */
+  /* App settings, Company: the logo at the head of every page, the name, and the phone numbers and the
+     website at the foot of page 1. The logo is a picture from the phone, kept as a PNG no bigger than
+     900 x 360 so it stays small; Use the ST Green logo goes back to the one in the app. */
+  function pickLogo(done) {
+    const inp = h('input', { type: 'file', accept: 'image/*' });
+    inp.onchange = () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        URL.revokeObjectURL(url);
+        if (!im.width || !im.height) { toast('Use a PNG or JPG picture of the logo'); return; }
+        const k = Math.min(1, 900 / im.width, 360 / im.height), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        done(c.toDataURL('image/png'));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); toast('This picture could not be read'); };
+      im.src = url;
+    };
+    inp.click();
+  }
+  D.pickLogo = pickLogo;
+  D.logoSrc = logoSrc;
   D.companySheet = function (after) {
     const S = A.S, f = company();
-    sheet({ title: 'Company details', sub: 'The name, the phone numbers and the website. The phones and the website are printed at the foot of page 1.', tall: true, content: (api) => {
+    sheet({ title: 'Company', sub: 'On every design PDF: the logo at the head of each page, the phone numbers and the website at the foot of page 1.', tall: true, content: (api) => {
+      const img = h('img', { class: 'logo-pv', src: f.logo || ART.logo, alt: 'Logo' });
       const inp = (key, label, type) => h('div', { class: 'field' }, h('label', { text: label }), h('input', { class: 'inp', type: type || 'text', value: f[key] || '', oninput: (e) => { f[key] = e.target.value; } }));
-      return [inp('name', 'Company name'), inp('phone', 'Phone numbers'), inp('web', 'Website'),
-        h('div', { class: 'acts pad' }, h('button', { class: 'bt f bl', text: 'Save', onclick: () => { api.close(); S.company = Object.assign({}, S.company || {}); for (const k of ['name', 'phone', 'web']) S.company[k] = String(f[k] || '').trim(); A.saveSettings(); toast('Saved'); if (after) after(); } }))];
+      return [
+        h('div', { class: 'field' }, h('label', { text: 'Logo' }), h('div', { class: 'logo-box' }, img),
+          h('div', { class: 'chips', style: { marginTop: '8px' } },
+            h('button', { class: 'chip', text: 'Change logo', onclick: () => pickLogo((url) => { f.logo = url; img.src = url; }) }),
+            h('button', { class: 'chip', text: 'Use the ST Green logo', onclick: () => { f.logo = ''; img.src = ART.logo; } })),
+          h('p', { class: 'hint', text: 'A PNG or JPG of the logo, wider than it is tall, on white.' })),
+        inp('name', 'Company name'), inp('phone', 'Phone numbers'), inp('web', 'Website'),
+        h('div', { class: 'acts pad' }, h('button', { class: 'bt f bl', text: 'Save', onclick: () => {
+          api.close();
+          S.company = Object.assign({}, S.company || {});
+          for (const k of ['name', 'phone', 'web']) S.company[k] = String(f[k] || '').trim();
+          S.company.logo = f.logo || '';
+          A.saveSettings(); A.homeLogo(); toast('Saved'); if (after) after();
+        } })),
+      ];
     } });
   };
-  /* Settings, Design PDF: the company's standing points, numbered under Additional notes on page 2.
+  /* App settings, Design PDF: the company's standing points, numbered under Additional Note on page 2.
      One box a point, in the order they are printed. */
   D.pointsSheet = function (after) {
     const S = A.S, list = pointsOf(company());

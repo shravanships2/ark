@@ -55,9 +55,8 @@
       tile('file', 'Plan file', 'to keep or send', () => H.planFile()),
       tile('list', 'Check list', countChecks() + ' of 5 done', H.checks)));
     t.appendChild(h('div', { class: 'g', style: { marginTop: '10px' } },
-      h('button', { class: 'kv', onclick: () => RP.doc.details() }, h('span', { class: 'k' }, 'Project details', h('small', { text: 'Inverter, payment, charges, cable lengths, notes' })), h('span', { class: 'vv', html: icon('chev', 18) })),
+      h('button', { class: 'kv', onclick: () => RP.doc.details() }, h('span', { class: 'k' }, 'Project details', h('small', { text: 'This customer: ST Green ID, inverter, payment, charges, cable lengths, notes' })), h('span', { class: 'vv', html: icon('chev', 18) })),
       h('button', { class: 'kv', onclick: H.customer }, h('span', { class: 'k' }, 'Customer', h('small', { text: [p.site.mobile, p.site.address].filter(Boolean).join(' · ') || 'Name, mobile, address' })), h('span', { class: 'vv', text: p.site.customer || 'Add' })),
-      h('button', { class: 'kv', onclick: () => H.settings() }, h('span', { class: 'k' }, 'Settings', h('small', { text: 'Your name, design PDF, equipment, clearances' })), h('span', { class: 'vv', html: icon('chev', 18) })),
       h('button', { class: 'kv', onclick: H.report }, h('span', { class: 'k' }, 'Report a problem', h('small', { text: 'Sends the plan and what the app did to the office' })), h('span', { class: 'vv', html: icon('chev', 18) }))));
   };
   const countChecks = () => R.checks(A.state.plan, A.S, A.state.res).filter((c) => c.ok).length;
@@ -86,10 +85,13 @@
   };
 
   const EMPTY = { front: 'Middle of the front row', back: 'Middle of the back row', end: 'End with less sun' };
-  /* Settings: your name, then the settings in parts, in the order of the work. Each part opens on a
-     sheet of its own over the list, so no part is mixed with another. */
+  /* App settings, on Home only: one set for every plan on this phone, never part of a customer's
+     plan (Bharat, 7 Dec 2026: "keep the app settings separate from the plan settings"). A plan's own
+     details are its Project details. Your name, then the settings in parts, in the order of the work.
+     Each part opens on a sheet of its own over the list, so no part is mixed with another. */
   const PARTS = [
-    ['pdf', 'Design PDF', 'Company details, additional notes, the approval page'],
+    ['company', 'Company', 'Logo, name, phone numbers, website'],
+    ['pdf', 'Design PDF', 'Additional notes, the approval page'],
     ['equip', 'Panels and structure', 'Panel models, the structure kit, the defaults for new plans'],
     ['place', 'Placing the panels', 'Empty places on a set, the wall gap, clearances'],
     ['build', 'Buildings', 'Floor height and parapet for new blocks'],
@@ -100,7 +102,7 @@
   H.settings = function (part) {
     if (typeof part === 'string' && part) return settingsPart(part);
     const S = A.S;
-    sheet({ title: 'Settings', tall: true, content: () => [
+    sheet({ title: 'App settings', sub: 'For every plan on this phone. A customer\'s own details are in the plan, under Project details.', tall: true, content: () => [
       h('div', { class: 'g' }, h('div', { class: 'field', style: { margin: '10px 12px' } },
         h('label', { text: 'Your name' }),
         h('input', { class: 'inp', value: S.executive || '', placeholder: 'Name', oninput: (e) => { S.executive = e.target.value; A.saveSettings(); } }),
@@ -113,6 +115,7 @@
   function settingsPart(key) {
     const S = A.S, part = PARTS.find((q) => q[0] === key);
     if (!part) return;
+    if (key === 'company') return RP.doc.companySheet();
     const row = (label, sub, value, fn) => h('button', { class: 'kv', onclick: fn }, h('span', { class: 'k' }, label, sub ? h('small', { text: sub }) : null), h('span', { class: 'vv', text: value }));
     const lenRow = (k, label, sub, min, max) => row(label, sub, A.lenText(S[k]), () => pad({ title: label, sub, value: S[k], min, max, onDone: (v) => { S[k] = v; A.saveSettings(); reopen(); A.evaluate(); } }));
     let api = null;
@@ -121,7 +124,6 @@
     const parts = {
       pdf: () => [
         h('div', { class: 'g' },
-          row('Company details', 'Name, phone numbers, website', D.company().name, () => D.companySheet(reopen)),
           row('Additional notes', 'Numbered points on page 2 of every PDF', D.pointsOf().length + ' points', () => D.pointsSheet(reopen)),
           row('Notes and approval page', 'The notes of the plan and the two boxes to sign', D.APPROVAL[D.approval()], () => pick({ title: 'Notes and approval page', sub: 'The notes of the plan, what the customer will arrange, and the boxes Design done by and Client signature.', options: [
             ['last', 'In the PDF, as its last page'], ['separate', 'Its own PDF, to print and sign'], ['none', 'Not in the PDF. The notes go on page 2.']].map(([v, sub]) => ({ label: D.APPROVAL[v], sub, value: v, on: D.approval() === v })), onPick: (v) => { S.approval = v; A.saveSettings(); reopen(); } }))),
@@ -174,15 +176,15 @@
       { label: 'Customer', icon: 'user', value: 'c' }, { label: 'Check list', icon: 'list', value: 'k' },
       { label: 'Design document (PDF)', icon: 'file', value: 'o' }, { label: 'How to use', icon: 'info', value: 'g' },
       { label: 'Picture of the view', icon: 'image', value: 'p' }, { label: 'Plan file', icon: 'file', value: 'f' },
-      { label: 'Settings', icon: 'gear', value: 's' }, { label: 'Delete this plan', icon: 'trash', value: 'd', danger: true },
+      { label: 'Project details', icon: 'pencil', value: 'j' }, { label: 'Delete this plan', icon: 'trash', value: 'd', danger: true },
     ], onPick: async (v) => {
-      if (v === 'c') H.customer(); if (v === 'k') H.checks(); if (v === 'p') H.picture(); if (v === 'f') H.planFile(); if (v === 's') H.settings(); if (v === 'o') RP.doc.open(); if (v === 'g') RP.guide.open();
+      if (v === 'c') H.customer(); if (v === 'k') H.checks(); if (v === 'p') H.picture(); if (v === 'f') H.planFile(); if (v === 'j') RP.doc.details(); if (v === 'o') RP.doc.open(); if (v === 'g') RP.guide.open();
       if (v === 'd' && (await confirm({ title: 'Delete this plan?', text: 'It will be removed from this phone.', yes: 'Delete', danger: true }))) { const id = A.state.plan.id; A.state.plan = null; await RP.store.deletePlan(id); A.showHome(); }
     } });
   };
   H.homeMenu = function () {
     pick({ title: 'Menu', options: [
-      { label: 'How to use', icon: 'info', value: 'g' }, { label: 'Import a plan file', icon: 'download', value: 'i' }, { label: 'Settings', icon: 'gear', value: 's' },
+      { label: 'How to use', icon: 'info', value: 'g' }, { label: 'Import a plan file', icon: 'download', value: 'i' }, { label: 'App settings', icon: 'gear', value: 's' },
       { label: 'Open the sample site', icon: 'house', value: 'd' }, { label: 'Check this phone', icon: 'phone', value: 't' },
     ], onPick: (v) => {
       if (v === 'i') H.importPlan(); if (v === 's') H.settings(); if (v === 't') location.href = 'selftest.html'; if (v === 'g') RP.guide.open();

@@ -14,8 +14,9 @@ The solution this version builds is in `docs/blocks-solution.md` (Bharat's yes o
 Version 5.1 adds the prefabricated kit, the panels by size, Draw, walls of their own height and chajjas:
 `docs/structure-solution.md` (his "now build the app" on 5 Dec 2026), section 17 for what is in.
 Version 5.2 adds sets joined by their purlins, tree shapes and towers with partial shade, the design
-document (PDF) with its preview, project details, and the guide with worked examples. Versions 5.3 and
-5.4 are described in `CLAUDE.md` (section 4).
+document (PDF) with its preview, project details, and the guide with worked examples. Versions 5.3 to
+5.5 are described in `CLAUDE.md` (section 4); the plan for the link to Arka's database is
+`docs/arka-link-solution.md` (not built).
 
 ## What is where
 

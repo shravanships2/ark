@@ -10,7 +10,7 @@
   const G = RP.geo, K = RP.kit;
 
   const SETTINGS = {
-    version: 7,            // 6: the prefabricated kit is the structure of a new plan; 7: the empty place in the front row
+    version: 8,            // 6: the prefabricated kit is the structure of a new plan; 7: the empty place in the front row; 8: the points of 5.5
     executive: '', executives: [],
     floorH: 3200,          // one floor, mm (10' 6")
     parapetH: 900, parapetT: 150,

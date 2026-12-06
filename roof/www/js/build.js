@@ -219,7 +219,7 @@
     pad({ title: 'Height of the ' + w.label.toLowerCase(), sub: k.floors ? 'Floors of ' + U.mm(fh) + ' each, or the height typed by hand.' : 'From what it stands on to its top' + (w.shape === 'prism' && k.room ? ', without the parapet.' : '.'), value: w.h, min: 50, max: 200000, presets,
       extra: { label: 'Measure with the phone', icon: 'camera', run: measure },
       onDone: (v) => {
-        if (v === 'fh') return pad({ title: 'Floor height, ' + w.label.toLowerCase(), sub: 'This building only. Default: Settings, Buildings, Floor height.', value: fh, min: 2000, max: 6000, onDone: (x) => setBlock(w.id, (y) => { y.floorH = x; if (!y.floors) y.floors = Math.max(1, Math.round((y.h || x) / x)); delete y.h; }) });
+        if (v === 'fh') return pad({ title: 'Floor height, ' + w.label.toLowerCase(), sub: 'This building only. Default: App settings, Buildings, Floor height.', value: fh, min: 2000, max: 6000, onDone: (x) => setBlock(w.id, (y) => { y.floorH = x; if (!y.floors) y.floors = Math.max(1, Math.round((y.h || x) / x)); delete y.h; }) });
         setBlock(w.id, (x) => {
           if (v < 0) { x.floors = -v; delete x.h; x.how = 'floors'; x.m = Object.assign({}, x.m); delete x.m.h; return; }
           delete x.floors; x.h = v; x.m = Object.assign({}, x.m, { h: 1 }); if (!w.own) x.how = 'typed';

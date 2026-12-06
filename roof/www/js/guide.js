@@ -110,7 +110,7 @@
       id: 'joined', title: '6 kW: two 3 kW sets joined', about: 'Bigger systems are made from sets. Two sets are joined by their purlins into one table.',
       steps: [
         '**Solar**, **6 kW** with the **580 W** panel: 11 panels. The app joins two 3 kW sets into one table: the purlins lap 150 mm and are bolted.',
-        'The table has 12 places for the 11 panels. The empty place is in the middle of the front row. Settings, Placing the panels, **Empty places on a set**, changes this.',
+        'The table has 12 places for the 11 panels. The empty place is in the middle of the front row. App settings (on Home), Placing the panels, **Empty places on a set**, changes this.',
         'With a 600 W or bigger panel, 6 kW is 10 panels: the app puts them on one 5 kW set, with no place empty.',
         '**Sets** lists the other ways, such as two separate 3 kW tables where the roof has room in two places.',
         'Tap the table, **Remove panels**: tap a panel to remove it, tap the empty place to add it back.',

@@ -10,7 +10,8 @@ feature, section 10 for a decision, sections 11 and 12 for what is open and what
 kept in the Claude project "STG" as `claude/roof-planner-handover.md`; write it there after each change here.
 (`claude/roof-planner-app.md` in that project describes version 5.0 only.)
 
-Version now: **5.4.0** (7 Dec 2026). Branch `roof-planner`, folder `roof/`.
+Version now: **5.5.0** (7 Dec 2026). Branch `roof-planner`, folder `roof/`. Next: the move to a repository
+of its own, `shravanships2/suryax` (section 12, step 0), and the link to Arka's database (`docs/arka-link-solution.md`).
 
 ## 1. What it is
 
@@ -30,8 +31,8 @@ customer experience must beat SolarSquare at every stage. For this app that mean
 The app's name is **SuryaX: Solar Roof Planner** (7 Dec 2026). For now no screen of the app shows the name
 (section 10, 7 Dec 00:20). It appears under the icon on the phone ("SuryaX"), in the one credit line on
 page 1 of the design PDF ("SuryaX Solar Roof Planner, Developed by Shravan Chaudhary"), in share texts and
-on the release. ST Green Energy stays the company in the app and on the document. Settings, at its foot:
-"Version X, build N. Developed by Shravan Chaudhary." Copyright header on every file.
+on the release. ST Green Energy stays the company in the app and on the document. App settings, at its
+foot: "Version X, build N. Developed by Shravan Chaudhary." Copyright header on every file.
 
 ## 2. The owner and how he wants the work done
 
@@ -60,7 +61,7 @@ Bharat Tyagi, founder. He tests every build on his phone and sends feedback in p
 | Build | `.github/workflows/roof.yml` (workflow "Roof Planner"), runs on every push that changes `roof/`: engine tests, finger tests, Android build, release, emulator pictures. `ROOF_VERSION` in that file is the version. A commit message with `[skip ci]` builds nothing. |
 | Test build | Releases page, **SuryaX (phone): latest test build** (tag `roof-test-latest`), file `suryax-android.apk`. Before 5.4: "Roof Planner (phone)", `roof-planner-android.apk`. |
 | Emulator pictures | Branch `shots/roof`, from the screens listed in `roof/tools/screens.txt`. |
-| Design docs | `roof/docs/blocks-solution.md` (version 5.0), `roof/docs/structure-solution.md` (5.1: kit, Draw, fit, document design). The Claude project holds copies as `claude/roof-planner-blocks-solution.md` and `claude/roof-planner-structure-solution.md` (the second as of 5.1.1; the file here is the newer one). |
+| Design docs | `roof/docs/arka-link-solution.md` (7 Dec 2026, not built: SuryaX on Arka's database, the ST Green ID from the lead, plans kept in Arka and in a folder on the phone, the Order (PO), the repository of its own), `roof/docs/blocks-solution.md` (version 5.0), `roof/docs/structure-solution.md` (5.1: kit, Draw, fit, document design). The Claude project holds copies as `claude/roof-planner-blocks-solution.md` and `claude/roof-planner-structure-solution.md` (the second as of 5.1.1; the file here is the newer one). |
 | Page for the owner | Claude artifact "Roof Planner Structures", https://claude.ai/artifact/12s3wQ2eVUP9URrX5iZ8Wq |
 | Design canvas of the PDF | Claude artifact "Design PDF: proposed new layout", https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe: the 11 pages as proposed on 6 and 7 Dec, and the SuryaX logo concepts that were dropped on 7 Dec. The app now makes these pages itself. |
 | Design files | `roof/design/`: the ST Green logo, S7 Sketch Stack (`stg-logo.svg`; `stg-logo-with-line.svg` with the SOLAR ENERGY line; `stg-logo-white.svg` for dark), taken from the Claude canvas "ST Green Logo Concepts", https://claude.ai/artifact/4CEmQVaz98UVBvcevFZk7H, board `SunlitS7`. The app icon: `app-icon.py` draws it (every Android size, the 128 px copy in `www/img/`, and the SVG copies `app-icon.svg`, `app-icon-foreground.svg`, `app-icon-background.svg`). The app's own copy of the logo is `www/img/stg-logo.svg`. |
@@ -84,8 +85,8 @@ with `NODE_PATH=/opt/node-tools/node_modules` in front.
 `index.html?demo=1` opens the sample site. More on the link (see `www/js/main.js`): `&tab=solar`,
 `&sel=t:1`, `&sel=b:mumty`, `&view=top`, `&kw=6`, `&example=tight` (a guide example in place of the sample),
 `&sheet=doc|details|guide|guide-tight|fits|sets|kit|panels|structure|panel|add`,
-`&sheet=settings` (or `settings-pdf`, `settings-equip`, `settings-place`, `settings-build`, `settings-sun`,
-`settings-phone` for one part), `&steel=1`, `&draw=1`, `&shape=1`, `&score=1`.
+`&sheet=settings` (App settings; or `settings-company`, `settings-pdf`, `settings-equip`, `settings-place`,
+`settings-build`, `settings-sun`, `settings-phone` for one part), `&steel=1`, `&draw=1`, `&shape=1`, `&score=1`.
 
 Push with `git push origin roof-planner`. Then the release has the APK within about 10 minutes. With the
 `gh` tool in Claude's cloud session the GraphQL calls are blocked: use REST, for example
@@ -104,6 +105,7 @@ Push with `git push origin roof-planner`. Then the release has the APK within ab
 | 5.2.0 | Sets joined by their purlins (6 kW as two 3 kW sets on one table), tree shapes and leaves, mobile tower and overhead tank with partial shade, the design document (11 pages, preview, PDF), project details, the guide with five worked examples, this file. |
 | 5.3.0 | The best view worked out by the app (opening a plan, Fit, Play, every 3D picture of the document); the document's pictures no longer follow the screen; a worker figure for scale (document and Steel view); better 3D models; empty places in the middle of a set by default (Settings, Panel layout). |
 | 5.4.0 | The name **SuryaX: Solar Roof Planner** (under the icon, on the PDF's credit, the release; not on the app's screens). The app icon redrawn in the Sunlit finish. The ST Green logo on Home and at the head of every PDF page. The design PDF reworked: page 2 with every row of SolarSquare's page and numbered additional notes, true plan top views, "Structure layout plan", plain signature boxes, the credit on page 1 only, no tag line, nothing repeated on every page. Settings in six parts; the approval page in the PDF, as a separate PDF or left out; the additional notes edited as a list. Top is a flat plan. Floors to G+5. 6 kW of 600 W and up on one 5 kW set. Empty places in the middle of the front row by default. |
+| 5.5.0 | **App settings** apart from the plan: on Home only, in seven parts, Company first, with the company's own logo (a picture from the phone); a plan holds only its Project details (the Share tab and the plan menu have no settings). Page 2 of the PDF as SolarSquare's page: boxed tables with their row names (ST Green Id in place of SolarSquare Id), the charges under "In Rupees/-", "Additional Note" with SolarSquare's points 1, 3 and 5 word for word as the default, the cable table. The 5.4 icon approved. |
 
 ## 5. The app, feature by feature
 
@@ -111,8 +113,9 @@ Four tabs under the 3D view: **Build, Solar, Sun, Share**. A tap picks a block o
 replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every change is saved on the phone.
 
 ### Home and New plan
-- The ST Green logo at the top (5.4: no app name). List of plans. Menu: How to use, Import a plan file,
-  Settings, Open the sample site, Check this phone.
+- The company's logo at the top (5.4: no app name; 5.5: the logo of App settings, Company, else the ST
+  Green logo). List of plans. Menu: How to use, Import a plan file, **App settings**, Open the sample site,
+  Check this phone.
 - New plan: house size (or "Start with a custom outline", or from a map picture), floors **G to G+5**
   (5.4), house facing.
 
@@ -180,11 +183,13 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
 - **Design PDF** (5.2): the design document, section 7. Preview of every page, then Share PDF. With the
   setting "Separate PDF" the approval sheet follows the pages in the preview with its own button,
   **Share the approval sheet** (file `<customer>-approval-sheet.pdf`).
-- **Project details** (5.2): Project ID, Inverter location, Payment type, Excess cable, Offering type,
-  additional charges (extra cable cost, inverter location charge, convenience fee), cable and conduit
-  lengths (DC, AC, LA, Earthing, Conduit), notes, what the customer will arrange. Kept on the plan as `plan.doc`.
-- Picture of the view, Message with the numbers (WhatsApp), Plan file, Check list, Customer, Settings,
-  Report a problem.
+- **Project details** (5.2; 5.5: "This customer only"): ST Green ID (the lead code in Arka, typed until
+  the link to Arka is built), Inverter location, Payment type, Excess cable consumption, Offering type,
+  additional charges (extra cable cost, inverter location charge, convenience fees), cable and conduit
+  lengths (DC, AC, LA, Earthing, Conduit), notes, what the customer will arrange. Kept on the plan as
+  `plan.doc`. Also on the plan menu (top right).
+- Picture of the view, Message with the numbers (WhatsApp), Plan file, Check list, Customer, Report a
+  problem. No settings of the app inside a plan (5.5).
 
 ### How to use (5.2, `guide.js`)
 - The work in five steps, and five worked examples. Each example shows the sketch as made on paper at the
@@ -194,14 +199,17 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
   (5.4: with the 580 W panel, 11 panels on 12 places, the empty place in the middle of the front row; the
   steps say that 600 W and up goes on one 5 kW set).
 
-### Settings (5.4: in six parts)
-At the top **Your name** ("Printed as Prepared by on the design PDF of your new plans"), then six rows,
-each opening its own sheet over the list (Back returns to the list), and at the foot the version and
-"Developed by Shravan Chaudhary". `RP.share.settings(part)` opens one part directly.
+### App settings (5.4: in parts; 5.5: on Home only, seven parts)
+One set for every plan on this phone, never part of a customer's plan (Bharat, 7 Dec 03:43: "keep the
+app settings separate from the plan settings"). Opened only from Home, Menu, **App settings**. At the top
+**Your name** ("Printed as Prepared by on the design PDF of your new plans"), then seven rows, each opening
+its own sheet over the list (Back returns to the list), and at the foot the version and "Developed by
+Shravan Chaudhary". `RP.share.settings(part)` opens one part directly.
 
 | Part | What is in it |
 |---|---|
-| **Design PDF** | Company details (name, phone numbers, website: page 1 and the PDF's file text); **Additional notes** (the company's standing points, numbered on page 2: one box a point, Add a point, remove with x, Save; empty boxes are dropped and spaces tidied); **Notes and approval page**: Last page of the PDF (default), Separate PDF (its own PDF, to print and sign), Not included (10 pages; the plan's notes and what the customer will arrange then print on page 2). |
+| **Company** | **Logo** (Change logo: a picture from the phone, made a PNG of at most 900 × 360 and kept in the settings; Use the ST Green logo goes back), company name, phone numbers, website. The logo heads every PDF page and Home; the phones and website print at the foot of page 1. |
+| **Design PDF** | **Additional notes** (the company's standing points, numbered under Additional Note on page 2: one box a point, Add a point, remove with x, Save; empty boxes are dropped and spaces tidied); **Notes and approval page**: Last page of the PDF (default), Separate PDF (its own PDF, to print and sign), Not included (10 pages; the plan's notes and what the customer will arrange then print on page 2). |
 | **Panels and structure** | Panel models (makes, wattages, sizes; the default panel), Structure kit, Default structure, Civil block. |
 | **Placing the panels** | **Empty places on a set**: Middle of the front row (default), Middle of the back row, End with less sun; Wall gap 300, Clearance around objects 300, Clearance above objects and walls 150, Side clearance of the steel 50. |
 | **Buildings** | Floor height 3,200 (used for G to G+5), parapet 900 × 150. |
@@ -209,7 +217,8 @@ each opening its own sheet over the list (Back returns to the list), and at the 
 | **This phone** | Feet with mm, eye height, 3D quality. |
 
 Saved settings are moved to new defaults by `loadSettings` in `app.js` (settings version 7: empty places
-from the back row to the front row, the old Standard notes become the points, the tag line field is gone).
+from the back row to the front row, the old Standard notes become the points, the tag line field is gone;
+version 8: a list of points still exactly as drafted for 5.4 is dropped, so the 5.5 default shows).
 
 ## 6. The engine (`www/js/engine/`, no screen code, tested by `test/blocks.test.js`)
 
@@ -303,11 +312,15 @@ Modelled on SolarSquare's 3D design document in what it shows, in our own design
    structure, the estimate note. Above the footer rule the **one credit line** of the document: on the
    left the app's icon (36 px), "SuryaX" and "Solar Roof Planner"; on the right "Developed by Shravan
    Chaudhary".
-2. **Project details**, like SolarSquare's page, every row, zeros too: Customer name, Project ID, Project
-   capacity, Structure type, Inverter location, Payment type, Excess cable, Overhang, Offering type; the
-   additional charges and their total; **Additional notes** (the company's standing points of Settings,
-   numbered); the cable and conduit lengths. With the approval page left out or separate, the plan's
-   Notes and "Before installation, the customer will arrange" print here, so they are never lost.
+2. **Project details**, as SolarSquare's page (5.5: "the table like them exactly"): tables boxed in black
+   with the names in bold. Client Name, ST Green Id, Project Capacity (kWp only: the panels are on page
+   1), Structure Type, Inverter Location, Payment Type, Excess Cable Consumption, Overhang Possibility
+   ("Not Overhang", or the mm past which wall), Offering Type; then Additional Charges with "In Rupees/-"
+   (Extra Cable Cost, Inverter Location Charge, Convenience fees, Total Additional Charges in bold), plain
+   numbers, zeros too; **Additional Note**, the company's standing points of App settings, numbered (by
+   default SolarSquare's points 1, 3 and 5 word for word); the cable table DC, AC, LA, Earthing, Conduit.
+   A detail nobody typed prints "To be confirmed" in grey. With the approval page left out or separate,
+   the plan's Notes and "Before installation, the customer will arrange" print here, so they are never lost.
 3. **Top view**: a **true plan** (`SC.shot(w, h, setup, plan)` with an orthographic camera looking straight
    down, the front of the house at the foot), north, a scale bar. The list of tables only with more than one
    table. Why: the perspective picture of 5.3.0 drew high things further out, so the panels looked as if
@@ -326,7 +339,7 @@ Modelled on SolarSquare's 3D design document in what it shows, in our own design
     with the name in bold under each, "Design done by" and "Client signature" (as on SolarSquare's site
     form). No names or credit printed in them.
 
-Every page: the ST Green logo (S7) at the head left, the page title at the right, a green rule. At the
+Every page: the company's logo (the S7 ST Green logo, or the one of App settings, Company) at the head left, the page title at the right, a green rule. At the
 foot: page 1 the website and the phones, the other pages the customer's name; "Page n of N" on the right.
 The tag line "Solar Done Right" is printed nowhere. The separate approval sheet has the customer, the
 project ID and the date at its foot. The PDF names "SuryaX Solar Roof Planner" as its producer.
@@ -360,12 +373,13 @@ drawn to scale under the panels in the side drawing, behind the frame, with its 
 | File | What |
 |---|---|
 | `www/index.html`, `css/` | The one page and its styles (the Arka look: Inter, green `#2E7D32`, gold `#F9B233`). |
-| `www/img/` | `stg-logo.svg` (Home, every PDF page), `app-icon.png` (128 px, the PDF's credit). |
+| `www/img/` | `stg-logo.svg` (Home and every PDF page, unless App settings, Company holds another logo), `app-icon.png` (128 px, the PDF's credit). |
 | `www/js/engine/` | `units`, `geo`, `sun`, `kit`, `shapefit`, `plan` (blocks, kinds, trees, towers, settings), `solar` (tables, fit), `shade`, `layout` (auto layout, `fitsHere`), `report` (evaluate, issues, message). |
 | `www/js/scene.js`, `camera.js`, `views.js` | The 3D site (three.js in `vendor/`), the free camera (`CAM.frame`: a box or points fill the view exactly; `CAM.go`; the flat plan through `SC.setFlat`), the best view and the worker's place. |
 | `www/js/app.js`, `edit.js` | State, undo, flow, settings and their migration; fingers on the view. |
-| `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards; Settings in parts (`share.js`). |
-| `www/js/draw.js`, `kitui.js`, `doc.js`, `guide.js` | Draw; Settings for panels and kit; the design document, company details and additional notes; the guide. |
+| `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards; App settings in parts (`share.js`). |
+| `www/js/draw.js`, `kitui.js`, `doc.js`, `guide.js` | Draw; App settings for panels and kit; the design document, Project details, the Company sheet with the logo, additional notes; the guide. |
+| `docs/arka-link-solution.md` | The plan for SuryaX on Arka's database and the Order (PO), not built. |
 | `www/js/picture.js`, `tools.js`, `ui.js`, `store.js`, `main.js`, `v4/` | Map picture and Trace, measuring, sheets and number pad, storage, start-up and demo links, old plan reader. |
 | `android/` | A small Android app showing `www/` with camera, file picker, sharing (`RoofNative.shareFile`). No libraries. Label under the icon: "SuryaX". Application id `in.stgreenenergy.roofplanner` (kept: a new id would install as a second app). |
 | `design/` | The ST Green logo files and the app icon's drawing (`app-icon.py`). |
@@ -376,8 +390,11 @@ drawn to scale under the panels in the side drawing, behind the frame, with its 
 Fit check, margin, set, joined, Panel models, Equipment, Clearances, overhang, Auto layout, Remove panels,
 Rotate 180°, Existing panels, House facing, Per wall, Projection, Column positions, Design PDF, Project
 details, Empty places on a set, Panels and structure, Placing the panels, Additional notes, Notes and
-approval page, Structure layout plan, Design done by, Client signature, Share the approval sheet. Not:
-what fits, play, table size, panels we fit, glass, place again, leave out, their panels, TSM view.
+approval page, Structure layout plan, Design done by, Client signature, Share the approval sheet, App
+settings, Company, ST Green ID. On page 2 SolarSquare's own row names (Client Name, Overhang Possibility,
+Additional Note and the rest). For the Arka link: Requirement, Quote, Roof design, Order (printed as the
+PO), Order specification, Order revision, Job. Not: what fits, play, table size, panels we fit, glass,
+place again, leave out, their panels, TSM view, Settings inside a plan.
 
 ## 10. Decisions
 
@@ -424,6 +441,10 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
 | 7 Dec, 00:20 | "for additional notes i can put them through settings the points and the list for now keep this one": the additional notes are edited in Settings as a list of points; the five drafted points are the defaults for now. |
 | 7 Dec, 00:20 | "make the settings organized so that it doesn't make confusion": Settings in six parts, each on its own sheet. |
 | 7 Dec, 00:20 | "now build the app": version 5.4.0 with every item agreed from 6 Dec 22:00 on. |
+| 7 Dec, 03:43 | "the company details ... it should be in the app settings ... like logo and details ... the settings of pdf and all should be in the app settings not while designing the client plan", "keep the app settings separate from the plan settings": App settings on Home only, with Company (and its logo) as a part; a plan holds only its Project details. |
+| 7 Dec, 03:43 | "for additional note keep point no.1 from solar square, point 3 and point 5 for now exact word to word and no blanks and all just like them and the table like them exactly": the three points word for word as the default; page 2's tables as theirs. The additional notes are changed in App settings, not per lead. |
+| 7 Dec, 03:43 | "keep this logo you made right now 5.4 logo": the 5.4 app icon is approved. |
+| 7 Dec, 03:43 | "for st green id it will fetch from the lead page of crm app arka from it's database", "this plan will be attached in our arka crm", "the app saves the plans on the phone too along with database", exported videos only on the phone in a chosen folder that a reinstall finds again, the PO's final details kept in one place with a proper term, "make a github repo for this app and use the arka database". Answered with a solution, not built: `docs/arka-link-solution.md`. The paper format (like SolarSquare's site assessment form) comes later. |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -438,11 +459,11 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
 8. Company lines on the document: 97626 69501 · 97626 69702 and stgreenenergy.in on page 1 only. The logo is
    the S7 Sketch Stack (he calls it "our latest new logo design"; he has not named a final logo, so it may
    change).
-9. **The five additional notes are Claude's drafts**, on the topics of SolarSquare's five, in our own
-   words: how additional charges are paid; an inverter on the terrace costs ₹ ____ extra; ____ m of cable
-   and conduit per floor above G+2; a convenience fee of ₹ ____ for EMI through a bank; the shortest cable
-   route is assumed. The blanks print as blanks until he fills them in Settings, Design PDF, Additional
-   notes. His amounts, or his own points, are needed before the PDF goes to customers.
+9. **The additional notes are SolarSquare's points 1, 3 and 5, word for word** (his choice, 7 Dec 03:43;
+   the five drafts of 5.4 are gone). Two of them name a "Design Approval Payment" and a "payment milestone
+   following Design Approval": if ST Green has no such payment stage, the words promise one. "16-20
+   meters will be added in the Budgets for each floor beyond G+2" is SolarSquare's budget rule. Changed in
+   App settings, Design PDF, Additional notes.
 10. "Offering type" on page 2 is SolarSquare's product line (theirs reads a product name): what ST Green
     writes there is not known. It prints "To be confirmed" until typed in Project details.
 11. Empty places: 6 kW with 11 panels of 580 W on two joined 3 kW sets puts its one empty place in the
@@ -460,11 +481,11 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
     Vyuha, Pushpak, Syamantak, Meru, Shanku, Khaga, Tvashta, Trinetra (round 2). Not Arka, Aruna or Konark
     (taken in solar).
 15. **The label under the icon is "SuryaX"** (Claude's choice: Android needs a label, and the full name is
-    too long for it). He said no name in the app for now: if he wants another label (for example "ST
-    Green"), it is one line in `AndroidManifest.xml`.
-16. **The app icon is not approved yet.** It is the 5.3 icon (cream house with a mumty, two panel tables,
-    the sun on a dotted gold path, on a green plate and a deep green tile) redrawn with gloss, shading and
-    depth. The PDF's credit carries it at 36 px. Logo concepts dropped before it: round 1, an X made of sun
+    too long for it). He has not objected; another label (for example "ST Green") is one line in
+    `AndroidManifest.xml`.
+16. **The app icon is approved** (7 Dec 03:43, "keep this logo you made right now 5.4 logo"). It is the
+    5.3 icon (cream house with a mumty, two panel tables, the sun on a dotted gold path, on a green plate
+    and a deep green tile) redrawn with gloss, shading and depth. The PDF's credit carries it at 36 px. Logo concepts dropped before it: round 1, an X made of sun
     rays over a roof with panels; round 2 (on the PDF canvas), A Plan sheet, B Roof block, C Words and sun.
 17. The credit line of page 1 carries the app's name and icon (Claude's choice: without the name the line
     reads as if Shravan had made the customer's design, which he does not want). Credit designs rejected
@@ -479,12 +500,33 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
     object.
 21. The flat plan shows the house with 3.5 m of ground all round (Top) and 6 m (Trace): Claude's numbers.
 22. Home will be designed later (he said so on 7 Dec 00:05). Splash and About are not drawn.
+23. The ST Green ID is typed by hand in Project details until the Arka link is built. Left empty, page 2
+    prints "To be confirmed" and page 1 shows none (5.4 printed the plan's own number, `STG-` and the plan
+    id, which is not an ST Green ID).
+24. A logo of App settings, Company is any PNG or JPG; it is drawn at most 84 px tall and 520 px wide at
+    the head of a page. An SVG may fail to load on some phones: use PNG or JPG.
+25. Page 2 drops the panel count and model from Project Capacity (kWp only, as SolarSquare), since page 1
+    carries them ("no repeated info").
 
 ## 12. Not built yet, in the order planned
 
-Waiting for Bharat first: the amounts of the five points (open point 9), Offering type (10), the icon
-(16) and the label under it (15).
+Waiting for Bharat first: Offering type (open point 10); his yes, or changes, to the Arka link
+(`docs/arka-link-solution.md`, section 9: ten decisions); a photo of today's paper PO.
 
+0. **A repository of its own** (asked 7 Dec 03:43). Claude's session could not create one ("Resource not
+   accessible by integration"), so he makes it: an empty private repository `suryax` on the
+   `shravanships2` account, the Claude GitHub app given access to it, and the two secrets
+   `ARKA_KEYSTORE_BASE64` and `ARKA_KEY_PASSWORD` (the same values as in `ark`, from the password manager:
+   another key makes every phone uninstall SuryaX, which today deletes its plans). Then a session moves
+   the code with its history: `git subtree split --prefix=roof roof-planner` into the new repository's
+   `main` at its root, the workflow moved to `.github/workflows/suryax.yml` with the paths without `roof/`,
+   the release tag `test-latest`, no release while the signing secret is missing, and the handover and
+   README paths changed. The `roof/` folder of `ark` then gets a note that it is frozen. The database
+   changes stay in `ark` (`supabase/migrations`), because the database is Arka's.
+A to D. **The Arka link** (`docs/arka-link-solution.md`, section 8): A, Arka's database (roof plans and
+   versions, the leads lookup, the company settings); B, SuryaX 6.0 (login, New plan from a lead, saving to
+   Arka with an outbox, the chosen folder found again after a reinstall); C, the Roof design card in
+   Arka; D, the Order (PO) and its revisions. Each after his yes; A, C and D by Arka's rules.
 1. Site pack for the team: marking sheet at a larger scale, material list (the count already equals the invoices).
 2. The way past check (600 mm); the green margin patch in the top view.
 3. Typing a side or a diagonal later in Shape, with the solver.
@@ -492,7 +534,7 @@ Waiting for Bharat first: the amounts of the five points (open point 9), Offerin
 5. The cutting (site-cut) structure in full: free lengths, legs on different levels.
 6. Hindi on the document. Windows version.
 7. Accounts, organisations and a database (to sell the app to other installers); "Prepared by" on the
-   document is then the person logged in.
+   document is then the person logged in. For ST Green this comes with the Arka link (steps A and B).
 8. The Home screen, a splash and About with the app's own look, once he designs them.
 
 ## 13. Traps met
@@ -522,3 +564,8 @@ Waiting for Bharat first: the amounts of the five points (open point 9), Offerin
 - A function given straight as a click handler gets the click event as its first argument:
   `onclick: H.settings` opened nothing once `H.settings` took a part name. Write `onclick: () => H.settings()`.
 - In Claude's cloud session playwright is in `/opt/node-tools/node_modules` (set `NODE_PATH`).
+- The pictures of the PDF are loaded once and kept (`loadArt` in `doc.js`); a logo changed in App
+  settings is a new source, so the cache is keyed by the source, not only by the name.
+- Plans live in the WebView's IndexedDB: uninstalling SuryaX or Clear data deletes every plan on the
+  phone. Until the Arka link (step B), a plan that matters is shared as a plan file.
+- The session's GitHub access reaches only the repositories attached to it and cannot create one.

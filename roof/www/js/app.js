@@ -14,6 +14,14 @@
   const $ = (id) => document.getElementById(id);
 
   /* ---------- settings ---------- */
+  // the additional notes drafted for 5.4, as saved by its Additional notes sheet
+  const OLD_POINTS = [
+    'Additional charges are added to the project cost and are paid with the design approval payment.',
+    'The inverter is planned on the ground floor. An inverter on the terrace is charged \u20b9 ____ extra.',
+    'For each floor above G+2, ____ m of cable and conduit is added to the budget.',
+    'A convenience fee of \u20b9 ____ is charged for EMI through a bank.',
+    'The shortest cable route is assumed. Extra cable for a route the customer asks for is charged separately.',
+  ].join('\n');
   A.loadSettings = async function () {
     const s = await RP.store.get('settings5');
     // settings kept from before the kit: the structure of a new plan becomes the kit, the rest stays
@@ -25,10 +33,18 @@
       if (s.company) { delete s.company.tag; if (s.company.notes && String(s.company.notes).trim() && s.company.points == null) s.company.points = s.company.notes; delete s.company.notes; }
       s.version = 7;
     }
+    // 5.5: the five points drafted for 5.4 give way to SolarSquare's points 1, 3 and 5 (Bharat, 7 Dec):
+    // a list still exactly as drafted is dropped so the new default shows; a list he changed stays
+    if (s && (s.version | 0) < 8) {
+      if (s.company && s.company.points === OLD_POINTS) delete s.company.points;
+      s.version = 8;
+    }
     A.S = PL.mergeDeep(PL.SETTINGS, s || {});
     RP.ui.lastUnit = A.S.unit || 'mm';
   };
   A.saveSettings = function () { A.S.unit = RP.ui.lastUnit; RP.store.set('settings5', JSON.parse(JSON.stringify(A.S))); };
+  // the logo on Home: the company's own from App settings, else the ST Green logo
+  A.homeLogo = () => { const im = $('homeLogo'); if (im && RP.doc) im.src = RP.doc.logoSrc(); };
 
   /* a length for a card: mm, with the feet under it when there is room for them */
   A.len = function (mm, o) {
@@ -45,6 +61,7 @@
     state.screen = 'home';
     state.plan = null; state.res = null; state.sel = null;
     $('home').hidden = false; $('edit').hidden = true;
+    A.homeLogo();
     const list = await RP.store.listPlans();
     const body = $('homeBody');
     body.innerHTML = '';

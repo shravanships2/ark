@@ -19,7 +19,7 @@ concurrency:   # a newer push replaces an older build
   cancel-in-progress: true
 
 env:
-  ROOF_VERSION: '5.4.0'   # the version people see; the build number counts up by itself
+  ROOF_VERSION: '5.5.0'   # the version people see; the build number counts up by itself
 
 jobs:
   test:

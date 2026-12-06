@@ -436,19 +436,31 @@ async function more(T) {
   ok('as its own PDF: ten pages, then the approval sheet with a button of its own', sep.pages === 11 && sep.last === 'Notes and approval' && sep.button === 1 && /^10 pages and the approval sheet/.test(sep.note), sep);
   await p.locator('.docv-bar .ib').click(); await wait(300);
   await p.evaluate(() => { RP.app.S.approval = 'last'; RP.app.saveSettings(); });
-  // Settings, Design PDF, Additional notes: the five drafted points, one added and one removed, saved in order
+  // App settings, Design PDF, Additional notes: SolarSquare's points 1, 3 and 5; one added, one removed
   await p.evaluate(() => RP.share.settings('pdf')); await wait(500);
   await p.locator('.sheet .kv', { hasText: 'Additional notes' }).click(); await wait(500);
-  ok('Additional notes opens with the five drafted points, numbered', (await p.locator('.sheet .pt-row').count()) === 5 && (await p.locator('.sheet .pt-n').first().innerText()) === '1.');
+  const p0 = await p.locator('.sheet textarea.pt').evaluateAll((l) => l.map((e) => e.value));
+  ok('Additional notes opens with the three points, word for word', p0.length === 3 && p0[0] === 'Additional charges to be included in the project cost and to be paid along with Design Approval Payment' && p0[1] === '16-20 meters will be added in the Budgets for each floor beyond G+2 including all cables and conduits' && /^We have assumed the shortest possible cable routing\. .* following Design Approval$/.test(p0[2]), p0);
   await p.locator('.sheet .bt', { hasText: 'Add a point' }).click(); await wait(300);
   await p.locator('.sheet textarea.pt').last().fill('  Civil work on the roof   is done by ST Green.  ');
   await p.locator('.sheet .pt-row').nth(1).locator('.ib').click(); await wait(300);
-  await p.locator('.sheet .pt-row').nth(1).locator('.ib').click(); await wait(300);
   await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(700);
   const pts = await p.evaluate(() => RP.doc.pointsOf());
-  ok('the points are saved in their order, spaces tidied', pts.length === 4 && /^Additional charges/.test(pts[0]) && /^A convenience fee/.test(pts[1]) && pts[3] === 'Civil work on the roof is done by ST Green.', pts);
-  ok('the Design PDF part shows the new count', /4 points/.test(await p.locator('.sheet .kv', { hasText: 'Additional notes' }).last().innerText()));
+  ok('the points are saved in their order, spaces tidied', pts.length === 3 && /^Additional charges to be included/.test(pts[0]) && /^We have assumed/.test(pts[1]) && pts[2] === 'Civil work on the roof is done by ST Green.', pts);
+  ok('the Design PDF part shows the new count', /3 points/.test(await p.locator('.sheet .kv', { hasText: 'Additional notes' }).last().innerText()));
   await p.evaluate(() => RoofApp.back()); await wait(300);
+  // App settings, Company: a logo of the company's own, on Home and at the head of every page, and back
+  await p.evaluate(() => RP.share.settings('company')); await wait(500);
+  const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 120; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 400, 120); g.fillStyle = '#1565C0'; g.fillRect(10, 10, 160, 100); return c.toDataURL('image/png').split(',')[1]; });
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.sheet .chip', { hasText: 'Change logo' }).click()]);
+  await fc.setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await wait(600);
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(600);
+  const lg = await p.evaluate(async () => { const pages = await RP.doc.build(null, { sheet: true }); return { saved: /^data:image\/png;base64,/.test(RP.app.S.company.logo || ''), logo: pages[0].marks.logo, home: document.getElementById('homeLogo').src === RP.app.S.company.logo }; });
+  ok('App settings, Company: a logo picked on the phone is kept, shown on Home and on the pages', lg.saved && lg.logo && lg.home, lg);
+  await p.evaluate(() => RP.share.settings('company')); await wait(500);
+  await p.locator('.sheet .chip', { hasText: 'Use the ST Green logo' }).click(); await wait(200);
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(500);
+  ok('Use the ST Green logo goes back to it', await p.evaluate(() => !RP.app.S.company.logo && /img\/stg-logo\.svg$/.test(document.getElementById('homeLogo').src)));
 }
 
 /* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
@@ -586,20 +598,28 @@ async function rest(T) {
   await p.evaluate(() => RoofApp.back()); await wait(700);
   ok('Back leaves the plan for the list', await p.evaluate(() => RP.app.state.screen === 'home'));
   ok('the plan is in the list', (await p.locator('.plan').count()) >= 1);
-  // the check list and the settings open
+  // the check list opens; the plan holds this customer's details only, the App settings are on Home
   await T.open('demo=1&tab=share');
   await p.locator('.tile', { hasText: 'Check list' }).click(); await wait(500);
   ok('the check list opens', (await p.locator('.sheet .ck').count()) === 5);
   await p.evaluate(() => RoofApp.back()); await wait(300);
-  await p.locator('.kv', { hasText: 'Settings' }).click(); await wait(500);
+  const shareRows = await p.locator('.kv .k').evaluateAll((l) => l.map((e) => e.firstChild.textContent));
+  ok('the plan has Project details and no settings of the app', shareRows.includes('Project details') && !shareRows.some((t) => /settings/i.test(t)), shareRows);
+  await p.locator('#btnMore').click(); await wait(400);
+  const pm = await p.locator('.sheet.in button').allTextContents();
+  ok('the plan menu has no settings of the app either', pm.length > 3 && !pm.some((t) => /settings/i.test(t)), pm);
+  await p.evaluate(() => RoofApp.back()); await wait(300);
+  await p.evaluate(() => RoofApp.back()); await wait(700);
+  await p.locator('#homeMenu').click(); await wait(400);
+  await p.locator('.sheet button', { hasText: 'App settings' }).click(); await wait(500);
   const parts = await p.locator('.sheet .kv[data-part] .k').evaluateAll((l) => l.map((e) => e.firstChild.textContent));
-  ok('the settings open in six parts', parts.join() === 'Design PDF,Panels and structure,Placing the panels,Buildings,Sun and generation,This phone', parts);
-  ok('Settings names the version and the developer', /^Version .*Developed by Shravan Chaudhary\.$/.test(await p.locator('.sheet .cap').last().innerText()));
+  ok('App settings open from Home, in seven parts', parts.join() === 'Company,Design PDF,Panels and structure,Placing the panels,Buildings,Sun and generation,This phone', parts);
+  ok('App settings name the version and the developer', /^Version .*Developed by Shravan Chaudhary\.$/.test(await p.locator('.sheet .cap').last().innerText()));
   await p.locator('.sheet .kv[data-part="equip"]').click(); await wait(600);
   const eq = await p.locator('.sheet').last().textContent();
   ok('a part opens on its own sheet', /Panel models/.test(eq) && /Structure kit/.test(eq) && !/Empty places/.test(eq), eq.slice(0, 200));
   await p.evaluate(() => RoofApp.back()); await wait(300);
-  ok('Back goes to the list of parts', (await p.locator('.sheet.in .kv[data-part]').count()) === 6);
+  ok('Back goes to the list of parts', (await p.locator('.sheet.in .kv[data-part]').count()) === 7);
 }
 
 /* The map picture: start a plan from it, trace the house, tap its front wall, type its length:
