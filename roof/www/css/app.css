@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The app's own screens, on top of the Arka look in base.css. */
@@ -260,7 +260,19 @@ body{overflow:hidden;position:fixed;top:0;right:0;bottom:0;left:0}
 .docv-page img{display:block;width:100%;background:#FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .docv-page small{display:block;color:#E6E6EB;font-size:12px;line-height:16px;padding:5px 2px 0}
 .docv-foot{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card)}
+/* the approval sheet as its own PDF (Settings, Design PDF) */
+.docv-sep{margin:8px auto 10px;max-width:620px;color:#FFFFFF;padding-top:12px;border-top:1px solid rgba(255,255,255,.28)}
+.docv-sep b{display:block;font-size:15px;line-height:20px}
+.docv-sep span{display:block;font-size:12.5px;line-height:17px;color:#E6E6EB}
+.docv-sheet{margin:-4px auto 18px;max-width:620px}
 .inp.area{height:96px;padding:12px 14px;line-height:21px;resize:none;font-family:inherit;display:block}
+.inp.area.tall{height:300px}
+/* Settings, Additional notes: one box a point, numbered */
+.pts{padding:4px 12px 0 16px}
+.pt-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+.pt-n{flex:0 0 22px;padding-top:13px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
+.inp.area.pt{flex:1;height:auto;min-height:72px}
+.pt-row .ib{flex:0 0 auto;margin-top:6px}
 .two{display:grid;grid-template-columns:1fr 1fr}
 .two .field:first-child{margin-right:5px}
 .two .field:last-child{margin-left:5px}

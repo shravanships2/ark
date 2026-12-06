@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The 3D site. Every block and every table is its own group, built from the plan in metres
@@ -13,6 +13,10 @@
 
   let renderer, scene, el, sun, hemi, ground, world, overlay, picGroup = null, zoneGroup = null;
   let camera = null;
+  // the flat plan (the Top button): a camera with no perspective, looking straight down, so a high
+  // thing is drawn where it stands. flatV: { half, lift } while it is on (half: half the height of the
+  // view, metres; lift: the height it looks down from, over everything)
+  let ortho = null, flatV = null;
   const groups = new Map(); // 'b:id' / 't:id' -> group
   let pickables = [];
   let frames = 0, queued = false, paused = false, lastW = null;
@@ -832,13 +836,33 @@
   };
 
   /* ---------- looking and picking ---------- */
+  /* the camera the screen shows: the flat plan while the view looks straight down, else the 3D one */
+  const view = () => (flatV ? ortho : camera);
+  SC.view = view;
+  SC.isFlat = () => !!flatV;
+  function fitOrtho() {
+    if (!flatV || !ortho) return;
+    const a = camera.aspect || 1, hh = flatV.half;
+    ortho.left = -hh * a; ortho.right = hh * a; ortho.top = hh; ortho.bottom = -hh;
+    ortho.position.set(camera.position.x, Math.max(camera.position.y, flatV.lift), camera.position.z);
+    ortho.quaternion.copy(camera.quaternion);
+    ortho.near = 0.05; ortho.far = ortho.position.y + 60;
+    ortho.updateProjectionMatrix();
+    ortho.updateMatrixWorld(true);
+  }
+  /* on: the flat plan, half the height of the view (metres) at the roof; lift: the height (metres) it
+     looks down from, above everything, so nothing taller than the camera is cut off */
+  SC.setFlat = function (on, half, lift) {
+    flatV = on && ortho ? { half: Math.max(0.15, half), lift: lift || 0 } : null;
+    fitOrtho();
+  };
   const ray = new T.Raycaster();
   function ndc(x, y) { const r = el.getBoundingClientRect(); return new T.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1); }
   /* what is under the screen point (view pixels): { kind, id, part, panel, p: [x, y, z] mm, up } */
   SC.pick = function (x, y, opts) {
     if (!SC.ok) return null;
     const o = opts || {};
-    ray.setFromCamera(ndc(x, y), camera);
+    ray.setFromCamera(ndc(x, y), view());
     const hits = ray.intersectObjects(pickables, false);
     for (const h of hits) {
       const u = h.object.userData;
@@ -852,16 +876,17 @@
   };
   /* the point on the level plane at height z (mm) under the screen point, or null */
   SC.planeAt = function (x, y, z) {
-    ray.setFromCamera(ndc(x, y), camera);
+    const cam = view();
+    ray.setFromCamera(ndc(x, y), cam);
     const pl = new T.Plane(new T.Vector3(0, 1, 0), -(z || 0) / 1000);
     const q = new T.Vector3();
     if (!ray.ray.intersectPlane(pl, q)) return null;
-    if (q.distanceTo(camera.position) > 2500) return null;
+    if (q.distanceTo(cam.position) > 2500) return null;
     return [q.x * 1000, -q.z * 1000];
   };
   SC.toScreen = function (x, y, z) {
     const r = el.getBoundingClientRect();
-    const v = V(x, y, z).project(camera);
+    const v = V(x, y, z).project(view());
     if (v.z > 1) return null;
     return [(v.x + 1) * 0.5 * r.width, (1 - v.y) * 0.5 * r.height];
   };
@@ -883,7 +908,7 @@
     queued = false;
     if (!SC.ok || paused || SC.lost) return;
     for (const f of listeners) f();
-    renderer.render(scene, camera);
+    renderer.render(scene, view());
     frames++;
   }
   SC.onDraw = (f) => listeners.push(f);
@@ -891,14 +916,16 @@
   SC.setPaused = (p) => { paused = !!p; if (!paused) SC.request(); };
   SC.snapshot = function () {
     for (const f of listeners) f();
-    renderer.render(scene, camera);
+    renderer.render(scene, view());
     return renderer.domElement.toDataURL('image/png');
   };
   /* A picture of the scene at a size of its own, for the design document: the view is drawn once at
      w by h pixels and copied to a canvas, then the screen view is put back as it was. setup() places
      the camera and the sun once that size is in force. */
   let shotSize = null;
-  SC.shot = function (w, h, setup) {
+  /* plan: [x0, y0, x1, y1, zTop] in mm draws a true plan instead (no perspective): the camera looks
+     straight down at every point, the front of the house at the bottom, the area fitted to w by h. */
+  SC.shot = function (w, h, setup, plan) {
     if (!SC.ok || SC.lost) return null;
     const pr = renderer.getPixelRatio(), aspect = camera.aspect;
     // drawn at twice the size and made smaller: smooth edges on thin steel and panel lines
@@ -912,7 +939,20 @@
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       if (setup) setup();
-      renderer.render(scene, camera);
+      let cam = camera;
+      if (plan) {
+        const cx = (plan[0] + plan[2]) / 2000, cy = (plan[1] + plan[3]) / 2000;
+        let hw = (plan[2] - plan[0]) / 2000, hh = (plan[3] - plan[1]) / 2000;
+        if (hw / hh < w / h) hw = (hh * w) / h; else hh = (hw * h) / w;
+        const up = (plan[4] || 0) / 1000 + 60;
+        cam = new T.OrthographicCamera(-hw, hw, hh, -hh, 1, up + 40);
+        cam.rotation.order = 'YXZ';
+        cam.position.set(cx, up, -cy);
+        cam.rotation.set(-Math.PI / 2, 0, 0);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld(true);
+      }
+      renderer.render(scene, cam);
       out = document.createElement('canvas');
       out.width = w; out.height = h;
       const c = out.getContext('2d');
@@ -950,6 +990,7 @@
     renderer.setSize(r.width, r.height, false);
     camera.aspect = r.width / r.height;
     camera.updateProjectionMatrix();
+    fitOrtho();
     if (SC.onSize) SC.onSize();
     SC.request();
   }
@@ -972,6 +1013,8 @@
     scene.fog = new T.Fog(SKY.clone(), 260, 900);
     camera = new T.PerspectiveCamera(45, 1, 0.05, 3000);
     camera.rotation.order = 'YXZ';
+    ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 3000);
+    ortho.rotation.order = 'YXZ';
     hemi = new T.HemisphereLight(0xeef4ff, 0x9a8f7c, 1.1);
     scene.add(hemi);
     sun = new T.DirectionalLight(0xfff6e8, 2.6);

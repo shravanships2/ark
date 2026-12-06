@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* Start of the app, and what the phone itself calls: the Back button, leaving the app, a picture
@@ -55,13 +55,13 @@
     }
     if (q.get('shape')) A.setMode('shape');
     if (q.get('panels')) A.setMode('panels');
-    if (q.get('view') === 'top') RP.cam.top(A.fitBox());
+    if (q.get('view') === 'top') RP.cam.top(A.topBox());
     if (q.get('view') === 'near') { const s = RP.scene.size(); RP.cam.closer(s[0] / 2, s[1] / 2); }
     A.redraw();
     const sh = q.get('sheet');
     if (sh === 'add') RP.build.addSheet();
     if (sh === 'checks') RP.share.checks();
-    if (sh === 'settings') RP.share.settings();
+    if (sh && sh.startsWith('settings')) RP.share.settings(sh.split('-')[1]);
     if (sh === 'direction') RP.build.direction();
     if (sh === 'fits') RP.solarui.fitsHere();
     if (sh === 'doc') RP.doc.open();

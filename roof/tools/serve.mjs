@@ -26,4 +26,4 @@ createServer((req, res) => {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end('not found'); return; }
   res.writeHead(200, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   createReadStream(file).pipe(res);
-}).listen(port, () => console.log('Roof Planner pages on http://localhost:' + port + '/'));
+}).listen(port, () => console.log('SuryaX pages on http://localhost:' + port + '/'));

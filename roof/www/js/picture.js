@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The map picture and tracing on it. A screenshot of the house from Google Maps (the person's own
@@ -67,7 +67,7 @@
     if (!pc) {
       sheet({ title: 'Map picture', sub: 'A screenshot of the house from Google Maps, satellite view, zoomed in. With north at the top if you can.', content: (api) => [
         h('div', { class: 'acts pad' }, h('button', { class: 'bt f bl', onclick: () => { api.close(); PIC.choose(); } }, ic('image', 20), 'Choose the picture')),
-        h('p', { class: 'cap', text: 'Or share a screenshot to the Roof Planner from the gallery. Tracing on the Google map itself inside an app is not allowed by Google; a picture you took is fine.' }),
+        h('p', { class: 'cap', text: 'Or share a screenshot to this app from the gallery. Tracing on the Google map itself inside an app is not allowed by Google; a picture you took is fine.' }),
       ] });
       return;
     }
@@ -107,7 +107,7 @@
     tr = { pts: [], step: 'corners', what: (o && o.what) || null };
     A.state.sel = null;
     A.setMode('trace');
-    CAM.top(A.state.plan.picture ? pictureBox(A.state.plan.picture) : A.fitBox());
+    CAM.top(A.state.plan.picture ? pictureBox(A.state.plan.picture) : A.fitBox({ around: 6000 }));
   };
   PIC.endTrace = function () { tr = null; A.setMode(null); };
   const z0 = () => 15;
@@ -177,7 +177,7 @@
     else toast('Traced. Trace the next one, or tap Done.');
   }
   function floorsFor(id) {
-    pick({ title: 'How many floors?', sub: 'Count them from the road. Type the height later if you measure it.', options: [1, 2, 3, 4, 5].map((n) => ({ label: n === 1 ? 'G' : 'G+' + (n - 1), sub: U.mm(n * A.S.floorH) + ' high', value: n })), onPick: (n) => { A.change((p) => { const b = p.blocks.find((x) => x.id === id); if (b) { b.floors = n; b.how = 'floors'; } }, { keepPanels: true }); toast('Next building, or Done.'); } });
+    pick({ title: 'How many floors?', sub: 'Count them from the road. Type the height later if you measure it.', options: [1, 2, 3, 4, 5, 6].map((n) => ({ label: n === 1 ? 'G' : 'G+' + (n - 1), sub: U.mm(n * A.S.floorH) + ' high', value: n })), onPick: (n) => { A.change((p) => { const b = p.blocks.find((x) => x.id === id); if (b) { b.floors = n; b.how = 'floors'; } }, { keepPanels: true }); toast('Next building, or Done.'); } });
   }
   /* our house: the front wall becomes wall 1; its length from the tape scales everything traced */
   function pickFront(q) {

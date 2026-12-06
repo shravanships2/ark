@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* Placing the panels by themselves. For the size asked (kW, a number of panels, or all that fit)
@@ -63,10 +63,10 @@
   }
 
   /* The empty places of a table that has more places than panels. how (Settings):
-     'back'  (default) the middle of each set, back (high) row first;
-     'front' the middle of each set, front (low) row first;
+     'front' (default) the middle of each set, front (low) row first (Bharat, 6 Dec);
+     'back'  the middle of each set, back (high) row first;
      'end'   whole columns from the end with less sun, so the panels that stay are together.
-     With 'back' and 'front' a place in shade on the check day (21 December) stays empty first,
+     With 'front' and 'back' a place in shade on the check day (21 December) stays empty first,
      since a panel there loses units, and the sets of a joined table take turns. Returns the slot
      numbers, i = row * cols + column, row 0 the front row. */
   function emptyPlaces(g, extra, sunOf, shadeOf, how) {
@@ -88,7 +88,7 @@
     const sets = setsOf(g);
     const order = sets.map((cols) => {
       const mid = (cols[0] + cols[cols.length - 1]) / 2, ids = [];
-      for (const c of cols) for (let r = 0; r < R; r++) ids.push({ i: r * C + c, d: Math.abs(c - mid), row: how === 'front' ? r : R - 1 - r });
+      for (const c of cols) for (let r = 0; r < R; r++) ids.push({ i: r * C + c, d: Math.abs(c - mid), row: how === 'back' ? R - 1 - r : r });
       ids.sort((a, b) => shadeOf(b.i) - shadeOf(a.i) || a.d - b.d || a.row - b.row || sunOf(a.i) - sunOf(b.i) || a.i - b.i);
       return ids.map((x) => x.i);
     });

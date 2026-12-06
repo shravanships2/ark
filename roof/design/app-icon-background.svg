@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432"><defs>
+<linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A8F3F"/><stop offset="0.55" stop-color="#236B28"/><stop offset="1" stop-color="#174D1B"/></linearGradient>
+<radialGradient id="sheen" cx="0.18" cy="0.08" r="0.95"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/><stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="warm" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFD873" stop-opacity="0.50"/><stop offset="0.45" stop-color="#F9B233" stop-opacity="0.22"/><stop offset="1" stop-color="#F9B233" stop-opacity="0"/></radialGradient>
+<radialGradient id="sun" cx="0.35" cy="0.3" r="0.85"><stop offset="0" stop-color="#FFEDAA"/><stop offset="0.5" stop-color="#FBBA3C"/><stop offset="1" stop-color="#E88A0B"/></radialGradient>
+<linearGradient id="wallR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6E2"/><stop offset="1" stop-color="#F3E3C0"/></linearGradient>
+<linearGradient id="wallL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9D6AE"/><stop offset="1" stop-color="#D6BF90"/></linearGradient>
+<linearGradient id="roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7EBCF"/><stop offset="1" stop-color="#EBDAB3"/></linearGradient>
+<linearGradient id="cope" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFBF0"/><stop offset="1" stop-color="#FFF4DC"/></linearGradient>
+<linearGradient id="glassW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7FA9EA"/><stop offset="1" stop-color="#244C9C"/></linearGradient>
+<linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A87A4D"/><stop offset="1" stop-color="#7D5634"/></linearGradient>
+<linearGradient id="c1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C86E0"/><stop offset="1" stop-color="#16327C"/></linearGradient>
+<linearGradient id="c2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86ABEB"/><stop offset="0.5" stop-color="#3A68C4"/><stop offset="1" stop-color="#1B3C8E"/></linearGradient>
+<linearGradient id="c3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3769CC"/><stop offset="0.55" stop-color="#6F97DF"/><stop offset="1" stop-color="#234A9E"/></linearGradient>
+<linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9E3F0"/></linearGradient>
+<linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FA853"/><stop offset="1" stop-color="#2F8034"/></linearGradient>
+<filter id="b6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="b3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
+<filter id="b2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
+</defs><rect width="432" height="432" fill="url(#tile)"/><rect width="432" height="432" fill="url(#sheen)"/></svg>

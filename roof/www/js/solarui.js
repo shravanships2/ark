@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The Solar tab: the size of the system, the panel, the structure, the sets of the kit, the panels
@@ -121,7 +121,7 @@
         h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Panel length', value: s.L, min: 500, max: 3000, onDone: (v) => setSolar((x) => { x.L = v; x.panel = null; }, true) }); } }, h('span', { class: 'k', text: 'Length' }), h('span', { class: 'vv', text: U.mm(s.L) + ' mm' })),
         h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Panel width', value: s.W, min: 300, max: 2000, onDone: (v) => setSolar((x) => { x.W = v; x.panel = null; delete x.sets; }, true) }); } }, h('span', { class: 'k', text: 'Width' }), h('span', { class: 'vv', text: U.mm(s.W) + ' mm' })),
         s.structure.kind === 'prefab' ? null : h('button', { class: 'kv', onclick: () => { api.close(); pad({ title: 'Gap between panels', value: s.gap, min: 0, max: 200, onDone: (v) => setSolar((x) => { x.gap = v; }) }); } }, h('span', { class: 'k', text: 'Gap between panels' }), h('span', { class: 'vv', text: U.mm(s.gap) + ' mm' }))));
-      out.push(h('p', { class: 'hint', text: 'Add or edit models in Settings, Panel models.' }));
+      out.push(h('p', { class: 'hint', text: 'Add or edit models in Settings, Panels and structure, Panel models.' }));
       return out;
     } });
   }
@@ -148,7 +148,7 @@
           h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Panel height above the roof' }), h('span', { class: 'vv', text: U.mm(Math.round(g0.lowEdge)) + ' to ' + U.mm(Math.round(g0.topEdge)) + ' mm' })),
           h('div', { class: 'kv' }, h('span', { class: 'k', text: 'Panel overhang past the columns' }), h('span', { class: 'vv', text: U.mm(Math.round(g0.pastFront)) + ' front, ' + U.mm(Math.round(g0.pastBack)) + ' back' }))));
         if (g0.bad) out.push(h('p', { class: 'hint red', text: g0.bad + '.' }));
-        out.push(h('p', { class: 'hint', text: 'Kit dimensions: Settings, Structure kit.' }));
+        out.push(h('p', { class: 'hint', text: 'Kit dimensions: Settings, Panels and structure, Structure kit.' }));
         return out;
       }
       return out.concat([
@@ -164,7 +164,7 @@
   }
   function wallGap() {
     const s = A.state.plan.solar;
-    pad({ title: 'Wall gap', sub: 'Inside face of the parapet to the panel edge. Applies to this plan. Default: Settings, Clearances.', value: s.wallGap != null ? s.wallGap : A.S.wallGap, min: 0, max: 3000, presets: [200, 300, 450, 600].map((v) => ({ label: U.mm(v), value: v })), onDone: (v) => setSolar((x) => { x.wallGap = v; }) });
+    pad({ title: 'Wall gap', sub: 'Inside face of the parapet to the panel edge. Applies to this plan. Default: Settings, Placing the panels.', value: s.wallGap != null ? s.wallGap : A.S.wallGap, min: 0, max: 3000, presets: [200, 300, 450, 600].map((v) => ({ label: U.mm(v), value: v })), onDone: (v) => setSolar((x) => { x.wallGap = v; }) });
   }
 
   /* a new table where the person is looking, on our roof under the middle of the screen */

@@ -1,4 +1,4 @@
-// The Roof Planner Android app: a small native shell around the pages in roof/www.
+// The SuryaX Solar Roof Planner Android app (Roof Planner before 5.4): a small native shell around the pages in roof/www.
 pluginManagement {
     repositories {
         google()

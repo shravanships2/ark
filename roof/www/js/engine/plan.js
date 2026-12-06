@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The plan: a site made of blocks. A block is an outline and a height, standing on the ground or
@@ -10,7 +10,7 @@
   const G = RP.geo, K = RP.kit;
 
   const SETTINGS = {
-    version: 6,            // 6: the prefabricated kit is the structure of a new plan
+    version: 7,            // 6: the prefabricated kit is the structure of a new plan; 7: the empty place in the front row
     executive: '', executives: [],
     floorH: 3200,          // one floor, mm (10' 6")
     parapetH: 900, parapetT: 150,
@@ -19,7 +19,7 @@
     clearance: 150,        // raised panels above a thing under them, and above a wall they pass over
     steelClear: 50,        // steel of a table from a thing beside it
     walkway: 600,          // less than this between a civil block and a wall or thing: no way past
-    emptyAt: 'back',       // places left empty on a set: 'back' or 'front' (middle of that row) or 'end'
+    emptyAt: 'front',      // places left empty on a set: 'front' or 'back' (middle of that row) or 'end'
     roomClear: 300,        // a raised structure above a room it passes over
     feet: 'cards',         // feet beside mm: 'cards' (on the cards too) or 'pad' (on the pad only)
     eyeH: 1520,
@@ -33,6 +33,7 @@
     checkFrom: 9, checkTo: 15,
     location: { name: 'Agra', lat: 27.18, lon: 78.01, tz: 5.5 },
     quality: 'auto',
+    approval: 'last',      // the Notes and approval page: 'last' page of the PDF, 'separate' PDF, or 'none'
   };
   const panelSize = (watt) => (watt < 595 ? [2278, 1134] : watt < 640 ? [2382, 1134] : [2384, 1303]);
 
@@ -154,7 +155,6 @@
      neighbours with parapets, a mumty and tank on one, panels already on another, a tree. */
   function samplePlan(S) {
     const plan = newPlan(S, { customer: 'Divesh Gupta', mobile: '98765 43210', address: 'Kamla Nagar, Agra', faces: 180, l: 8000, w: 12000, floors: 2, measured: true });
-    plan.site.executive = 'Shravan';
     const house = plan.blocks[0];
     house.par = { h: 900, t: 150 };
     const add = (kind, at, o) => { const b = makeBlock(plan, kind, at, o); plan.blocks.push(b); return b; };

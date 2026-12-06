@@ -1,11 +1,14 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The camera, like a map or a photo: no fixed middle. One finger slides the view (the spot under
    the finger stays under it); a pinch zooms on the spot between the fingers; a twist turns the
    view round that spot; two fingers moved up or down together tilt it; a double tap comes closer.
    The Turn pad turns and tilts round the middle of the screen with one thumb. The camera never
-   moves by itself, and never goes inside a block or under the ground. */
+   moves by itself, and never goes inside a block or under the ground.
+   Looking straight down (the Top button, or tilted right up) the view is a flat plan: no
+   perspective, so a high thing is drawn where it stands and the plan matches the drawings. The
+   first tilt away from straight down brings the 3D view back. */
 (function (root) {
   const RP = root.RP, T = root.THREE, SC = RP.scene;
   const CAM = (RP.cam = {});
@@ -30,6 +33,9 @@
     cam.far = 3000;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    // straight down: the flat plan, as big at the roof as the 3D view would show it there
+    const isFlat = st.pitch >= PMAX - 1e-6;
+    SC.setFlat(isFlat, isFlat ? Math.max(0.4, st.pos.y - refY()) * Math.tan((cam.fov * Math.PI) / 360) : 0, W ? W.zmax / 1000 + 3 : 50);
     SC.request();
     if (CAM.onMove) CAM.onMove();
   }
@@ -68,6 +74,8 @@
     }
   }
 
+  /* the level of our roof, metres: the flat plan is sized there */
+  const refY = () => (W && W.house ? W.house.top : 0) / 1000;
   const fwd = () => new T.Vector3(-Math.sin(st.yaw) * Math.cos(st.pitch), -Math.sin(st.pitch), -Math.cos(st.yaw) * Math.cos(st.pitch));
   const rightV = () => new T.Vector3(Math.cos(st.yaw), 0, -Math.sin(st.yaw));
   /* the 3D point under a screen point (view pixels): what is there, else the ground, else a point
@@ -81,9 +89,9 @@
   function rayHitY(x, y, yPlane) {
     const r = SC.size();
     const v = new T.Vector2((x / r[0]) * 2 - 1, -(y / r[1]) * 2 + 1);
-    const rc = new T.Raycaster();
-    cam.updateMatrixWorld();
-    rc.setFromCamera(v, cam);
+    const rc = new T.Raycaster(), vc = SC.view ? SC.view() : cam;
+    vc.updateMatrixWorld();
+    rc.setFromCamera(v, vc);
     const t = (yPlane - rc.ray.origin.y) / rc.ray.direction.y;
     if (!isFinite(t) || t <= 0 || t > 2500) return null;
     return rc.ray.origin.clone().addScaledVector(rc.ray.direction, t);
@@ -256,7 +264,12 @@
     const s = SC.size(), sized = s[0] > 1 && s[1] > 1, aspect = sized ? s[0] / s[1] : 1;
     CAM.blind = !sized;
     const vf = ((cam ? cam.fov : 45) * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
-    const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * (o.top ? 0.9 : 0.8);
+    if (o.top) {
+      // the flat plan: the box fills the screen at the level of our roof, the front of the house at the foot
+      const half = (Math.max((b[3] - b[1]) / 2, (b[2] - b[0]) / 2 / aspect) / 1000) * 1.06;
+      return { yaw: 0, pitch: PMAX, pos: SC.V((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (refY() + half / Math.tan(vf / 2)) * 1000) };
+    }
+    const dist = (R / Math.sin(Math.min(vf, hf) / 2)) * 0.8;
     const yaw = o.top ? 0 : o.yaw != null ? o.yaw : 0.55, pitch = o.top ? PMAX : o.pitch != null ? o.pitch : 0.62;
     const f = new T.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     return { yaw, pitch, pos: c.clone().addScaledVector(f, -dist) };

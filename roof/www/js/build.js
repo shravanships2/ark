@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The Build tab: the blocks of the site, the Add tray, and the card of the picked block with
@@ -203,7 +203,7 @@
     const fh = PL.floorHOf(b, A.S);
     let presets = null;
     if (k.floors) {
-      presets = [1, 2, 3, 4, 5].map((n) => ({ label: floorsWord(n) + ' · ' + U.mm(n * fh), value: -n, on: b.floors === n }));
+      presets = [1, 2, 3, 4, 5, 6].map((n) => ({ label: floorsWord(n) + ' · ' + U.mm(n * fh), value: -n, on: b.floors === n }));
       presets.push({ label: 'Floor height here: ' + U.mm(fh), value: 'fh' });
     } else if (k.h) presets = [{ label: 'Usual ' + U.mm(k.h), value: k.h }];
     // measured with the phone: a thing on our roof from two aims, a building around from its distance
@@ -219,7 +219,7 @@
     pad({ title: 'Height of the ' + w.label.toLowerCase(), sub: k.floors ? 'Floors of ' + U.mm(fh) + ' each, or the height typed by hand.' : 'From what it stands on to its top' + (w.shape === 'prism' && k.room ? ', without the parapet.' : '.'), value: w.h, min: 50, max: 200000, presets,
       extra: { label: 'Measure with the phone', icon: 'camera', run: measure },
       onDone: (v) => {
-        if (v === 'fh') return pad({ title: 'Floor height, ' + w.label.toLowerCase(), sub: 'This building only. Default: Build, Floor height.', value: fh, min: 2000, max: 6000, onDone: (x) => setBlock(w.id, (y) => { y.floorH = x; if (!y.floors) y.floors = Math.max(1, Math.round((y.h || x) / x)); delete y.h; }) });
+        if (v === 'fh') return pad({ title: 'Floor height, ' + w.label.toLowerCase(), sub: 'This building only. Default: Settings, Buildings, Floor height.', value: fh, min: 2000, max: 6000, onDone: (x) => setBlock(w.id, (y) => { y.floorH = x; if (!y.floors) y.floors = Math.max(1, Math.round((y.h || x) / x)); delete y.h; }) });
         setBlock(w.id, (x) => {
           if (v < 0) { x.floors = -v; delete x.h; x.how = 'floors'; x.m = Object.assign({}, x.m); delete x.m.h; return; }
           delete x.floors; x.h = v; x.m = Object.assign({}, x.m, { h: 1 }); if (!w.own) x.how = 'typed';

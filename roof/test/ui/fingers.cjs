@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. */
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. */
 /* Finger tests of the phone app. They open the app's pages in a phone-size Chrome, touch the
    screen the way a finger does (tap, hold, drag, pinch, twist) and check what ends up in the plan.
      node roof/test/ui/fingers.cjs            (needs: npm install playwright, npx playwright install chromium)
@@ -344,9 +344,8 @@ async function kit(T) {
   ok('the panels are in Settings, by size', /2,382 × 1,134/.test(await p.locator('.sheet').last().textContent()));
 }
 
-/* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
-   Turn pad turns; none of it moves a block. */
-/* Version 5.2: the guide and its examples, tree shapes and the tower, the design document. */
+/* Version 5.2 and later: the guide and its examples, tree shapes and the tower, the design document,
+   the Settings for its approval page and its additional notes. */
 async function more(T) {
   const { p, wait } = T;
   // the guide from the home screen: an example with its sketch and steps, opened as a plan
@@ -360,17 +359,17 @@ async function more(T) {
   await p.locator('.sheet .bt', { hasText: 'Open this example' }).click();
   await p.waitForFunction(() => RP.app.state.screen === 'edit' && RP.app.state.res && !RP.app.state.busy && RP.app.state.res.ours.length > 0, null, { timeout: 30000 }); await wait(600);
   let tb = (await T.tables()).filter((t) => t.ours);
-  ok('the 6 kW example opens with two 3 kW sets joined, 10 panels of 620 W', tb.length === 1 && tb[0].size === '2x3+2x3' && tb[0].count === 10 && tb[0].ok, tb.map((t) => [t.size, t.count, t.ok, t.why]));
+  ok('the 6 kW example opens with two 3 kW sets joined, 11 panels of 580 W', tb.length === 1 && tb[0].size === '2x3+2x3' && tb[0].count === 11 && tb[0].ok, tb.map((t) => [t.size, t.count, t.ok, t.why]));
   const sk = await p.evaluate(() => RP.app.state.plan.tables.filter((t) => t.ours !== false).map((t) => t.skip));
-  ok('its two empty places are in the middle of the back row, one in each set', JSON.stringify(sk) === '[[7,10]]', sk);
-  // Settings: the empty places in the front row instead; the panels are placed again by themselves
-  await p.evaluate(() => RP.share.settings()); await wait(500);
+  ok('its one empty place is in the middle of the front row of a set', JSON.stringify(sk) === '[[1]]', sk);
+  // Settings, Placing the panels: the empty place in the back row instead; the panels are placed again by themselves
+  await p.evaluate(() => RP.share.settings('place')); await wait(500);
   await p.locator('.sheet .kv', { hasText: 'Empty places on a set' }).click(); await wait(400);
-  await p.locator('.sheet .opt, .sheet button', { hasText: 'Middle of the front row' }).first().click(); await wait(600);
+  await p.locator('.sheet .c', { hasText: 'Middle of the back row' }).first().click(); await wait(600);
   await p.waitForFunction(() => !RP.app.state.busy, null, { timeout: 30000 }); await wait(400);
   const sk2 = await p.evaluate(() => RP.app.state.plan.tables.filter((t) => t.ours !== false).map((t) => t.skip));
-  ok('Settings put them in the middle of the front row', JSON.stringify(sk2) === '[[1,4]]', sk2);
-  await p.evaluate(() => { RP.app.S.emptyAt = 'back'; RP.app.saveSettings(); RoofApp.back(); }); await wait(300);
+  ok('Settings put it in the middle of the back row', JSON.stringify(sk2) === '[[7]]', sk2);
+  await p.evaluate(() => { RP.app.S.emptyAt = 'front'; RP.app.saveSettings(); RoofApp.back(); }); await wait(300);
   // trees and the tower
   await T.open('demo=1&example=around&tab=build');
   let bl = await T.blocks();
@@ -403,10 +402,12 @@ async function more(T) {
   const pdf = await p.evaluate(async () => {
     const pages = await RP.doc.build(), bytes = await RP.doc.pdf(pages, 'Test');
     let head = '', tail = ''; for (let i = 0; i < 8; i++) head += String.fromCharCode(bytes[i]); for (let i = bytes.length - 6; i < bytes.length; i++) tail += String.fromCharCode(bytes[i]);
-    return { n: pages.length, small: Math.min(...pages.map((q) => q.blob.size)), size: bytes.length, head, tail, titles: pages.map((q) => q.title) };
+    return { n: pages.length, small: Math.min(...pages.map((q) => q.blob.size)), size: bytes.length, head, tail, titles: pages.map((q) => q.title), logo: pages.filter((q) => q.marks && q.marks.logo).length, credit: pages.filter((q) => q.marks && q.marks.credit).map((q) => q.n) };
   });
   ok('the PDF holds eleven pages, each a picture', pdf.n === 11 && pdf.small > 15000 && pdf.head === '%PDF-1.4' && /%%EOF/.test(pdf.tail) && pdf.size > 300000, pdf);
-  ok('its pages are the views asked for', ['Project details', 'Top view', '3D views', 'Roof dimensions', 'Shadow objects', 'Structure plan', 'Side view', 'Structure colour coding'].every((t) => pdf.titles.includes(t)), pdf.titles);
+  ok('its pages are the views asked for', ['Project details', 'Top view', '3D views', 'Roof dimensions', 'Shadow objects', 'Structure layout plan', 'Side view', 'Structure colour coding', 'Notes and approval'].every((t) => pdf.titles.includes(t)), pdf.titles);
+  ok('the ST Green logo heads every page', pdf.logo === pdf.n, [pdf.logo, pdf.n]);
+  ok('the credit is on page 1 only', JSON.stringify(pdf.credit) === '[1]', pdf.credit);
   await p.locator('.docv-bar .ib').click(); await wait(300);
   ok('the preview closes', (await p.locator('.docv').count()) === 0);
   // the 3D pictures do not follow the screen: built again after the camera, the time and the Steel view changed
@@ -420,8 +421,38 @@ async function more(T) {
     return { a, b, time: A.state.plan.view.time };
   });
   ok('the 3D pictures of the document are the same whatever the screen shows', JSON.stringify(same.a) === JSON.stringify(same.b) && Object.keys(same.a).length === 4, same);
+  // Settings, Design PDF, Notes and approval page: left out (10 pages), or as a PDF of its own
+  await p.evaluate(() => RP.share.settings('pdf')); await wait(500);
+  await p.locator('.sheet .kv', { hasText: 'Notes and approval page' }).click(); await wait(400);
+  await p.locator('.sheet .c', { hasText: 'Not included' }).click(); await wait(700);
+  ok('Settings, Design PDF: the approval page can be left out', await p.evaluate(() => RP.app.S.approval === 'none'));
+  await p.evaluate(() => RoofApp.back()); await wait(300);
+  const none = await p.evaluate(async () => (await RP.doc.build()).map((q) => q.title));
+  ok('left out, the PDF has ten pages and no approval page', none.length === 10 && !none.includes('Notes and approval'), none);
+  await p.evaluate(() => { RP.app.S.approval = 'separate'; RP.app.saveSettings(); });
+  await p.locator('.tile', { hasText: 'Design PDF' }).click();
+  await p.waitForFunction(() => { const b = document.querySelector('.docv-foot .bt.f'); return b && !b.disabled; }, null, { timeout: 60000 });
+  const sep = { pages: await p.locator('.docv-page img').count(), last: await p.locator('.docv-page small').last().innerText(), button: await p.locator('.docv-sheet button', { hasText: 'Share the approval sheet' }).count(), note: await p.locator('.docv-note').innerText() };
+  ok('as its own PDF: ten pages, then the approval sheet with a button of its own', sep.pages === 11 && sep.last === 'Notes and approval' && sep.button === 1 && /^10 pages and the approval sheet/.test(sep.note), sep);
+  await p.locator('.docv-bar .ib').click(); await wait(300);
+  await p.evaluate(() => { RP.app.S.approval = 'last'; RP.app.saveSettings(); });
+  // Settings, Design PDF, Additional notes: the five drafted points, one added and one removed, saved in order
+  await p.evaluate(() => RP.share.settings('pdf')); await wait(500);
+  await p.locator('.sheet .kv', { hasText: 'Additional notes' }).click(); await wait(500);
+  ok('Additional notes opens with the five drafted points, numbered', (await p.locator('.sheet .pt-row').count()) === 5 && (await p.locator('.sheet .pt-n').first().innerText()) === '1.');
+  await p.locator('.sheet .bt', { hasText: 'Add a point' }).click(); await wait(300);
+  await p.locator('.sheet textarea.pt').last().fill('  Civil work on the roof   is done by ST Green.  ');
+  await p.locator('.sheet .pt-row').nth(1).locator('.ib').click(); await wait(300);
+  await p.locator('.sheet .pt-row').nth(1).locator('.ib').click(); await wait(300);
+  await p.locator('.sheet .bt', { hasText: 'Save' }).click(); await wait(700);
+  const pts = await p.evaluate(() => RP.doc.pointsOf());
+  ok('the points are saved in their order, spaces tidied', pts.length === 4 && /^Additional charges/.test(pts[0]) && /^A convenience fee/.test(pts[1]) && pts[3] === 'Civil work on the roof is done by ST Green.', pts);
+  ok('the Design PDF part shows the new count', /4 points/.test(await p.locator('.sheet .kv', { hasText: 'Additional notes' }).last().innerText()));
+  await p.evaluate(() => RoofApp.back()); await wait(300);
 }
 
+/* The camera: one finger slides, a pinch zooms, a twist turns, a double tap comes closer, the
+   Turn pad turns; Top gives a flat plan where the fingers work the same; none of it moves a block. */
 async function camera(T) {
   const { p, tap, drag, st, wait } = T;
   await T.open('demo=1');
@@ -480,13 +511,44 @@ async function camera(T) {
   const man = await p.evaluate(() => { let n = 0; RP.scene.three.scene.traverse((o) => { if (o.isMesh && !o.userData.kind && o.parent && o.parent.type === 'Group' && o.parent.parent && o.parent.children.length > 20) n++; }); return { n, spot: RP.views.personSpot(RP.app.state.res, 'under') }; });
   ok('the Steel view shows a worker standing under the panels', man.n >= 20 && man.spot && man.spot.under, man);
   await p.locator('#btnSteel').click(); await wait(300);
+  // Top: a flat plan, straight down with no perspective. The fingers work in it as in 3D.
+  await p.evaluate(() => RP.app.select(null)); await wait(300);
+  await p.locator('#btnTop').click(); await wait(1000);
+  const fl = await p.evaluate(() => ({ flat: RP.scene.isFlat(), pitch: RP.cam.state().pitch }));
+  ok('Top shows a flat plan', fl.flat && fl.pitch > 1.56, fl);
+  const W0 = await T.blocks(), house0 = find(W0, 'house'), ac0 = find(W0, 'ac');
+  const acS = await T.scr(ac0.c[0], ac0.c[1], ac0.top);
+  await tap(...acS);
+  ok('a tap picks in the flat plan', ((await st()).sel || {}).id === ac0.id, (await st()).sel);
+  const dir = house0.c[0] >= ac0.c[0] ? 1 : -1;
+  await drag(acS[0], acS[1], acS[0] + dir * 40, acS[1], 12);
+  const ac1 = (await T.blocks()).find((b) => b.id === ac0.id);
+  ok('a drag moves the picked block the way the finger went', (ac1.c[0] - ac0.c[0]) * dir > 400 && Math.abs(ac1.c[1] - ac0.c[1]) < 400, [ac0.c, ac1.c]);
+  await p.locator('#btnUndo').click(); await wait(400);
+  await p.evaluate(() => RP.app.select(null)); await wait(300);
+  const f0 = [vr.x + vr.width * 0.3, vr.y + vr.height * 0.5], f1 = [f0[0] + 90, f0[1] - 60];
+  const gp = await p.evaluate(([x, y]) => RP.scene.pick(x, y).p, [f0[0] - vr.x, f0[1] - vr.y]);
+  await drag(f0[0], f0[1], f1[0], f1[1], 10);
+  const gs = await T.scr(gp[0], gp[1], gp[2]);
+  ok('one finger slides the flat plan: the point under the finger stays under it', !!gs && Math.hypot(gs[0] - f1[0], gs[1] - f1[1]) < 4 && (await p.evaluate(() => RP.scene.isFlat())), { gp, gs, f1 });
+  const y0 = (await st()).cam.pos[1];
+  await T.two([mid[0] - 30, mid[1]], [mid[0] + 30, mid[1]], [mid[0] - 100, mid[1]], [mid[0] + 100, mid[1]]);
+  const z1 = await p.evaluate(() => ({ flat: RP.scene.isFlat(), y: RP.cam.state().pos[1] }));
+  ok('a pinch zooms the flat plan and it stays flat', z1.flat && z1.y < y0 - 1, [y0, z1]);
+  await T.two([mid[0] - 60, mid[1] + 40], [mid[0] + 60, mid[1] + 40], [mid[0] - 60, mid[1] - 60], [mid[0] + 60, mid[1] - 60], 14);
+  const t1 = await p.evaluate(() => ({ flat: RP.scene.isFlat(), pitch: RP.cam.state().pitch }));
+  ok('two fingers up tilt it back to 3D', !t1.flat && t1.pitch < 1.45, t1);
+  ok('none of the flat plan moved a block', JSON.stringify(await p.evaluate(() => RP.app.state.plan.blocks)) === plan0);
 }
 
 /* The rest: a new plan, the number pad's units, tracing a building, the sheets, the Back button. */
 async function rest(T) {
   const { p, tap, st, wait } = T;
   await T.open('');
+  ok('the Home screen carries the ST Green logo', await p.evaluate(() => { const i = document.querySelector('img[src$="stg-logo.svg"]'); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 30; }));
   await p.locator('#newPlan').click(); await wait(500);
+  const fls = await p.locator('.sheet .chip', { hasText: /^G(\+\d)?$/ }).allTextContents();
+  ok('New plan offers G to G+5', fls.join() === 'G,G+1,G+2,G+3,G+4,G+5', fls);
   await p.locator('.sheet input').first().fill('Test Customer');
   await p.locator('.sheet .w', { hasText: 'Front' }).click(); await wait(400);
   await p.locator('.kp-seg button', { hasText: 'm' }).last().click();
@@ -530,7 +592,14 @@ async function rest(T) {
   ok('the check list opens', (await p.locator('.sheet .ck').count()) === 5);
   await p.evaluate(() => RoofApp.back()); await wait(300);
   await p.locator('.kv', { hasText: 'Settings' }).click(); await wait(500);
-  ok('the settings open', (await p.locator('.sheet .kv').count()) > 8);
+  const parts = await p.locator('.sheet .kv[data-part] .k').evaluateAll((l) => l.map((e) => e.firstChild.textContent));
+  ok('the settings open in six parts', parts.join() === 'Design PDF,Panels and structure,Placing the panels,Buildings,Sun and generation,This phone', parts);
+  ok('Settings names the version and the developer', /^Version .*Developed by Shravan Chaudhary\.$/.test(await p.locator('.sheet .cap').last().innerText()));
+  await p.locator('.sheet .kv[data-part="equip"]').click(); await wait(600);
+  const eq = await p.locator('.sheet').last().textContent();
+  ok('a part opens on its own sheet', /Panel models/.test(eq) && /Structure kit/.test(eq) && !/Empty places/.test(eq), eq.slice(0, 200));
+  await p.evaluate(() => RoofApp.back()); await wait(300);
+  ok('Back goes to the list of parts', (await p.locator('.sheet.in .kv[data-part]').count()) === 6);
 }
 
 /* The map picture: start a plan from it, trace the house, tap its front wall, type its length:

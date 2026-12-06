@@ -26,3 +26,5 @@
 25-around index.html?demo=1&example=around&tab=build 3
 26-guide index.html?demo=1&sheet=guide-tight 3
 27-doc index.html?demo=1&kw=6&sheet=doc 8
+28-settings index.html?demo=1&sheet=settings 3
+29-settings-pdf index.html?demo=1&sheet=settings-pdf 3

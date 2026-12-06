@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* How to use, inside the app: the work in five steps, and worked examples. Each example starts from
@@ -109,9 +109,10 @@
     {
       id: 'joined', title: '6 kW: two 3 kW sets joined', about: 'Bigger systems are made from sets. Two sets are joined by their purlins into one table.',
       steps: [
-        '**Solar**, **6 kW**. The app joins two 3 kW sets into one table: the purlins lap 150 mm and are bolted.',
-        'With a 600 W or bigger panel, 6 kW is 10 panels on 12 places. One place stays empty in the middle of each set, in the back row. Settings, **Empty places on a set**, changes this.',
-        '**Sets** lists the other ways: two separate 3 kW tables where the roof has room in two places, or one 5 kW set.',
+        '**Solar**, **6 kW** with the **580 W** panel: 11 panels. The app joins two 3 kW sets into one table: the purlins lap 150 mm and are bolted.',
+        'The table has 12 places for the 11 panels. The empty place is in the middle of the front row. Settings, Placing the panels, **Empty places on a set**, changes this.',
+        'With a 600 W or bigger panel, 6 kW is 10 panels: the app puts them on one 5 kW set, with no place empty.',
+        '**Sets** lists the other ways, such as two separate 3 kW tables where the roof has room in two places.',
         'Tap the table, **Remove panels**: tap a panel to remove it, tap the empty place to add it back.',
         '**Column positions** shows all eight columns. The two sets stand 1,300 apart at the joint.',
         'Hold the table to move it. If the joined table does not fit, the app uses separate tables and says so.',
@@ -120,8 +121,8 @@
         const { p, H, box } = base({ name: '6 kW joined sets', l: 9000, w: 14000 });
         H.par = { h: 900, t: 150 };
         box('mumty', 0, 3000, 11300, 14000, 2400);
-        const x = RP.kit.panelById(A.S.panels, 'waaree-g12r');
-        if (x) Object.assign(p.solar, { panel: x.id, watt: 620, L: x.L, W: x.W, T: x.T });
+        const x = RP.kit.panelById(A.S.panels, 'waaree-144');
+        if (x) Object.assign(p.solar, { panel: x.id, watt: 580, L: x.L, W: x.W, T: x.T });
         p.solar.target = { kw: 6 };
         return p;
       },

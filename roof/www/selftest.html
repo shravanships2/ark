@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. -->
+<!-- SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -20,7 +20,7 @@
 </head>
 <body>
 <div class="hd">
-  <div class="ey">Roof Planner</div>
+  <div class="ey">ST Green Energy</div>
   <h1>Check this phone</h1>
   <p>What the app needs from the phone, tested one by one. A cross here explains a tool that does not work.</p>
 </div>
@@ -174,11 +174,11 @@
       const s = stream.getVideoTracks()[0].getSettings();
       cam.set(v.videoWidth > 0, v.videoWidth > 0 ? 'Works, ' + (s.width || v.videoWidth) + ' × ' + (s.height || v.videoHeight) : 'Opened but shows nothing');
       setTimeout(() => stream.getTracks().forEach((t) => t.stop()), 4000);
-    } catch (e) { cam.set(false, (e && e.name === 'NotAllowedError' ? 'Not allowed. Allow the camera for Roof Planner in the phone settings' : (e && e.message) || 'Not available') + '. Heights can still be typed from a tape'); }
+    } catch (e) { cam.set(false, (e && e.name === 'NotAllowedError' ? 'Not allowed. Allow the camera for this app in the phone settings' : (e && e.message) || 'Not available') + '. Heights can still be typed from a tape'); }
 
     try {
       const v = await (await fetch('version.json')).json();
-      document.getElementById('about').textContent = 'Roof Planner ' + v.version + (v.build ? ', build ' + v.build : '') + (v.commit ? ' (' + v.commit + ')' : '') + '. ' + navigator.userAgent.replace(/^.*?(Android [^;)]+).*?(Chrome\/[\d.]+).*$/, '$1, $2');
+      document.getElementById('about').textContent = 'Version ' + v.version + (v.build ? ', build ' + v.build : '') + (v.commit ? ' (' + v.commit + ')' : '') + '. ' + navigator.userAgent.replace(/^.*?(Android [^;)]+).*?(Chrome\/[\d.]+).*$/, '$1, $2');
       out.version = v;
     } catch (e) { document.getElementById('about').textContent = navigator.userAgent; }
     out.ua = navigator.userAgent;

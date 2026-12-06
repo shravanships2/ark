@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. */
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved. */
 /* The engine of the Blocks app: lengths in mm, the site stacked, tables and their fit, the shade,
    the panels placed by themselves.   node --test roof/test/blocks.test.js */
 const test = require('node:test');
@@ -434,7 +434,10 @@ test('sets joined by their purlins: frames, bracing, places, what the store give
   // the choice for a system: the sets that add up to it first, joined before separate
   const first = (watt, kw) => K.options(kit, 'hdg', 1134, Math.ceil((kw * 1000) / watt - 1e-9), kw, 6)[0].tables;
   assert.deepEqual(first(620, 3), ['2x3']); assert.deepEqual(first(620, 5), ['2x5']);
-  assert.deepEqual(first(620, 6), ['2x3+2x3']); assert.deepEqual(first(580, 6), ['2x3+2x3']);
+  // 6 kW (Bharat, 6 Dec): with 600 W and up, 10 panels on one 5 kW set; below 600 W, 11 panels on two 3 kW sets joined
+  assert.deepEqual(first(620, 6), ['2x5']); assert.deepEqual(first(600, 6), ['2x5']); assert.deepEqual(first(580, 6), ['2x3+2x3']);
+  assert.deepEqual(K.options(kit, 'hdg', 1134, 10, 6, 6).slice(1, 3).map((o) => o.tables), [['2x3+2x3'], ['2x3', '2x3']], 'then two 3 kW sets joined, then two tables');
+  assert.deepEqual(K.options(kit, 'zam', 1134, 10, 6, 6)[0].tables, ['2x5'], 'ZAM has the 5 kW set too');
   assert.deepEqual(first(620, 8), ['2x4+2x4']); assert.deepEqual(first(620, 10), ['2x5+2x5']);
   assert.deepEqual(K.options(kit, 'zam', 1134, 13, 8, 6)[0].tables, ['2x5+2x3']);
   // asked in panels, not kW: fewest empty places as before
@@ -455,8 +458,8 @@ test('the kit placed by the app: sizes from the count, never past the house line
   Object.assign(p5.solar, B, { watt: 620, target: { kw: 3 } });
   const o5 = await LY.place(p5, SK, {});
   assert.equal(o5.placed, 5); assert.deepEqual(p5.tables.map((t) => t.size), ['2x3']); assert.equal(p5.tables[0].skip.length, 1);
-  // the empty place in the middle of the back row (Bharat, 6 Dec): slot 4 is row 1 (back), column 1
-  assert.deepEqual(p5.tables[0].skip, [4]);
+  // the empty place in the middle of the front row (Bharat, 6 Dec): slot 1 is row 0 (front), column 1
+  assert.deepEqual(p5.tables[0].skip, [1]);
   // more than one column of places left empty: 3 panels on the 3 kW set, and 11 on a 4 kW and a 3 kW set
   const p3 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(p3.solar, B, { watt: 620, target: { panels: 3 } });
@@ -467,23 +470,34 @@ test('the kit placed by the app: sizes from the count, never past the house line
   p11.solar.sets = ['2x3', '2x4'];
   const o11 = await LY.place(p11, SK, {});
   assert.equal(o11.placed, 11); assert.deepEqual(p11.tables.map((t) => t.size), ['2x4', '2x3']); assert.equal(p11.tables[1].skip.length, 3);
-  // 6 kW is two 3 kW sets joined by their purlins into one table (Bharat, 5 Dec); picked by hand they
-  // stand as two tables, and on a roof too narrow for the joined table the app takes two by itself
+  // 6 kW (Bharat, 6 Dec): with 600 W and up, 10 panels on one 5 kW set, no place empty
   const p6 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(p6.solar, B, { watt: 620, target: { kw: 6 } });
-  const j6 = await LY.place(p6, SK, {});
-  assert.equal(j6.placed, 10); assert.deepEqual(p6.tables.map((t) => t.size), ['2x3+2x3']); assert.equal(p6.tables[0].skip.length, 2);
-  assert.deepEqual(p6.tables[0].skip, [7, 10], 'one empty place in the middle of each 3 kW set');
-  const r6 = R.evaluate(p6, SK);
+  const f6 = await LY.place(p6, SK, {});
+  assert.equal(f6.placed, 10); assert.deepEqual(p6.tables.map((t) => [t.size, t.skip]), [['2x5', []]]);
+  // below 600 W, 11 panels: two 3 kW sets joined by their purlins into one table (5 Dec), the one empty
+  // place in the middle of the front row of one set
+  const P580 = { L: 2278, W: 1134, T: 35 };
+  const j6 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
+  Object.assign(j6.solar, P580, { watt: 580, target: { kw: 6 } });
+  const o6j = await LY.place(j6, SK, {});
+  assert.equal(o6j.placed, 11); assert.deepEqual(j6.tables.map((t) => t.size), ['2x3+2x3']); assert.deepEqual(j6.tables[0].skip, [1]);
+  const r6 = R.evaluate(j6, SK);
   assert.ok(r6.ours[0].fit.ok, r6.ours[0].fit.why); assert.equal(r6.ours[0].legs.length, 8);
-  p6.solar.sets = ['2x3', '2x3'];
-  const o6 = await LY.place(p6, SK, {});
-  assert.equal(o6.placed, 10); assert.deepEqual(p6.tables.map((t) => t.size), ['2x3', '2x3']);
+  // picked by hand they stand as two tables; on a roof too narrow for the joined table the app takes two by itself
+  j6.solar.sets = ['2x3', '2x3'];
+  const o6 = await LY.place(j6, SK, {});
+  assert.equal(o6.placed, 11); assert.deepEqual(j6.tables.map((t) => t.size), ['2x3', '2x3']);
   const n6 = PL.newPlan(SK, { l: 6400, w: 16000, floors: 1, faces: 180 });
-  Object.assign(n6.solar, B, { watt: 620, target: { kw: 6 } });
+  Object.assign(n6.solar, P580, { watt: 580, target: { kw: 6 } });
   const s6 = await LY.place(n6, SK, {});
-  assert.equal(s6.placed, 10); assert.deepEqual(n6.tables.map((t) => t.size), ['2x3', '2x3']);
-  assert.equal(p6.tables.reduce((a, t) => a + t.skip.length, 0), 2);
+  assert.equal(s6.placed, 11); assert.deepEqual(n6.tables.map((t) => t.size), ['2x3', '2x3']);
+  assert.equal(n6.tables.reduce((a, t) => a + t.skip.length, 0), 1);
+  // the one 5 kW set fits a roof where the joined 3 kW sets do not
+  const w6 = PL.newPlan(SK, { l: 6400, w: 16000, floors: 1, faces: 180 });
+  Object.assign(w6.solar, B, { watt: 620, target: { kw: 6 } });
+  await LY.place(w6, SK, {});
+  assert.deepEqual(w6.tables.map((t) => t.size), ['2x5']);
   // 1303 wide panels: the same frames carry 2, 3 and 4 across
   const p2 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(p2.solar, { L: 2384, W: 1303, T: 35, watt: 720, target: { panels: 8 } });
@@ -504,6 +518,7 @@ test('empty places: the middle of each set by default, the front row or the end 
   // two empty places on one set: the whole middle column; on a 4 kW set the two middle places of the back row
   const g3 = { rows: 2, cols: 3, kg: null }, g4 = { rows: 2, cols: 4, kg: null };
   const flat = () => 0;
+  assert.deepEqual(LY.emptyPlaces(g3, 1, flat, flat), [1], 'the front row when nothing is said');
   assert.deepEqual(LY.emptyPlaces(g3, 2, flat, flat, 'back'), [1, 4]);
   assert.deepEqual(LY.emptyPlaces(g4, 2, flat, flat, 'back'), [5, 6]);
   assert.deepEqual(LY.emptyPlaces(g4, 1, (i) => (i === 6 ? -1 : 0), flat, 'back'), [6], 'of the two middle places, the one with less sun');

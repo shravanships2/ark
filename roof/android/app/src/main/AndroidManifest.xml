@@ -24,7 +24,7 @@
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Roof Planner"
+        android:label="SuryaX"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
 

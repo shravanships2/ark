@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 package in.stgreenenergy.roofplanner;
@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         pendingPermission = null;
         buildWeb();
         web.loadUrl(BASE + "www/index.html");
-        Toast.makeText(this, "Roof Planner started again. Your plans are saved.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "The app started again. Your plans are saved.", Toast.LENGTH_LONG).show();
     }
 
     /* ---- the pages, served from inside the app ---- */

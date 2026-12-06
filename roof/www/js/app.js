@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* State and flow: the plans on the phone, opening and saving, every change with undo, the site
@@ -18,6 +18,13 @@
     const s = await RP.store.get('settings5');
     // settings kept from before the kit: the structure of a new plan becomes the kit, the rest stays
     if (s && (s.version | 0) < 6) { delete s.structure; s.version = 6; }
+    // 5.4: an empty place goes in the middle of the front row (Bharat, 6 Dec); the line beside the
+    // company's name is no longer printed; the standard notes become the numbered points of page 2
+    if (s && (s.version | 0) < 7) {
+      if (!s.emptyAt || s.emptyAt === 'back') s.emptyAt = 'front';
+      if (s.company) { delete s.company.tag; if (s.company.notes && String(s.company.notes).trim() && s.company.points == null) s.company.points = s.company.notes; delete s.company.notes; }
+      s.version = 7;
+    }
     A.S = PL.mergeDeep(PL.SETTINGS, s || {});
     RP.ui.lastUnit = A.S.unit || 'mm';
   };
@@ -83,7 +90,7 @@
       };
       drawSize();
       const fl = h('div', { class: 'chips' });
-      const drawFl = () => { fl.innerHTML = ''; [1, 2, 3, 4].forEach((n) => fl.appendChild(h('button', { class: 'chip' + (f.floors === n ? ' on' : ''), text: n === 1 ? 'G' : 'G+' + (n - 1), onclick: () => { f.floors = n; drawFl(); } }))); };
+      const drawFl = () => { fl.innerHTML = ''; [1, 2, 3, 4, 5, 6].forEach((n) => fl.appendChild(h('button', { class: 'chip' + (f.floors === n ? ' on' : ''), text: n === 1 ? 'G' : 'G+' + (n - 1), onclick: () => { f.floors = n; drawFl(); } }))); };
       drawFl();
       // which way the front looks out: asked here so the sun is right from the first minute; may be left for later
       const fc = h('div', { class: 'chips' });
@@ -247,14 +254,20 @@
     A.redraw();
     A.scheduleShade();
   };
-  /* our house and what is close to it */
-  function fitBox(W) {
+  /* our house and what is close to it. o.around: that much ground all round the house, whatever stands
+     there. The flat plan (Top, Trace) needs it: a 3D view shows the ground past the box by itself, a
+     plan straight down shows only the box. */
+  function fitBox(W, o) {
     const H = W.house;
     if (!H) return W.bb;
-    const b = H.bb.slice(), pad = 3500;
+    const b = H.bb.slice(), ring = o && o.around;
+    if (ring) return [b[0] - ring, b[1] - ring, b[2] + ring, b[3] + ring];
+    const pad = 3500;
     return [Math.max(W.bb[0], b[0] - pad), Math.max(W.bb[1], b[1] - pad), Math.min(W.bb[2], b[2] + pad), Math.min(W.bb[3], b[3] + pad)];
   }
-  A.fitBox = () => (state.res ? fitBox(state.res.W) : null);
+  A.fitBox = (o) => (state.res ? fitBox(state.res.W, o) : null);
+  // the flat plan of the Top button and of a link with view=top
+  A.topBox = () => A.fitBox({ around: 3500 });
   A.scheduleShade = function () {
     clearTimeout(state.shadeTimer);
     state.shadeDue = true;
@@ -403,7 +416,7 @@
     $('btnFit').innerHTML = icon('box3', 20);
     $('btnFit').onclick = () => RP.views.go();
     $('btnTop').innerHTML = icon('top', 20);
-    $('btnTop').onclick = () => CAM.top(A.fitBox());
+    $('btnTop').onclick = () => CAM.top(A.topBox());
     // Steel view: the glass see-through, so the columns, rafters and civil blocks show
     $('btnSteel').innerHTML = icon('floors', 20);
     $('btnSteel').onclick = () => { state.steel = !state.steel; A.rebuild(); A.redraw(); };

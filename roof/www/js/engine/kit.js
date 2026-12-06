@@ -1,4 +1,4 @@
-/* ST Green Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
+/* SuryaX Solar Roof Planner. Copyright (c) 2026 Shravan Chaudhary. All rights reserved.
    Developed by Shravan Chaudhary for ST Green Energy, Agra. Proprietary software:
    not for copying or redistribution without his written permission. */
 /* The panels we fit and the prefabricated kit they stand on.
@@ -266,7 +266,10 @@
     };
     walk(0, []);
     const mixed = (o) => (new Set(o.sets).size === 1 ? 0 : 1);
-    out.sort((a, b) => (b.nominal - a.nominal) || (a.nominal ? a.sets.length - b.sets.length || mixed(a) - mixed(b) || b.joined - a.joined : a.spare - b.spare || a.sets.length - b.sets.length || b.joined - a.joined));
+    // one set with exactly the places needed comes first: 6 kW of 600 W panels is 10 panels, and they go
+    // on one 5 kW set rather than on two 3 kW sets with two places empty (Bharat, 6 Dec)
+    for (const o of out) o.exact = !!kw && o.sets.length === 1 && o.spare === 0;
+    out.sort((a, b) => (b.exact - a.exact) || (b.nominal - a.nominal) || (a.nominal ? a.sets.length - b.sets.length || mixed(a) - mixed(b) || b.joined - a.joined : a.spare - b.spare || a.sets.length - b.sets.length || b.joined - a.joined));
     return out;
   }
 
