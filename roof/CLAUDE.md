@@ -334,6 +334,11 @@ again, leave out, their panels.
 | 6 Dec, 22:15 | The 6 kW rule in full: 600 W and up is 10 panels on one 5 kW set; below 600 W is 11 panels on the 6 kW structure (two 3 kW sets joined, 12 places). The count is already kW × 1,000 / watt rounded up (`solar.panelsWanted`). |
 | 6 Dec, 22:15 | Design PDF: the Notes and approval page goes (10 pages). "Solar Done Right" on the first page only. The structure plan page is headed "TSM view" as SolarSquare does. The credit moves off every page to the first and the last page, in better words. The top views become a true plan but must keep their look ("don't make it ugly it looks good right now"). |
 | 6 Dec, 22:15 | The app will be renamed with a Sanskrit name or one from the stories of the Hindu gods, to sell it to others later. The company on the app and on the document stays ST Green Energy as now. |
+| 6 Dec, 22:41 | The Notes and approval page stays after all, as the last page, with a Settings choice: in the PDF, as a separate PDF, or left out. The customer's signature is also taken in the site book he prints himself (hand-drawn map, signature). |
+| 6 Dec, 22:41 | Not "TSM view": a proper professional heading. Taken as "Structure layout plan" (Claude's words, to confirm). |
+| 6 Dec, 22:41 | The Top button of the app: "keep whatever is better for the app". Decided by Claude: Top shows a flat plan (orthographic); tilting the view goes back to 3D. |
+| 6 Dec, 22:41 | He rejected the six names and the three credit designs proposed at 22:15. A second round of both is proposed (section 11). |
+| 6 Dec, 22:41 | Later, not now: accounts, organisations and a database; "Prepared by" on the document will be the person logged in. |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -355,26 +360,29 @@ again, leave out, their panels.
 12. 6 kW on one 5 kW set: 10 × 600 W = 6.0 kW, 10 × 620 W = 6.2 kW, only with panels 1,134 wide. 3 frames
     instead of 4, no empty place, purlin line 5,950 instead of 7,110. To ask ASK once: 10 of the 2,382 long
     panels on this set. Bharat has said 6 kW only: other sizes keep their sets (8 kW as 4 + 4, 10 kW as 5 + 5).
-13. The new name of the app is not chosen. Proposed 6 Dec: Mihira (Claude's pick: a name of the Sun, and
-    Varahamihira worked out the sun's path), Vishwakarma, Chhaya, Sanjaya, Dhruva, Akshaya. Not Arka
-    (ARKA 360 is a solar design software) and not Aruna (ARUN is the ministry's rooftop solar app). Trade
-    mark register, Play Store and domain are not checked. Until he picks, the app stays Roof Planner.
-14. The credit line is not chosen. Proposed: A, a title block at the foot of page 1 (Project ID, Date,
-    Prepared by, Designed on <app> <version>, Software by Shravan Chaudhary) and a closing band on the last
-    page ("This design was made on <app>, the solar design software of ST Green Energy. Software by Shravan
-    Chaudhary · Version"); B, one signature line; C, a small maker's mark at the bottom right.
-15. With the approval page gone the customer's signature on the design has no place in the PDF: to ask
-    where it is taken (his printed book?). Proposed: Notes and "the customer will arrange" move to the
-    Project details page.
-16. What the letters TSM stand for is not known: the heading is used as he asked.
+13. The new name of the app is not chosen. Rejected (round 1): Mihira, Vishwakarma, Chhaya, Sanjaya, Dhruva,
+    Akshaya (he gave no reason; they read like people's first names). Proposed in round 2, none a common
+    first name: Vyuha (Claude's pick: the formations of the Mahabharata; vyuha is an array, and the app
+    plans the panel array), Pushpak, Syamantak, Meru, Shanku, Khaga, Tvashta, Trinetra. Not Arka (ARKA 360
+    is a solar design software), not Aruna (ARUN is the ministry's rooftop solar app), not Konark (Konark
+    Energy and Konark Group are in solar). Trade mark register, Play Store and domain are not checked.
+    Until he picks, the app stays Roof Planner.
+14. The credit is not chosen. Rejected (round 1): a title block, a signature line, a small mark. Proposed in
+    round 2, bigger and as a brand: 1, a deep green band at the foot of the first and the last page
+    ("Designed on <APP> · Rooftop solar design software" left, "Created by Shravan Chaudhary" right);
+    2, the name as one unit on white ("<APP> by Shravan Chaudhary") under a gold rule; 3, a round design
+    seal with the same words.
+15. The setting for the Notes and approval page: its place (Settings, Documents) and its three choices
+    ("Last page of the PDF", "Separate PDF", "Not included") are Claude's words, to confirm. Default: last
+    page of the PDF.
 
 ## 12. Not built yet, in the order planned
 
 **Next build first (Bharat, 6 Dec 22:00 and 22:15, after testing 5.3.0; he said note, do not code yet):**
 
 The proposed layout of the document is drawn on the Claude design canvas "Design PDF: proposed new layout",
-https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe (page 1, an inside page, the last page, three credit
-lines). Build the document only after he has chosen there.
+https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe (page 1, an inside page, Sun and shade, the Notes and approval
+page, three credits of round 2). Build the document only after he has chosen there.
 
 - Empty places: default `emptyAt: 'front'` (middle of the front row); Settings keeps the three choices.
 - `K.options`: a 6 kW system with panels of 600 W and up tries one 5 kW set (`2x5`, 10 places) first,
@@ -384,13 +392,16 @@ lines). Build the document only after he has chosen there.
   middle. Measured on the sample (3 kW, 620 W): the glass low edge is 110 inside the inner face of the
   front parapet and 2,010 above the roof; from the camera 24.8 m above the roof it is drawn about 500
   further out, the parapet top (900 high) about 220, so the glass looks as if it reaches the outer edge of
-  the parapet. The structure plan (TSM) and the 3D model are right. To ask: the app's Top button the same.
+  the parapet. The structure plan and the 3D model are right.
   The picture must look as it does now (same model, colours and shadows); only the lean goes.
-- Design PDF, 10 pages: no Notes and approval page (`notesPage` out of `PAGES`; notes and "the customer
-  will arrange" on the Project details page); the tag line (`COMPANY.tag`) in the header of page 1 only;
-  page 7 headed "TSM view"; the line "Made with Roof Planner. Developed by Shravan Chaudhary." out of
-  `frame()`, the chosen credit on the first and the last page; on page 1 the line "id · date · Prepared by"
-  under the address goes into the title block if option A is chosen.
+- Design PDF, 11 pages as now, with the Notes and approval page last. A new setting (Settings, Documents,
+  "Notes and approval page"): Last page of the PDF (default), Separate PDF (its own file, to print and
+  sign), Not included (10 pages). The tag line (`COMPANY.tag`) in the header of page 1 only; page 7 headed
+  "Structure layout plan"; the line "Made with Roof Planner. Developed by Shravan Chaudhary." out of
+  `frame()`, the chosen credit on the first and the last page (the last page is Sun and shade when the
+  approval page is not included). "Prepared by" stays the plan's executive until accounts exist.
+- The Top button: an orthographic camera while the view looks straight down, the perspective camera again
+  as soon as it is tilted. Fingers (pan, pinch, pick, drag) must work the same in both: to test.
 - The new name of the app, once chosen: the label under the icon, the title in the app, the credit, the
   file names of the release and this file. The Android application id stays (a new id would install as a
   second app). ST Green Energy stays the company in the app and on the document.
@@ -401,6 +412,8 @@ lines). Build the document only after he has chosen there.
 4. Sun extras: direction from a shadow, shadow check, sun path.
 5. The cutting (site-cut) structure in full: free lengths, legs on different levels.
 6. A logo picture and Hindi on the document. Windows version.
+7. Accounts, organisations and a database (to sell the app to other installers); "Prepared by" on the
+   document is then the person logged in.
 
 ## 13. Traps met
 
