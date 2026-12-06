@@ -259,7 +259,7 @@
     const hh = 690, w = PW - 2 * MX, res = x.res;
     const one = VW.best(res, { aspect: 1100 / hh, margin: 0.05 });
     picture(ctx, snap(1100, hh, () => one), { x: MX, y: TOP, w, h: hh });
-    picture(ctx, snap(1100, hh, bestPose(res, { side: -1, avoid: [one.yaw], pitch: 0.74 })), { x: MX, y: TOP + hh + 30, w, h: hh });
+    picture(ctx, snap(1100, hh, bestPose(res, { side: -1, avoid: [one.yaw], pitch: 1.0 })), { x: MX, y: TOP + hh + 30, w, h: hh });
     caption(ctx, 'The roof from two sides, with the shadows of 21 December at noon.', TOP + 2 * hh + 76);
   }
 

@@ -467,13 +467,13 @@ async function camera(T) {
   // Fit and Play: the best view, worked out by the app, wherever the camera was
   const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   await p.locator('#btnFit').click(); await wait(900);
-  let v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.72, pad: 1800, margin: 0.06 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch, seen: b.seen } }; });
+  let v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.8, pad: 1800, margin: 0.06 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch, seen: b.seen } }; });
   ok('Fit goes to the best view of the roof', turned(v.c.yaw, v.b.yaw) < 1e-3 && Math.abs(v.c.pitch - v.b.pitch) < 1e-3 && v.b.seen > 0.8, v);
   const g = await p.evaluate(() => { const t = RP.app.state.res.ours[0]; return RP.views.yawTo(t.v); });
   ok('it looks at the panels from the side they face', turned(v.c.yaw, g) < 1.4, [v.c.yaw, g]);
   await p.evaluate(() => RP.cam.setState({ yaw: -2.6, pitch: 0.15, pos: [-25, 4, -20] }));
   await p.evaluate(() => RP.app.play(true)); await wait(1100); await p.evaluate(() => RP.app.play(false));
-  v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.82, pad: 2200, walls: 3000 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch } }; });
+  v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.92, pad: 2200, walls: 3000 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch } }; });
   ok('playing the day turns the view to the best angle for the shadows', turned(v.c.yaw, v.b.yaw) < 1e-3 && Math.abs(v.c.pitch - v.b.pitch) < 1e-3, v);
   // the Steel view: a worker under the panels for scale
   await p.locator('#btnSteel').click(); await wait(500);

@@ -137,7 +137,7 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
   worker standing under the panels for scale).
 - **Best view** (5.3, `views.js`): opening a plan and Fit put the camera where the app works out it is best:
   from the side the panels face, turned about 35° to the side that shows more of the house front, about
-  40° down. A building, tree or tower in the line of sight moves it to the next angle, then higher. The
+  45° down (the document's pictures about 50°). A building, tree or tower in the line of sight moves it to the next angle, then higher. The
   house roof with one storey of wall and the panels fill the screen exactly (`CAM.frame`).
 
 ### The 3D models (5.3)
@@ -150,7 +150,7 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
 
 ### Sun
 - Day and time slider with play, shadows in the 3D view, sun score colours per panel, the shade zone.
-- **Play** (5.3) first glides the camera to the best view, a little higher (about 47° down), so the
+- **Play** (5.3) first glides the camera to the best view, a little higher (about 53° down), so the
   shadows on the roof show; a finger on the view takes over at any time.
 
 ### Share

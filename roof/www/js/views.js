@@ -161,8 +161,8 @@
   VW.best = function (res, o) {
     o = o || {};
     const W = res.W, list = blockers(W), aims = targets(res, o.table);
-    const box = o.box || VW.box(res, { walls: o.walls != null ? o.walls : 2600, pad: o.pad != null ? o.pad : 400 });
-    const p0 = o.pitch != null ? o.pitch : 0.66;
+    const box = o.box || VW.box(res, { walls: o.walls != null ? o.walls : 2200, pad: o.pad != null ? o.pad : 400 });
+    const p0 = o.pitch != null ? o.pitch : 0.88;
     const cands = [];
     const ys = o.yaws ? o.yaws.map((y, i) => ({ yaw: y, off: i * 0.3 })) : yaws(res, o.side || 0);
     // o.avoid: yaws already used (a second picture should not repeat the first)
@@ -186,7 +186,7 @@
     o = o || {};
     const st = RP.app.state;
     if (!st.res) return;
-    const make = () => VW.best(st.res, o.play ? { pitch: 0.82, pad: 2200, walls: 3000 } : { pitch: 0.72, pad: 1800, margin: 0.06 });
+    const make = () => VW.best(st.res, o.play ? { pitch: 0.92, pad: 2200, walls: 3000 } : { pitch: 0.8, pad: 1800, margin: 0.06 });
     CAM.go(make(), { now: o.now, make, ms: o.play ? 700 : 520 });
   };
 
