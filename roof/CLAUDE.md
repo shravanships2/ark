@@ -307,8 +307,8 @@ per table.
 Modelled on SolarSquare's 3D design document in what it shows, in our own design. A4 upright, 11 pages
 (10 when the approval page is left out or made a separate PDF):
 
-1. **Design summary**: 3D picture, customer, address, project ID, date, Prepared by (the plan's
-   executive), six tiles (system size, panels, tilt and facing, sun score, units a year*, panel height),
+1. **Design summary**: 3D picture, customer, address, the ST Green ID (when typed), date, Prepared by
+   (the plan's executive), six tiles (system size, panels, tilt and facing, sun score, units a year*, panel height),
    structure, the estimate note. Above the footer rule the **one credit line** of the document: on the
    left the app's icon (36 px), "SuryaX" and "Solar Roof Planner"; on the right "Developed by Shravan
    Chaudhary".
