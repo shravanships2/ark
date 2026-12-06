@@ -137,8 +137,8 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
   worker standing under the panels for scale).
 - **Best view** (5.3, `views.js`): opening a plan and Fit put the camera where the app works out it is best:
   from the side the panels face, turned about 35° to the side that shows more of the house front, about
-  45° down (the document's pictures about 50°). A building, tree or tower in the line of sight moves it to the next angle, then higher. The
-  house roof with one storey of wall and the panels fill the screen exactly (`CAM.frame`).
+  45° down (the document's pictures about 50°). A building, tree or tower in the line of sight moves it to
+  the next angle, then higher. The roof with a storey of wall and the panels fill the screen (`CAM.frame`).
 
 ### The 3D models (5.3)
 - Panels as half-cut mono modules (6 × 24 cells, backsheet lines, busbars) with an aluminium frame on all
