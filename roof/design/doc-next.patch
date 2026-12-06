@@ -1,12 +1,12 @@
 --- a/roof/www/js/doc.js	2026-12-06 16:57:05.632837813 +0530
-+++ b/roof/www/js/doc.js	2026-12-06 23:55:57.551747244 +0530
++++ b/roof/www/js/doc.js	2026-12-07 00:09:24.334785838 +0530
 @@ -24,6 +24,10 @@
    const docOf = (p) => Object.assign({}, FIELDS, p.doc || {});
    const COMPANY = { name: 'ST Green Energy', tag: 'Solar Done Right', phone: '97626 69501 · 97626 69702', web: 'stgreenenergy.in', notes: '' };
    const company = () => Object.assign({}, COMPANY, A.S.company || {});
 +  const APP = { name: 'SuryaX', line: 'Solar Roof Planner', by: 'Shravan Chaudhary' };
 +  /* the pictures the pages carry: the company's logo and the mark of the app */
-+  const ART = { logo: 'img/stg-logo.svg', mark: 'img/suryax-mark.svg' }, art = {};
++  const ART = { logo: 'img/stg-logo.svg' }, art = {};
 +  const loadArt = () => Promise.all(Object.keys(ART).map((k) => (art[k] ? null : new Promise((ok) => { const im = new Image(); im.onload = () => { art[k] = im; ok(); }; im.onerror = () => ok(); im.src = ART[k]; }))));
    const projectId = (p) => docOf(p).id || 'STG-' + String(p.id || '').replace(/^plan-/, '').toUpperCase();
    const setLabel = (kit, key) => { const z = K.sizeOf(kit, key); return z ? z.label + (z.joined ? ' joined' : ' set') : key; };
@@ -49,51 +49,51 @@
    const bestPose = (res, o) => (aspect) => VW.best(res, Object.assign({ aspect, margin: 0.05 }, o));
    const topPose = (box) => (aspect) => CAM.frame(box, { yaw: 0, pitch: CAM.PMAX, aspect, margin: 0.03 });
    /* our house, what stands on it and what is close round it, from the ground up */
-@@ -227,40 +234,57 @@
+@@ -227,7 +234,19 @@
      y += 2 * 142 + 30;
      text(ctx, 'Structure: ' + structureText(p, res), MX, y, { px: 23, w: 600 });
      wrap(ctx, '*Estimate, from the sun data for ' + (S.location.name || 'Agra') + ' and the roof as measured. Actual generation depends on weather, cleaning and grid availability.', MX, y + 42, PW - 2 * MX, 28, { px: 19, c: C.ink2 });
+-  }
 +    // the app and its developer: here and on no other page
 +    const yb = PH - 92 - 32;
 +    let cx = MX;
-+    if (art.mark) { ctx.drawImage(art.mark, MX, yb - 28, 38, 38); cx += 50; }
 +    cx += text(ctx, APP.name, cx, yb, { w: 700, px: 21, c: C.greenD }) + 10;
 +    text(ctx, APP.line, cx, yb, { px: 20, c: C.ink2 });
 +    ctx.font = font(600, 20);
 +    const nw = ctx.measureText(APP.by).width;
 +    text(ctx, APP.by, PW - MX, yb, { px: 20, w: 600, al: 'right' });
 +    text(ctx, 'Developed by', PW - MX - nw - 8, yb, { px: 20, c: C.ink2, al: 'right' });
-   }
-+  /* Page 1 has the customer, the project number, the size and the structure: not again here. A row
-+     nobody filled in is left out, and so is a charge or a length of nothing. */
++  }
++  /* The same rows, in the same order, as the project details page of SolarSquare's document: the
++     details, the additional charges, the company's standing points (numbered), the cable lengths.
++     Every row is printed, also a charge or a length of nothing; a detail nobody typed says so. */
    function details(ctx, x) {
--    const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, rupee = (v) => (v ? '₹ ' + U.num(v) : '₹ 0');
--    let y = kvTable(ctx, MX, TOP + 10, w, 'Project details', [
--      ['Customer name', p.site.customer], ['Project ID', projectId(p)],
--      ['Project capacity', kwText(res.kwp) + ' kWp · ' + res.count + ' panels, ' + panelText(p)],
--      ['Structure type', structureText(p, res)], ['Inverter location', d.inverter], ['Payment type', d.payment],
--      ['Excess cable', d.excess], ['Overhang', overhangText(res)], ['Offering type', d.offering],
+     const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, rupee = (v) => (v ? '₹ ' + U.num(v) : '₹ 0');
+     let y = kvTable(ctx, MX, TOP + 10, w, 'Project details', [
+@@ -235,32 +254,44 @@
+       ['Project capacity', kwText(res.kwp) + ' kWp · ' + res.count + ' panels, ' + panelText(p)],
+       ['Structure type', structureText(p, res)], ['Inverter location', d.inverter], ['Payment type', d.payment],
+       ['Excess cable', d.excess], ['Overhang', overhangText(res)], ['Offering type', d.offering],
 -    ]);
 -    y = kvTable(ctx, MX, y + 44, w, 'Additional charges', [
--      ['Extra cable cost', rupee(d.chCable)], ['Inverter location charge', rupee(d.chInverter)], ['Convenience fee', rupee(d.chFee)],
--      ['Total additional charges', rupee((+d.chCable || 0) + (+d.chInverter || 0) + (+d.chFee || 0))],
++    ], { rh: 46 });
++    y = kvTable(ctx, MX, y + 40, w, 'Additional charges', [
+       ['Extra cable cost', rupee(d.chCable)], ['Inverter location charge', rupee(d.chInverter)], ['Convenience fee', rupee(d.chFee)],
+       ['Total additional charges', rupee((+d.chCable || 0) + (+d.chInverter || 0) + (+d.chFee || 0))],
 -    ]);
--    text(ctx, 'Cable and conduit lengths', MX, y + 70, { w: 700, px: 24, c: C.greenD });
++    ], { rh: 46 });
++    const points = String(co.notes || '').split('\n').map((t) => t.trim()).filter(Boolean);
++    if (points.length) {
++      text(ctx, 'Additional notes', MX, y + 66, { w: 700, px: 24, c: C.greenD });
++      y += 104;
++      points.forEach((t, i) => { text(ctx, i + 1 + '.', MX + 6, y, { px: 20, c: C.ink2 }); y = wrap(ctx, t, MX + 40, y, w - 46, 28, { px: 20 }) + 8; });
++      y -= 42;
++    }
+     text(ctx, 'Cable and conduit lengths', MX, y + 70, { w: 700, px: 24, c: C.greenD });
 -    y = grid(ctx, MX, y + 86, w, ['DC', 'AC', 'LA', 'Earthing', 'Conduit'].map((t) => ({ t: t + ' (m)', w: 0.2 })), [[d.dc, d.ac, d.la, d.earth, d.conduit].map((v) => (v ? U.num(v) : '0'))], { bold: false });
 -    const notes = [co.notes, d.notes].filter((s) => s && s.trim()).join('\n');
-+    const { p, res } = x, d = docOf(p), co = company(), w = PW - 2 * MX, rupee = (v) => '₹ ' + U.num(v);
-+    const said = (r) => r[1] != null && String(r[1]).trim() !== '';
-+    let y = kvTable(ctx, MX, TOP + 10, w, 'Project details', [['Panel', panelText(p)], ['Inverter location', d.inverter], ['Payment type', d.payment],
-+      ['Excess cable', d.excess], ['Overhang', overhangText(res)], ['Offering type', d.offering]].filter(said));
-+    const ch = [['Extra cable cost', +d.chCable || 0], ['Inverter location charge', +d.chInverter || 0], ['Convenience fee', +d.chFee || 0]].filter((r) => r[1] > 0);
-+    if (ch.length) y = kvTable(ctx, MX, y + 44, w, 'Additional charges', ch.map(([k, v]) => [k, rupee(v)]).concat([['Total additional charges', rupee(ch.reduce((t, r) => t + r[1], 0))]]));
-+    const len = [['DC', d.dc], ['AC', d.ac], ['LA', d.la], ['Earthing', d.earth], ['Conduit', d.conduit]].filter((r) => +r[1] > 0);
-+    if (len.length) {
-+      text(ctx, 'Cable and conduit lengths', MX, y + 70, { w: 700, px: 24, c: C.greenD });
-+      y = grid(ctx, MX, y + 86, w, len.map(([t]) => ({ t: t + ' (m)', w: 1 / len.length })), [len.map((r) => U.num(r[1]))], { bold: false });
-+    }
-+    const notes = [co.notes, d.notes].filter((t) => t && t.trim()).join('\n');
-     if (notes) { text(ctx, 'Additional notes', MX, y + 70, { w: 700, px: 24, c: C.greenD }); wrap(ctx, notes, MX, y + 110, w, 31, { px: 21 }); }
+-    if (notes) { text(ctx, 'Additional notes', MX, y + 70, { w: 700, px: 24, c: C.greenD }); wrap(ctx, notes, MX, y + 110, w, 31, { px: 21 }); }
++    grid(ctx, MX, y + 86, w, ['DC', 'AC', 'LA', 'Earthing', 'Conduit'].map((t) => ({ t: t + ' (m)', w: 0.2 })), [[d.dc, d.ac, d.la, d.earth, d.conduit].map((v) => (v ? U.num(v) : '0'))], { bold: false });
    }
 +  /* The roof from straight above, to scale. The list of tables is printed only when there is more
 +     than one: with one table it would repeat page 1. */
@@ -131,7 +131,7 @@
    }
  
    /* the roof and what stands on it: outlines, wall lengths, a mark on every item */
-@@ -480,14 +504,13 @@
+@@ -480,14 +511,13 @@
      const { p, res, S } = x, sh = res.shade, w = PW - 2 * MX, cw = (w - 2 * 20) / 3;
      [9, 12, 15].forEach((hr, i) => {
        const bx = MX + i * (cw + 20);
@@ -147,7 +147,7 @@
        ['Sun score, whole year', sh ? Math.round(sh.score * 100) + '%' : 'Not counted'],
        ['Panels with shade on 21 December, ' + hourText(S.checkFrom) + ' to ' + hourText(S.checkTo), dec],
        ['Estimated generation*', res.units != null ? U.num(Math.round(res.units / 10) * 10) + ' units a year*' : 'Not counted'],
-@@ -505,21 +528,24 @@
+@@ -505,21 +535,22 @@
      };
      block('Notes', [p.site.notes, d.notes].filter((s) => s && s.trim()).join('\n'), 'No notes.');
      block('Before installation, the customer will arrange', d.must, 'Nothing listed.');
@@ -162,15 +162,13 @@
 -      text(ctx, t, bx, y + 186, { px: 21, w: 600 });
 -      text(ctx, (name || 'Name') + '   ·   Date', bx, y + 218, { px: 19, c: C.ink3 });
 +    y = wrap(ctx, 'I have seen this design: the place of the panels, their height and the structure. Work will be done as shown here.', MX, y + 42, w, 32, { px: 22 }) + 22;
-+    // two boxes to sign, named as on the site form: who made the design, and the client
-+    const bw = (w - 50) / 2, bh = 236;
++    // two plain boxes to sign with the name under each, as on SolarSquare's site form
++    const bw = 400, bh = 104;
++    y += 26;
 +    ['Design done by', 'Client signature'].forEach((t, i) => {
-+      const bx = MX + i * (bw + 50);
-+      ctx.fillStyle = C.soft; ctx.fillRect(bx, y, bw, 48);
-+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(bx, y, bw, bh); seg(ctx, [bx, y + 48], [bx + bw, y + 48]);
-+      text(ctx, t, bx + 18, y + 25, { px: 21, w: 600, bl: 'middle' });
-+      text(ctx, 'Date', bx + bw - 214, y + bh - 20, { px: 19, c: C.ink2 });
-+      ctx.strokeStyle = C.ink3; ctx.lineWidth = 1.2; seg(ctx, [bx + bw - 160, y + bh - 17], [bx + bw - 18, y + bh - 17]);
++      const bx = i ? PW - MX - bw - 40 : MX + 40;
++      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(bx, y, bw, bh);
++      text(ctx, t, bx + bw / 2, y + bh + 44, { px: 21, w: 700, al: 'center' });
      });
    }
  
@@ -181,7 +179,7 @@
      ['Structure colour coding', colourCoding], ['Sun and shade', sunShade], ['Notes and approval', notesPage],
    ];
    D.pageNames = () => PAGES.map((q) => q[0]);
-@@ -531,6 +557,7 @@
+@@ -531,6 +562,7 @@
      A.select(null); A.setMode(null);
      if (!st.res.shade) { try { R.shadeOf(p, A.S, st.res); } catch (e) { /* the pages say "not counted" */ } }
      try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* the system font then */ }
@@ -189,7 +187,7 @@
      const cam = CAM.state(), x = { p, res: st.res, S: A.S, person: VW.personSpot(st.res) }, out = [];
      // the pictures show the site as built: no colours by sun, no see-through panels, no marks
      SC.shotMode(true);
-@@ -573,7 +600,7 @@
+@@ -573,7 +605,7 @@
        obj(q + 2, '<< /Length ' + content.length + ' >>', content);
      }
      const info = 3 + n * 3, safe = String(title || 'Design').replace(/[^A-Za-z0-9 .,-]/g, ' ');
@@ -234,7 +232,7 @@
        out.width = w; out.height = h;
        const c = out.getContext('2d');
 --- a/roof/www/index.html	2026-12-06 16:30:42.657979557 +0530
-+++ b/roof/www/index.html	2026-12-06 23:56:59.328332388 +0530
++++ b/roof/www/index.html	2026-12-07 00:09:24.346534601 +0530
 @@ -7,7 +7,7 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -249,7 +247,7 @@
  <div class="screen" id="home">
    <div class="home-top">
 -    <div class="m"><div class="ey">ST Green Energy</div><h1>Roof Planner</h1></div>
-+    <div class="m"><img src="img/stg-logo.svg" alt="ST Green" style="display:block;height:46px;margin:2px 0 12px -1px"><h1>SuryaX</h1><div style="font-size:14px;line-height:20px;color:var(--ink2);margin-top:1px">Solar Roof Planner</div></div>
++    <div class="m"><img src="img/stg-logo.svg" alt="ST Green" style="display:block;height:52px;margin:2px 0 0 -1px"></div>
      <button class="ib" id="homeMenu" aria-label="More"></button>
    </div>
    <div class="home-body" id="homeBody"></div>
