@@ -171,9 +171,9 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
 User; Building defaults (floor height 3,200, parapet 900 × 150); Documents (**Company on documents**:
 name, line beside the name, phones, website, standard notes); Equipment (**Panel models**, **Structure
 kit**, Default structure, Civil block); Clearances (wall gap 300, around objects 300, above objects and
-walls 150, side clearance of the steel 50); **Panel layout** (5.3: **Empty places on a set**: Middle of the
-back row (default), Middle of the front row, End with less sun); Yield and shade (1,500 units per kW per year, shade check 9 to
-3 on 21 December); App (feet with mm, eye height, 3D quality).
+walls 150, side clearance of the steel 50); **Panel layout** (5.3: **Empty places on a set**: Middle of
+the back row (default), Middle of the front row, End with less sun); Yield and shade (1,500 units per kW
+per year, shade check 9 to 3 on 21 December); App (feet with mm, eye height, 3D quality).
 
 ## 6. The engine (`www/js/engine/`, no screen code, tested by `test/blocks.test.js`)
 
@@ -267,7 +267,10 @@ Modelled on SolarSquare's 3D design document in what it shows, in our own design
 11. Notes and approval (two signatures)
 
 How: each page is drawn on one canvas (1,240 × 1,754), 3D pictures by `scene.shot()` at a size of their
-own, drawings in 2D.
+own, drawings in 2D. Each page is kept as a JPEG. The preview (`RP.doc.open()`) shows them all; **Share
+PDF** joins them with a writer of our own (`RP.doc.pdf`, one JPEG a page) and hands the file to Android's
+share sheet. No library. About 1.6 MB. Capacity, structure and overhang are taken from the design; the rest
+from Project details and Settings.
 
 **3D pictures never follow the screen (5.3).** While the document is built the scene is drawn clean (no
 sun colours, no see-through panels, no zone, nothing picked), every 3D picture is lit by the sun of
@@ -285,10 +288,7 @@ between and checks the pictures are the same.
 light bands, dark trousers, boots): in 3D (`scene.js`, `SC.setPerson`) on the roof beside the first table
 in the 3D views (or under the low edge of the panels when the table fills the roof), under the panels
 between two frames in the side views, the colour coding and the app's Steel view (`VW.personSpot`); and
-drawn to scale under the panels in the side drawing, behind the frame, with its 1,700 dimension. Each page is kept
-as a JPEG. The preview (`RP.doc.open()`) shows them all; **Share PDF** joins them with a writer of our own
-(`RP.doc.pdf`, one JPEG a page) and hands the file to Android's share sheet. No library. About 1.5 MB.
-Capacity, structure and overhang are taken from the design; the rest from Project details and Settings.
+drawn to scale under the panels in the side drawing, behind the frame, with its 1,700 dimension.
 
 ## 8. Files
 
@@ -308,7 +308,8 @@ Capacity, structure and overhang are taken from the design; the rest from Projec
 
 Fit check, margin, set, joined, Panel models, Equipment, Clearances, overhang, Auto layout, Remove panels,
 Rotate 180°, Existing panels, House facing, Per wall, Projection, Column positions, Design PDF, Project
-details, Panel layout, Empty places on a set. Not: what fits, play, table size, panels we fit, glass, place again, leave out, their panels.
+details, Panel layout, Empty places on a set. Not: what fits, play, table size, panels we fit, glass, place
+again, leave out, their panels.
 
 ## 10. Decisions
 
@@ -369,6 +370,8 @@ details, Panel layout, Empty places on a set. Not: what fits, play, table size, 
 - A slab band drawn as a solid over a roof fights with the roof's top face (stripes): bands are rings.
 - A crown or frond that takes shadows shows stripes on itself: leaves cast shadows but take none.
 - `mesh(geo, [a, b])` draws only the groups 0 and 1: a box needs one material, not a list.
+- The blocks finger flow puts the camera on the 5.2 street view first: its drags are planned on that view
+  (from the best view of 5.3 a table can stand between the camera and the mumty).
 - Old plans keep the kit they were made with (`plan.solar.kit`); Settings changes reach them only by
   "Apply to this plan".
 - In the Claude project a doc can be replaced only after its present text was seen in the session.
