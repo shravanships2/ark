@@ -155,9 +155,9 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
   with a worker standing under the panels for scale).
 - **Top** (5.4): a **flat plan**, straight down with no perspective (an orthographic camera), the front
   of the house at the foot, the house with 3.5 m of ground all round (`A.topBox`). One finger slides it
-  (the point under the finger stays under it), a pinch zooms, a tap picks, a picked block or table moves
-  as in 3D. Two fingers up tilt it and the 3D view is back. Tilting the 3D view all the way up also
-  gives the flat plan.
+  (the point under the finger stays under it), a pinch zooms, a tap picks, a picked block moves as in 3D
+  (the finger tests check these). Two fingers up tilt it and the 3D view is back. Tilting the 3D view all
+  the way up also gives the flat plan.
 - **Best view** (5.3, `views.js`): opening a plan and Fit put the camera where the app works out it is best:
   from the side the panels face, turned about 35° to the side that shows more of the house front, about
   45° down (the document's pictures about 50°). A building, tree or tower in the line of sight moves it to
@@ -396,15 +396,16 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
 | 5 Dec | Trees with real shapes; towers; each with its kind of shadow. |
 | 6 Dec | The document's pictures take the best angle by themselves, never the screen's camera or time. The view takes the best angle by default (open, Fit, Play). |
 | 6 Dec | A worker figure like SolarSquare's (helmet, jacket) shows the scale, in the document and the Steel view. |
-| 6 Dec | Empty places in the middle of a set by default, not at the side. |
+| 6 Dec | Empty places in the middle of a set by default, not at the side. Back row, per set, shade first: assumptions to confirm (changed at 22:00: front row). |
 | 6 Dec, 22:00 | Bharat: empty places in the middle of the **front** row by default; a place in winter shade stays empty first (kept). |
 | 6 Dec, 22:00 | Bharat: "6 kW can be set on 5 kW structure right? if the panels are 600 W": 6 kW with panels of 600 W and up goes on one 5 kW set (10 places), not two 3 kW sets joined. |
 | 6 Dec, 22:15 | The 6 kW rule in full: 600 W and up is 10 panels on one 5 kW set; below 600 W is 11 panels on the 6 kW structure (two 3 kW sets joined, 12 places). |
-| 6 Dec, 22:15 | The top views of the document become a true plan but must keep their look ("don't make it ugly it looks good right now"). |
-| 6 Dec, 22:15 | The app will be renamed, to sell it to others later. The company on the app and on the document stays ST Green Energy. |
+| 6 Dec, 22:15 | Design PDF: the Notes and approval page goes (10 pages). "Solar Done Right" on the first page only. The structure plan page is headed "TSM view" as SolarSquare does. The credit moves off every page to the first and the last page. (Changed later: the approval page stays with a setting, 22:41; not "TSM view", 22:41; the credit on page 1 only and no tag line, 23:43.) The top views become a true plan but must keep their look ("don't make it ugly it looks good right now"). |
+| 6 Dec, 22:15 | The app will be renamed with a Sanskrit name or one from the stories of the Hindu gods, to sell it to others later. The company on the app and on the document stays ST Green Energy. |
 | 6 Dec, 22:41 | The Notes and approval page stays, as the last page, with a Settings choice: in the PDF, as a separate PDF, or left out. The customer's signature is also taken in the site book he prints himself. |
 | 6 Dec, 22:41 | Not "TSM view": a proper professional heading. Taken as "Structure layout plan" (Claude's words, to confirm). |
 | 6 Dec, 22:41 | The Top button of the app: "keep whatever is better for the app". Decided by Claude: Top shows a flat plan (orthographic); tilting the view goes back to 3D. |
+| 6 Dec, 22:41 | He rejected the six names and the three credit designs proposed at 22:15. A second round of both was proposed. |
 | 6 Dec, 22:41 | Later, not now: accounts, organisations and a database; "Prepared by" on the document will be the person logged in. |
 | 6 Dec, 23:19 | The two signature boxes are named as on SolarSquare's site form: "Design done by" and "Client signature". Not "For ST Green Energy" with Shravan under it: "i developed the app i won't be always making the design". The developer is the credit only; the person who made the design is the plan's executive. |
 | 6 Dec, 23:19 | "don't clutter the pdf pages with repeated info": a detail is printed once, not on every page. |
@@ -412,9 +413,11 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
 | 6 Dec, 23:43 | The app's name: "suryax: solar roof planer", written as **SuryaX: Solar Roof Planner**. |
 | 6 Dec, 23:43 | "put the st green logo properly in the app bro our latest new logo design": the S7 Sketch Stack logo in the app and on the document, in place of the gold dot and the name in letters. |
 | 6 Dec, 23:43 | "remove solar done right line from first page too": the tag line is printed nowhere. |
+| 6 Dec, 23:43 | "this time let me see the whole pdf": all 11 pages were built by a test copy and sent to him as a PDF and on the canvas, before the build. |
 | 7 Dec, 00:05 | Page 2: "keep it like solar square all the things they like the list and also the additional points too". Every row of SolarSquare's Project details page, in their order. Payment type stays. This page is the exception to "no repeated info". |
 | 7 Dec, 00:05 | Last page: "keep it like solar square the signature boxes": two plain boxes with the name under each. |
 | 7 Dec, 00:05 | "on the list page of the app remove suryax from there we'll design that later": Home carries the ST Green logo and no app name. |
+| 7 Dec, 00:05 | He rejected the first SuryaX logo (the X as a roof under the sun): "redesign from scratch a new concept of logo in sunlit style". Round 2 had three concepts (dropped at 00:20, see open point 16). |
 | 7 Dec, 00:20 | "just improvise our roof planer icon whatever the icon was for the roof planer app improvise that with sunlit style": the app icon is the Roof Planner icon (a house with panels and the sun's path) redrawn in the Sunlit finish. The SuryaX logo concepts of rounds 1 and 2 are dropped. |
 | 7 Dec, 00:20 | "keep the name suryax: solar roof planer and don't put the name in the app for now": no screen of the app shows the name. Claude's reading, to confirm: the label under the icon on the phone is "SuryaX" (Android needs one), and the credit line of page 1 keeps the name (decided 6 Dec 23:43). |
 | 7 Dec, 00:20 | "make option till g+5": floors G to G+5 everywhere a number of floors is picked. |
@@ -453,15 +456,20 @@ what fits, play, table size, panels we fit, glass, place again, leave out, their
     reading of "suryax: solar roof planer"). Two quick web searches found no solar software named SuryaX.
     Near names in solar: Suryatech (AHAsolar's app for rooftop solar work), SuryaLogix (solar monitoring),
     SolarX (a startup challenge of the International Solar Alliance). Trade mark register, Play Store and
-    domains are not checked. Not Arka, Aruna or Konark (taken in solar).
+    domains are not checked. Rejected before: Mihira, Vishwakarma, Chhaya, Sanjaya, Dhruva, Akshaya (round 1);
+    Vyuha, Pushpak, Syamantak, Meru, Shanku, Khaga, Tvashta, Trinetra (round 2). Not Arka, Aruna or Konark
+    (taken in solar).
 15. **The label under the icon is "SuryaX"** (Claude's choice: Android needs a label, and the full name is
     too long for it). He said no name in the app for now: if he wants another label (for example "ST
     Green"), it is one line in `AndroidManifest.xml`.
 16. **The app icon is not approved yet.** It is the 5.3 icon (cream house with a mumty, two panel tables,
     the sun on a dotted gold path, on a green plate and a deep green tile) redrawn with gloss, shading and
-    depth. The PDF's credit carries it at 36 px.
+    depth. The PDF's credit carries it at 36 px. Logo concepts dropped before it: round 1, an X made of sun
+    rays over a roof with panels; round 2 (on the PDF canvas), A Plan sheet, B Roof block, C Words and sun.
 17. The credit line of page 1 carries the app's name and icon (Claude's choice: without the name the line
-    reads as if Shravan had made the customer's design, which he does not want).
+    reads as if Shravan had made the customer's design, which he does not want). Credit designs rejected
+    before: a title block, a signature line, a small mark (round 1); a deep green band, a name lockup, a
+    design seal (round 2); any credit on the last page.
 18. The approval page setting's place (Settings, Design PDF) and its three choices ("Last page of the
     PDF", "Separate PDF", "Not included") are Claude's words. Default: last page of the PDF.
 19. "Design done by" is Claude's wording of SolarSquare's "DEV Done By" (what DEV stands for there is not
