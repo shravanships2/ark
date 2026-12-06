@@ -347,12 +347,12 @@ again, leave out, their panels.
 9. Standard notes on the document are empty: his terms are not known.
 10. Empty places: the front row and shade first are confirmed (6 Dec, 22:00). Open: 6 kW with 11 panels of
     580 W on two joined 3 kW sets puts its one empty place in the middle of one set; he has not said.
+11. 3D models (5.3) are drawn for the eye only: floor bands, plinth, coping, mumty door, tank ribs, tree
+    clumps, palm fronds, pole cross arm. The engine and the shade use the measured shapes as before.
 12. 6 kW on one 5 kW set: 10 × 600 W = 6.0 kW, 10 × 620 W = 6.2 kW, only with panels 1,134 wide. 3 frames
     instead of 4, no empty place, purlin line 5,950 instead of 7,110. To ask ASK once: 10 of the 2,382 long
     panels on this set. Open: the same for other sizes (for example 5 kW as 8 × 620 W = 4.96 kW on the
     4 kW set)? Bharat has said 6 kW only.
-11. 3D models (5.3) are drawn for the eye only: floor bands, plinth, coping, mumty door, tank ribs, tree
-    clumps, palm fronds, pole cross arm. The engine and the shade use the measured shapes as before.
 
 ## 12. Not built yet, in the order planned
 
