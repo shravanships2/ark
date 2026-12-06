@@ -1,5 +1,10 @@
 # SuryaX: Solar Roof Planner, handover
 
+> **Moved (7 Dec 2026).** SuryaX now lives in its own repository, **`shravanships2/suryax`**, with this
+> folder's whole history. This folder is frozen at version 5.5.0: change nothing here. Builds and releases
+> come from the new repository (Releases, "SuryaX (phone): latest test build"). SuryaX's tables and
+> functions in Arka's database are made in this repository, under `supabase/migrations`, by Arka's rules.
+
 Everything needed to continue this app from a new thread: what it is, who it is for, how the owner wants
 the work done, where every part is, every feature, the rules of the engine, what is decided, what is open,
 what comes next. Until version 5.4 the app was called **Roof Planner**; the folder, the branch, the

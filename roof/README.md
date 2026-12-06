@@ -1,5 +1,10 @@
 # SuryaX: Solar Roof Planner (phone), version 5: Blocks
 
+> **Moved (7 Dec 2026).** SuryaX now lives in its own repository, **`shravanships2/suryax`**, with this
+> folder's whole history. This folder is frozen at version 5.5.0: change nothing here. Builds and releases
+> come from the new repository (Releases, "SuryaX (phone): latest test build"). SuryaX's tables and
+> functions in Arka's database are made in this repository, under `supabase/migrations`, by Arka's rules.
+
 **Start with `CLAUDE.md` in this folder**: the handover with the goal, every feature, the engine's rules,
 the decisions, the open points and what comes next. It is updated with every build.
 
