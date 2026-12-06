@@ -339,6 +339,8 @@ again, leave out, their panels.
 | 6 Dec, 22:41 | The Top button of the app: "keep whatever is better for the app". Decided by Claude: Top shows a flat plan (orthographic); tilting the view goes back to 3D. |
 | 6 Dec, 22:41 | He rejected the six names and the three credit designs proposed at 22:15. A second round of both is proposed (section 11). |
 | 6 Dec, 22:41 | Later, not now: accounts, organisations and a database; "Prepared by" on the document will be the person logged in. |
+| 6 Dec, 23:19 | The two signature boxes of the Notes and approval page are named as on SolarSquare's site form ("dev done by or something like that and client signature"). Taken as "Design done by" and "Client signature". Not "For ST Green Energy" with Shravan under it: "i developed the app i won't be always making the design". The developer is the credit only; the person who made the design is the plan's executive. |
+| 6 Dec, 23:19 | "don't clutter the pdf pages with repeated info": a detail is printed once, not on every page. The cuts are listed in section 12 (Claude's list, to confirm). |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -371,18 +373,50 @@ again, leave out, their panels.
     round 2, bigger and as a brand: 1, a deep green band at the foot of the first and the last page
     ("Designed on <APP> · Rooftop solar design software" left, "Created by Shravan Chaudhary" right);
     2, the name as one unit on white ("<APP> by Shravan Chaudhary") under a gold rule; 3, a round design
-    seal with the same words.
+    seal with the same words. After 23:19 (no repeated details) the canvas shows the credit full size on
+    page 1 and as one slim line on the last page ("Designed on <APP>" left, "Created by Shravan Chaudhary"
+    right, on a pale green strip). The slim line is Claude's reading: a second full band under the
+    signature boxes repeats page 1 and reads as if the developer were a party to the approval. He asked
+    earlier for "visible on the front and last page", so the full band comes back if he says so.
 15. The setting for the Notes and approval page: its place (Settings, Documents) and its three choices
     ("Last page of the PDF", "Separate PDF", "Not included") are Claude's words, to confirm. Default: last
     page of the PDF.
+16. The box name "Design done by" is Claude's wording of SolarSquare's "DEV Done By" (what DEV stands for at
+    SolarSquare is not known here). The other candidate is "Site survey done by". "Client signature" is his
+    word. The boxes carry no printed names: the executive's name is on page 1 ("Prepared by"), the
+    customer's in the footer.
+17. The list of repeated details to cut (section 12) is Claude's, from the 5.3.0 sample PDF. He has seen
+    four pages of it on the canvas (1, 7, 10, 11), not pages 2, 3 and 4. Also proposed and not asked: rows
+    with no value on Project details ("To be confirmed", charges of ₹0, cable lengths of 0) are left out,
+    because an untouched ₹0 reads as a promise of no extra charge.
 
 ## 12. Not built yet, in the order planned
 
-**Next build first (Bharat, 6 Dec 22:00 and 22:15, after testing 5.3.0; he said note, do not code yet):**
+**Next build first (Bharat, 6 Dec 22:00 to 23:19, after testing 5.3.0; he said note, do not code yet):**
 
 The proposed layout of the document is drawn on the Claude design canvas "Design PDF: proposed new layout",
 https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe (page 1, an inside page, Sun and shade, the Notes and approval
 page, three credits of round 2). Build the document only after he has chosen there.
+
+- Notes and approval page (6 Dec 23:19): two boxes side by side, each with its name in a strip at the
+  top, empty space to sign and a "Date" line: "Design done by" and "Client signature". No printed names in
+  the boxes. Notes and the customer's list at the top, the approval sentence and the boxes at the foot.
+- No repeated details (6 Dec 23:19). Rule: page 1 is the summary, every other page prints only what page 1
+  does not show.
+  - Footer (`frame()`): page 1 has the website and the phones on the left and the page number on the
+    right. Pages 2 to 11 have the customer's name on the left and the page number on the right. No
+    website, phones or plan number on pages 2 to 11. The separate approval sheet adds the plan number
+    after the customer's name.
+  - Page 2, Project details: the rows Customer name, Project ID and Structure type go (all on page 1).
+    "Project capacity" becomes "Panel" with the make and model only (the size and the count are on page 1).
+  - Page 3, Top view: the table under the picture is printed only when the plan has more than one table
+    (with one table it repeats the tiles of page 1).
+  - Page 4, 3D views: not the picture of page 1 again. Two other angles (the second view of today and
+    one more).
+  - Page 10, Sun and shade: the row "System size" goes. Sun score and estimated generation stay here with
+    the full note; page 1 keeps its tiles with the asterisk and the estimate note (standing rule: units
+    never without the note).
+  - The credit: full size on page 1, one slim line on the last page (open point 14).
 
 - Empty places: default `emptyAt: 'front'` (middle of the front row); Settings keeps the three choices.
 - `K.options`: a 6 kW system with panels of 600 W and up tries one 5 kW set (`2x5`, 10 places) first,
