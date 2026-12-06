@@ -329,6 +329,8 @@ again, leave out, their panels.
 | 6 Dec | The document's pictures take the best angle by themselves, never the screen's camera or time. The view takes the best angle by default (open, Fit, Play). |
 | 6 Dec | A worker figure like SolarSquare's (helmet, jacket) shows the scale, in the document and the Steel view. |
 | 6 Dec | Empty places in the middle of a set by default, not at the side. Back row, per set, shade first: assumptions to confirm (section 11). |
+| 6 Dec, 22:00 | Bharat: empty places in the middle of the **front** row by default; a place in winter shade stays empty first (kept). |
+| 6 Dec, 22:00 | Bharat: "6 kW can be set on 5 kW structure right? if the panels are 600 W": 6 kW with panels of 600 W and up goes on one 5 kW set (10 places), not two 3 kW sets joined. |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -343,13 +345,28 @@ again, leave out, their panels.
 8. Company lines on the document: ST Green Energy, Solar Done Right, 97626 69501 · 97626 69702,
    stgreenenergy.in. No logo picture yet (the logo is not final).
 9. Standard notes on the document are empty: his terms are not known.
-10. Empty places (5.3): the **back** row was chosen for the middle place; he said "middle" only. On a joined
-    table each set gets its own middle place (6 kW, 11 panels: the middle of one set). A place in winter
-    shade stays empty first: added by Claude, to confirm.
+10. Empty places: the front row and shade first are confirmed (6 Dec, 22:00). Open: 6 kW with 11 panels of
+    580 W on two joined 3 kW sets puts its one empty place in the middle of one set; he has not said.
+12. 6 kW on one 5 kW set: 10 × 600 W = 6.0 kW, 10 × 620 W = 6.2 kW, only with panels 1,134 wide. 3 frames
+    instead of 4, no empty place, purlin line 5,950 instead of 7,110. To ask ASK once: 10 of the 2,382 long
+    panels on this set. Open: the same for other sizes (for example 5 kW as 8 × 620 W = 4.96 kW on the
+    4 kW set)? Bharat has said 6 kW only.
 11. 3D models (5.3) are drawn for the eye only: floor bands, plinth, coping, mumty door, tank ribs, tree
     clumps, palm fronds, pole cross arm. The engine and the shade use the measured shapes as before.
 
 ## 12. Not built yet, in the order planned
+
+**Next build first (Bharat, 6 Dec 22:00, after testing 5.3.0; he said note, do not code yet):**
+
+- Empty places: default `emptyAt: 'front'` (middle of the front row); Settings keeps the three choices.
+- `K.options`: a 6 kW system with panels of 600 W and up tries one 5 kW set (`2x5`, 10 places) first,
+  then 3 + 3 joined, then separate tables. Hot dip and ZAM both have the 5 kW set.
+- The document's top views (page 3 and the three on the sun page) as a **true plan**: an orthographic
+  camera looking straight down. Reason: the perspective top picture draws high things further from the
+  middle. Measured on the sample (3 kW, 620 W): the glass low edge is 110 inside the inner face of the
+  front parapet and 2,010 above the roof; from the camera 24.8 m above the roof it is drawn about 500
+  further out, the parapet top (900 high) about 220, so the glass looks as if it reaches the outer edge of
+  the parapet. The structure plan (TSM) and the 3D model are right. To ask: the app's Top button the same.
 
 1. Site pack for the team: marking sheet at a larger scale, material list (the count already equals the invoices).
 2. The way past check (600 mm); the green margin patch in the top view. (The worker for scale is in 5.3.)
