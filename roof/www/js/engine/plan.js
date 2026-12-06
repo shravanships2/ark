@@ -19,6 +19,7 @@
     clearance: 150,        // raised panels above a thing under them, and above a wall they pass over
     steelClear: 50,        // steel of a table from a thing beside it
     walkway: 600,          // less than this between a civil block and a wall or thing: no way past
+    emptyAt: 'back',       // places left empty on a set: 'back' or 'front' (middle of that row) or 'end'
     roomClear: 300,        // a raised structure above a room it passes over
     feet: 'cards',         // feet beside mm: 'cards' (on the cards too) or 'pad' (on the pad only)
     eyeH: 1520,

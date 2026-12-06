@@ -9,7 +9,7 @@ feature, section 10 for a decision, sections 11 and 12 for what is open and what
 kept in the Claude project "STG" as `claude/roof-planner-handover.md`; write it there after each change here.
 (`claude/roof-planner-app.md` in that project describes version 5.0 only.)
 
-Version now: **5.2.0** (5 Dec 2026). Branch `roof-planner`, folder `roof/`.
+Version now: **5.3.0** (6 Dec 2026). Branch `roof-planner`, folder `roof/`.
 
 ## 1. What it is
 
@@ -64,7 +64,7 @@ English only, plain and short.
 
 ```
 node roof/tools/serve.mjs            # http://localhost:8770/ in Chrome, phone view
-node --test roof/test/*.test.js      # engine tests (80)
+node --test roof/test/*.test.js      # engine tests (81)
 node roof/test/ui/fingers.cjs        # finger tests in a phone-size Chrome, about 6 minutes
 node roof/test/ui/fingers.cjs kit more   # chosen flows only: blocks panels kit more camera rest picture late
 ```
@@ -89,6 +89,7 @@ Push with `git push origin roof-planner`. Then the release has the APK within ab
 | 5.1.0, build 18 | The prefabricated kit with real steel, panel models by size, Fit check, Draw any shape, parapet per wall, chajja, house facing in three places. |
 | 5.1.1, build 19 | Professional labels on all new screens, Sets (combination picked by hand), plain card for existing panels. |
 | 5.2.0 | Sets joined by their purlins (6 kW as two 3 kW sets on one table), tree shapes and leaves, mobile tower and overhead tank with partial shade, the design document (11 pages, preview, PDF), project details, the guide with five worked examples, this file. |
+| 5.3.0 | The best view worked out by the app (opening a plan, Fit, Play, every 3D picture of the document); the document's pictures no longer follow the screen; a worker figure for scale (document and Steel view); better 3D models; empty places in the middle of a set by default (Settings, Panel layout). |
 
 ## 5. The app, feature by feature
 
@@ -132,10 +133,25 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
   spacing, the check diagonal), Remove panels, Move all, Rotate 180°, Copy, Delete, Auto layout.
 - **Existing panels** (a neighbour's): Columns, Rows, Low edge, High edge, Faces, Remove panels, Copy,
   Delete. Shade only, no structure.
-- Round buttons on the view: Fit, Top, **Steel** (panels see-through).
+- Round buttons on the view: **Fit** (the best view, see below), Top, **Steel** (panels see-through, with a
+  worker standing under the panels for scale).
+- **Best view** (5.3, `views.js`): opening a plan and Fit put the camera where the app works out it is best:
+  from the side the panels face, turned about 35° to the side that shows more of the house front, about
+  40° down. A building, tree or tower in the line of sight moves it to the next angle, then higher. The
+  house roof with one storey of wall and the panels fill the screen exactly (`CAM.frame`).
+
+### The 3D models (5.3)
+- Panels as half-cut mono modules (6 × 24 cells, backsheet lines, busbars) with an aluminium frame on all
+  four sides; houses with a plinth, a band at each floor slab and at the roof slab, a coping on the
+  parapet; a mumty with its door (on the wall facing the roof) and a projecting slab; moulded tanks with a
+  dome, ribs and a lid; an AC with its fan grille; neighbours each in a quiet colour of their own; trees
+  with leaf clumps on the crown shape, palms with fronds; a pole with a cross arm and insulators.
+  Drawing only: the engine and the shade use the measured shapes.
 
 ### Sun
 - Day and time slider with play, shadows in the 3D view, sun score colours per panel, the shade zone.
+- **Play** (5.3) first glides the camera to the best view, a little higher (about 47° down), so the
+  shadows on the roof show; a finger on the view takes over at any time.
 
 ### Share
 - **Design PDF** (5.2): the design document, section 7. Preview of every page, then Share PDF.
@@ -155,7 +171,8 @@ replaces the tray. Hold to lift and move. Undo and redo in the top bar. Every ch
 User; Building defaults (floor height 3,200, parapet 900 × 150); Documents (**Company on documents**:
 name, line beside the name, phones, website, standard notes); Equipment (**Panel models**, **Structure
 kit**, Default structure, Civil block); Clearances (wall gap 300, around objects 300, above objects and
-walls 150, side clearance of the steel 50); Yield and shade (1,500 units per kW per year, shade check 9 to
+walls 150, side clearance of the steel 50); **Panel layout** (5.3: **Empty places on a set**: Middle of the
+back row (default), Middle of the front row, End with less sun); Yield and shade (1,500 units per kW per year, shade check 9 to
 3 on 21 December); App (feet with mm, eye height, 3D quality).
 
 ## 6. The engine (`www/js/engine/`, no screen code, tested by `test/blocks.test.js`)
@@ -204,7 +221,18 @@ column: 725 for the 3 and 5 kW sets, 75 for the 4 kW). 3 + 3: columns 2,180, **1
 2. Otherwise, or if those do not fit: fewest empty places, then fewest sets.
 3. If the joined table does not fit the roof the next choice is tried (separate tables).
 `plan.solar.sets` holds a combination picked by hand; a new size, panel or material clears it.
-Empty places are taken from the end with less sun, a whole column at a time.
+
+### Empty places (5.3, `layout.emptyPlaces`)
+Bharat, 6 Dec: "if some panels is like less like in 3 kW site put the hole in middle by default not side".
+When a set has more places than panels (5 panels of 600 W and up on the 3 kW set), the places left empty
+are, by default, in the **middle of the back (high) row** of each set: 5 on `2x3` leaves slot 4 empty;
+10 on `2x3+2x3` leaves 7 and 10, one per set (the sets take turns; `layout.setsOf` splits a joined table
+where the purlins lap or where two sets share a frame, and treats it as one set when a panel crosses the
+joint). Two empty places on one 3 kW set: the whole middle column. A place in shade on 21 December in the
+check hours stays empty before the middle one (a panel there would lose units). Settings, Panel layout,
+**Empty places on a set**: Middle of the back row (default), Middle of the front row, End with less sun
+(the 5.2 rule: whole columns from the end with less sun). Slot numbers: `i = row * cols + column`, row 0
+the front (low) row. Changing the setting places the panels again when the plan is on Auto layout.
 
 ### Fit of a kit table (`solar.checkKit`)
 Every civil block on the slab inside the walls; no block on a tank, duct, kept free area; things under the
@@ -233,13 +261,31 @@ Modelled on SolarSquare's 3D design document in what it shows, in our own design
 5. Roof dimensions (every wall, parapet, each item numbered with size and distance from walls)
 6. Shadow objects (3D, plan, table: height above our roof, gap, side)
 7. Structure plan (their "TSM view": columns named, column spacing, distance to two walls, the diagonal)
-8. Side view (two 3D views and one frame to scale with every height, a 1.7 m person)
+8. Side view (two 3D views and one frame to scale with every height, a worker 1,700 mm tall under the panels)
 9. Structure colour coding (steel by colour, sections and lengths)
 10. Sun and shade (21 December at 9, 12 and 3; sun score; units*; design checks)
 11. Notes and approval (two signatures)
 
 How: each page is drawn on one canvas (1,240 × 1,754), 3D pictures by `scene.shot()` at a size of their
-own with the camera placed by `doc.js` (a pose that no building blocks), drawings in 2D. Each page is kept
+own, drawings in 2D.
+
+**3D pictures never follow the screen (5.3).** While the document is built the scene is drawn clean (no
+sun colours, no see-through panels, no zone, nothing picked), every 3D picture is lit by the sun of
+21 December at noon (the sun page: 9 am, 12 noon, 3 pm) and seen from an angle `views.js` works out:
+`VW.best` tries angles from the front of the panels and keeps the first that sees them all, else the one
+that sees most; `CAM.frame` places the camera so the house and panels fill the picture with a 5% margin.
+The second 3D view is from the other side (`avoid` the first angle). The side views look at one table
+(named From the front, From the side, or From the front, at an angle when taller neighbours block the
+side). The whole-site picture fits the corners of every block (`VW.sitePoints`), not an empty box. Pictures
+are drawn at twice their size and made smaller (smooth edges); the shadow map is 4,096 while the document
+is built. A finger test builds the document twice with the camera, the time and the Steel view changed in
+between and checks the pictures are the same.
+
+**The worker (5.3).** A site worker 1,700 mm to the top of the helmet (yellow helmet, blue jacket with two
+light bands, dark trousers, boots): in 3D (`scene.js`, `SC.setPerson`) on the roof beside the first table
+in the 3D views (or under the low edge of the panels when the table fills the roof), under the panels
+between two frames in the side views, the colour coding and the app's Steel view (`VW.personSpot`); and
+drawn to scale under the panels in the side drawing, behind the frame, with its 1,700 dimension. Each page is kept
 as a JPEG. The preview (`RP.doc.open()`) shows them all; **Share PDF** joins them with a writer of our own
 (`RP.doc.pdf`, one JPEG a page) and hands the file to Android's share sheet. No library. About 1.5 MB.
 Capacity, structure and overhang are taken from the design; the rest from Project details and Settings.
@@ -250,7 +296,7 @@ Capacity, structure and overhang are taken from the design; the rest from Projec
 |---|---|
 | `www/index.html`, `css/` | The one page and its styles (the Arka look: Inter, green `#2E7D32`, gold `#F9B233`). |
 | `www/js/engine/` | `units`, `geo`, `sun`, `kit`, `shapefit`, `plan` (blocks, kinds, trees, towers, settings), `solar` (tables, fit), `shade`, `layout` (auto layout, `fitsHere`), `report` (evaluate, issues, message). |
-| `www/js/scene.js`, `camera.js` | The 3D site (three.js in `vendor/`), the free camera. |
+| `www/js/scene.js`, `camera.js`, `views.js` | The 3D site (three.js in `vendor/`), the free camera (`CAM.frame`: a box or points fill the view exactly; `CAM.go`), the best view and the worker's place. |
 | `www/js/app.js`, `edit.js` | State, undo, flow; fingers on the view. |
 | `www/js/build.js`, `solarui.js`, `sunui.js`, `share.js` | The four tabs and the cards. |
 | `www/js/draw.js`, `kitui.js`, `doc.js`, `guide.js` | Draw; Settings for panels and kit; the design document; the guide. |
@@ -262,7 +308,7 @@ Capacity, structure and overhang are taken from the design; the rest from Projec
 
 Fit check, margin, set, joined, Panel models, Equipment, Clearances, overhang, Auto layout, Remove panels,
 Rotate 180°, Existing panels, House facing, Per wall, Projection, Column positions, Design PDF, Project
-details. Not: what fits, play, table size, panels we fit, glass, place again, leave out, their panels.
+details, Panel layout, Empty places on a set. Not: what fits, play, table size, panels we fit, glass, place again, leave out, their panels.
 
 ## 10. Decisions
 
@@ -279,6 +325,9 @@ details. Not: what fits, play, table size, panels we fit, glass, place again, le
 | 5 Dec | No site assessment form in the app. |
 | 5 Dec | Guide inside the app with several worked examples from the paper sketch to the model. |
 | 5 Dec | Trees with real shapes; towers; each with its kind of shadow. |
+| 6 Dec | The document's pictures take the best angle by themselves, never the screen's camera or time. The view takes the best angle by default (open, Fit, Play). |
+| 6 Dec | A worker figure like SolarSquare's (helmet, jacket) shows the scale, in the document and the Steel view. |
+| 6 Dec | Empty places in the middle of a set by default, not at the side. Back row, per set, shade first: assumptions to confirm (section 11). |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -293,20 +342,16 @@ details. Not: what fits, play, table size, panels we fit, glass, place again, le
 8. Company lines on the document: ST Green Energy, Solar Done Right, 97626 69501 · 97626 69702,
    stgreenenergy.in. No logo picture yet (the logo is not final).
 9. Standard notes on the document are empty: his terms are not known.
+10. Empty places (5.3): the **back** row was chosen for the middle place; he said "middle" only. On a joined
+    table each set gets its own middle place (6 kW, 11 panels: the middle of one set). A place in winter
+    shade stays empty first: added by Claude, to confirm.
+11. 3D models (5.3) are drawn for the eye only: floor bands, plinth, coping, mumty door, tank ribs, tree
+    clumps, palm fronds, pole cross arm. The engine and the shade use the measured shapes as before.
 
 ## 12. Not built yet, in the order planned
 
-**Next build first (Bharat, 5 Dec 23:02, after testing 5.2.0):**
-
-- The PDF's 3D pictures follow the view left on the screen (where he stopped the camera or the day).
-  They must ignore the screen state and always take the best angle by themselves: a fixed best pose per
-  page, the sun at a fixed good hour, never the last camera or the playing day.
-- The person in the PDF (side view, 3D views) must look like a real person, as in SolarSquare's document,
-  not a grey block.
-- Better 3D models of everything: house, mumty, parapet, tanks, trees, neighbours, panels, steel.
-
 1. Site pack for the team: marking sheet at a larger scale, material list (the count already equals the invoices).
-2. A person for scale in the 3D view; the way past check (600 mm); the green margin patch in the top view.
+2. The way past check (600 mm); the green margin patch in the top view. (The worker for scale is in 5.3.)
 3. Typing a side or a diagonal later in Shape, with the solver.
 4. Sun extras: direction from a shadow, shadow check, sun path.
 5. The cutting (site-cut) structure in full: free lengths, legs on different levels.
@@ -317,7 +362,13 @@ details. Not: what fits, play, table size, panels we fit, glass, place again, le
 - The finger tests take minutes: run one copy at a time; wait for the demo to be open before reading state.
 - A joined table key is not in `kit.sizes`: always go through `K.sizeOf`.
 - `scene.shot()` changes the renderer size: it restores it itself; do not call it while a drag is on.
-- The 3D camera can be inside or behind a building: `doc.js` tries other poses (`clearView`).
+- The 3D camera can be inside or behind a building: `views.js` checks the line of sight to every panel
+  and tries the next angle (`VW.best`); `CAM.go(pose, { keepOut: false })` keeps a framed pose exact.
+- The document builds a clean scene and puts the app's back after (`D.build`, `A.rebuild()`); a page that
+  rebuilds the scene for itself (colour coding) must build it clean again, not with the app's state.
+- A slab band drawn as a solid over a roof fights with the roof's top face (stripes): bands are rings.
+- A crown or frond that takes shadows shows stripes on itself: leaves cast shadows but take none.
+- `mesh(geo, [a, b])` draws only the groups 0 and 1: a box needs one material, not a list.
 - Old plans keep the kit they were made with (`plan.solar.kit`); Settings changes reach them only by
   "Apply to this plan".
 - In the Claude project a doc can be replaced only after its present text was seen in the session.

@@ -227,6 +227,11 @@
     const x = list.find((q) => q.i === p.i);
     return x ? SCORE(x.score) : null;
   }
+  /* how the 3D view is drawn now: see-through panels, colours by sun, empty places, the shade zone;
+     in the Steel view a worker stands under the panels for scale */
+  function sceneOpts(res) {
+    return { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null, person: state.steel && res ? RP.views.personSpot(res, 'under') : null };
+  }
   A.evaluate = function (o) {
     o = o || {};
     if (!state.plan) return;
@@ -236,9 +241,9 @@
     state.res = res;
     if (state.sel && ((state.sel.kind === 'block' && !res.W.by.has(state.sel.id)) || (state.sel.kind === 'table' && !res.tables.some((g) => g.id === state.sel.id)))) { state.sel = null; state.mode = null; }
     CAM.setWorld(res.W);
-    SC.build(res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    SC.build(res, state.plan, sceneOpts(res));
     A.sunNow();
-    if (o.fit) CAM.fit(fitBox(res.W), { now: true });
+    if (o.fit) RP.views.go({ now: true });
     A.redraw();
     A.scheduleShade();
   };
@@ -261,10 +266,10 @@
     clearTimeout(state.shadeTimer);
     state.shadeDue = false;
     try { R.shadeOf(state.plan, A.S, res); } catch (e) { console.log('ROOFAPP error shade ' + (e && e.stack)); return; }
-    if (state.score) SC.build(res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null });
+    if (state.score) SC.build(res, state.plan, sceneOpts(res));
     A.redraw();
   };
-  A.rebuild = function () { if (state.res) SC.build(state.res, state.plan, { see: state.steel, tint, showEmpty: state.mode === 'panels' && state.sel && state.sel.kind === 'table' ? state.sel.id : null, zone: state.zone ? { extra: 3000 } : null }); RP.edit.refresh(); };
+  A.rebuild = function () { if (state.res) SC.build(state.res, state.plan, sceneOpts(state.res)); RP.edit.refresh(); };
 
   /* the sun at the plan's day and time */
   A.sunNow = function () {
@@ -279,6 +284,8 @@
     stopPlay();
     if (!on || !state.plan) { A.redraw('sun'); return; }
     state.play = true;
+    // the day is watched from the best angle, a little higher, whatever the screen showed before
+    RP.views.go({ play: true });
     const d = SH.daylight(A.S.location, state.plan.view.day);
     if (state.plan.view.time >= d.set - 0.3) state.plan.view.time = d.rise + 0.1;
     let last = performance.now();
@@ -394,7 +401,7 @@
     $('btnMore').onclick = () => RP.share.planMenu();
     $('btnTitle').onclick = () => RP.share.customer();
     $('btnFit').innerHTML = icon('box3', 20);
-    $('btnFit').onclick = () => CAM.fit(A.fitBox());
+    $('btnFit').onclick = () => RP.views.go();
     $('btnTop').innerHTML = icon('top', 20);
     $('btnTop').onclick = () => CAM.top(A.fitBox());
     // Steel view: the glass see-through, so the columns, rafters and civil blocks show

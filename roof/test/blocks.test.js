@@ -455,6 +455,8 @@ test('the kit placed by the app: sizes from the count, never past the house line
   Object.assign(p5.solar, B, { watt: 620, target: { kw: 3 } });
   const o5 = await LY.place(p5, SK, {});
   assert.equal(o5.placed, 5); assert.deepEqual(p5.tables.map((t) => t.size), ['2x3']); assert.equal(p5.tables[0].skip.length, 1);
+  // the empty place in the middle of the back row (Bharat, 6 Dec): slot 4 is row 1 (back), column 1
+  assert.deepEqual(p5.tables[0].skip, [4]);
   // more than one column of places left empty: 3 panels on the 3 kW set, and 11 on a 4 kW and a 3 kW set
   const p3 = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 });
   Object.assign(p3.solar, B, { watt: 620, target: { panels: 3 } });
@@ -471,6 +473,7 @@ test('the kit placed by the app: sizes from the count, never past the house line
   Object.assign(p6.solar, B, { watt: 620, target: { kw: 6 } });
   const j6 = await LY.place(p6, SK, {});
   assert.equal(j6.placed, 10); assert.deepEqual(p6.tables.map((t) => t.size), ['2x3+2x3']); assert.equal(p6.tables[0].skip.length, 2);
+  assert.deepEqual(p6.tables[0].skip, [7, 10], 'one empty place in the middle of each 3 kW set');
   const r6 = R.evaluate(p6, SK);
   assert.ok(r6.ours[0].fit.ok, r6.ours[0].fit.why); assert.equal(r6.ours[0].legs.length, 8);
   p6.solar.sets = ['2x3', '2x3'];
@@ -486,6 +489,40 @@ test('the kit placed by the app: sizes from the count, never past the house line
   Object.assign(p2.solar, { L: 2384, W: 1303, T: 35, watt: 720, target: { panels: 8 } });
   const o2 = await LY.place(p2, SK, {});
   assert.equal(o2.placed, 8); assert.deepEqual(p2.tables.map((t) => t.size), ['2x5']);
+});
+
+test('empty places: the middle of each set by default, the front row or the end as Settings say', async () => {
+  const one = (o) => { const p = PL.newPlan(SK, { l: 9000, w: 14000, floors: 1, faces: 180 }); Object.assign(p.solar, B, { watt: 620 }, o); return p; };
+  // the front row, and the old way (whole columns from the end with less sun)
+  const f5 = one({ target: { kw: 3 } });
+  await LY.place(f5, Object.assign({}, SK, { emptyAt: 'front' }), {});
+  assert.deepEqual(f5.tables[0].skip, [1]);
+  const e5 = one({ target: { kw: 3 } });
+  await LY.place(e5, Object.assign({}, SK, { emptyAt: 'end' }), {});
+  assert.equal(e5.tables[0].skip.length, 1);
+  assert.ok([0, 2, 3, 5].includes(e5.tables[0].skip[0]), 'at an end: ' + e5.tables[0].skip);
+  // two empty places on one set: the whole middle column; on a 4 kW set the two middle places of the back row
+  const g3 = { rows: 2, cols: 3, kg: null }, g4 = { rows: 2, cols: 4, kg: null };
+  const flat = () => 0;
+  assert.deepEqual(LY.emptyPlaces(g3, 2, flat, flat, 'back'), [1, 4]);
+  assert.deepEqual(LY.emptyPlaces(g4, 2, flat, flat, 'back'), [5, 6]);
+  assert.deepEqual(LY.emptyPlaces(g4, 1, (i) => (i === 6 ? -1 : 0), flat, 'back'), [6], 'of the two middle places, the one with less sun');
+  // a place in shade on 21 December stays empty before the middle one
+  assert.deepEqual(LY.emptyPlaces(g3, 1, flat, (i) => (i === 3 ? 1 : 0), 'back'), [3]);
+  // joined sets: one place each; wide panels over the joint make the table one set
+  const kit = K.KIT, P = { L: 2278, W: 1134, T: 35 };
+  const kj = K.geom(kit, '2x3+2x3', P, { h: 300 });
+  const gj = { rows: 2, cols: kj.cols, kg: kj, pw: 1134, gapU: kit.panelGapX, Wu: kj.cols * 1134 + (kj.cols - 1) * kit.panelGapX };
+  assert.deepEqual(LY.setsOf(gj), [[0, 1, 2], [3, 4, 5]]);
+  assert.deepEqual(LY.emptyPlaces(gj, 2, flat, flat, 'back'), [7, 10]);
+  const kw = K.geom(kit, '2x3+2x3', { L: 2384, W: 1303, T: 35 }, { h: 300 });
+  const gw = { rows: 2, cols: kw.cols, kg: kw, pw: 1303, gapU: kit.panelGapX, Wu: kw.cols * 1303 + (kw.cols - 1) * kit.panelGapX };
+  assert.deepEqual(LY.setsOf(gw), [[0, 1, 2, 3, 4]]);
+  assert.deepEqual(LY.emptyPlaces(gw, 1, flat, flat, 'back'), [7]);
+  // 4 kW sets share a frame at the joint: split there
+  const k4 = K.geom(kit, '2x4+2x4', P, { h: 300 });
+  const g44 = { rows: 2, cols: k4.cols, kg: k4, pw: 1134, gapU: kit.panelGapX, Wu: k4.cols * 1134 + (k4.cols - 1) * kit.panelGapX };
+  assert.equal(LY.setsOf(g44).length, 2);
 });
 
 test('the coordinator\'s paper roof: one small pocket for a 2x3 facing south, none for the bigger tables', () => {

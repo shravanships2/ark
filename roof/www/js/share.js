@@ -85,6 +85,7 @@
     ] });
   };
 
+  const EMPTY = { back: 'Middle of the back row', front: 'Middle of the front row', end: 'End with less sun' };
   H.settings = function () {
     const S = A.S;
     const row = (label, sub, value, fn) => h('button', { class: 'kv', onclick: fn }, h('span', { class: 'k' }, label, sub ? h('small', { text: sub }) : null), h('span', { class: 'vv', text: value }));
@@ -113,6 +114,9 @@
         lenRow('itemGap', 'Clearance around objects, low structure', null, 0, 3000),
         lenRow('clearance', 'Clearance above objects and walls', 'Minimum gap between the steel and anything below it', 0, 2000),
         lenRow('steelClear', 'Side clearance of the steel', 'Minimum gap beside columns and bracing', 0, 1000)),
+      h('div', { class: 'lbl', text: 'Panel layout' }),
+      h('div', { class: 'g' },
+        row('Empty places on a set', 'When a set has more places than panels. A place in winter shade stays empty first.', EMPTY[S.emptyAt] || EMPTY.back, () => pick({ title: 'Empty places on a set', options: Object.keys(EMPTY).map((v) => ({ label: EMPTY[v], value: v, on: (S.emptyAt || 'back') === v })), onPick: (v) => { S.emptyAt = v; A.saveSettings(); reopen(); if (A.state.plan && A.state.plan.solar.mode === 'auto') A.placePanels({ quiet: true }); } }))),
       h('div', { class: 'lbl', text: 'Yield and shade' }),
       h('div', { class: 'g' },
         row('Units per kW per year', 'Used for the yearly estimate', U.num(S.unitsPerKwp), () => pad({ kind: 'int', unit: 'units', title: 'Units per kW per year', value: S.unitsPerKwp, min: 600, max: 2500, onDone: (v) => { S.unitsPerKwp = v; A.saveSettings(); reopen(); A.evaluate(); } })),

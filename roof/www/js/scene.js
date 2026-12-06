@@ -42,17 +42,26 @@
       g.putImageData(im, 0, 0);
     }, true);
   }
+  /* a half-cut mono panel as it looks on a roof: 6 cells across and 24 half cells down in two
+     halves, the white backsheet between them, fine busbars, a silver frame, a soft sheen */
   function panelTex() {
-    return canvasTex(256, 512, (g, w, h) => {
-      g.fillStyle = '#C9CED4'; g.fillRect(0, 0, w, h);                 // the frame
-      const f = 10;
-      g.fillStyle = '#1B3460'; g.fillRect(f, f, w - 2 * f, h - 2 * f);  // the cells
-      g.strokeStyle = 'rgba(160,185,220,.32)'; g.lineWidth = 1.4;
-      for (let i = 1; i < 6; i++) { const x = f + ((w - 2 * f) * i) / 6; g.beginPath(); g.moveTo(x, f); g.lineTo(x, h - f); g.stroke(); }
-      for (let j = 1; j < 12; j++) { const y = f + ((h - 2 * f) * j) / 12; g.beginPath(); g.moveTo(f, y); g.lineTo(w - f, y); g.stroke(); }
-      g.strokeStyle = 'rgba(200,215,235,.18)'; g.lineWidth = 1;
-      for (let i = 0; i < 6; i++) for (const k of [0.33, 0.66]) { const x = f + ((w - 2 * f) * (i + k)) / 6; g.beginPath(); g.moveTo(x, f); g.lineTo(x, h - f); g.stroke(); }
-      g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(f, f, (w - 2 * f) / 2, h - 2 * f);
+    return canvasTex(512, 1024, (g, w, h) => {
+      g.fillStyle = '#B4BCC4'; g.fillRect(0, 0, w, h);                       // the frame
+      const f = 13;
+      g.fillStyle = '#DDE2E7'; g.fillRect(f, f, w - 2 * f, h - 2 * f);        // the backsheet between the cells
+      const cols = 6, rows = 24, gap = 3, mid = 9;
+      const cw = (w - 2 * f - (cols + 1) * gap) / cols, ch = (h - 2 * f - (rows + 1) * gap - mid) / rows;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const x = f + gap + i * (cw + gap), y = f + gap + j * (ch + gap) + (j >= rows / 2 ? mid : 0);
+        const gr = g.createLinearGradient(x, y, x + cw, y + ch);
+        gr.addColorStop(0, '#1A2944'); gr.addColorStop(1, '#101B2E');
+        g.fillStyle = gr; g.fillRect(x, y, cw, ch);
+        g.fillStyle = 'rgba(165,182,205,.30)';
+        for (let k = 1; k <= 4; k++) g.fillRect(x + (cw * k) / 5 - 0.5, y, 1, ch);
+      }
+      const sh = g.createLinearGradient(0, 0, w, h);
+      sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(0.42, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,.06)');
+      g.fillStyle = sh; g.fillRect(f, f, w - 2 * f, h - 2 * f);
     });
   }
   /* the same cells on white, for colouring a panel by its sun */
@@ -130,6 +139,27 @@
       okFill: mat('okFill', () => new T.MeshBasicMaterial({ color: 0x2e7d32, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })),
       badFill: mat('badFill', () => new T.MeshBasicMaterial({ color: 0xc4261d, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })),
       zoneLine: mat('zoneLine', () => new T.MeshBasicMaterial({ color: 0xf9b233, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })),
+      alu: mat('alu', () => std('#AEB6BE', { roughness: 0.38, metalness: 0.65 })),
+      band: mat('band', () => std('#DCCCAE', { map: noiseTex('#FFFFFF', 10) })),
+      plinth: mat('plinth', () => std('#B9A88E', { map: noiseTex('#FFFFFF', 16) })),
+      nBand: mat('nBand', () => std('#B7BEC5')),
+      door: mat('door', () => std('#56616C', { roughness: 0.55, metalness: 0.35 })),
+      doorFrame: mat('doorFrame', () => std('#3E464E', { roughness: 0.6 })),
+      grille: mat('grille', () => std('#3B4148', { roughness: 0.7 })),
+      tankBlack: mat('tankBlack', () => std('#1D2125', { roughness: 0.55 })),
+      pole: mat('pole', () => std('#A8A79F', { map: noiseTex('#FFFFFF', 12) })),
+      insul: mat('insul', () => std('#EDEDE6', { roughness: 0.4 })),
+      crown2: mat('crown2', () => std('#4F7F3E', { roughness: 1 })),
+      crown2Thin: mat('crown2Thin', () => std('#6F9A58', { roughness: 1, transparent: true, opacity: 0.72 })),
+      frond: mat('frond', () => std('#5C8A3C', { roughness: 1, side: T.DoubleSide })),
+      // the worker
+      skin: mat('skin', () => std('#B47C58', { roughness: 0.75 })),
+      helmet: mat('helmet', () => std('#F4C21B', { roughness: 0.35 })),
+      jacket: mat('jacket', () => std('#2D5DAE', { roughness: 0.85 })),
+      hivis: mat('hivis', () => std('#E4E9EC', { roughness: 0.3, metalness: 0.2, emissive: '#5A5F62' })),
+      trousers: mat('trousers', () => std('#2C333D', { roughness: 0.9 })),
+      boots: mat('boots', () => std('#3A2A1F', { roughness: 0.7 })),
+      belt: mat('belt', () => std('#1E2227', { roughness: 0.6 })),
     };
   }
 
@@ -209,17 +239,71 @@
   function edges(geo, m) { const e = new T.LineSegments(new T.EdgesGeometry(geo, 25), m); e.raycast = () => {}; return e; }
 
   /* ---------- blocks ---------- */
+  // neighbours in quiet colours of their own, so our house stands out and each building reads as one
+  const NCOL = ['#C9CFD4', '#D5CBBB', '#CEC5B6', '#C6CDC1', '#D3C7BE', '#C2C9D1'];
+  const hash = (x) => { let h = 7; for (const ch of String(x)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const seeded = (n) => () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 4294967296; };
+  function nWallOf(w) { const i = hash(w.root || w.id) % NCOL.length; return mat('nWall' + i, () => std(NCOL[i], { map: noiseTex('#FFFFFF', 10) })); }
+  /* what makes a building read as one: a plinth at its foot, the edge of every floor slab and of the
+     roof slab, a coping on the parapet; a mumty gets its door to the roof and a slab that projects.
+     Drawing only: the engine and the shade do not see these. */
+  function details(w, W, add, m, ours) {
+    if (!w.k.room || w.round || w.h < 1800) return;
+    const bandM = ours ? m.band : m.nBand, out = (d) => G.inset(w.poly, -d);
+    const put = (g, mt) => { if (g) add(mesh(g, mt)); };
+    const mumty = w.kind === 'mumty';
+    if (w.z0 < 1) { const p = out(18); if (p) put(extrude(p, w.z0, w.z0 + 450), ours ? m.plinth : bandM); }
+    const floors = w.b.floors || Math.round(w.h / 3200);
+    for (let i = 1; i < floors; i++) { const z = w.z0 + (w.h * i) / floors, p = out(30); if (p) put(extrude(p, z - 70, z + 80), bandM); }
+    const chajja = ((W && W.extra) || []).some((c) => c.of === w.id);
+    // the slab edges are rings round the walls: a top face over the roof would fight with it
+    if (mumty && !chajja) { const p = out(110); if (p) put(ring(p, w.poly, w.z1 - 110, w.z1), ours ? m.slab : m.nSlab); }
+    else { const p = out(30); if (p) put(ring(p, w.poly, w.z1 - 140, w.z1), bandM); }
+    if (w.par && w.inner && w.par.h > 0 && (w.par.same !== false || w.inner.length !== w.poly.length)) {
+      const o = out(25), i = G.inset(w.inner, 25);
+      if (o && i) put(ring(o, i, w.z1 + w.par.h - 50, w.z1 + w.par.h + 12), bandM);
+    }
+    if (mumty) {
+      // the door: on the longest wall that looks onto the roof it stands on
+      const P = w.parent && W ? W.by.get(w.parent) : null, aim = P ? P.c : w.c;
+      let best = null;
+      for (let i = 0; i < w.poly.length; i++) {
+        const e = G.edge(w.poly, i);
+        if (e.len < 1100) continue;
+        const mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], score = (aim[0] - mid[0]) * e.n[0] + (aim[1] - mid[1]) * e.n[1] + e.len * 0.25;
+        if (!best || score > best.score) best = { e, mid, score };
+      }
+      if (best) {
+        const e = best.e, a = Math.atan2(e.d[1], e.d[0]), dw = Math.min(900, e.len - 400), dh = Math.min(2100, w.h - 300);
+        const at = (o) => [best.mid[0] + e.n[0] * o, best.mid[1] + e.n[1] * o];
+        const f = at(12), d = at(26);
+        put(boxAt(f[0], f[1], w.z0, dw + 120, 24, dh + 60, a), m.doorFrame);
+        put(boxAt(d[0], d[1], w.z0, dw, 22, dh, a), m.door);
+      }
+    }
+  }
   function blockGroup(w, W) {
     const m = M(), grp = new T.Group();
     grp.userData = { kind: 'block', id: w.id };
     const ours = w.own;
-    const wallM = ours ? m.wall : m.nWall, slabM = ours ? m.slab : m.nSlab, copeM = ours ? m.coping : m.nCoping, edgeM = ours ? m.edge : m.nEdge;
+    const wallM = ours ? m.wall : nWallOf(w), slabM = ours ? m.slab : m.nSlab, copeM = ours ? m.coping : m.nCoping, edgeM = ours ? m.edge : m.nEdge;
     const add = (o) => { o.userData = { kind: 'block', id: w.id }; grp.add(o); return o; };
     const holes = (w.holes || []).map((h) => G.ccw(h.poly));
     if (w.shape === 'prism') {
       const k = w.kind;
       if (k === 'ac') {
         const g = extrude(w.poly, w.z0, w.z1); add(mesh(g, m.ac)); add(edges(g, edgeM));
+        // the fan behind its grille, on the long face
+        let e = G.edge(w.poly, 0);
+        for (let i = 1; i < w.poly.length; i++) { const x = G.edge(w.poly, i); if (x.len > e.len + 1) e = x; }
+        const fd = Math.min(e.len * 0.5, w.h * 0.72), b = Math.atan2(e.n[0], -e.n[1]);
+        const c = [e.a[0] + e.d[0] * e.len * 0.38 + e.n[0] * 6, e.a[1] + e.d[1] * e.len * 0.38 + e.n[1] * 6], zc = (w.z0 + w.h * 0.5) / 1000;
+        const disk = new T.CylinderGeometry(fd / 2000, fd / 2000, 0.01, 24);
+        disk.rotateX(Math.PI / 2); disk.rotateY(b); disk.translate(c[0] / 1000, zc, -c[1] / 1000);
+        add(mesh(disk, m.grille, false));
+        const rim = new T.TorusGeometry(fd / 2000, 0.012, 6, 24);
+        rim.rotateY(b); rim.translate((c[0] + e.n[0] * 6) / 1000, zc, -(c[1] + e.n[1] * 6) / 1000);
+        add(mesh(rim, m.white, false));
       } else if (k === 'heater') heater(w, add, m);
       else if (k === 'pots') pots(w, add, m);
       else if (k === 'hoarding') {
@@ -246,17 +330,21 @@
         }
         // its chajjas: thin slabs out from the walls
         for (const c of (W && W.extra) || []) if (c.of === w.id) { const p = extrude(c.poly, c.z0, c.z1); add(mesh(p, [slabM, wallM])); add(edges(p, edgeM)); }
+        details(w, W, add, m, ours);
       }
     } else if (w.shape === 'round') {
       const r = (w.b.d || 1000) / 2000, h = w.h / 1000;
       if (w.kind === 'tank' || w.kind === 'stand' || w.kind === 'ohtank') {
-        const c = new T.CylinderGeometry(r, r, h, 28);
-        c.translate(w.c[0] / 1000, (w.z0 + w.h / 2) / 1000, -w.c[1] / 1000);
-        add(mesh(c, m.tank));
-        const lid = new T.CylinderGeometry(r * 0.42, r * 0.46, 0.08, 20);
-        lid.translate(w.c[0] / 1000, w.z1 / 1000 + 0.04, -w.c[1] / 1000);
-        add(mesh(lid, m.lid));
-        for (const y of [0.25, 0.5, 0.75]) { const band = new T.TorusGeometry(r * 1.005, 0.012, 4, 28); band.rotateX(Math.PI / 2); band.translate(w.c[0] / 1000, (w.z0 + w.h * y) / 1000, -w.c[1] / 1000); add(mesh(band, m.lid, false)); }
+        // a moulded tank: rounded at the foot, a dome on top with its lid, ribs round it; the big
+        // overhead tank is concrete with a flatter top
+        const big = w.kind === 'ohtank', prof = big ? [[0, 0], [1, 0], [1, 0.9], [0.92, 0.97], [0.001, 1]] : [[0, 0], [0.9, 0], [0.985, 0.012], [1, 0.04], [1, 0.86], [0.975, 0.93], [0.86, 0.975], [0.6, 0.995], [0.001, 1]];
+        const c = new T.LatheGeometry(prof.map(([a, b]) => new T.Vector2(Math.max(0.001, a * r), b * h)), 32);
+        c.translate(w.c[0] / 1000, w.z0 / 1000, -w.c[1] / 1000);
+        add(mesh(c, big ? m.pole : m.tankBlack));
+        const lid = new T.CylinderGeometry(r * 0.34, r * 0.37, 0.07, 20);
+        lid.translate(w.c[0] / 1000, w.z1 / 1000 + 0.02, -w.c[1] / 1000);
+        add(mesh(lid, big ? m.steel : m.lid));
+        if (!big) for (const y of [0.22, 0.42, 0.62, 0.8]) { const band = new T.TorusGeometry(r * 1.004, 0.011, 4, 32); band.rotateX(Math.PI / 2); band.translate(w.c[0] / 1000, (w.z0 + w.h * y) / 1000, -w.c[1] / 1000); add(mesh(band, m.lid, false)); }
         if (w.kind === 'stand' || (w.b.lift || 0) > 150) {
           const l = [];
           for (const a of [45, 135, 225, 315]) { const x = w.c[0] + Math.cos((a * Math.PI) / 180) * r * 900, y = w.c[1] + Math.sin((a * Math.PI) / 180) * r * 900; l.push(beam([x, y, w.base], [x, y, w.z0], Math.max(60, r * 140), Math.max(60, r * 140))); }
@@ -270,6 +358,16 @@
         d.rotateX(Math.PI / 2.4);
         d.translate(w.c[0] / 1000, (w.z1 - r * 600) / 1000, -w.c[1] / 1000);
         add(mesh(d, m.white));
+      } else if (w.kind === 'pole') {
+        // a concrete pole, thinner at the top, with a cross arm and three insulators
+        const c = new T.CylinderGeometry(r * 0.6, r, h, 12);
+        c.translate(w.c[0] / 1000, (w.z0 + w.h / 2) / 1000, -w.c[1] / 1000);
+        add(mesh(c, m.pole));
+        if (w.h > 4000) {
+          const zA = w.z1 - 450, arm = [boxAt(w.c[0], w.c[1], zA, 1300, 90, 90, 0)];
+          add(mesh(merge(arm), m.steel));
+          for (const dx of [-560, 0, 560]) { const k = new T.CylinderGeometry(0.035, 0.045, 0.13, 10); k.translate((w.c[0] + dx) / 1000, (zA + 90 + 65) / 1000, -w.c[1] / 1000); add(mesh(k, m.insul)); }
+        }
       } else {
         const c = new T.CylinderGeometry(r, r, h, 16);
         c.translate(w.c[0] / 1000, (w.z0 + w.h / 2) / 1000, -w.c[1] / 1000);
@@ -293,12 +391,49 @@
       const t = new T.CylinderGeometry(tw * 0.8, tw * 1.25, trunkH + crownH * 0.35, 10);
       t.translate(w.c[0] / 1000, w.z0 / 1000 + (trunkH + crownH * 0.35) / 2, -w.c[1] / 1000);
       add(mesh(t, m.trunk));
-      const pts = [];
-      for (let i = 0; i <= 14; i++) { const q = i / 14; pts.push(new T.Vector2(Math.max(0.001, r * tr.F.r(q)), q * crownH)); }
-      pts[0].x = 0.001; pts[14].x = 0.001;
-      const c = new T.LatheGeometry(pts, 14);
-      c.translate(w.c[0] / 1000, w.z0 / 1000 + trunkH, -w.c[1] / 1000);
-      add(mesh(c, tr.op < 0.6 ? m.crownThin : m.crown));
+      const cx = w.c[0] / 1000, cz = -w.c[1] / 1000, base = w.z0 / 1000 + trunkH, thin = tr.op < 0.6, rnd = seeded(hash(w.id));
+      if (tr.form === 'palm') {
+        // fronds from the top of the trunk, bending down
+        const top = base + crownH * 0.45, parts = [];
+        for (let k = 0; k < 11; k++) {
+          const a = (k / 11) * Math.PI * 2 + rnd() * 0.3, L = r * (0.92 + 0.16 * rnd()), wd = Math.max(0.22, r * 0.26), droop = 0.45 + 0.35 * rnd();
+          const g = new T.PlaneGeometry(L, wd, 6, 1);
+          g.translate(L / 2, 0, 0);
+          g.rotateX(-Math.PI / 2);
+          const pos = g.attributes.position;
+          for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setY(i, -droop * (x * x) / L + 0.12 * x); pos.setZ(i, pos.getZ(i) * (1 - (x / L) * 0.7)); }
+          g.computeVertexNormals();
+          g.rotateY(a);
+          g.translate(cx, top, cz);
+          g.deleteAttribute('uv');
+          parts.push(g.toNonIndexed());
+          g.dispose();
+        }
+        // leaves throw shade but take none: a crown shading itself shows stripes on a phone
+        add(mesh(merge(parts), m.frond)).receiveShadow = false;
+        const knob = new T.IcosahedronGeometry(Math.max(0.18, r * 0.18), 1);
+        knob.translate(cx, top, cz);
+        add(mesh(knob, m.crown)).receiveShadow = false;
+      } else {
+        // the crown turned from the outline of its form, a little inside it, with clumps of leaves on it
+        const pts = [];
+        for (let i = 0; i <= 14; i++) { const q = i / 14; pts.push(new T.Vector2(Math.max(0.001, r * 0.88 * tr.F.r(q)), q * crownH)); }
+        pts[0].x = 0.001; pts[14].x = 0.001;
+        const c = new T.LatheGeometry(pts, 14);
+        c.translate(cx, base, cz);
+        add(mesh(c, thin ? m.crownThin : m.crown)).receiveShadow = false;
+        const n = Math.max(7, Math.min(18, Math.round(6 + r * 2.4))), parts = [];
+        for (let k = 0; k < n; k++) {
+          const q = 0.14 + 0.72 * rnd(), rr = r * tr.F.r(q), a = rnd() * Math.PI * 2;
+          const cr = Math.max(0.22, rr * (0.4 + 0.16 * rnd())), d = Math.max(0, rr - cr * 0.9);
+          const g = new T.IcosahedronGeometry(cr, 1).toNonIndexed();
+          g.scale(1, 0.82, 1);
+          g.translate(cx + Math.cos(a) * d, base + q * crownH, cz + Math.sin(a) * d);
+          g.deleteAttribute('uv');
+          parts.push(g);
+        }
+        add(mesh(merge(parts), thin ? m.crown2Thin : m.crown2)).receiveShadow = false;
+      }
     } else if (w.shape === 'tower') {
       const tw = RP.plan.towerOf(w.b, w.h), cx = w.c[0], cy = w.c[1], z0 = w.z0, H = w.h, parts = [];
       const wid = (q) => tw.base + (tw.top - tw.base) * q;
@@ -382,6 +517,7 @@
     grp.userData = { kind: 'table', id: g.id };
     const add = (o, part) => { o.userData = { kind: 'table', id: g.id, part }; grp.add(o); return o; };
     const steelM = opts.steel === 'hdg' ? m.hdg : m.steel;
+    const frames = [];
     // the glass, one mesh a panel so each can be coloured by its sun or picked
     for (const p of g.panels) {
       if (opts.noGlass) break;
@@ -410,7 +546,17 @@
       const cb = p.corners.map((q) => V(q[0] + off[0], q[1] + off[1], q[2] + off[2]));
       b.setAttribute('position', new T.Float32BufferAttribute([...cb[0].toArray(), ...cb[2].toArray(), ...cb[1].toArray(), ...cb[0].toArray(), ...cb[3].toArray(), ...cb[2].toArray()], 3));
       b.computeVertexNormals();
-      if (!opts.see) add(mesh(b, m.back), 'panel').userData.panel = p.i;
+      if (!opts.see) {
+        add(mesh(b, m.back), 'panel').userData.panel = p.i;
+        // the aluminium frame: the four sides of the panel, as deep as it is
+        for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; frames.push(...c[k].toArray(), ...c[j].toArray(), ...cb[j].toArray(), ...c[k].toArray(), ...cb[j].toArray(), ...cb[k].toArray()); }
+      }
+    }
+    if (frames.length) {
+      const fg = new T.BufferGeometry();
+      fg.setAttribute('position', new T.Float32BufferAttribute(frames, 3));
+      fg.computeVertexNormals();
+      add(mesh(fg, mat('aluD', () => std('#AEB6BE', { roughness: 0.38, metalness: 0.65, side: T.DoubleSide }))), 'panel');
     }
     if (g.steel) { kitSteel(g, opts, m, add); return grp; }
     // the steel: legs, a rafter over each pair, purlins under each row, braces; civil blocks
@@ -474,6 +620,55 @@
     for (const k of Object.keys(by)) if (by[k].length) add(mesh(merge(by[k]), mats[k]), 'steel');
   }
 
+  /* ---------- a person for scale: a site worker, 1,700 mm to the top of the helmet ---------- */
+  let personGrp = null;
+  function personGroup(spot) {
+    const m = M(), grp = new T.Group();
+    const put = (geo, mt, x, y, z, o) => {
+      o = o || {};
+      if (o.sx || o.sy || o.sz) geo.scale(o.sx || 1, o.sy || 1, o.sz || 1);
+      if (o.rz) geo.rotateZ(o.rz);
+      if (o.rx) geo.rotateX(o.rx);
+      geo.translate(x / 1000, y / 1000, z / 1000);
+      const x2 = new T.Mesh(geo, mt);
+      x2.castShadow = true; x2.receiveShadow = true;
+      grp.add(x2);
+    };
+    const cyl = (rt, rb, hh, seg) => new T.CylinderGeometry(rt / 1000, rb / 1000, hh / 1000, seg || 14);
+    const sph = (rr, cut) => new T.SphereGeometry(rr / 1000, 18, 12, 0, Math.PI * 2, 0, cut || Math.PI);
+    // x: the person's right, y: up, z: the way the person faces
+    for (const sx of [-1, 1]) {
+      put(new T.BoxGeometry(0.11, 0.085, 0.27), m.boots, sx * 95, 42, 30);
+      put(cyl(58, 50, 430), m.trousers, sx * 95, 300, 0);
+      put(cyl(76, 60, 420), m.trousers, sx * 92, 715, 0);
+      put(sph(78), m.jacket, sx * 190, 1392, 0);
+      put(cyl(55, 48, 330), m.jacket, sx * 228, 1232, 0, { rz: sx * 0.07 });
+      put(cyl(47, 40, 300), m.jacket, sx * 240, 925, 18, { rx: -0.12 });
+      put(sph(46), m.skin, sx * 243, 755, 32);
+    }
+    put(cyl(175, 168, 170), m.trousers, 0, 905, 0, { sz: 0.62 });
+    put(cyl(172, 172, 42), m.belt, 0, 990, 0, { sz: 0.62 });
+    put(cyl(205, 174, 440), m.jacket, 0, 1225, 0, { sz: 0.6 });
+    put(cyl(182, 180, 34, 18), m.hivis, 0, 1085, 0, { sz: 0.62 });
+    put(cyl(190, 188, 34, 18), m.hivis, 0, 1165, 0, { sz: 0.62 });
+    put(cyl(62, 72, 50), m.jacket, 0, 1462, 0);
+    put(cyl(46, 50, 80), m.skin, 0, 1480, 0);
+    put(sph(98), m.skin, 0, 1565, 0, { sy: 1.12 });
+    put(sph(120, Math.PI / 2), m.helmet, 0, 1598, 0, { sy: 0.85 });
+    put(cyl(134, 136, 14, 24), m.helmet, 0, 1598, 0);
+    put(new T.BoxGeometry(0.15, 0.012, 0.09), m.helmet, 0, 1596, 120);
+    grp.position.copy(V(spot.x, spot.y, spot.z));
+    grp.rotation.y = Math.atan2(spot.face[0], -spot.face[1]);
+    return grp;
+  }
+  /* the worker stands at spot ({ x, y, z, face }), or nowhere (null) */
+  SC.setPerson = function (spot) {
+    if (personGrp) { clearGroup(personGrp); personGrp = null; }
+    if (!SC.ok) return;
+    if (spot) { personGrp = personGroup(spot); world.add(personGrp); }
+    SC.request();
+  };
+
   /* ---------- the build ---------- */
   function clearGroup(grp) {
     grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -499,6 +694,7 @@
     lastW = res.W;
     fitShadow(res.W);
     if (o.zone) drawZone(res.W, o.zone); else if (zoneGroup) { clearGroup(zoneGroup); zoneGroup = null; }
+    SC.setPerson(o.person || null);
     SC.request();
   };
   /* one block again (while it is stretched or raised by a finger) */
@@ -705,18 +901,23 @@
   SC.shot = function (w, h, setup) {
     if (!SC.ok || SC.lost) return null;
     const pr = renderer.getPixelRatio(), aspect = camera.aspect;
+    // drawn at twice the size and made smaller: smooth edges on thin steel and panel lines
+    const cap = Math.min(renderer.capabilities.maxTextureSize || 4096, 4096);
+    const k = Math.max(1, Math.min(2, Math.floor(cap / Math.max(w, h))));
     let out = null;
     shotSize = [w, h];
     try {
       renderer.setPixelRatio(1);
-      renderer.setSize(w, h, false);
+      renderer.setSize(w * k, h * k, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       if (setup) setup();
       renderer.render(scene, camera);
       out = document.createElement('canvas');
       out.width = w; out.height = h;
-      out.getContext('2d').drawImage(renderer.domElement, 0, 0, w, h);
+      const c = out.getContext('2d');
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      c.drawImage(renderer.domElement, 0, 0, w * k, h * k, 0, 0, w, h);
     } finally {
       shotSize = null;
       renderer.setPixelRatio(pr);
@@ -725,8 +926,16 @@
     }
     return out;
   };
+  /* the design document: a finer shadow map while its pictures are made */
+  let qualityNow = 'auto';
+  SC.shotMode = function (on) {
+    if (!SC.ok) return;
+    const ms = on ? Math.min(4096, renderer.capabilities.maxTextureSize || 2048) : qualityNow === 'fast' ? 1024 : 2048;
+    if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  };
   SC.quality = function (q) {
     if (!SC.ok) return;
+    qualityNow = q;
     const dpr = root.devicePixelRatio || 1;
     const pr = q === 'fast' ? 1 : q === 'sharp' ? Math.min(dpr, 2.5) : Math.min(dpr, 2);
     renderer.setPixelRatio(pr);

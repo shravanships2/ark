@@ -175,49 +175,30 @@
   const caption = (ctx, s, y) => wrap(ctx, s, MX, y, PW - 2 * MX, 30, { px: 21, c: C.ink2 });
 
   /* ---------- 3D pictures ---------- */
+  // Every 3D picture is lit by the sun of 21 December at noon and seen from an angle the app works out
+  // for itself (views.js): never the camera, the day or the time left on the screen.
+  const PIC_HOUR = 12;
+  const VW = RP.views, yawTo = VW.yawTo;
   const around = (bb, padMm) => [bb[0] - padMm, bb[1] - padMm, bb[2] + padMm, bb[3] + padMm];
-  /* is the way from the camera to the middle of the box free of buildings? */
-  function clearView(W, bb, z) {
-    const c = CAM.state().pos, from = [c[0] * 1000, -c[2] * 1000, c[1] * 1000], to = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, z == null ? (W.house ? W.house.top : 0) + 800 : z];   // a point just above our roof
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 12, q = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
-      for (const w of W.list) if ((w.shape === 'prism' || w.shape === 'round') && q[2] < w.z1 + (w.par ? w.par.h : 0) && q[2] > w.z0 - 50 && q[0] > w.bb[0] && q[0] < w.bb[2] && q[1] > w.bb[1] && q[1] < w.bb[3] && G.inPoly(w.poly, q[0], q[1])) return false;
-    }
-    // a tree or a tower close to the line of sight and taller than it there
-    const dx = to[0] - from[0], dy = to[1] - from[1], L2 = dx * dx + dy * dy || 1;
-    for (const w of W.list) {
-      if (w.shape !== 'tree' && w.shape !== 'tower') continue;
-      const t = ((w.c[0] - from[0]) * dx + (w.c[1] - from[1]) * dy) / L2;
-      if (t < 0.02 || t > 0.9) continue;
-      const d = Math.hypot(from[0] + dx * t - w.c[0], from[1] + dy * t - w.c[1]);
-      if (d < (w.b.d || 3000) / 2 + 2500 && w.z1 > from[2] + (to[2] - from[2]) * t - 1500) return false;
-    }
-    return true;
-  }
-  /* pose.tries: other poses to use when a building stands in the way of the first */
-  function snap(w, hh, pose) {
+  /* a picture w by hh px: pose(aspect) gives the camera for that shape of picture; hour: the sun on
+     21 December */
+  function snap(w, hh, pose, hour) {
     return SC.shot(w, hh, () => {
-      const st = A.state, hour = pose.hour;
-      if (hour != null) SC.setSun(SH.sunAt(A.S.location, st.res.W.faces, '12-21', hour)); else A.sunNow();
-      for (const q of [pose].concat(pose.tries || [])) {
-        CAM.fit(pose.bb, Object.assign({ now: true }, pose, q));
-        if (pose.top || !pose.tries || clearView(st.res.W, pose.bb, pose.z)) break;
-      }
+      SC.setSun(SH.sunAt(A.S.location, A.state.res.W.faces, '12-21', hour == null ? PIC_HOUR : hour));
+      const to = pose(w / hh);
+      if (to) CAM.go(to, { now: true, keepOut: false });
     });
   }
-  /* views of the whole roof from the side the panels face: left of it, right of it, then higher */
-  function corner(res, side) {
-    const g = res.ours[0], y0 = g ? yawTo(g.v) : 0;
-    const list = [0.6, -0.6, 1.2, -1.2, 2.4, -2.4].map((d) => ({ yaw: y0 + d * side, pitch: 0.55 })).concat([{ yaw: y0 + 0.6 * side, pitch: 0.95 }]);
-    return Object.assign({ bb: A.fitBox(), tries: list.slice(1) }, list[0]);
-  }
-  const yawTo = (v) => Math.atan2(-v[0], v[1]);   // the view turned to look along the plan direction v
-  const tablesBox = (res) => { const pts = [].concat(...res.ours.map((g) => g.steelFoot || g.foot)); return pts.length ? G.bbox(pts) : A.fitBox(); };
+  const bestPose = (res, o) => (aspect) => VW.best(res, Object.assign({ aspect, margin: 0.05 }, o));
+  const topPose = (box) => (aspect) => CAM.frame(box, { yaw: 0, pitch: CAM.PMAX, aspect, margin: 0.03 });
+  /* our house, what stands on it and what is close round it, from the ground up */
+  const siteBox = (res) => VW.box(res, { pad: 2500 });
+  const firstTable = (res) => res.ours.find((k) => k.kg) || res.ours[0];
 
   /* ---------- the pages ---------- */
   function cover(ctx, x) {
     const { p, res, S } = x, sh = res.shade;
-    picture(ctx, snap(1100, 700, corner(res, 1)), { x: MX, y: TOP, w: PW - 2 * MX, h: 700 });
+    picture(ctx, snap(1100, 700, bestPose(res)), { x: MX, y: TOP, w: PW - 2 * MX, h: 700 });
     let y = TOP + 700 + 70;
     text(ctx, 'Rooftop solar design', MX, y, { w: 700, px: 52, c: C.greenD });
     y += 56;
@@ -266,7 +247,7 @@
   }
   function topView(ctx, x) {
     const { p, res } = x, box = { x: MX, y: TOP, w: PW - 2 * MX, h: 1180 };
-    picture(ctx, snap(1100, 1180, { bb: A.fitBox(), top: true }), box);
+    picture(ctx, snap(1100, 1180, topPose(siteBox(res))), box);
     northArrow(ctx, res.W, box.x + box.w - 80, box.y + 96);
     let y = box.y + box.h + 44;
     const g0 = res.ours[0];
@@ -275,10 +256,11 @@
     if (!g0) caption(ctx, 'No panels are placed yet.', y + 40);
   }
   function isoViews(ctx, x) {
-    const hh = 690, w = PW - 2 * MX;
-    picture(ctx, snap(1100, hh, corner(x.res, 1)), { x: MX, y: TOP, w, h: hh });
-    picture(ctx, snap(1100, hh, corner(x.res, -1)), { x: MX, y: TOP + hh + 30, w, h: hh });
-    caption(ctx, 'The roof from two sides, with the shadows of 21 December at ' + hourText(x.p.view && x.p.view.time != null ? x.p.view.time : 10) + '.', TOP + 2 * hh + 76);
+    const hh = 690, w = PW - 2 * MX, res = x.res;
+    const one = VW.best(res, { aspect: 1100 / hh, margin: 0.05 });
+    picture(ctx, snap(1100, hh, () => one), { x: MX, y: TOP, w, h: hh });
+    picture(ctx, snap(1100, hh, bestPose(res, { side: -1, avoid: [one.yaw], pitch: 0.74 })), { x: MX, y: TOP + hh + 30, w, h: hh });
+    caption(ctx, 'The roof from two sides, with the shadows of 21 December at noon.', TOP + 2 * hh + 76);
   }
 
   /* the roof and what stands on it: outlines, wall lengths, a mark on every item */
@@ -316,7 +298,8 @@
   function shadowObjects(ctx, x) {
     const { res } = x, W = res.W, H = W.house, w0 = PW - 2 * MX;
     const things = W.list.filter((w) => !w.own && !w.parent).slice(0, 12);
-    picture(ctx, snap(1100, 560, Object.assign(corner(res, 1), { bb: W.bb, tries: null })), { x: MX, y: TOP, w: w0, h: 560 });
+    const pts = VW.sitePoints(W, (H ? H.top : 0) + 15000), all = [W.bb[0], W.bb[1], 0, W.bb[2], W.bb[3], Math.max(...pts.map((q) => q[2]))];
+    picture(ctx, snap(1100, 560, bestPose(res, { box: all, points: pts, pitch: 0.62 })), { x: MX, y: TOP, w: w0, h: 560 });
     const box = { x: MX, y: TOP + 590, w: w0, h: 500 };
     ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; ctx.strokeRect(box.x, box.y, box.w, box.h);
     const T = fit2d(things.length ? W.bb : H.bb, box, 50);
@@ -387,15 +370,45 @@
     if (rows.length) grid(ctx, MX, y, PW - 2 * MX, [{ t: 'Table', w: 0.16 }, { t: 'Column', w: 0.12 }, { t: 'Length (mm)', w: 0.18 }, { t: 'Block centre from the walls (mm)', w: 0.54 }], rows, { rh: Math.min(40, Math.floor((BOT - y - 10) / (rows.length + 1))), px: 18 });
     else if (!res.ours.length) caption(ctx, 'No panels are placed yet.', y + 10);
   }
+  /* a site worker drawn to scale, facing us: 1,700 mm to the top of the helmet. v: where the
+     person stands (mm along the drawing), s: pixels per mm, Q(v, z): mm to page pixels */
+  function worker(ctx, Q, v, s) {
+    const P = (x, z) => Q(v + x, z), ink = '#1F2328';
+    const poly = (pts, fill) => shape(ctx, pts.map(([x, z]) => P(x, z)), { fill, stroke: ink, lw: 1 });
+    const oval = (x, z, rx, rz, fill, a0, a1) => { const c = P(x, z); ctx.beginPath(); ctx.ellipse(c[0], c[1], rx * s, rz * s, 0, a0 || 0, a1 || Math.PI * 2); if (a1) ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.stroke(); };
+    const skin = '#B47C58', blue = '#2D5DAE', band = '#E4E9EC';
+    for (const k of [-1, 1]) {
+      poly([[k * 238, 1372], [k * 262, 1300], [k * 268, 820], [k * 206, 820], [k * 190, 1290]], blue);          // arm
+      oval(k * 236, 778, 40, 52, skin);                                                                              // hand
+      poly([[k * 52, 92], [k * 140, 92], [k * 168, 905], [k * 6, 905]], '#2C333D');                             // leg
+      poly([[k * 36, 0], [k * 172, 0], [k * 168, 52], [k * 146, 96], [k * 48, 96], [k * 36, 52]], '#3A2A1F');    // boot
+    }
+    poly([[-178, 900], [178, 900], [178, 940], [-178, 940]], '#1E2227');                                          // belt
+    poly([[-176, 935], [176, 935], [196, 1300], [218, 1384], [182, 1442], [62, 1466], [-62, 1466], [-182, 1442], [-218, 1384], [-196, 1300]], blue);
+    const half = (z) => 176 + ((z - 935) / (1300 - 935)) * 20;
+    for (const z of [1060, 1145]) poly([[-half(z), z], [half(z), z], [half(z + 32), z + 32], [-half(z + 32), z + 32]], band);
+    ctx.strokeStyle = '#1C3E78'; ctx.lineWidth = 1.2; seg(ctx, P(0, 940), P(0, 1462));
+    poly([[-40, 1440], [40, 1440], [40, 1496], [-40, 1496]], skin);                                               // neck
+    for (const k of [-1, 1]) oval(k * 92, 1562, 15, 27, skin);                                                    // ears
+    oval(0, 1566, 92, 112, skin);                                                                                  // head
+    ctx.fillStyle = ink; for (const k of [-1, 1]) { const e = P(k * 33, 1578); ctx.beginPath(); ctx.arc(e[0], e[1], Math.max(1.2, 9 * s), 0, 7); ctx.fill(); }
+    oval(0, 1602, 120, 98, '#F4C21B', Math.PI, Math.PI * 2);                                                       // helmet
+    poly([[-12, 1606], [12, 1606], [12, 1698], [-12, 1698]], '#E2AE10');
+    poly([[-146, 1590], [146, 1590], [146, 1610], [-146, 1610]], '#E2AE10');                                      // its brim
+  }
   /* one frame of the kit from its side, to scale, with the heights */
   function sideDrawing(ctx, g, box) {
     const kg = g.kg, f = kg.kit.frame, cv = kg.civil, P = kg.panel, hat = f.hat.h, Tk = P.T || 35;
-    const v0 = kg.at(kg.lo, hat)[0], v1 = kg.at(kg.hi, hat)[0], vMin = v0 - 1700, vMax = v1 + 600, zMax = kg.topEdge + 350;
+    const v0 = kg.at(kg.lo, hat)[0], v1 = kg.at(kg.hi, hat)[0], vMin = v0 - 900, vMax = v1 + 600, zMax = kg.topEdge + 350;
     const s = Math.min(box.w / (vMax - vMin), box.h / (zMax + 260)), ox = box.x + (box.w - s * (vMax - vMin)) / 2 - s * vMin, oy = box.y + box.h - 150;
     const Q = (v, z) => [ox + s * v, oy - s * z], at = (a, m) => { const q = kg.at(a, m); return Q(q[0], q[1]); };
     // the roof
     ctx.fillStyle = '#ECECE6'; ctx.fillRect(Q(vMin, 0)[0], oy, s * (vMax - vMin), 26);
     ctx.strokeStyle = C.wall; ctx.lineWidth = 3; seg(ctx, Q(vMin, 0), Q(vMax, 0));
+    // a worker under the panels, behind the frame: the room below them, to scale
+    const pv = kg.vF + (kg.vB - kg.vF) * 0.45;
+    worker(ctx, Q, pv, s);
+    dim(ctx, Q(pv - 290, 0), Q(pv - 290, 1700), [-1, 0], 22, mm(1700), { px: 17, c: C.ink3, tc: C.ink2 });
     for (const [v, top] of [[kg.vF, kg.colTopF], [kg.vB, kg.colTopB]]) {
       if (cv.h > 0) shape(ctx, [Q(v - cv.w / 2, 0), Q(v + cv.w / 2, 0), Q(v + cv.w / 2, cv.h), Q(v - cv.w / 2, cv.h)], { fill: '#C9C9C2', stroke: C.ink2, lw: 1.5 });
       shape(ctx, [Q(v - f.colW / 2, kg.base), Q(v + f.colW / 2, kg.base), Q(v + f.colW / 2, top), Q(v - f.colW / 2, top)], { fill: SC.CODE.column, stroke: C.ink, lw: 1 });
@@ -405,12 +418,6 @@
     ctx.strokeStyle = SC.CODE.side; ctx.lineWidth = 4; seg(ctx, Q(kg.vB, kg.colTopB - f.side.colDown), at(along, -f.rafterDeep / 2));
     for (const e of f.E) shape(ctx, [at(e - 35, 0), at(e + 35, 0), at(e + 35, hat), at(e - 35, hat)], { fill: SC.CODE.purlin, stroke: C.ink, lw: 1 });
     for (const [a0, a1] of [[kg.lo, kg.lo + P.L], [kg.hi - P.L, kg.hi]]) shape(ctx, [at(a0, hat), at(a1, hat), at(a1, hat + Tk), at(a0, hat + Tk)], { fill: '#22303C', stroke: C.ink, lw: 1 });
-    // a person, 1.7 m
-    const px = vMin + 650;
-    ctx.fillStyle = '#9AA0A6';
-    ctx.beginPath(); ctx.arc(Q(px, 1580)[0], Q(px, 1580)[1], s * 120, 0, 7); ctx.fill();
-    ctx.fillRect(Q(px - 190, 0)[0], Q(px, 1440)[1], s * 380, s * 1440);
-    text(ctx, '1.7 m', Q(px, 0)[0], oy + 50, { px: 17, c: C.ink3, al: 'center' });
     // the heights and the lengths
     const lowP = at(kg.lo, hat), hiP = at(kg.hi, hat + Tk);
     dim(ctx, [lowP[0], oy], lowP, [-1, 0], 34, mm(kg.lowEdge), { px: 19 });
@@ -425,14 +432,22 @@
     text(ctx, 'Tilt ' + Math.round(kg.tiltDeg * 10) / 10 + '°', tp[0], tp[1], { px: 21, w: 700, al: 'center' });
   }
   function sideViews(ctx, x) {
-    const { res } = x, g = res.ours.find((k) => k.kg) || res.ours[0], w = PW - 2 * MX;
+    const { res } = x, g = firstTable(res), w = PW - 2 * MX;
     if (!g) { caption(ctx, 'No panels are placed yet.', TOP + 60); return; }
-    const bb = around(G.bbox(g.steelFoot || g.foot), 900), z = g.base + 1500, hw = (w - 24) / 2;
-    const back = [-g.u[0], -g.u[1]], y0 = yawTo(g.v), up = { yaw: y0 + 0.9, pitch: 0.45 };
-    picture(ctx, snap(538, 520, { bb, yaw: y0, pitch: 0.1, z, tries: [{ yaw: y0 + 0.5, pitch: 0.3 }, { yaw: y0 - 0.5, pitch: 0.3 }, up] }), { x: MX, y: TOP, w: hw, h: 520 });
-    picture(ctx, snap(538, 520, { bb, yaw: yawTo(g.u), pitch: 0.1, z, tries: [{ yaw: yawTo(back), pitch: 0.1 }, { yaw: yawTo(g.u) - 0.5, pitch: 0.3 }, { yaw: yawTo(back) + 0.5, pitch: 0.3 }, { yaw: y0 - 0.9, pitch: 0.45 }] }), { x: MX + hw + 24, y: TOP, w: hw, h: 520 });
-    text(ctx, 'From the front', MX, TOP + 554, { px: 20, c: C.ink2 });
-    text(ctx, 'From the side', MX + hw + 24, TOP + 554, { px: 20, c: C.ink2 });
+    const hw = (w - 24) / 2, near = VW.box(res, { table: g, pad: 600 });
+    const y0 = yawTo(g.v), ys = yawTo(g.u), yb = yawTo([-g.u[0], -g.u[1]]);
+    // the worker stands under the panels here: the room below them shows
+    SC.setPerson(VW.personSpot(res, 'under') || x.person);
+    const name = (yaw) => { const d = Math.abs(Math.atan2(Math.sin(yaw - y0), Math.cos(yaw - y0))); return d < 0.45 ? 'From the front' : d < 1.15 ? 'From the front, at an angle' : d < 2.0 ? 'From the side' : 'From the back'; };
+    const views = [{ yaws: [y0, y0 + 0.4, y0 - 0.4, y0 + 0.8, y0 - 0.8] }, { yaws: [ys, yb, ys - 0.4, yb + 0.4, ys + 0.4, yb - 0.4, y0 + 0.9, y0 - 0.9] }];
+    try {
+      views.forEach((v, i) => {
+        const pose = VW.best(res, { aspect: 538 / 520, box: near, table: g, yaws: v.yaws, pitch: 0.22, margin: 0.06, avoid: i ? [views[0].pose.yaw] : null });
+        v.pose = pose;
+        picture(ctx, snap(538, 520, () => pose), { x: MX + i * (hw + 24), y: TOP, w: hw, h: 520 });
+        text(ctx, name(pose.yaw), MX + i * (hw + 24), TOP + 554, { px: 20, c: C.ink2 });
+      });
+    } finally { SC.setPerson(x.person); }
     const box = { x: MX, y: TOP + 600, w, h: 760 };
     if (g.kg) {
       sideDrawing(ctx, g, box);
@@ -441,9 +456,10 @@
   }
   function colourCoding(ctx, x) {
     const { p, res } = x, kit = p.solar.kit || K.KIT, set = kit.sets[p.solar.structure.set] || kit.sets.hdg, w = PW - 2 * MX;
-    SC.build(res, p, { code: true, noGlass: true });
+    const g0 = firstTable(res);
+    SC.build(res, p, { code: true, noGlass: true, person: VW.personSpot(res, 'under') });
     let img = null;
-    try { img = snap(1100, 760, { bb: around(tablesBox(res), 700), yaw: 0.7, pitch: 0.5, z: (res.ours[0] ? res.ours[0].base : 0) + 1200 }); } finally { A.rebuild(); }
+    try { img = snap(1100, 760, bestPose(res, { box: VW.box(res, { tables: true, pad: 700 }), table: g0, pitch: 0.5 })); } finally { SC.build(res, p, { person: x.person }); }
     picture(ctx, img, { x: MX, y: TOP, w, h: 760 });
     const g = res.ours.find((k) => k.kg), f = kit.frame;
     if (!g) { caption(ctx, 'This plan uses a site-cut structure. Member colours apply to the prefab kit.', TOP + 810); return; }
@@ -464,10 +480,9 @@
     const { p, res, S } = x, sh = res.shade, w = PW - 2 * MX, cw = (w - 2 * 20) / 3;
     [9, 12, 15].forEach((hr, i) => {
       const bx = MX + i * (cw + 20);
-      picture(ctx, snap(353, 420, { bb: A.fitBox(), top: true, hour: hr }), { x: bx, y: TOP, w: cw, h: 420 });
+      picture(ctx, snap(353, 420, topPose(siteBox(res)), hr), { x: bx, y: TOP, w: cw, h: 420 });
       text(ctx, '21 December, ' + hourText(hr), bx, TOP + 452, { px: 20, w: 600 });
     });
-    A.sunNow();
     let y = TOP + 500;
     y = caption(ctx, '21 December is the day of the longest shadows. If the panels are clear on this day they are clear all year.', y + 8) + 10;
     const dec = sh ? (sh.decPanels ? sh.decPanels + ' of ' + res.count : 'None') : 'Not counted';
@@ -516,7 +531,10 @@
     A.select(null); A.setMode(null);
     if (!st.res.shade) { try { R.shadeOf(p, A.S, st.res); } catch (e) { /* the pages say "not counted" */ } }
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { /* the system font then */ }
-    const cam = CAM.state(), x = { p, res: st.res, S: A.S }, out = [];
+    const cam = CAM.state(), x = { p, res: st.res, S: A.S, person: VW.personSpot(st.res) }, out = [];
+    // the pictures show the site as built: no colours by sun, no see-through panels, no marks
+    SC.shotMode(true);
+    SC.build(st.res, p, { person: x.person });
     const cv = document.createElement('canvas');
     cv.width = PW; cv.height = PH;
     const ctx = cv.getContext('2d');
@@ -532,7 +550,7 @@
         await new Promise((ok) => setTimeout(ok, 0));
       }
     } finally {
-      CAM.setState(cam); A.sunNow(); A.rebuild(); SC.request();
+      SC.shotMode(false); CAM.setState(cam); A.sunNow(); A.rebuild(); SC.request();
     }
     return out;
   };

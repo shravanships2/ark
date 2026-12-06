@@ -35,6 +35,80 @@
     return W.ours.filter((w) => w.shape === 'prism' && (w.b.solar != null ? w.b.solar : w.k.solar) && w.area > 3e6);
   }
 
+  /* The panel columns of each set of a table, left to right: a table of joined sets ('2x3+2x3') is
+     split where the purlins of two sets lap (or at the frame they share); any other table is one set. */
+  function setsOf(g) {
+    const all = [];
+    for (let c = 0; c < g.cols; c++) all.push(c);
+    const kg = g.kg;
+    if (!kg || !kg.joined) return [all];
+    const z = K.sizeOf(kg.kit, kg.key);
+    const bays = z ? K.baysOf(z) : [];
+    const cuts = [];
+    bays.forEach((b, i) => {
+      if (b.joint) cuts.push((kg.us[i] + kg.us[i + 1]) / 2);
+      else if (i > 0 && b.at === 0 && !bays[i - 1].joint) cuts.push(kg.us[i]);
+    });
+    if (!cuts.length) return [all];
+    const uOf = (c) => -g.Wu / 2 + c * (g.pw + g.gapU) + g.pw / 2;
+    // a panel over a joint (5 wide panels on two 3 kW sets): the sets do not split the columns
+    if (all.some((c) => cuts.some((x) => Math.abs(uOf(c) - x) < g.pw / 2))) return [all];
+    const sets = cuts.map(() => []).concat([[]]);
+    for (const c of all) {
+      let k = 0;
+      while (k < cuts.length && uOf(c) >= cuts[k]) k++;
+      sets[k].push(c);
+    }
+    return sets.filter((x) => x.length);
+  }
+
+  /* The empty places of a table that has more places than panels. how (Settings):
+     'back'  (default) the middle of each set, back (high) row first;
+     'front' the middle of each set, front (low) row first;
+     'end'   whole columns from the end with less sun, so the panels that stay are together.
+     With 'back' and 'front' a place in shade on the check day (21 December) stays empty first,
+     since a panel there loses units, and the sets of a joined table take turns. Returns the slot
+     numbers, i = row * cols + column, row 0 the front row. */
+  function emptyPlaces(g, extra, sunOf, shadeOf, how) {
+    const R = g.rows, C = g.cols;
+    if (how === 'end') {
+      const col = (c) => { const ids = []; for (let r = 0; r < R; r++) ids.push(r * C + c); return ids; };
+      const pickFrom = (ids, n) => ids.slice().sort((a, b) => sunOf(a) - sunOf(b) || b - a).slice(0, n);
+      const sum = (ids) => ids.reduce((a, i) => a + sunOf(i), 0);
+      let lo = 0, hi = C - 1, todo = extra, skip = [];
+      while (todo > 0 && lo <= hi) {
+        const n = Math.min(R, todo), left = pickFrom(col(lo), n), right = pickFrom(col(hi), n);
+        const takeLeft = lo === hi || sum(left) < sum(right);
+        skip = skip.concat(takeLeft ? left : right);
+        if (n === R) { if (takeLeft) lo++; else hi--; }
+        todo -= n;
+      }
+      return skip.sort((a, b) => a - b);
+    }
+    const sets = setsOf(g);
+    const order = sets.map((cols) => {
+      const mid = (cols[0] + cols[cols.length - 1]) / 2, ids = [];
+      for (const c of cols) for (let r = 0; r < R; r++) ids.push({ i: r * C + c, d: Math.abs(c - mid), row: how === 'front' ? r : R - 1 - r });
+      ids.sort((a, b) => shadeOf(b.i) - shadeOf(a.i) || a.d - b.d || a.row - b.row || sunOf(a.i) - sunOf(b.i) || a.i - b.i);
+      return ids.map((x) => x.i);
+    });
+    const took = sets.map(() => 0), skip = [];
+    for (let n = 0; n < extra; n++) {
+      // a place in shade first, then the set with the fewest empty places, then the one with less sun
+      let k = -1;
+      for (let s = 0; s < sets.length; s++) {
+        if (took[s] >= order[s].length) continue;
+        if (k < 0) { k = s; continue; }
+        const a = order[s][took[s]], b = order[k][took[k]];
+        const better = shadeOf(a) !== shadeOf(b) ? shadeOf(a) > shadeOf(b) : took[s] !== took[k] ? took[s] < took[k] : sunOf(a) < sunOf(b);
+        if (better) k = s;
+      }
+      if (k < 0) break;
+      skip.push(order[k][took[k]++]);
+    }
+    return skip.sort((a, b) => a - b);
+  }
+
   async function place(plan, S, opts) {
     const o = opts || {};
     const pause = o.pause || null, cancelled = o.cancelled || (() => false);
@@ -230,23 +304,12 @@
       }
     }
     if (best && !ctx.any) {
-      // a table with more spots than panels: the spare ones at the end with less sun stay empty
+      // a table with more places than panels: which places stay empty, as Settings say
       const extra = R * C - count;
       if (extra > 0) {
-        const col = (c) => { const ids = []; for (let r = 0; r < R; r++) ids.push(r * C + c); return ids; };
         const sunOf = (i) => (best.vals[i] ? best.vals[i].sun - (best.vals[i].dec ? 1 : 0) : 0);
-        const pickFrom = (ids, n) => ids.slice().sort((a, b) => sunOf(a) - sunOf(b) || b - a).slice(0, n);
-        const sum = (ids) => ids.reduce((a, i) => a + sunOf(i), 0);
-        // from the two ends inward, a whole column at a time, so the panels that stay are together
-        let lo = 0, hi = C - 1, todo = extra, skip = [];
-        while (todo > 0 && lo <= hi) {
-          const n = Math.min(R, todo), left = pickFrom(col(lo), n), right = pickFrom(col(hi), n);
-          const takeLeft = lo === hi || sum(left) < sum(right);
-          skip = skip.concat(takeLeft ? left : right);
-          if (n === R) { if (takeLeft) lo++; else hi--; }
-          todo -= n;
-        }
-        best.t.skip = skip;
+        const shadeOf = (i) => (best.vals[i] && best.vals[i].dec ? 1 : 0);
+        best.t.skip = emptyPlaces(best.g, extra, sunOf, shadeOf, S.emptyAt);
       }
       best.g = SO.shape(plan, best.t, W);
       best.g.fit = SO.fits(plan, best.g, W, S, placed);
@@ -305,6 +368,6 @@
     return { ok: true, at: [Math.round(at[0]), Math.round(at[1])], playU: (best.i1 - best.i0) * step, playV: (best.j1 - best.j0) * step, out: Math.round(out), pockets: best.n };
   }
 
-  RP.layout = { place, directions, roofs, fitsHere };
+  RP.layout = { place, directions, roofs, fitsHere, setsOf, emptyPlaces };
   if (typeof module !== 'undefined' && module.exports) module.exports = RP.layout;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

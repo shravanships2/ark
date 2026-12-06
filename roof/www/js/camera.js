@@ -21,7 +21,7 @@
   function apply() {
     if (!cam) return;
     // never a camera nowhere (a number gone wrong somewhere): back to the whole site
-    if (!finite(st)) { const to = fitPose(lastFit.bb, lastFit.o || {}); st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); }
+    if (!finite(st)) { const to = (lastFit.make && lastFit.make()) || fitPose(lastFit.bb, lastFit.o || {}); st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); }
     cam.position.copy(st.pos);
     cam.rotation.set(-st.pitch, st.yaw, 0, 'YXZ');
     // near plane from how far the camera is from what it looks at: close up stays sharp, far away keeps depth
@@ -268,11 +268,51 @@
     if (o.now) { st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); keepOut(); apply(); }
     else animate(to);
   };
+  /* The camera that shows a box (mm: [x0, y0, z0, x1, y1, z1]) as big as the screen allows, looking
+     the way yaw and pitch say. Every corner of the box (or every one of o.points) is inside the view
+     with margin (a share of the half width) to spare, and it sits in the middle of the room left. */
+  CAM.frame = function (box, o) {
+    o = o || {};
+    const yaw = o.yaw != null ? o.yaw : 0.55, pitch = Math.max(PMIN, Math.min(PMAX, o.pitch != null ? o.pitch : 0.62));
+    const s = SC.size(), aspect = o.aspect || (s[0] > 1 && s[1] > 1 ? s[0] / s[1] : 1);
+    const vf = ((cam ? cam.fov : 45) * Math.PI) / 180, k = 1 - (o.margin != null ? o.margin : 0.08);
+    const ty = Math.tan(vf / 2) * k, tx = Math.tan(vf / 2) * aspect * k;
+    const f = new T.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const r = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), u = new T.Vector3().crossVectors(r, f);
+    // o.points: the points (mm, [x, y, z]) to show, in place of the corners of the box
+    const corners = o.points || [];
+    if (!o.points) for (const x of [box[0], box[3]]) for (const y of [box[1], box[4]]) for (const z of [box[2], box[5]]) corners.push([x, y, z]);
+    const lo = [0, 1, 2].map((k) => Math.min(...corners.map((q) => q[k]))), hi = [0, 1, 2].map((k) => Math.max(...corners.map((q) => q[k])));
+    const c = SC.V((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+    const pts = corners.map((p) => { const q = SC.V(p[0], p[1], p[2]).sub(c); return [q.dot(r), q.dot(u), q.dot(f)]; });
+    // the distance back from the middle that lets every pair of corners fit across and up
+    let D = 0.5;
+    for (const a of pts) for (const b of pts) {
+      D = Math.max(D, (a[0] - b[0] - tx * (a[2] + b[2])) / (2 * tx), (a[1] - b[1] - ty * (a[2] + b[2])) / (2 * ty));
+    }
+    // then the camera slides across and up to the middle of what it may
+    const mid = (j, t) => { let lo = -Infinity, hi = Infinity; for (const q of pts) { lo = Math.max(lo, q[j] - t * (q[2] + D)); hi = Math.min(hi, q[j] + t * (q[2] + D)); } return (lo + hi) / 2; };
+    const a = mid(0, tx), b = mid(1, ty);
+    return { yaw, pitch, pos: c.clone().addScaledVector(f, -D).addScaledVector(r, a).addScaledVector(u, b), dist: D };
+  };
+  /* go to a pose (from CAM.frame), gliding unless o.now. make: the function that gives the pose,
+     kept to give it again when the view gets its size */
+  CAM.go = function (to, o) {
+    o = o || {};
+    if (!to) return;
+    if (o.make) lastFit = { make: o.make };
+    const s = SC.size();
+    CAM.blind = !(s[0] > 1 && s[1] > 1);
+    if (o.now) { stopAnim(); st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); if (o.keepOut !== false) keepOut(); apply(); }
+    else animate(to, o.ms || 520);
+  };
   /* the view got its size after a fit was made without one: that fit again, now right */
   SC.onSize = () => {
     if (!CAM.blind) return;
-    const to = fitPose(lastFit.bb, lastFit.o);
-    if (CAM.blind) return;
+    const to = lastFit.make ? lastFit.make() : fitPose(lastFit.bb, lastFit.o);
+    const s = SC.size();
+    CAM.blind = !(s[0] > 1 && s[1] > 1);
+    if (CAM.blind || !to) return;
     stopAnim();
     st.yaw = to.yaw; st.pitch = to.pitch; st.pos.copy(to.pos); keepOut(); apply();
   };
@@ -291,5 +331,6 @@
     return (st.yaw * 180) / Math.PI - faces - 180;
   };
 
+  CAM.PMAX = PMAX;
   CAM.init = function () { cam = SC.camera; apply(); };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

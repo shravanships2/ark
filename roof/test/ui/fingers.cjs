@@ -60,6 +60,9 @@ const find = (list, kind, own) => list.find((b) => b.kind === kind && (own === u
 async function blocks(T) {
   const { p, tap, drag, scr, st, wait } = T;
   await T.open('demo=1');
+  // the drags below are planned on the three-quarter view from the street (the opening view of 5.2):
+  // the best view of 5.3 looks from the side the panels face, where the table stands before the mumty
+  await p.evaluate(() => RP.cam.fit(RP.app.fitBox(), { now: true })); await wait(300);
   let bl = await T.blocks();
   const house = find(bl, 'house'), mumty = find(bl, 'mumty', true), tank = bl.find((b) => b.kind === 'tank' && b.on === mumty.id);
   await tap(...(await scr(mumty.c[0], mumty.c[1], mumty.top)));
@@ -358,6 +361,16 @@ async function more(T) {
   await p.waitForFunction(() => RP.app.state.screen === 'edit' && RP.app.state.res && !RP.app.state.busy && RP.app.state.res.ours.length > 0, null, { timeout: 30000 }); await wait(600);
   let tb = (await T.tables()).filter((t) => t.ours);
   ok('the 6 kW example opens with two 3 kW sets joined, 10 panels of 620 W', tb.length === 1 && tb[0].size === '2x3+2x3' && tb[0].count === 10 && tb[0].ok, tb.map((t) => [t.size, t.count, t.ok, t.why]));
+  const sk = await p.evaluate(() => RP.app.state.plan.tables.filter((t) => t.ours !== false).map((t) => t.skip));
+  ok('its two empty places are in the middle of the back row, one in each set', JSON.stringify(sk) === '[[7,10]]', sk);
+  // Settings: the empty places in the front row instead; the panels are placed again by themselves
+  await p.evaluate(() => RP.share.settings()); await wait(500);
+  await p.locator('.sheet .kv', { hasText: 'Empty places on a set' }).click(); await wait(400);
+  await p.locator('.sheet .opt, .sheet button', { hasText: 'Middle of the front row' }).first().click(); await wait(600);
+  await p.waitForFunction(() => !RP.app.state.busy, null, { timeout: 30000 }); await wait(400);
+  const sk2 = await p.evaluate(() => RP.app.state.plan.tables.filter((t) => t.ours !== false).map((t) => t.skip));
+  ok('Settings put them in the middle of the front row', JSON.stringify(sk2) === '[[1,4]]', sk2);
+  await p.evaluate(() => { RP.app.S.emptyAt = 'back'; RP.app.saveSettings(); RoofApp.back(); }); await wait(300);
   // trees and the tower
   await T.open('demo=1&example=around&tab=build');
   let bl = await T.blocks();
@@ -396,6 +409,17 @@ async function more(T) {
   ok('its pages are the views asked for', ['Project details', 'Top view', '3D views', 'Roof dimensions', 'Shadow objects', 'Structure plan', 'Side view', 'Structure colour coding'].every((t) => pdf.titles.includes(t)), pdf.titles);
   await p.locator('.docv-bar .ib').click(); await wait(300);
   ok('the preview closes', (await p.locator('.docv').count()) === 0);
+  // the 3D pictures do not follow the screen: built again after the camera, the time and the Steel view changed
+  const same = await p.evaluate(async () => {
+    const A = RP.app;
+    const marks = async () => { const out = {}; for (const q of await RP.doc.build()) if (['Design summary', 'Top view', '3D views', 'Side view'].includes(q.title)) { const b = new Uint8Array(await q.blob.arrayBuffer()); let h = 7; for (let i = 0; i < b.length; i += 7) h = (Math.imul(h, 31) + b[i]) >>> 0; out[q.title] = h; } return out; };
+    const a = await marks();
+    RP.cam.setState({ yaw: 2.9, pitch: 0.2, pos: [30, 3, 25] }); A.setTime(16.8); A.state.steel = true; A.rebuild();
+    const b = await marks();
+    A.state.steel = false; A.rebuild();
+    return { a, b, time: A.state.plan.view.time };
+  });
+  ok('the 3D pictures of the document are the same whatever the screen shows', JSON.stringify(same.a) === JSON.stringify(same.b) && Object.keys(same.a).length === 4, same);
 }
 
 async function camera(T) {
@@ -440,6 +464,22 @@ async function camera(T) {
   const n1 = W.find((b) => b.kind === 'neighbour');
   for (let i = 0; i < 6; i++) await T.two([mid[0] - 20, mid[1]], [mid[0] + 20, mid[1]], [mid[0] - 150, mid[1]], [mid[0] + 150, mid[1]], 8);
   ok('zooming in hard never goes inside', await p.evaluate(() => { const c = RP.cam.state(), x = c.pos[0] * 1000, y = -c.pos[2] * 1000, z = c.pos[1] * 1000; return !RP.app.state.res.W.list.some((w) => w.shape === 'prism' && z < w.z1 && z > w.z0 + 1 && RP.geo.inPoly(w.poly, x, y)); }), n1 && n1.id);
+  // Fit and Play: the best view, worked out by the app, wherever the camera was
+  const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  await p.locator('#btnFit').click(); await wait(900);
+  let v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.72, pad: 1800, margin: 0.06 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch, seen: b.seen } }; });
+  ok('Fit goes to the best view of the roof', turned(v.c.yaw, v.b.yaw) < 1e-3 && Math.abs(v.c.pitch - v.b.pitch) < 1e-3 && v.b.seen > 0.8, v);
+  const g = await p.evaluate(() => { const t = RP.app.state.res.ours[0]; return RP.views.yawTo(t.v); });
+  ok('it looks at the panels from the side they face', turned(v.c.yaw, g) < 1.4, [v.c.yaw, g]);
+  await p.evaluate(() => RP.cam.setState({ yaw: -2.6, pitch: 0.15, pos: [-25, 4, -20] }));
+  await p.evaluate(() => RP.app.play(true)); await wait(1100); await p.evaluate(() => RP.app.play(false));
+  v = await p.evaluate(() => { const b = RP.views.best(RP.app.state.res, { pitch: 0.82, pad: 2200, walls: 3000 }); return { c: RP.cam.state(), b: { yaw: b.yaw, pitch: b.pitch } }; });
+  ok('playing the day turns the view to the best angle for the shadows', turned(v.c.yaw, v.b.yaw) < 1e-3 && Math.abs(v.c.pitch - v.b.pitch) < 1e-3, v);
+  // the Steel view: a worker under the panels for scale
+  await p.locator('#btnSteel').click(); await wait(500);
+  const man = await p.evaluate(() => { let n = 0; RP.scene.three.scene.traverse((o) => { if (o.isMesh && !o.userData.kind && o.parent && o.parent.type === 'Group' && o.parent.parent && o.parent.children.length > 20) n++; }); return { n, spot: RP.views.personSpot(RP.app.state.res, 'under') }; });
+  ok('the Steel view shows a worker standing under the panels', man.n >= 20 && man.spot && man.spot.under, man);
+  await p.locator('#btnSteel').click(); await wait(300);
 }
 
 /* The rest: a new plan, the number pad's units, tracing a building, the sheets, the Back button. */
