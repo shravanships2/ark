@@ -55,6 +55,7 @@ Bharat Tyagi, founder. He tests every build on his phone and sends feedback in p
 | Emulator pictures | Branch `shots/roof`, from the screens listed in `roof/tools/screens.txt`. |
 | Design docs | `roof/docs/blocks-solution.md` (version 5.0), `roof/docs/structure-solution.md` (5.1: kit, Draw, fit, document design). The Claude project holds copies as `claude/roof-planner-blocks-solution.md` and `claude/roof-planner-structure-solution.md` (the second as of 5.1.1; the file here is the newer one). |
 | Page for the owner | Claude artifact "Roof Planner Structures", https://claude.ai/artifact/12s3wQ2eVUP9URrX5iZ8Wq |
+| Design files | `roof/design/`: the ST Green logo, S7 Sketch Stack (`stg-logo.svg`, with the SOLAR ENERGY line, white for dark), taken from the Claude canvas "ST Green Logo Concepts", https://claude.ai/artifact/4CEmQVaz98UVBvcevFZk7H, board `SunlitS7`; the proposed SuryaX icon and name (`suryax-*.svg`); `doc-next.patch`, the document changes of 6 Dec as made in a test copy, not in the app yet (section 12). |
 | Supplier drawings | ASK Solar Structures: side view 1800-2400 (5 Dec 2026), 2Px4 top view, 2Px5 top view; two purchase invoices (hot dip, ZAM). Their numbers are in `www/js/engine/kit.js`. |
 
 Rules of the repository: keys and passwords never in code, docs or chat (they are repository secrets).
@@ -341,6 +342,11 @@ again, leave out, their panels.
 | 6 Dec, 22:41 | Later, not now: accounts, organisations and a database; "Prepared by" on the document will be the person logged in. |
 | 6 Dec, 23:19 | The two signature boxes of the Notes and approval page are named as on SolarSquare's site form ("dev done by or something like that and client signature"). Taken as "Design done by" and "Client signature". Not "For ST Green Energy" with Shravan under it: "i developed the app i won't be always making the design". The developer is the credit only; the person who made the design is the plan's executive. |
 | 6 Dec, 23:19 | "don't clutter the pdf pages with repeated info": a detail is printed once, not on every page. The cuts are listed in section 12 (Claude's list, to confirm). |
+| 6 Dec, 23:43 | The credit: "only on front page and minimal", "developed by shravan chaudhary minimal aesthetic credits on page 1". No credit on the last page. |
+| 6 Dec, 23:43 | The app's name: "suryax: solar roof planer", written here as **SuryaX: Solar Roof Planner**. A new logo for the app in the Sunlit look is to be designed. |
+| 6 Dec, 23:43 | "put the st green logo properly in the app bro our latest new logo design": the S7 Sketch Stack logo in the app and on the document, in place of the gold dot and the name in letters. |
+| 6 Dec, 23:43 | "remove solar done right line from first page too": the tag line is printed nowhere on the document. |
+| 6 Dec, 23:43 | "this time let me see the whole pdf": all 11 pages were built by a test copy and sent to him as a PDF and on the canvas. The app is not changed. He has still not said build. |
 
 ## 11. Open points and assumptions (confirm with Bharat)
 
@@ -352,8 +358,9 @@ again, leave out, their panels.
    does not fit the kit). Reliance 710 HJT size not confirmed.
 6. Lattice tower shade 25%, antennas 60%: assumptions. Tree 85% and 45% follow published measurements.
 7. The default panel of a new plan is Waaree 580 W.
-8. Company lines on the document: ST Green Energy, Solar Done Right, 97626 69501 · 97626 69702,
-   stgreenenergy.in. No logo picture yet (the logo is not final).
+8. Company lines on the document: 97626 69501 · 97626 69702 and stgreenenergy.in on page 1 only. The logo is
+   the S7 Sketch Stack (he calls it "our latest new logo design"; he has not named a final logo, so it may
+   change). The tag line "Solar Done Right" is no longer printed (6 Dec 23:43).
 9. Standard notes on the document are empty: his terms are not known.
 10. Empty places: the front row and shade first are confirmed (6 Dec, 22:00). Open: 6 kW with 11 panels of
     580 W on two joined 3 kW sets puts its one empty place in the middle of one set; he has not said.
@@ -362,22 +369,18 @@ again, leave out, their panels.
 12. 6 kW on one 5 kW set: 10 × 600 W = 6.0 kW, 10 × 620 W = 6.2 kW, only with panels 1,134 wide. 3 frames
     instead of 4, no empty place, purlin line 5,950 instead of 7,110. To ask ASK once: 10 of the 2,382 long
     panels on this set. Bharat has said 6 kW only: other sizes keep their sets (8 kW as 4 + 4, 10 kW as 5 + 5).
-13. The new name of the app is not chosen. Rejected (round 1): Mihira, Vishwakarma, Chhaya, Sanjaya, Dhruva,
-    Akshaya (he gave no reason; they read like people's first names). Proposed in round 2, none a common
-    first name: Vyuha (Claude's pick: the formations of the Mahabharata; vyuha is an array, and the app
-    plans the panel array), Pushpak, Syamantak, Meru, Shanku, Khaga, Tvashta, Trinetra. Not Arka (ARKA 360
-    is a solar design software), not Aruna (ARUN is the ministry's rooftop solar app), not Konark (Konark
-    Energy and Konark Group are in solar). Trade mark register, Play Store and domain are not checked.
-    Until he picks, the app stays Roof Planner.
-14. The credit is not chosen. Rejected (round 1): a title block, a signature line, a small mark. Proposed in
-    round 2, bigger and as a brand: 1, a deep green band at the foot of the first and the last page
-    ("Designed on <APP> · Rooftop solar design software" left, "Created by Shravan Chaudhary" right);
-    2, the name as one unit on white ("<APP> by Shravan Chaudhary") under a gold rule; 3, a round design
-    seal with the same words. After 23:19 (no repeated details) the canvas shows the credit full size on
-    page 1 and as one slim line on the last page ("Designed on <APP>" left, "Created by Shravan Chaudhary"
-    right, on a pale green strip). The slim line is Claude's reading: a second full band under the
-    signature boxes repeats page 1 and reads as if the developer were a party to the approval. He asked
-    earlier for "visible on the front and last page", so the full band comes back if he says so.
+13. The app's name is **SuryaX: Solar Roof Planner** (Bharat, 6 Dec 23:43, typed "suryax: solar roof planer";
+    the capital X and the spelling Planner are Claude's reading). Two quick web searches found no solar
+    software named SuryaX. Near names in solar: Suryatech (AHAsolar's app for rooftop solar work),
+    SuryaLogix (solar monitoring), SolarX (a startup challenge of the International Solar Alliance). Trade
+    mark register, Play Store and domains are not checked. Rejected before: Mihira, Vishwakarma, Chhaya,
+    Sanjaya, Dhruva, Akshaya (round 1); Vyuha, Pushpak, Syamantak, Meru, Shanku, Khaga, Tvashta, Trinetra
+    (round 2). Not Arka, Aruna or Konark (taken in solar).
+14. The credit is decided (6 Dec 23:43): on page 1 only, one quiet line above the footer rule. Left: the
+    app's mark, "SuryaX" and "Solar Roof Planner". Right: "Developed by Shravan Chaudhary". The app's name
+    is in the line by Claude's choice: without it the line reads as if he had made the customer's design,
+    which he does not want (23:19). Rejected before: a title block, a signature line, a small mark
+    (round 1); a deep green band, a name lockup, a design seal (round 2); any credit on the last page.
 15. The setting for the Notes and approval page: its place (Settings, Documents) and its three choices
     ("Last page of the PDF", "Separate PDF", "Not included") are Claude's words, to confirm. Default: last
     page of the PDF.
@@ -388,57 +391,75 @@ again, leave out, their panels.
 17. The list of repeated details to cut (section 12) is Claude's, from the 5.3.0 sample PDF. He has seen
     four pages of it on the canvas (1, 7, 10, 11), not pages 2, 3 and 4. Also proposed and not asked: rows
     with no value on Project details ("To be confirmed", charges of ₹0, cable lengths of 0) are left out,
-    because an untouched ₹0 reads as a promise of no extra charge.
+    because an untouched ₹0 reads as a promise of no extra charge. He saw all of it in the sample PDF of
+    6 Dec 23:43 and has not answered yet.
+18. The SuryaX logo is proposed, not approved: an X made of two gold sun rays above and a roof with panels
+    below, the sun behind the ridge, on a deep green tile (a light tile is the other choice); the name in
+    Poppins Bold with the X in amber and a spaced line SOLAR ROOF PLANNER, as on the S7 logo. He rejected
+    several rounds of the ST Green logo as looking machine made and likes a glossy finish with real depth:
+    expect changes. Files in `roof/design/`, shown on the canvas board "SuryaX: the app logo".
+19. The sample plan names Shravan as its executive. The sample PDF was made with "Site executive" in its
+    place, and with sample project details typed for it (inverter Ground floor, payment Bank transfer,
+    cable lengths, one note, two points for the customer). The sample plan needs a neutral name at the build.
+20. Where the ST Green logo sits in the app is Claude's first placing: at the top of the Home screen in
+    place of the words "ST Green Energy", the title "SuryaX" and "Solar Roof Planner" under it. Other
+    places (splash, About, the share texts) are not drawn yet.
 
 ## 12. Not built yet, in the order planned
 
-**Next build first (Bharat, 6 Dec 22:00 to 23:19, after testing 5.3.0; he said note, do not code yet):**
+**Next build first (Bharat, 6 Dec 22:00 to 23:43, after testing 5.3.0). He has not said build: he wanted
+the design agreed first, and on 6 Dec 23:43 he asked to see the whole PDF.**
 
-The proposed layout of the document is drawn on the Claude design canvas "Design PDF: proposed new layout",
-https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe (page 1, an inside page, Sun and shade, the Notes and approval
-page, three credits of round 2). Build the document only after he has chosen there.
+The whole document as it will be is on the Claude design canvas "Design PDF: proposed new layout",
+https://claude.ai/artifact/Vhdf3bQL9jNR6vyBQ98AFe: all 11 pages and the board of the SuryaX logo. The pages
+are real: a **test copy** of the app's pages in Claude's session built them from the sample site (3 kW,
+620 W panels, the empty place in the front row), and he got the same pages as "SuryaX sample design.pdf".
+The app is not changed. What the test copy changes is kept as `roof/design/doc-next.patch` (it applies to
+5.3.0 with `git apply`; it needs `roof/design/stg-logo.svg` as `www/img/stg-logo.svg` and
+`roof/design/suryax-icon.svg` as `www/img/suryax-mark.svg`). At the build: apply it, add what it leaves
+out, then the tests and the version.
 
-- Notes and approval page (6 Dec 23:19): two boxes side by side, each with its name in a strip at the
-  top, empty space to sign and a "Date" line: "Design done by" and "Client signature". No printed names in
-  the boxes. Notes and the customer's list at the top, the approval sentence and the boxes at the foot.
-- No repeated details (6 Dec 23:19). Rule: page 1 is the summary, every other page prints only what page 1
-  does not show.
-  - Footer (`frame()`): page 1 has the website and the phones on the left and the page number on the
-    right. Pages 2 to 11 have the customer's name on the left and the page number on the right. No
-    website, phones or plan number on pages 2 to 11. The separate approval sheet adds the plan number
-    after the customer's name.
-  - Page 2, Project details: the rows Customer name, Project ID and Structure type go (all on page 1).
-    "Project capacity" becomes "Panel" with the make and model only (the size and the count are on page 1).
-  - Page 3, Top view: the table under the picture is printed only when the plan has more than one table
-    (with one table it repeats the tiles of page 1).
-  - Page 4, 3D views: not the picture of page 1 again. Two other angles (the second view of today and
-    one more).
-  - Page 10, Sun and shade: the row "System size" goes. Sun score and estimated generation stay here with
-    the full note; page 1 keeps its tiles with the asterisk and the estimate note (standing rule: units
-    never without the note).
-  - The credit: full size on page 1, one slim line on the last page (open point 14).
+In the patch (he has seen it as the sample PDF):
+- `frame()`: the ST Green logo at the head of every page; no tag line; at the foot the website and the
+  phones on page 1, the customer's name on the other pages, the page number on the right; no credit line.
+- Page 1: the one credit line (open point 14).
+- Page 2, Project details: only what page 1 does not say (Panel, Inverter location, Payment type, Excess
+  cable, Overhang, Offering type). A row nobody filled in is left out; charges and lengths only when
+  there are any.
+- Page 3, Top view: a **true plan**. `SC.shot(w, h, setup, plan)` takes `[x0, y0, x1, y1, zTop]` in mm
+  and draws with an orthographic camera looking straight down, the front of the house at the bottom. A
+  scale bar on the picture. The list of tables only with more than one table; the picture is taller
+  without it. Why: the perspective top picture of 5.3.0 drew high things further out (the glass low edge,
+  110 inside the parapet and 2,010 above the roof, was drawn about 500 further out from 24.8 m up), so
+  the panels looked as if they reached over the wall. Same model, colours and shadows as before.
+- Page 4, 3D views: two more sides (the other side; from behind the panels), not the picture of page 1.
+- Page 7 is headed "Structure layout plan".
+- Page 10, Sun and shade: the three pictures are true plans; no "System size" row. Sun score and units
+  stay with the full note (page 1 keeps its tiles with the asterisk and the note: the standing rule).
+- Page 11, Notes and approval: two boxes to sign, "Design done by" and "Client signature", each with its
+  name in a strip at the top and a Date line; no names printed; no credit.
+- Home screen: the ST Green logo, "SuryaX", "Solar Roof Planner" (open point 20).
+- The PDF names SuryaX Solar Roof Planner as its producer.
 
+Not in the patch, to do at the build:
+- The setting for the Notes and approval page (Settings, Documents): Last page of the PDF (default),
+  Separate PDF (its own file, to print and sign; it adds the plan number after the customer's name),
+  Not included (10 pages).
+- Settings, Documents, "line beside the name": no longer printed. Take the field out.
+- The new name everywhere: the label under the icon, the page title, About, the share texts ("Open it in
+  the Roof Planner"), the file names of the release, the copyright headers, this file. The Android
+  application id stays (a new id would install as a second app). ST Green Energy stays the company in
+  the app and on the document.
+- The app icon in every Android size from the approved logo; the logos on the splash and About.
+- Finger tests: the logo is drawn on every page, page 1 alone carries the credit, the true plan is the
+  same whatever the screen shows.
+- The sample plan: a neutral executive name (open point 19).
 - Empty places: default `emptyAt: 'front'` (middle of the front row); Settings keeps the three choices.
 - `K.options`: a 6 kW system with panels of 600 W and up tries one 5 kW set (`2x5`, 10 places) first,
   then 3 + 3 joined, then separate tables. Hot dip and ZAM both have the 5 kW set.
-- The document's top views (page 3 and the three on the sun page) as a **true plan**: an orthographic
-  camera looking straight down. Reason: the perspective top picture draws high things further from the
-  middle. Measured on the sample (3 kW, 620 W): the glass low edge is 110 inside the inner face of the
-  front parapet and 2,010 above the roof; from the camera 24.8 m above the roof it is drawn about 500
-  further out, the parapet top (900 high) about 220, so the glass looks as if it reaches the outer edge of
-  the parapet. The structure plan and the 3D model are right.
-  The picture must look as it does now (same model, colours and shadows); only the lean goes.
-- Design PDF, 11 pages as now, with the Notes and approval page last. A new setting (Settings, Documents,
-  "Notes and approval page"): Last page of the PDF (default), Separate PDF (its own file, to print and
-  sign), Not included (10 pages). The tag line (`COMPANY.tag`) in the header of page 1 only; page 7 headed
-  "Structure layout plan"; the line "Made with Roof Planner. Developed by Shravan Chaudhary." out of
-  `frame()`, the chosen credit on the first and the last page (the last page is Sun and shade when the
-  approval page is not included). "Prepared by" stays the plan's executive until accounts exist.
 - The Top button: an orthographic camera while the view looks straight down, the perspective camera again
   as soon as it is tilted. Fingers (pan, pinch, pick, drag) must work the same in both: to test.
-- The new name of the app, once chosen: the label under the icon, the title in the app, the credit, the
-  file names of the release and this file. The Android application id stays (a new id would install as a
-  second app). ST Green Energy stays the company in the app and on the document.
+- "Prepared by" stays the plan's executive until accounts exist.
 
 1. Site pack for the team: marking sheet at a larger scale, material list (the count already equals the invoices).
 2. The way past check (600 mm); the green margin patch in the top view. (The worker for scale is in 5.3.)
