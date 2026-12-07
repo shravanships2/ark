@@ -52,7 +52,7 @@ declare
   gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
   akansha uuid := (select id from public.staff where name = 'Akansha' and active);
   pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
-  saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
+  saurav  uuid := (select id from public.staff where name = 'Rajkumar' and active);
   ceo     uuid := (select id from public.staff where name in ('Shravan', 'Shravan (CEO)') and active order by name limit 1);
   -- the Operations manager (the "Shravan (Manager)" login is archived in Build 15), else the CEO
   mgr     uuid := coalesce((select s.id from public.staff s join public.staff_roles sr on sr.staff_id = s.id
@@ -84,7 +84,7 @@ declare
   k       text;
 begin
   if anjali is null or aryan is null or gaurav is null or akansha is null or pankaj is null or saurav is null or ceo is null or mgr is null then
-    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Saurav and Shravan)';
+    raise exception 'The demo needs the starting team (Anjali, Aryan, Gaurav, Akansha, Pankaj, Rajkumar and Shravan)';
   end if;
 
   for r in select * from (values
@@ -375,7 +375,7 @@ begin
      from public.visit_feedback f join public.leads x on x.id = f.lead_id
     where x.phones[1] = '9837010012' and x.form_answers->>'demo' = 'true' and f.result is null;
 
-  -- Build 20 (leave, R89): Saurav asks for a day off the day after tomorrow, waiting for an approver; the Operations
+  -- Build 20 (leave, R89): Rajkumar asks for a day off the day after tomorrow, waiting for an approver; the Operations
   -- manager has put Pankaj on leave for two days next week, so his name says On leave wherever a person is picked.
   perform private.leave_ask(saurav, now() - interval '1 hour', private.working_day_from(d0 + 2), private.working_day_from(d0 + 2),
             'family', 'full', 'Cousin''s wedding in Mathura');
@@ -586,14 +586,14 @@ $demo$;
 --   * Brijesh Kumar Singh (Registration): the agreement made after the load enhancement, so the stamp at the
 --     Torrent office is Pankaj's now; Pankaj's trip there tomorrow takes it along with Seema Khandelwal's
 --     meter check.
---   * Kamlesh Yadav (Installation): Saurav picked as the installation lead of this job.
+--   * Kamlesh Yadav (Installation): Rajkumar picked as the installation lead of this job.
 do $demo15$
 declare
   pankaj  uuid := (select id from public.staff where name = 'Pankaj' and active);
   aryan   uuid := (select id from public.staff where name = 'Aryan' and active);
   gaurav  uuid := (select id from public.staff where name = 'Gaurav' and active);
   akansha uuid := (select id from public.staff where name = 'Akansha' and active);
-  saurav  uuid := (select id from public.staff where name = 'Saurav' and active);
+  saurav  uuid := (select id from public.staff where name = 'Rajkumar' and active);
   ceo     uuid := (select id from public.staff where name in ('Shravan', 'Shravan (CEO)') and active order by name limit 1);
   j       public.jobs%rowtype;
   s       public.job_steps%rowtype;
@@ -649,7 +649,7 @@ begin
               private.working_day_from(private.local_day(now()) + 1), v_tasks);
   end if;
 
-  -- 3. Kamlesh Yadav: Saurav picked as this job's installation lead
+  -- 3. Kamlesh Yadav: Rajkumar picked as this job's installation lead
   select x.* into j from public.jobs x join public.leads l on l.id = x.lead_id
    where l.phones[1] = '9837010026' and l.form_answers->>'demo' = 'true';
   if found and saurav is not null and ceo is not null then

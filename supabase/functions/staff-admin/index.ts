@@ -36,7 +36,9 @@ const FOREVER = '876000h'; // about 100 years: how Supabase Auth writes a block 
 type Action = 'create_login' | 'set_password' | 'turn_off' | 'turn_on';
 const ACTIONS: readonly string[] = ['create_login', 'set_password', 'turn_off', 'turn_on'];
 
-// Easy to read out on a call: "arka" and six digits. It only lasts until the person logs in.
+// Easy to read out on a call: "arka" and six digits. Since request R95 (7 Dec 2026) it is the person's
+// password until whoever manages people sets another: nobody changes their own, so no login is marked as
+// holding a temporary password any more.
 function makePassword(): string {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000;
   return `arka${100000 + n}`;
@@ -114,7 +116,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       email: `${staff.phone}@${LOGIN_DOMAIN}`,
       password,
       email_confirm: true,
-      user_metadata: { name: staff.name, temp_password: true },
+      user_metadata: { name: staff.name, temp_password: false },
     });
     if (error || !data.user) return reply(400, { error: 'login_not_made', detail: error?.message });
     // The database links a new login to its staff row by the phone number; this makes sure of it.
@@ -130,7 +132,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const attributes =
     action === 'set_password'
-      ? { password, email: `${staff.phone}@${LOGIN_DOMAIN}`, email_confirm: true, user_metadata: { temp_password: true } }
+      ? { password, email: `${staff.phone}@${LOGIN_DOMAIN}`, email_confirm: true, user_metadata: { temp_password: false } }
       : action === 'turn_off'
         ? { ban_duration: FOREVER }
         : { ban_duration: 'none' };
