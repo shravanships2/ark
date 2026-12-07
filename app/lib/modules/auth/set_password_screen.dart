@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/grouped.dart';
 
-/// Choose your own password: after Shravan gave you a temporary one (forced), or any time from More.
+/// Change your own password, from More. Since request R95 (7 Dec 2026) only whoever manages people has
+/// the row: everyone else's password is set in People and stays until it is set again there. The forced
+/// form (a temporary password to replace at the first login) is no longer reached.
 class SetPasswordScreen extends StatefulWidget {
   const SetPasswordScreen({super.key, required this.forced});
 

@@ -10,6 +10,7 @@ import 'lead_actions.dart';
 import 'lead_documents.dart';
 import 'lead_icons.dart';
 import 'lead_location_ui.dart';
+import 'roof_design.dart';
 import 'lead_page_parts.dart';
 import 'lead_rules.dart';
 import 'lead_sheets.dart';
@@ -160,6 +161,9 @@ class DetailsTab extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
           child: Text('Each card has its own Edit. A detail nobody has asked yet shows in amber, and the next call asks for it.', style: leadCaption),
         ),
+      // request R95: the roof design made in SuryaX, first on the tab; a tap opens its PDF, SuryaX opens the plan.
+      // It takes no room when the lead has no plan and this person has no SuryaX.
+      RoofDesignSection(leadId: lead.id, customer: lead.name, nameOf: (id) => v.staff.nameOf(id, nobody: ''), now: v.now, margin: _margin(wide)),
       label('Contact', _contactFields(lead)),
       ArkaGroup(margin: _margin(wide), children: [
         if (lead.phones.isEmpty)

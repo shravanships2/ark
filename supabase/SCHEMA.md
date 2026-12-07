@@ -1124,7 +1124,7 @@ their folded line), `private.apply_cover()` every 15 minutes (leave cover, worki
 | `survey_cancel(p_booking uuid, p_reason text)` | survey_bookings | `leads.assign` or the executive | Calls the visit off |
 | `visit_log(p_booking uuid, p_result text, p_note text = null, p_tags text[] = '{}', p_next_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | survey_bookings | the executive, or `leads.all` | At the visit: `met` or `couldnt_meet` (reason and a next step). The place goes on his trail |
 | `survey_record(p_booking uuid, p_data jsonb, p_quote_by text = 'me', p_next_at timestamptz = null)` | surveys | the executive, or `leads.all` | The survey with "How did it go?" (`p_data` keys are the `surveys` columns; `result` required). Survey done; the quotation task is `me`, `office` (queue) or `none` |
-| `site_check_ask(p_lead uuid, p_check_at timestamptz, p_what text[], p_note text = null, p_photos text[] = '{}', p_installer uuid = null, p_booking uuid = null)` | site_checks | works the lead | Asks the installation team (Saurav by default) for a date and time; his task and push |
+| `site_check_ask(p_lead uuid, p_check_at timestamptz, p_what text[], p_note text = null, p_photos text[] = '{}', p_installer uuid = null, p_booking uuid = null)` | site_checks | works the lead | Asks the Project Coordinator (Rajkumar by default; the role key is `installation_lead`) for a date and time; his task and push |
 | `site_check_move(p_check uuid, p_check_at timestamptz, p_reason text = null)` | site_checks | the installer (reason required), or whoever works the lead (the asker too while he works it) | A new time; the other person is told |
 | `site_check_record(p_check uuid, p_result text, p_changes text = null, p_note text = null, p_photos text[] = '{}', p_new_at timestamptz = null, p_lat float8 = null, p_lng float8 = null)` | site_checks | the installer on it (`site_checks.do`), or `leads.all` | `feasible`, `feasible_with_changes` (`p_changes`), `not_feasible` (reason in `p_note`), or `couldnt_check` (reason and `p_new_at`; stays open) |
 
@@ -2029,13 +2029,14 @@ and by View everything; written only by the functions below. In the live feed.
 | summary | jsonb not null | for lists and the lead page: `kwp`, `panels`, `panel` (make, model, watt in words), `structure` (in words), `sets`, `tilt`, `faces`, `low_mm`, `high_mm`, `fits` (boolean), `overhang` (words or null), `units` (a year, estimate), `score` (sun score, %), `customer`, `executive` |
 | title | text | the customer's name as written in the plan |
 | app_version | text | the SuryaX version that saved it |
-| pdf_link | text | a link to the design PDF kept elsewhere, when there is one (none yet) |
-| pdf_at | timestamptz | when that PDF was made |
+| pdf_link | text | the link of the design PDF in Google Drive, once SuryaX shared it (request R95) |
+| pdf_at | timestamptz | when that PDF was shared |
+| pdf_file, pdf_version, pdf_by | text, int, uuid | the file's id in Drive, the plan's version it shows, who shared it (request R95) |
 | made_by, made_at | uuid, timestamptz not null | the first save |
 | updated_by, updated_at | uuid, timestamptz not null | the newest save |
 
-Only the plan is kept, no PDF or video (Shravan, 7 Dec: the space): SuryaX makes the PDF and the video again from
-the plan.
+Only the plan is kept in the database, no PDF or video (Shravan, 7 Dec: the space): SuryaX makes the PDF and
+the video again from the plan. Since request R95 a shared PDF is kept in Google Drive and its link here.
 
 | Function | Returns | Who | What it does |
 | --- | --- | --- | --- |
@@ -2048,6 +2049,46 @@ the plan.
 
 New error codes: `suryax_off` (the login has no Use SuryaX), `stale_version` (another phone saved the plan first;
 the detail holds the newest version), `other_lead` (the plan belongs to another lead), `plan_too_big` (over 1.5 MB).
+
+#### The Project Coordinator, the technical survey in SuryaX, the design PDF (request R95, 7 Dec 2026)
+
+Migration `20261207150000_coordinator_and_roof_design.sql`; functions `drive` and `staff-admin`.
+
+- **The role.** The role with the key `installation_lead` is named **Project Coordinator** (the key stays: the
+  Jobs rules use it). Its person is **Rajkumar** (the sample name Saurav is gone). He does the technical surveys
+  (the roof plan), leads the installation and its quality, and has `suryax.use`. A technical survey asked from a
+  lead (`site_check_ask`) goes to him by default, as before.
+- **The surveyor in SuryaX.** Whoever is asked for a technical survey of a lead has `site` access to it
+  (`private.lead_access`). With it he picks the lead in SuryaX, reads its facts and saves the roof plan:
+  `suryax_leads` lists the leads he works and the leads he surveys, his work of today first (a visit, or a
+  survey), then his other open surveys by their time; each lead carries `survey_at` (the open survey asked of
+  him, else null). `suryax_lead` answers for any access level, with `works` (he may save a plan: full or site)
+  and `survey` (`{id, check_at, what, note, asked_by}` of the open survey asked of him, else null); each plan in
+  `plans` carries `pdf_link`, `pdf_at`, `pdf_version`. `roof_plan_save` takes full or site access;
+  `roof_plan_get` any level (or View everything), with the PDF fields; `roof_plans_mine` counts site access.
+  The table's row security shows a plan to whoever sees the lead at any level.
+- **The design PDF.** New columns on `roof_plans`: `pdf_file` (the file's id in Google Drive), `pdf_version`
+  (the plan's version the PDF shows), `pdf_by`. `pdf_link` and `pdf_at` are now written. The database keeps
+  the link only; the PDF is one file per plan in the folder "Roof designs" of Arka's Drive folder, private to
+  the Drive account.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `roof_plan_pdf_ready(p_id text)` | jsonb | `suryax.use`, full or site access | Asked by the `drive` function before an upload: `{id, lead_id, code, name, version, pdf_file}` (the file to replace, or null) |
+| `roof_plan_pdf_set(p_id text, p_link text, p_file text = null, p_version int = null)` | jsonb | `suryax.use`, full or site access | Writes the PDF's link on the plan: a `https://drive.google.com/` or `https://docs.google.com/` address only (`invalid_value` otherwise), the file's id, and the version it shows (the newest when not given; never above the plan's). The plan and its version do not change. Returns `{id, lead_id, version, pdf_link, pdf_at, pdf_version}` |
+
+The `drive` function (`supabase/functions/drive`): SuryaX posts the PDF as the body to
+`drive?action=roof_pdf&plan=<id>&version=<n>` (`Content-Type: application/pdf`, at most 12 MB); the function asks
+`roof_plan_pdf_ready`, uploads (a new file, or new content for the plan's file), then calls `roof_plan_pdf_set`,
+and answers `{id, name, link, version}`. Arka reads a PDF with `{action: 'roof_pdf_get', plan}`: the bytes, for
+whoever the row security of `roof_plans` shows the plan to. Errors: `secrets_missing` (Drive is not connected:
+`docs/ACCOUNTS.md`, section 7), `not_a_pdf`, `too_big`, `no_pdf`, `download_failed`, `link_not_saved`, and the
+database's refusals as they are.
+
+- **Passwords.** Nobody changes their own password (Shravan, 7 Dec: "the employees can't change password by
+  themselves only shravan ceo can change"). `staff-admin` makes and sets passwords as standing ones
+  (`temp_password: false`): the password told to the person stays until whoever holds `people.manage` sets
+  another. The apps no longer ask anyone to choose a password; Change password shows only to `people.manage`.
 
 ## Settings: Quote Maker (key `quote`, Build 17)
 

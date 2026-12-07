@@ -41,18 +41,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final signedIn = auth.currentSession != null;
       final atLogin = state.matchedLocation == '/login';
-      final atChoose = state.matchedLocation == '/set-password';
       if (!signedIn) return atLogin ? null : '/login';
-      // a temporary password from Shravan: nothing else until they choose their own
-      final mustChoose = auth.currentUser?.userMetadata?['temp_password'] == true;
-      if (mustChoose) return atChoose ? null : '/set-password';
-      if (atLogin || atChoose) return '/home';
+      // request R95: the password set in People is the person's password; nobody is asked to choose their own
+      if (atLogin) return '/home';
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/check-in', builder: (context, state) => const CheckInScreen()),
-      GoRoute(path: '/set-password', builder: (context, state) => const SetPasswordScreen(forced: true)),
       ShellRoute(
         builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
         routes: [

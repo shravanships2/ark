@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/grouped.dart';
 import '../../core/widgets/marks.dart';
 import '../attendance/attendance_repository.dart';
+import '../leads/roof_design.dart';
 import '../people/people_repository.dart';
 import 'my_day_models.dart';
 import 'my_day_repository.dart';
@@ -366,6 +367,8 @@ class _CheckBodyState extends ConsumerState<_CheckBody> {
         // Build 16 (Step 2 D): the survey's visit and its guided form, for its technician
         if (c.isOpen && canRecord) ...[
           const SizedBox(height: 12),
+          // request R95: the roof plan of this survey, made in SuryaX with the lead's details filled in
+          RoofDesignSection(leadId: c.leadId, customer: lead?.name, surveyor: true),
           TechSurveySteps(check: c, lat: lead?.lat, lng: lead?.lng, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
           TechSurveyForm(check: c, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
         ],

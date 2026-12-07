@@ -145,8 +145,7 @@ class _ForgotDialogState extends State<_ForgotDialog> {
     if (_sent) {
       return AlertDialog(
         title: const Text('Request sent'),
-        content: const Text('Shravan has been told. He will set a new password and tell you. '
-            'When you log in with it, you choose your own.'),
+        content: const Text('Shravan has been told. He will set a new password and tell you.'),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
       );
     }

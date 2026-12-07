@@ -8,6 +8,8 @@ import 'package:arka/core/ui/arka_ui.dart' show ArkaIconButton, ArkaSwitch;
 import 'package:arka/modules/leads/lead_screen.dart';
 import 'package:arka/modules/leads/leads_models.dart';
 import 'package:arka/modules/leads/leads_repository.dart' show leadPageProvider;
+import 'package:arka/modules/leads/roof_design.dart';
+import 'package:arka/modules/my_day/my_day_repository.dart' show myPersonRightsProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +115,43 @@ LeadPage _withFeedback({required bool open}) {
 void main() {
   testWidgets('lead page, phone (Aryan): design/boards/LeadPage.png', (tester) async {
     await shootLead(tester, 'lead_page_phone', _ritu, height: 2080, now: rituNow, overrides: [...demoOverrides(), ...rituOverrides()]);
+  });
+
+  // request R95: Roof and site carries the roof design SuryaX keeps on the lead; a tap opens its PDF, and
+  // SuryaX (for whoever has Use SuryaX, on a phone) opens the plan
+  testWidgets('lead details with the roof design from SuryaX, phone (Aryan)', (tester) async {
+    await shootLead(
+      tester,
+      'lead_details_roof_design_phone',
+      _ritu,
+      height: 1920,
+      now: rituNow,
+      overrides: [
+        ...demoOverrides(),
+        ...rituOverrides(),
+        roofPlansProvider(rituId).overrideWith((ref) async => [
+              RoofPlan(
+                id: 'plan-20261207-abcde',
+                leadId: rituId,
+                version: 3,
+                updatedAt: rituNow.subtract(const Duration(hours: 2)),
+                summary: const {'kwp': 4.96, 'panels': 8, 'fits': true},
+                updatedBy: 'aryan',
+                hasPdf: true,
+                pdfAt: rituNow.subtract(const Duration(hours: 1)),
+                pdfVersion: 3,
+              ),
+            ]),
+        myPersonRightsProvider.overrideWith((ref) async => {'suryax.use'}),
+      ],
+      act: (tester) async {
+        await tester.tap(find.text('Details').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      },
+    );
+    expect(find.text('4.96 kWp · 8 panels'), findsOneWidget);
+    expect(find.text('SuryaX'), findsOneWidget);
   });
 
   testWidgets('lead details, phone (Aryan): design/boards/LeadDetails.png, after tapping Details', (tester) async {

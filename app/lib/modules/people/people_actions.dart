@@ -34,7 +34,7 @@ Future<void> newPasswordFor(BuildContext context, WidgetRef ref, {required Strin
   final go = await confirmSheet(
     context,
     title: makeLogin ? 'Make a login for $name?' : 'Set a new password for $name?',
-    line: 'Arka makes a password for you to tell them. They choose their own when they log in.',
+    line: 'Arka makes a password for you to tell them. It stays their password until you set a new one.',
     yes: makeLogin ? 'Make the login' : 'Set a new password',
   );
   if (!go) return;
@@ -105,7 +105,7 @@ class _PasswordShown extends StatelessWidget {
   Widget build(BuildContext context) {
     return ArkaSheet(
       title: 'New password for $name',
-      subtitle: 'Tell $name this password on a call or in person. It works once: at the next login they choose their own.',
+      subtitle: 'Tell $name this password on a call or in person. It stays their password until you set a new one here.',
       scrollable: false,
       children: [
         const ArkaGap(16),
