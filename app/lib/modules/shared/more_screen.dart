@@ -80,7 +80,9 @@ class MoreScreen extends ConsumerWidget {
     ];
 
     final settings = <_Setting>[
-      _Setting(ArkaIcons.password, ArkaTileColor.yellow, 'Change password', null, () => context.push('/more/password')),
+      // request R95: only whoever manages people changes a password, their own here and the team's in People
+      if (rights.contains('people.manage'))
+        _Setting(ArkaIcons.password, ArkaTileColor.yellow, 'Change password', null, () => context.push('/more/password')),
       if (seesPeople)
         _Setting(
           ArkaIcons.people,
@@ -232,7 +234,8 @@ class MoreScreen extends ConsumerWidget {
 }
 
 /// The profile behind More's first row (the Profile board): the person with their photo, name, role and
-/// phone; the month's numbers for those who check in; Change password and where the location goes.
+/// phone; the month's numbers for those who check in; Change password (for whoever manages people) and where
+/// the location goes.
 class MyProfileScreen extends ConsumerWidget {
   const MyProfileScreen({super.key});
 
@@ -245,6 +248,7 @@ class MyProfileScreen extends ConsumerWidget {
     final streak = ref.watch(streakProvider).valueOrNull ?? 0;
     final name = me?.name ?? '';
     final tracked = me?.tracked ?? true;
+    final managesPeople = (ref.watch(myRightsProvider).valueOrNull ?? const <String>{}).contains('people.manage');
     final roleLine = person == null
         ? null
         : [if (person.roles.isNotEmpty) person.roles.join(', '), if (person.phone != null) person.phone!].join(' · ');
@@ -264,21 +268,25 @@ class MyProfileScreen extends ConsumerWidget {
           ArkaLabel(DateFormat('MMMM').format(OfficeTime.wall(now))),
           _MonthNumbers(month: month, streak: streak, wide: false),
         ],
-        const ArkaLabel('Settings'),
-        ArkaGroup(children: [
-          ArkaCell(
-            leading: const ArkaTile(icon: ArkaIcons.password, color: ArkaTileColor.yellow),
-            title: 'Change password',
-            chevron: true,
-            onTap: () => context.push('/more/password'),
-          ),
-          if (tracked)
-            const ArkaCell(
-              leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.green),
-              title: 'Location',
-              subtitle: 'On during work hours, from check-in to check-out',
-            ),
-        ]),
+        if (managesPeople || tracked) ...[
+          const ArkaLabel('Settings'),
+          ArkaGroup(children: [
+            // request R95: only whoever manages people changes a password
+            if (managesPeople)
+              ArkaCell(
+                leading: const ArkaTile(icon: ArkaIcons.password, color: ArkaTileColor.yellow),
+                title: 'Change password',
+                chevron: true,
+                onTap: () => context.push('/more/password'),
+              ),
+            if (tracked)
+              const ArkaCell(
+                leading: ArkaTile(icon: ArkaIcons.place, color: ArkaTileColor.green),
+                title: 'Location',
+                subtitle: 'On during work hours, from check-in to check-out',
+              ),
+          ]),
+        ],
       ],
     );
   }

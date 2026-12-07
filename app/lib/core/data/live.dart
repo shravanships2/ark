@@ -73,6 +73,8 @@ const liveTables = <String>[
   'attendance_requests',
   // Build 20: leave
   'leaves',
+  // request R95: the roof designs SuryaX keeps on the leads
+  'roof_plans',
   'staff',
   'staff_roles',
   'staff_rights',
