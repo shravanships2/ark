@@ -161,6 +161,9 @@ class DetailsTab extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
           child: Text('Each card has its own Edit. A detail nobody has asked yet shows in amber, and the next call asks for it.', style: leadCaption),
         ),
+      // request R95: the roof design made in SuryaX, first on the tab; a tap opens its PDF, SuryaX opens the plan.
+      // It takes no room when the lead has no plan and this person has no SuryaX.
+      RoofDesignSection(leadId: lead.id, customer: lead.name, nameOf: (id) => v.staff.nameOf(id, nobody: ''), now: v.now, margin: _margin(wide)),
       label('Contact', _contactFields(lead)),
       ArkaGroup(margin: _margin(wide), children: [
         if (lead.phones.isEmpty)
@@ -237,8 +240,6 @@ class DetailsTab extends ConsumerWidget {
         onAction: () => _openEdit(context, page, 'Roof and site', _roofFields(lead)),
       ),
       ArkaGroup(margin: _margin(wide), inset: ArkaInset.none, children: [
-        // request R95: the roof design made in SuryaX; a tap opens its PDF, SuryaX opens the plan
-        RoofDesignCell(leadId: lead.id, customer: lead.name, nameOf: (id) => v.staff.nameOf(id, nobody: ''), now: v.now),
         DetailRow('Roof', lead.roofType == null ? null : [LeadWords.of(LeadWords.roofs, lead.roofType), if ((survey?.floors ?? lead.floors) != null) '${survey?.floors ?? lead.floors} floors'].join(', ')),
         DetailRow('Shade-free', (survey?.shadowFreeSqft ?? lead.shadowFreeSqft) == null ? null : 'About ${plainNumber(survey?.shadowFreeSqft ?? lead.shadowFreeSqft)} sq ft'),
         DetailRow('Fits', survey?.recommendedKw == null ? (lead.suggestedKw == null ? null : 'About ${plainNumber(lead.suggestedKw)} kW') : [('${plainNumber(survey!.recommendedKw)} kW'), if (survey.panelCount != null) '${survey.panelCount} panels'].join(' · ')),

@@ -17,7 +17,7 @@ import 'leads_time.dart';
 
 /// The roof design of a lead (request R95, 7 Dec 2026). SuryaX, the roof design app, keeps each plan on its
 /// lead in `roof_plans`; when its design PDF is shared, the PDF goes to Google Drive and its link onto the
-/// plan. The lead page shows one row for it, under Roof and site: a tap opens the PDF here in Arka (the
+/// plan. The lead page shows one row for it, first on the Details tab: a tap opens the PDF here in Arka (the
 /// first action), and SuryaX opens the plan itself (the second, for whoever has Use SuryaX, on a phone).
 class RoofPlan {
   const RoofPlan({
@@ -121,28 +121,70 @@ Future<void> openInSuryaX(BuildContext context, {required String leadId, String?
   if (!opened && context.mounted) leadToast(context, 'SuryaX did not open. Install its latest build on this phone.');
 }
 
-/// The Roof design row of a lead: the newest plan, its PDF and SuryaX.
+/// The Roof design of a lead as a section: its label and one row. It shows only when there is something to
+/// show or to do (a plan on the lead, or SuryaX on this phone for this person); else it takes no room at all.
 ///
-/// [surveyor] is the technical survey's screen: there the plan is the work in hand, so SuryaX is the filled
-/// button. [nameOf] gives a person's name from their id.
-class RoofDesignCell extends ConsumerWidget {
-  const RoofDesignCell({super.key, required this.leadId, this.customer, this.nameOf, this.surveyor = false, this.now});
+/// On the lead page it is the first section of Details. [surveyor] is the technical survey's screen: there
+/// the plan is the work in hand, so SuryaX is the tinted button. [nameOf] gives a person's name from their id.
+class RoofDesignSection extends ConsumerWidget {
+  const RoofDesignSection({
+    super.key,
+    required this.leadId,
+    this.customer,
+    this.nameOf,
+    this.surveyor = false,
+    this.now,
+    this.margin = const EdgeInsets.symmetric(horizontal: 16),
+  });
 
   final String leadId;
   final String? customer;
   final String Function(String? id)? nameOf;
   final bool surveyor;
   final DateTime? now;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plans = ref.watch(roofPlansProvider(leadId)).valueOrNull ?? const <RoofPlan>[];
     final rights = ref.watch(myPersonRightsProvider).valueOrNull ?? const <String>{};
     final suryax = _onPhone && rights.contains('suryax.use');
-    final plan = plans.isEmpty ? null : plans.first;
-    // nothing to show and nothing to do: no row at all
-    if (plan == null && !suryax) return const SizedBox.shrink();
+    if (plans.isEmpty && !suryax) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      const ArkaLabel('Roof design'),
+      ArkaGroup(margin: margin, children: [
+        RoofDesignCell(leadId: leadId, plans: plans, suryax: suryax, customer: customer, nameOf: nameOf, surveyor: surveyor, now: now),
+      ]),
+    ]);
+  }
+}
 
+/// The row itself: the newest plan, its PDF (a tap), and SuryaX (the button).
+class RoofDesignCell extends StatelessWidget {
+  const RoofDesignCell({
+    super.key,
+    required this.leadId,
+    required this.plans,
+    required this.suryax,
+    this.customer,
+    this.nameOf,
+    this.surveyor = false,
+    this.now,
+  });
+
+  final String leadId;
+  final List<RoofPlan> plans;
+
+  /// SuryaX opens from here: this person has Use SuryaX, on a phone.
+  final bool suryax;
+  final String? customer;
+  final String Function(String? id)? nameOf;
+  final bool surveyor;
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = plans.isEmpty ? null : plans.first;
     final button = !suryax
         ? null
         : ArkaButton(
@@ -177,18 +219,6 @@ class RoofDesignCell extends ConsumerWidget {
               : () => leadToast(context, 'The design PDF is not shared yet. It is shared from SuryaX.')),
     );
   }
-}
-
-/// The row as a card of its own, for a screen that is not the lead page (the technical survey).
-class RoofDesignCard extends StatelessWidget {
-  const RoofDesignCard({super.key, required this.leadId, this.customer, this.surveyor = false});
-
-  final String leadId;
-  final String? customer;
-  final bool surveyor;
-
-  @override
-  Widget build(BuildContext context) => ArkaGroup(children: [RoofDesignCell(leadId: leadId, customer: customer, surveyor: surveyor)]);
 }
 
 /// Why the PDF did not come, in plain words.

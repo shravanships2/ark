@@ -368,7 +368,7 @@ class _CheckBodyState extends ConsumerState<_CheckBody> {
         if (c.isOpen && canRecord) ...[
           const SizedBox(height: 12),
           // request R95: the roof plan of this survey, made in SuryaX with the lead's details filled in
-          RoofDesignCard(leadId: c.leadId, customer: lead?.name, surveyor: true),
+          RoofDesignSection(leadId: c.leadId, customer: lead?.name, surveyor: true),
           TechSurveySteps(check: c, lat: lead?.lat, lng: lead?.lng, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
           TechSurveyForm(check: c, onChanged: () => ref.invalidate(siteCheckProvider(c.id))),
         ],

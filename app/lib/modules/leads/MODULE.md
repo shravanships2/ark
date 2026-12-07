@@ -247,3 +247,13 @@ goes back to the list. Won offers to open `/jobs/<job id>` (the Jobs module).
 - `scorecard_screen.dart`: the Monday scorecard (`/leads/scorecard`; Scorecard in the sidebar and in More for
   `leads.all`, `leads.watch`, `view.all`).
 - The new error codes have words in `LeadsRepository.explain`.
+
+## The roof design (request R95, 7 Dec 2026)
+
+- `roof_design.dart`: the Roof design section of a lead (`RoofDesignSection`), first on the Details tab and on the
+  technical survey's screen (`my_day/site_check_screen.dart`). `roofPlansProvider(leadId)` reads `roof_plans`
+  (live), the plans SuryaX keeps on the lead. A tap opens the design PDF in Arka (`RoofDesignPdfPage`: the
+  bytes come from the `drive` function, action `roof_pdf_get`, the pages are drawn with `Printing.raster`, and
+  Share hands the file on). The SuryaX button, for whoever has `suryax.use` on an Android phone, opens
+  `suryax://plan/<id>`, or `suryax://lead/<lead id>` when the lead has no plan yet. With no plan and no
+  SuryaX the section takes no room at all.

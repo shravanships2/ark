@@ -959,6 +959,22 @@ Not in this build: Share to Arka for WhatsApp chats, the phones' call log health
 WhatsApp playbook on each step; the no-answer strip with Undo; hiding the Jobs sample tasks from My Day (his
 answer); the new logo on the quote PDF (which logo).
 
+## Roof design and the Project Coordinator: what to test (requests R94 and R95; 7 Dec 2026)
+
+Needs SuryaX 6.1 on the phone (the Releases page of the `suryax` repository) beside this build of Arka.
+
+| # | As | Do | Expect |
+| --- | --- | --- | --- |
+| 1 | Shravan | People | Rajkumar is there with the role Project Coordinator; no Saurav. On his page, Use SuryaX is on |
+| 2 | Shravan | People, Rajkumar: set his phone number, then Make a login | Arka shows the password once. It stays his password until you set a new one. No screen asks him to choose another |
+| 3 | Any employee | More, and the profile | No Change password. Shravan has it |
+| 4 | Gaurav or Anjali | A lead, Technical survey: ask for tomorrow | It goes to Rajkumar: his task, his push |
+| 5 | Rajkumar | Open the survey from his day | A Roof design row with the button New plan. It opens SuryaX on a new plan for that lead: name, phone, address filled in |
+| 6 | Rajkumar | In SuryaX: Start, place the panels, go back to the list | The plan syncs by itself. In Arka the lead's Details tab shows Roof design first: kWp, panels, who and when |
+| 7 | Rajkumar | In SuryaX: Share, Design PDF, Share PDF | With the Drive connection made: the row in Arka says Design PDF. A tap opens the PDF in Arka, with Share. Without the connection: SuryaX, the plan's menu, Linked lead, says Google Drive is not connected |
+| 8 | The lead's executive | The lead's Details, the SuryaX button | SuryaX opens that plan (he needs Use SuryaX). On Windows there is no button, the PDF still opens |
+| 9 | A person with no access to the lead | | Sees neither the lead nor its roof design |
+
 ## Build 20: what to test (after the visit, leave, the lead code, the simple quote, live location; 2 Dec 2026)
 
 Request R90; the contract is `docs/build-20.md`; the specs are notes 101 to 151 above, section 25 of
