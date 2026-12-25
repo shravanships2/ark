@@ -33,6 +33,9 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     insert into supabase_migrations.schema_migrations (version) values ('${version}') on conflict do nothing;
   end if;
+exception when insufficient_privilege then
+  -- the migration stands all the same; the workflow then has to be told of it (supabase migration repair)
+  raise notice 'The version was not written into the list of the Supabase CLI.';
 end
 $note$;
 
