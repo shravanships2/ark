@@ -2139,6 +2139,7 @@ only by the functions.
 | `design_page_seen(p_code text, p_visit uuid, p_part text = null, p_seconds int = 0)` | jsonb | **no login** | Every half minute while the page is on a screen: the part and the seconds. Never more than have passed |
 | `design_page_approve(p_code text, p_name text, p_sign jsonb = null)` | jsonb | **no login** | The customer approves (`replaced` when a newer design is there) |
 | `design_page_request(p_code text, p_text text, p_name text = null, p_pin jsonb = null)` | jsonb | **no login** | A change asked for; at most 20 on a link (`too_many`) |
+| `design_host(p_host text)` | text | `settings.edit`, `suryax.use` | The address of the page for the whole team: a host without `https://` ("suryax-design.example.workers.dev"), blank to take it away. Kept in the setting `suryax`, key `design_page`; `suryax_me` hands it to every phone (`design_page`, with `settings`: whether the person may change it) |
 
 A link (jsonb): `{code, plan_id, lead_id, rev, plan_version, mark, made_at, made_by, sent_at, sent_by, off, viewing,
 opened, first_opened, last_opened, seen_at, seconds, parts, approved: {at, name, how, by, sign} | null, requests: [{id,

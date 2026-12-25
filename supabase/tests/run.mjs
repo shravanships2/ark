@@ -5137,6 +5137,15 @@ console.log('\nSuryaX on the leads: Use SuryaX, the leads to pick, the plans kep
   const log = await lines();
   ok('the lead\'s log says it all in plain words', ['Design link made: Design 1', 'Design 1 opened by the customer', 'Change to Design 1 asked for on the design link by Second Lead', 'Design link made: Design 2',
     'Design 2 approved on the design link by Second Lead', 'Design 3 approved on paper by Second Lead'].every((t) => log.some((x) => x.summary === t)), JSON.stringify(log.map((x) => x.summary)));
+  // the address of the page: typed once, on every phone with the login check
+  ok('no address of the page yet, and who may set it', (await asOne('Gaurav', `select public.suryax_me() as m`)).m.design_page === ''
+    && (await asOne('Shravan', `select public.suryax_me() as m`)).m.settings === true && (await asOne('Rajkumar', `select public.suryax_me() as m`)).m.settings === false);
+  ok('typed by Shravan it is on every phone', (await asOne('Shravan', `select public.design_host(' Suryax-Design.example.workers.dev ') as h`)).h === 'suryax-design.example.workers.dev'
+    && (await asOne('Rajkumar', `select public.suryax_me() as m`)).m.design_page === 'suryax-design.example.workers.dev' && (await asOne('Rajkumar', `select public.suryax_me() as m`)).m.use === true);
+  ok('nobody else sets it, and only a host is taken', /not_allowed/.test(await err('Rajkumar', `select public.design_host('evil.example.com')`))
+    && /invalid_value/.test(await err('Shravan', `select public.design_host('https://design.example.com')`)) && /invalid_value/.test(await err('Shravan', `select public.design_host('design')`))
+    && /invalid_value/.test(await err('Shravan', `select public.design_host('design.example.com/d')`)) && /permission denied/.test(await pageErr(`select public.design_host('design.example.com')`)));
+  ok('blank takes it away', (await asOne('Shravan', `select public.design_host('') as h`)).h === null && (await asOne('Gaurav', `select public.suryax_me() as m`)).m.design_page === '');
   ok('the three notices ring', (await one(`select private.push_kinds() @> array['design_opened', 'design_approved', 'design_change', 'new_lead', 'site_check'] as ok`)).ok === true);
   ok('signed out, only the page\'s four functions open; the tables and the staff\'s functions stay closed',
     /permission denied/.test(await pageErr(`select public.design_link_make('plan-pc001', 4, '{}'::jsonb)`)) && /permission denied/.test(await pageErr(`select public.design_links_of('plan-pc001')`))

@@ -21,6 +21,8 @@
 --     approved never changes: its design is kept as it was. Only the newest design of a plan can be approved.
 --     An approval given on paper or on WhatsApp is written by whoever works the lead, with his name on it.
 --   * A change asked for is kept with its words and the spot shown on the roof. The next design of the plan answers it.
+--   * The address of the page is typed once, on one phone, by whoever may change Settings; every phone of the team gets
+--     it with its login check.
 -- The pattern is the earlier migrations': staff never write tables; every change is a function in private that takes
 -- the person and the time, reached through a public function. supabase/SCHEMA.md is the contract.
 
@@ -505,20 +507,51 @@ language sql security definer set search_path = public as $$
   select private.design_page_request(now(), p_code, p_text, p_name, p_pin)
 $$;
 
--- ============================================================ 5. the three notices ring on the phone
+-- ============================================================ 5. the address of the page, once for the whole team
+-- The host the links are made with ("suryax-design.example.workers.dev", later the company's own), kept in the setting
+-- 'suryax'. Blank takes it away: each phone then uses what was typed on it.
+create or replace function private.design_host(p_by uuid, p_at timestamptz, p_host text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v_host text := lower(btrim(coalesce(p_host, '')));
+begin
+  perform private.suryax_need(p_by);
+  perform private.need(private.can(p_by, 'settings.edit'), 'not_allowed');
+  perform private.need(v_host = '' or (length(v_host) <= 200 and v_host ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'), 'invalid_value');
+  insert into public.settings as x (key, value, updated_at, updated_by) values ('suryax', jsonb_build_object('design_page', v_host), p_at, p_by)
+  on conflict (key) do update set value = x.value || excluded.value, updated_at = p_at, updated_by = p_by;
+  insert into public.activity_log (at, by_staff, action, ref_table, detail)
+  values (p_at, p_by, 'settings.updated', 'settings', jsonb_build_object('key', 'suryax', 'changed', jsonb_build_array('design_page')));
+  return nullif(v_host, '');
+end $$;
+
+create or replace function public.design_host(p_host text) returns text
+language sql security definer set search_path = public as $$
+  select private.design_host(public.current_staff_id(), now(), p_host)
+$$;
+
+-- The login check of SuryaX (request R94) also says the address, and whether the person may change it.
+create or replace function private.suryax_me(p_by uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('staff_id', s.id, 'name', s.name, 'phone', s.phone, 'active', s.active,
+                            'use', private.can(s.id, 'suryax.use'), 'settings', private.can(s.id, 'settings.edit'),
+                            'design_page', coalesce((select value->>'design_page' from public.settings where key = 'suryax'), ''))
+    from public.staff s where s.id = p_by
+$$;
+
+-- ============================================================ 6. the three notices ring on the phone
 create or replace function private.push_kinds() returns text[]
 language sql immutable as $$
   select array['new_lead', 'missed_call', 'time_to_leave', 'quote_request', 'dial', 'site_check',
                'design_opened', 'design_approved', 'design_change']
 $$;
 
--- ============================================================ 6. grants
+-- ============================================================ 7. grants
 do $do$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname in ('design_link_make', 'design_links_of', 'design_links_mine', 'design_link_sent',
-              'design_link_off', 'design_link_approve', 'design_request_done')
+              'design_link_off', 'design_link_approve', 'design_request_done', 'design_host')
   loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
@@ -533,7 +566,8 @@ begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'private' and p.proname in ('design_code', 'design_newer', 'design_sign_ok', 'design_state', 'design_public', 'design_tell',
               'design_link_make', 'design_links_of', 'design_links_mine', 'design_link_for', 'design_link_sent', 'design_link_off', 'design_link_approve',
-              'design_request_done', 'design_page', 'design_page_seen', 'design_page_approve', 'design_page_request', 'push_kinds')
+              'design_request_done', 'design_page', 'design_page_seen', 'design_page_approve', 'design_page_request', 'design_host', 'suryax_me',
+              'push_kinds')
   loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
