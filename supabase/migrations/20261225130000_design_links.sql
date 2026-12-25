@@ -5,9 +5,10 @@
 -- page's design, its openings and its approval are kept.
 --
 -- The rules in plain words:
---   * A link belongs to one version of one roof plan. The same plan and version give the same link. A changed plan
---     gives a new link with the next design number (Design 1, Design 2); the old link keeps its old design (Shravan,
---     18 Dec: yes to all five points) and says that a newer one is there. A link does not expire; whoever works the
+--   * A link belongs to one design of one roof plan. The same design gives the same link, also when the plan was saved
+--     again with a change the page does not show (a phone number, a note). A changed design gives a new link with the
+--     next number (Design 1, Design 2); the old link keeps its old design (Shravan, 18 Dec: yes to all five points)
+--     and says that a newer one is there. A link does not expire; whoever works the
 --     lead can switch it off.
 --   * The code in the link is 10 letters and digits that nobody can guess, without 0, 1, I, L and O. It is also the
 --     design code printed on the documents.
@@ -29,7 +30,8 @@ create table public.design_links (
   plan_id       text not null references public.roof_plans (id) on delete cascade,
   lead_id       uuid not null references public.leads (id) on delete cascade,
   rev           int not null check (rev >= 1),                -- the design's number for the customer: 1, 2, 3 of a plan
-  plan_version  int not null check (plan_version >= 1),       -- the plan's version it shows
+  plan_version  int not null check (plan_version >= 1),       -- the newest version of the plan it shows
+  mark          text,                                         -- a fingerprint of the design as it is drawn, made by SuryaX
   app_version   text,
   made_by       uuid not null references public.staff (id),
   made_at       timestamptz not null,
@@ -144,7 +146,7 @@ $$;
 create or replace function private.design_state(l public.design_links, p_full boolean default false) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'code', l.code, 'plan_id', l.plan_id, 'lead_id', l.lead_id, 'rev', l.rev, 'plan_version', l.plan_version,
+    'code', l.code, 'plan_id', l.plan_id, 'lead_id', l.lead_id, 'rev', l.rev, 'plan_version', l.plan_version, 'mark', l.mark,
     'made_at', l.made_at, 'made_by', (select name from public.staff where id = l.made_by),
     'sent_at', l.sent_at, 'sent_by', (select name from public.staff where id = l.sent_by), 'off', l.off_at is not null,
     'viewing', coalesce(l.seen_at > now() - interval '75 seconds', false), 'opened', l.opened, 'first_opened', l.first_opened, 'last_opened', l.last_opened, 'seen_at', l.seen_at,
@@ -187,6 +189,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   r      public.roof_plans;
   l      public.design_links;
+  v_mark text := nullif(left(btrim(coalesce(p_design->>'mark', '')), 40), '');
   v_rev  int;
   v_code text;
 begin
@@ -199,13 +202,13 @@ begin
   if coalesce(p_version, 0) <> r.version then
     raise exception 'stale_version' using detail = r.version::text;
   end if;
-  select * into l from public.design_links where plan_id = r.id and plan_version = r.version;
-  if found then
-    -- the same link again: its page takes what the phone sends now (the company's lines, a better picture), never
-    -- once it is approved
+  select * into l from public.design_links where plan_id = r.id order by rev desc limit 1;
+  if found and (l.plan_version = r.version or l.mark = v_mark) then
+    -- the same design: its link again. Its page takes what the phone sends now (the company's lines, a better picture),
+    -- never once it is approved
     if l.approved_at is null then
       update public.design_pages set design = p_design where code = l.code;
-      update public.design_links set app_version = nullif(btrim(coalesce(p_app, '')), ''), off_at = null, off_by = null
+      update public.design_links set app_version = nullif(btrim(coalesce(p_app, '')), ''), plan_version = r.version, mark = v_mark, off_at = null, off_by = null
        where code = l.code returning * into l;
     elsif l.off_at is not null then
       update public.design_links set off_at = null, off_by = null where code = l.code returning * into l;
@@ -217,8 +220,8 @@ begin
     v_code := private.design_code();
     exit when not exists (select 1 from public.design_links where code = v_code);
   end loop;
-  insert into public.design_links (code, plan_id, lead_id, rev, plan_version, app_version, made_by, made_at)
-  values (v_code, r.id, r.lead_id, v_rev, r.version, nullif(btrim(coalesce(p_app, '')), ''), p_by, p_at)
+  insert into public.design_links (code, plan_id, lead_id, rev, plan_version, mark, app_version, made_by, made_at)
+  values (v_code, r.id, r.lead_id, v_rev, r.version, v_mark, nullif(btrim(coalesce(p_app, '')), ''), p_by, p_at)
   returning * into l;
   insert into public.design_pages (code, design) values (v_code, p_design);
   -- the new design answers what was asked on the ones before it

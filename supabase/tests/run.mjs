@@ -5140,6 +5140,16 @@ console.log('\nSuryaX on the leads: Use SuryaX, the leads to pick, the plans kep
     (await asAll('Gaurav', `select code from public.design_pages`)).length === 3 && (await asAll('Aryan', `select code from public.design_pages`)).length === 0
     && (await asAll('Gaurav', `select code from public.design_visits`)).length === 3 && (await asAll('Aryan', `select code from public.design_visits`)).length === 0
     && /permission denied/.test(await err('Gaurav', `update public.design_links set opened = 0`)) && /permission denied/.test(await err('Gaurav', `delete from public.design_pages`)));
+  // the same design under a newer version of the plan
+  const savePlan = (base, n) => asOne('Gaurav', `select public.roof_plan_save('plan-pc001', $1, $2, $3::jsonb) as r`, [SL2.id, base, JSON.stringify({ v: 5, id: 'plan-pc001', n })]);
+  await savePlan(4, 5);
+  const d4 = (await make('Gaurav', 'plan-pc001', 5, { ...design, mark: 'abc.1' })).r;
+  await savePlan(5, 6);
+  const d4b = (await make('Gaurav', 'plan-pc001', 6, { ...design, mark: 'abc.1' })).r;
+  await savePlan(6, 7);
+  const d5 = (await make('Gaurav', 'plan-pc001', 7, { ...design, mark: 'xyz.2' })).r;
+  ok('a plan saved again without a change to its design keeps its link; a changed one gets the next', d4.rev === 4 && d4.mark === 'abc.1' && d4b.code === d4.code && d4b.rev === 4 && d4b.plan_version === 6
+    && d5.rev === 5 && d5.code !== d4.code, JSON.stringify([d4, d4b, d5]));
   await asOne('Shravan', `select public.staff_set_right($1, 'suryax.use', false)`, [who.Gaurav.staff]);
 }
 

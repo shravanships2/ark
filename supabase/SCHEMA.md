@@ -2090,6 +2090,66 @@ database's refusals as they are.
   (`temp_password: false`): the password told to the person stays until whoever holds `people.manage` sets
   another. The apps no longer ask anyone to choose a password; Change password shows only to `people.manage`.
 
+### The design link (request R96, 25 Dec 2026)
+
+Migration `20261225130000_design_links.sql`. SuryaX 6.20 sends the customer a link in place of a file: a page that
+draws the roof in 3D, shows the sun, the shade and the units, and takes the approval or a change
+(`docs/design-link-solution.md` of the suryax repository). What the page shows and what the customer does with it is
+kept here.
+
+**In plain words.** A link belongs to one design of one roof plan (`roof_plans`); the same design keeps its link, a
+changed one gets the next number (Design 1, Design 2) and a link of its own, and the old link names the newer one. A
+link does not expire; whoever works the lead can switch it off. The code is 10 letters and digits (without 0, 1, I, L,
+O), made at random, and is also the design's code on the documents. Only the newest design can be approved; the first
+approval stands, and what was approved never changes.
+
+**`design_links`**, one row per link. Read by whoever sees the lead and by View everything; in the live feed.
+
+| column | type | notes |
+| --- | --- | --- |
+| code | text | the code of the link |
+| plan_id, lead_id | text, uuid | the roof plan and its lead |
+| rev | int | the design's number of the plan: 1, 2, 3 |
+| plan_version | int | the newest version of the plan that has this design |
+| mark | text | a fingerprint of the design as it is drawn, made by SuryaX: the same mark, the same design |
+| app_version, made_by, made_at | | who made it, when, with which SuryaX |
+| sent_at, sent_by | | when it last went to the customer (SuryaX opened his chat with it) |
+| off_at, off_by | | switched off |
+| opened, first_opened, last_opened | int, timestamptz | sittings of the customer (half an hour without the page ends one; looks by the staff are not counted) |
+| seen_at, seconds, parts | | the last sign of an open page, the time it was on a screen, and the seconds of each part of it |
+| told_at | timestamptz | when the staff were last told of an opening |
+| approved_at, approved_name, approved_how, approved_by | | the approval: by the page (`link`), at the visit on the phone of the team (`visit`), on `paper`, on `whatsapp`; by whom it was written when not by the page |
+
+**`design_pages`**: `code`, `design` (jsonb, at most 900 KB: what the page draws, without phone number and address),
+`sign` (the signature as strokes). **`design_visits`**: `code`, `visit` (a number the page makes), first and last time,
+seconds; nothing about the person or the phone. **`design_requests`**: `id`, `code`, `lead_id`, `at`, `name`, `text`,
+`pin` (the spot shown on the roof, in the plan's mm), `done_at`, `done_by`. All read by whoever sees the lead; written
+only by the functions.
+
+| Function | Returns | Who | What it does |
+| --- | --- | --- | --- |
+| `design_link_make(p_plan text, p_version int, p_design jsonb, p_app text = null)` | a link | `suryax.use`, full or site access | The link of the plan's design. `p_version` must be the plan's version here (`stale_version` with the newest in the detail). The same version or the same `mark` gives the newest link again, with the page drawn from what is sent now (never once approved); else the next design. A new design marks the changes asked for on the ones before it as done |
+| `design_links_of(p_plan text)` | array of links | `suryax.use`, whoever sees the lead | Every link of the plan, the newest first, with the signature |
+| `design_links_mine(p_limit int = 100)` | array of links | `suryax.use` | The newest link of each plan the person made or works on, what happened last first, with `lead_code` and `lead_name` |
+| `design_link_sent(p_code text)` | a link | full or site access | It went to the customer |
+| `design_link_off(p_code text, p_off boolean = true)` | a link | full or site access | Switched off, or on again |
+| `design_link_approve(p_code text, p_how text, p_name text = null, p_sign jsonb = null)` | a link | full or site access | An approval that did not come by the page: `visit`, `paper`, `whatsapp`. `p_how` null takes such a one back; one given on the page stays (`approved_by_client`) |
+| `design_request_done(p_id bigint, p_done boolean = true)` | a link | full or site access | A change asked for is done, or open again |
+| `design_page(p_code text, p_visit uuid = null)` | jsonb | **no login** | The design of a code with how its link stands, and one opening counted for the sitting; null for a code nobody has or one switched off |
+| `design_page_seen(p_code text, p_visit uuid, p_part text = null, p_seconds int = 0)` | jsonb | **no login** | Every half minute while the page is on a screen: the part and the seconds. Never more than have passed |
+| `design_page_approve(p_code text, p_name text, p_sign jsonb = null)` | jsonb | **no login** | The customer approves (`replaced` when a newer design is there) |
+| `design_page_request(p_code text, p_text text, p_name text = null, p_pin jsonb = null)` | jsonb | **no login** | A change asked for; at most 20 on a link (`too_many`) |
+
+A link (jsonb): `{code, plan_id, lead_id, rev, plan_version, mark, made_at, made_by, sent_at, sent_by, off, viewing,
+opened, first_opened, last_opened, seen_at, seconds, parts, approved: {at, name, how, by, sign} | null, requests: [{id,
+at, name, text, pin, done_at}]}`. The page gets `{code, rev, made_at, now, approved: {at, name, how} | null, newer:
+{code, rev, made_at} | null, asked: [{at, text, done}]}`, and `design` from `design_page`.
+
+Notices: `design_opened` (the first opening, and another one once 12 hours are over), `design_approved`,
+`design_change`, to whoever made the link and whoever owns the lead; they ring (`private.push_kinds`) and open the
+lead. The lead's log has a line for each step (kind `document`). New error codes: `design_too_big`, `replaced`,
+`approved_by_client`, `too_many`.
+
 ## Settings: Quote Maker (key `quote`, Build 17)
 
 `numbers` {prefix `STG/Q`, digits 4, next_fy `26-27`, next 101}, `pdf` (`short`, `full`), `front` (`a`, `c`; Build 20),
