@@ -959,6 +959,17 @@ Not in this build: Share to Arka for WhatsApp chats, the phones' call log health
 WhatsApp playbook on each step; the no-answer strip with Undo; hiding the Jobs sample tasks from My Day (his
 answer); the new logo on the quote PDF (which logo).
 
+## The design link: what to test in Arka (request R96; 25 Dec 2026)
+
+Needs SuryaX 6.20 on the phone and the design page on Cloudflare. Only with your own number on the lead: links on the
+test database are for testing.
+
+| # | As | Do | Expect |
+| --- | --- | --- | --- |
+| 1 | The lead's executive | SuryaX, a plan on the lead: Share, Design link, Send. Open the link on another phone | A notice "Design opened" on his phone; a tap opens the lead. The lead's log: Design link made, sent, opened by the customer |
+| 2 | On the other phone | Approve the design with a name | A notice "Design approved"; the line in the lead's log with the name |
+| 3 | On the other phone, another link | Request a change | A notice "Change requested" with the words; the log has them as a note |
+
 ## Roof design and the Project Coordinator: what to test (requests R94 and R95; 7 Dec 2026)
 
 Needs SuryaX 6.1 on the phone (the Releases page of the `suryax` repository) beside this build of Arka.

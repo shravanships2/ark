@@ -898,8 +898,10 @@ ok('every table has row security on', noRls.length === 0, JSON.stringify(noRls))
 const anonFns = await all(`select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')`);
 // Build 20 (piece G): the phone's location service signs with its device key, not a session (location_push checks the key)
-ok('signed-out visitors can run only the forgot-password request and the location service\'s call',
-  anonFns.every(f => ['public.ask_password_reset', 'public.location_push'].includes(f.f)) && anonFns.length === 2, JSON.stringify(anonFns));
+// R96: the customer's design page has no login; the code in its link opens one design (design_page and its three answers)
+ok('signed-out visitors can run only the forgot-password request, the location service\'s call and the design page\'s four',
+  anonFns.every(f => ['public.ask_password_reset', 'public.location_push', 'public.design_page', 'public.design_page_seen', 'public.design_page_approve',
+    'public.design_page_request'].includes(f.f)) && anonFns.length === 6, JSON.stringify(anonFns));
 const PURE = ['att_settings', 'att_tz', 'att_today', 'att_actual_late', 'att_counted_late', 'att_early', 'is_working_day', 'distance_m', 'day_list', 'fmt_minutes'];
 const openPrivate = (await all(`select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'execute')`)).map(r => r.f);
@@ -5004,6 +5006,156 @@ console.log('\nSuryaX on the leads: Use SuryaX, the leads to pick, the plans kep
     && /permission denied/.test(await anon2(`select public.roof_plan_pdf_set('plan-pc001', $1)`, [link1]))
     && /permission denied/.test(await err('Rajkumar', `select private.roof_plan_pdf_set($1, now(), 'plan-pc001', $2, null, null)`, [who.Rajkumar.staff, link1]))
     && /permission denied/.test(await err('Rajkumar', `select private.roof_plan_pdf_ready($1, 'plan-pc001')`, [who.Rajkumar.staff])));
+
+  // Request R96: the design link, the page the customer opens and what he answers on it
+  console.log('\nThe design link: made, opened, approved, a change asked for (request R96)');
+  const page = async (sql, params = []) => { await db.exec('set role anon'); try { return (await db.query(sql, params)).rows[0]; } finally { await db.exec('reset role'); } };
+  const pageErr = async (sql, params = []) => { await db.exec('set role anon'); try { return await fails(sql, params); } finally { await db.exec('reset role'); } };
+  const design = { v: 1, who: { name: 'Second Lead', city: 'Agra' }, sum: { kwp: 4.96, count: 8 } };
+  const make = (name, plan, version, d = design) => asOne(name, `select public.design_link_make($1, $2, $3::jsonb, 'SuryaX 6.20.0') as r`, [plan, version, JSON.stringify(d)]);
+  const notes = async (kind) => (await all(`select s.name, n.title, n.body, n.ref_table from public.notifications n join public.staff s on s.id = n.to_staff where n.kind = $1 order by n.created_at, s.name`, [kind]));
+  const lines = async () => (await all(`select summary, note, by_staff from public.timeline where lead_id = $1 and kind = 'document' order by id`, [SL2.id]));
+  ok('a phone that is behind Arka cannot make a link: it syncs first', /stale_version/.test(await err('Gaurav', `select public.design_link_make('plan-pc001', 1, '{"v":1}'::jsonb)`)));
+  ok('whoever does not work the lead cannot make one, and nothing is made of a plan that is not there',
+    /not_allowed/.test(await err('Aryan', `select public.design_link_make('plan-pc001', 2, '{"v":1}'::jsonb)`))
+    && /not_found/.test(await err('Gaurav', `select public.design_link_make('plan-none', 1, '{"v":1}'::jsonb)`))
+    && /invalid_value/.test(await err('Gaurav', `select public.design_link_make('plan-pc001', 2, '[1]'::jsonb)`))
+    && /design_too_big/.test(await err('Gaurav', `select public.design_link_make('plan-pc001', 2, $1::jsonb)`, [JSON.stringify({ big: 'x'.repeat(950000) })])));
+  const d1 = (await make('Gaurav', 'plan-pc001', 2)).r;
+  ok('a link is made: ten letters and digits nobody can guess, Design 1 of the plan, not opened, not approved',
+    /^[2-9A-HJKMNP-Z]{10}$/.test(d1.code) && d1.rev === 1 && d1.plan_version === 2 && d1.opened === 0 && d1.approved === null && d1.made_by === 'Gaurav' && d1.requests.length === 0, JSON.stringify(d1));
+  const d1b = (await make('Rajkumar', 'plan-pc001', 2, { ...design, again: true })).r;
+  ok('the same plan and version give the same link, its page drawn from what was sent last', d1b.code === d1.code && d1b.rev === 1
+    && (await one(`select design->>'again' as a from public.design_pages where code = $1`, [d1.code])).a === 'true');
+  const sent1 = (await asOne('Gaurav', `select public.design_link_sent($1) as r`, [d1.code])).r;
+  await asOne('Rajkumar', `select public.design_link_sent($1) as r`, [d1.code]);
+  ok('sent to the customer: when and by whom; the log keeps the first time', d1.sent_at === null && sent1.sent_by === 'Gaurav' && !!sent1.sent_at && sent1.viewing === false
+    && (await lines()).filter((x) => x.summary === 'Design link sent: Design 1').length === 1 && /not_allowed/.test(await err('Aryan', `select public.design_link_sent($1)`, [d1.code])));
+  ok('two hundred codes are two hundred different ones', (await one(`select count(distinct private.design_code())::int as n from generate_series(1, 200)`)).n === 200
+    && (await one(`select bool_and(private.design_code() ~ '^[2-9A-HJKMNP-Z]{10}$') as ok from generate_series(1, 200)`)).ok === true);
+
+  // the page, with no login
+  const look = (await page(`select public.design_page($1) as r`, [d1.code])).r;
+  ok('the page gets the design by its code, small letters too; a look by the staff counts nothing',
+    look.design.who.name === 'Second Lead' && look.rev === 1 && look.approved === null && look.newer === null && look.asked.length === 0
+    && (await page(`select public.design_page($1) as r`, [d1.code.toLowerCase()])).r.rev === 1
+    && (await one(`select opened from public.design_links where code = $1`, [d1.code])).opened === 0, JSON.stringify({ ...look, design: undefined }));
+  ok('a code nobody made answers nothing', (await page(`select public.design_page('AAAAAAAAAA') as r`)).r === null && (await page(`select public.design_page('') as r`)).r === null
+    && (await page(`select public.design_page(null) as r`)).r === null);
+  const V1 = randomUUID(), V2 = randomUUID();
+  await page(`select public.design_page($1, $2) as r`, [d1.code, V1]);
+  await page(`select public.design_page($1, $2) as r`, [d1.code, V1]);
+  const open1 = await one(`select opened, first_opened is not null as f, seen_at is not null as s from public.design_links where code = $1`, [d1.code]);
+  ok('a sitting is one opening, however often its page loads; the staff see that the page is on a screen now', open1.opened === 1 && open1.f && open1.s
+    && (await asOne('Gaurav', `select public.design_links_of('plan-pc001') as r`)).r[0].viewing === true, JSON.stringify(open1));
+  const told = await notes('design_opened');
+  ok('the lead\'s executive, who made it, is told once, with the lead to open', told.length === 1 && told[0].name === 'Gaurav' && told[0].title === 'Design opened: Second Lead' && told[0].ref_table === 'leads', JSON.stringify(told));
+  await page(`select public.design_page($1, $2) as r`, [d1.code, V2]);
+  ok('a second sitting the same day is counted, not told again', (await one(`select opened from public.design_links where code = $1`, [d1.code])).opened === 2 && (await notes('design_opened')).length === 1);
+  await db.query(`update public.design_links set told_at = told_at - interval '13 hours' where code = $1`, [d1.code]);
+  await page(`select public.design_page($1, $2) as r`, [d1.code, randomUUID()]);
+  ok('after 12 hours it is told again', (await notes('design_opened')).length === 2 && (await notes('design_opened'))[1].title === 'Design opened again: Second Lead');
+  await db.query(`update public.design_visits set last_at = last_at - interval '30 seconds' where code = $1 and visit = $2`, [d1.code, V1]);
+  const seen1 = (await page(`select public.design_page_seen($1, $2, 'sun', 25) as r`, [d1.code, V1])).r;
+  await page(`select public.design_page_seen($1, $2, 'sun', 60) as r`, [d1.code, V1]);
+  await page(`select public.design_page_seen($1, $2, 'x''; drop', 60) as r`, [d1.code, V1]);
+  const time1 = await one(`select seconds, parts from public.design_links where code = $1`, [d1.code]);
+  ok('the page says which part is on the screen; no more seconds than have passed, no part of its own making',
+    seen1.rev === 1 && time1.parts.sun >= 25 && time1.parts.sun <= 29 && Object.keys(time1.parts).length === 1 && time1.seconds <= 32, JSON.stringify(time1));
+  ok('a sitting nobody opened adds nothing', (await page(`select public.design_page_seen($1, $2, 'sun', 60) as r`, [d1.code, randomUUID()])).r.rev === 1
+    && (await one(`select seconds from public.design_links where code = $1`, [d1.code])).seconds === time1.seconds);
+
+  // a change asked for
+  const asked = (await page(`select public.design_page_request($1, $2, 'Second Lead', $3::jsonb) as r`, [d1.code, ' Please keep the corner\nby the tank free. ', JSON.stringify({ p: [1200, 3400, 6000], on: 'house' })])).r;
+  const row = (await asOne('Gaurav', `select public.design_links_of('plan-pc001') as r`)).r[0].requests[0];
+  ok('a change the customer asks for is kept with his words and the spot on the roof', asked.asked.length === 1 && asked.asked[0].done === false
+    && row.text === 'Please keep the corner\nby the tank free.' && row.name === 'Second Lead' && row.pin.p[1] === 3400 && row.done_at === null, JSON.stringify([asked, row]));
+  ok('the executive is told in his words', (await notes('design_change')).length === 1 && (await notes('design_change'))[0].body.startsWith('Please keep the corner'));
+  ok('an empty one, one too long and a spot too large are refused',
+    /invalid_value/.test(await pageErr(`select public.design_page_request($1, ' ')`, [d1.code])) && /invalid_value/.test(await pageErr(`select public.design_page_request($1, $2)`, [d1.code, 'x'.repeat(1001)]))
+    && /invalid_value/.test(await pageErr(`select public.design_page_request($1, 'move it', null, $2::jsonb)`, [d1.code, JSON.stringify({ p: 'x'.repeat(1200) })]))
+    && /not_found/.test(await pageErr(`select public.design_page_request('AAAAAAAAAA', 'move it')`)));
+  const doneOne = (await asOne('Gaurav', `select public.design_request_done($1) as r`, [row.id])).r;
+  ok('he marks it done, or open again', doneOne.requests[0].done_at !== null
+    && (await asOne('Gaurav', `select public.design_request_done($1, false) as r`, [row.id])).r.requests[0].done_at === null
+    && /not_allowed/.test(await err('Aryan', `select public.design_request_done($1)`, [row.id])));
+
+  // the plan changes: a new design with a link of its own
+  await asOne('Gaurav', `select public.roof_plan_save('plan-pc001', $1, 2, '{"v": 5, "id": "plan-pc001", "n": 3}'::jsonb) as r`, [SL2.id]);
+  const d2 = (await make('Gaurav', 'plan-pc001', 3)).r;
+  const old = (await page(`select public.design_page($1) as r`, [d1.code])).r;
+  ok('a changed plan is Design 2 with its own link; the old link keeps its design and names the new one',
+    d2.rev === 2 && d2.code !== d1.code && old.design.again === true && old.newer.code === d2.code && old.newer.rev === 2, JSON.stringify([d2, { ...old, design: undefined }]));
+  ok('the new design answers what was asked on the one before', old.asked[0].done === true);
+  const sign = { w: 600, h: 200, s: [[10, 20, 40, 60, 90, 30], [120, 80, 140, 90]] };
+  ok('a design that was replaced cannot be approved', /replaced/.test(await pageErr(`select public.design_page_approve($1, 'Second Lead')`, [d1.code]))
+    && /replaced/.test(await err('Gaurav', `select public.design_link_approve($1, 'paper')`, [d1.code])));
+  ok('a name is needed, and a signature is strokes', /invalid_value/.test(await pageErr(`select public.design_page_approve($1, ' ')`, [d2.code]))
+    && /invalid_value/.test(await pageErr(`select public.design_page_approve($1, 'Second Lead', '{"s": "x"}'::jsonb)`, [d2.code])));
+  const yes = (await page(`select public.design_page_approve($1, $2, $3::jsonb) as r`, [d2.code, '  Second   Lead ', JSON.stringify(sign)])).r;
+  ok('the customer approves the newest one: his name, the server\'s time, by the link', yes.approved.name === 'Second Lead' && yes.approved.how === 'link' && !!yes.approved.at, JSON.stringify(yes));
+  ok('a second approval answers with the first', (await page(`select public.design_page_approve($1, 'Somebody Else') as r`, [d2.code])).r.approved.name === 'Second Lead');
+  const told2 = await notes('design_approved');
+  ok('the executive is told of the approval', told2.length === 1 && told2[0].body === 'Design 2 approved by Second Lead.', JSON.stringify(told2));
+  await make('Gaurav', 'plan-pc001', 3, { v: 1, changed: 'after the approval' });
+  ok('what was approved never changes', (await one(`select design ? 'changed' as c from public.design_pages where code = $1`, [d2.code])).c === false);
+  ok('his approval cannot be written over or taken back by the staff', /approved_by_client/.test(await err('Gaurav', `select public.design_link_approve($1, 'paper', 'X Y')`, [d2.code]))
+    && /approved_by_client/.test(await err('Gaurav', `select public.design_link_approve($1, null)`, [d2.code])));
+  const links = (await asOne('Gaurav', `select public.design_links_of('plan-pc001') as r`)).r;
+  ok('the plan\'s links, the newest first, with the signature', links.length === 2 && links[0].rev === 2 && links[0].approved.sign.s.length === 2 && links[1].approved === null, JSON.stringify(links.map((x) => [x.rev, x.approved && x.approved.name])));
+  const mineL = (await asOne('Gaurav', `select public.design_links_mine() as r`)).r;
+  ok('his list has the newest link of each plan, with the lead, without the signature', mineL.length === 1 && mineL[0].code === d2.code && mineL[0].lead_name === 'Second Lead' && !('sign' in mineL[0].approved), JSON.stringify(mineL));
+  ok('whoever does not see the lead sees none of it', /not_allowed/.test(await err('Aryan', `select public.design_links_of('plan-pc001')`))
+    && (await asOne('Aryan', `select public.design_links_mine() as r`)).r.length === 0
+    && (await asAll('Aryan', `select code from public.design_links`)).length === 0 && (await asAll('Gaurav', `select code from public.design_links`)).length === 2
+    && (await asAll('Gaurav', `select id from public.design_requests`)).length === 1);
+
+  // on paper or by a reply; switching a link off
+  await asOne('Gaurav', `select public.roof_plan_save('plan-pc001', $1, 3, '{"v": 5, "id": "plan-pc001", "n": 4}'::jsonb) as r`, [SL2.id]);
+  const d3 = (await make('Gaurav', 'plan-pc001', 4)).r;
+  const paper = (await asOne('Gaurav', `select public.design_link_approve($1, 'paper', 'Second Lead') as r`, [d3.code])).r;
+  ok('an approval on paper is written with who wrote it, and can be taken back', paper.approved.how === 'paper' && paper.approved.by === 'Gaurav'
+    && (await asOne('Gaurav', `select public.design_link_approve($1, null) as r`, [d3.code])).r.approved === null
+    && /invalid_value/.test(await err('Gaurav', `select public.design_link_approve($1, 'link')`, [d3.code])));
+  const visit3 = (await asOne('Gaurav', `select public.design_link_approve($1, 'visit', 'Second Lead', $2::jsonb) as r`, [d3.code, JSON.stringify(sign)])).r;
+  ok('an approval at the visit keeps the signature drawn on his phone; taken back, the signature goes too', visit3.approved.how === 'visit' && visit3.approved.by === 'Gaurav' && visit3.approved.sign.s.length === 2
+    && /invalid_value/.test(await err('Gaurav', `select public.design_link_approve($1, 'visit', 'Second Lead', '[1]'::jsonb)`, [d3.code]))
+    && (await asOne('Gaurav', `select public.design_link_approve($1, null) as r`, [d3.code])).r.approved === null
+    && (await one(`select sign from public.design_pages where code = $1`, [d3.code])).sign === null, JSON.stringify(visit3.approved));
+  const before3 = (await notes('design_approved')).length;
+  await asOne('Rajkumar', `select public.design_link_approve($1, 'paper', 'Second Lead') as r`, [d3.code]);
+  const told3 = (await notes('design_approved')).slice(before3);
+  ok('an approval recorded by one is told to the other, not to who recorded it', told3.length === 1 && told3[0].name === 'Gaurav' && told3[0].body === 'Design 3 approved on paper, recorded by Rajkumar.',
+    JSON.stringify(told3));
+  await asOne('Rajkumar', `select public.design_link_approve($1, null) as r`, [d3.code]);
+  const off = (await asOne('Gaurav', `select public.design_link_off($1) as r`, [d3.code])).r;
+  ok('a link switched off answers nothing, and the design before it is the newest again', off.off === true
+    && (await page(`select public.design_page($1) as r`, [d3.code])).r === null && (await page(`select public.design_page_seen($1, $2) as r`, [d3.code, V1])).r === null
+    && (await page(`select public.design_page($1) as r`, [d2.code])).r.newer === null
+    && /not_found/.test(await pageErr(`select public.design_page_approve($1, 'Second Lead')`, [d3.code])));
+  ok('made again, it is on again', (await make('Gaurav', 'plan-pc001', 4)).r.off === false && (await page(`select public.design_page($1) as r`, [d3.code])).r.rev === 3);
+  const log = await lines();
+  ok('the lead\'s log says it all in plain words', ['Design link made: Design 1', 'Design 1 opened by the customer', 'Change to Design 1 asked for on the design link by Second Lead', 'Design link made: Design 2',
+    'Design 2 approved on the design link by Second Lead', 'Design 3 approved on paper by Second Lead'].every((t) => log.some((x) => x.summary === t)), JSON.stringify(log.map((x) => x.summary)));
+  ok('the three notices ring', (await one(`select private.push_kinds() @> array['design_opened', 'design_approved', 'design_change', 'new_lead', 'site_check'] as ok`)).ok === true);
+  ok('signed out, only the page\'s four functions open; the tables and the staff\'s functions stay closed',
+    /permission denied/.test(await pageErr(`select public.design_link_make('plan-pc001', 4, '{}'::jsonb)`)) && /permission denied/.test(await pageErr(`select public.design_links_of('plan-pc001')`))
+    && /permission denied/.test(await pageErr(`select public.design_link_approve($1, 'paper')`, [d3.code])) && /permission denied/.test(await pageErr(`select * from public.design_links`))
+    && /permission denied/.test(await pageErr(`select * from public.design_pages`)) && /permission denied/.test(await pageErr(`select private.design_page(now(), $1, null)`, [d3.code])));
+  ok('the design and the sittings are read by whoever sees the lead, and written by nobody directly',
+    (await asAll('Gaurav', `select code from public.design_pages`)).length === 3 && (await asAll('Aryan', `select code from public.design_pages`)).length === 0
+    && (await asAll('Gaurav', `select code from public.design_visits`)).length === 3 && (await asAll('Aryan', `select code from public.design_visits`)).length === 0
+    && /permission denied/.test(await err('Gaurav', `update public.design_links set opened = 0`)) && /permission denied/.test(await err('Gaurav', `delete from public.design_pages`)));
+  // the same design under a newer version of the plan
+  const savePlan = (base, n) => asOne('Gaurav', `select public.roof_plan_save('plan-pc001', $1, $2, $3::jsonb) as r`, [SL2.id, base, JSON.stringify({ v: 5, id: 'plan-pc001', n })]);
+  await savePlan(4, 5);
+  const d4 = (await make('Gaurav', 'plan-pc001', 5, { ...design, mark: 'abc.1' })).r;
+  await savePlan(5, 6);
+  const d4b = (await make('Gaurav', 'plan-pc001', 6, { ...design, mark: 'abc.1' })).r;
+  await savePlan(6, 7);
+  const d5 = (await make('Gaurav', 'plan-pc001', 7, { ...design, mark: 'xyz.2' })).r;
+  ok('a plan saved again without a change to its design keeps its link; a changed one gets the next', d4.rev === 4 && d4.mark === 'abc.1' && d4b.code === d4.code && d4b.rev === 4 && d4b.plan_version === 6
+    && d5.rev === 5 && d5.code !== d4.code, JSON.stringify([d4, d4b, d5]));
   await asOne('Shravan', `select public.staff_set_right($1, 'suryax.use', false)`, [who.Gaurav.staff]);
 }
 
