@@ -5122,6 +5122,12 @@ console.log('\nSuryaX on the leads: Use SuryaX, the leads to pick, the plans kep
     && /invalid_value/.test(await err('Gaurav', `select public.design_link_approve($1, 'visit', 'Second Lead', '[1]'::jsonb)`, [d3.code]))
     && (await asOne('Gaurav', `select public.design_link_approve($1, null) as r`, [d3.code])).r.approved === null
     && (await one(`select sign from public.design_pages where code = $1`, [d3.code])).sign === null, JSON.stringify(visit3.approved));
+  const before3 = (await notes('design_approved')).length;
+  await asOne('Rajkumar', `select public.design_link_approve($1, 'paper', 'Second Lead') as r`, [d3.code]);
+  const told3 = (await notes('design_approved')).slice(before3);
+  ok('an approval recorded by one is told to the other, not to who recorded it', told3.length === 1 && told3[0].name === 'Gaurav' && told3[0].body === 'Design 3 approved on paper, recorded by Rajkumar.',
+    JSON.stringify(told3));
+  await asOne('Rajkumar', `select public.design_link_approve($1, null) as r`, [d3.code]);
   const off = (await asOne('Gaurav', `select public.design_link_off($1) as r`, [d3.code])).r;
   ok('a link switched off answers nothing, and the design before it is the newest again', off.off === true
     && (await page(`select public.design_page($1) as r`, [d3.code])).r === null && (await page(`select public.design_page_seen($1, $2) as r`, [d3.code, V1])).r === null

@@ -2146,9 +2146,12 @@ at, name, text, pin, done_at}]}`. The page gets `{code, rev, made_at, now, appro
 {code, rev, made_at} | null, asked: [{at, text, done}]}`, and `design` from `design_page`.
 
 Notices: `design_opened` (the first opening, and another one once 12 hours are over), `design_approved`,
-`design_change`, to whoever made the link and whoever owns the lead; they ring (`private.push_kinds`) and open the
-lead. The lead's log has a line for each step (kind `document`). New error codes: `design_too_big`, `replaced`,
+`design_change`, to whoever made the link and whoever owns the lead (an approval written by one of them only to the
+other); they ring (`private.push_kinds`) and open the lead. The lead's log has a line for each step (kind `document`). New error codes: `design_too_big`, `replaced`,
 `approved_by_client`, `too_many`.
+
+The nightly erasure of a lost lead (12 months without activity) clears its documents and photos; roof plans (R94) and
+design links stay. To be decided before live use.
 
 ## Settings: Quote Maker (key `quote`, Build 17)
 

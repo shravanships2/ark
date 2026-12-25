@@ -169,13 +169,14 @@ language sql stable security definer set search_path = public as $$
                 from public.design_requests q where q.code = l.code))
 $$;
 
--- Tells whoever made the link and whoever owns the lead (one notice each).
-create or replace function private.design_tell(l public.design_links, p_kind text, p_title text, p_body text) returns void
+-- Tells whoever made the link and whoever owns the lead (one notice each), but not the person who did it himself (p_not).
+create or replace function private.design_tell(l public.design_links, p_kind text, p_title text, p_body text, p_not uuid default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare v_to uuid;
 begin
   for v_to in select distinct s.id from public.staff s
-               where s.active and (s.id = l.made_by or s.id = (select owner_id from public.leads where id = l.lead_id)) loop
+               where s.active and s.id is distinct from p_not
+                 and (s.id = l.made_by or s.id = (select owner_id from public.leads where id = l.lead_id)) loop
     perform private.notify(null, v_to, p_kind, p_title || ': ' || coalesce((select name from public.leads where id = l.lead_id), 'a lead'),
                            p_body, 'leads', l.lead_id);
   end loop;
@@ -354,6 +355,9 @@ begin
             || case p_how when 'paper' then 'on paper' when 'whatsapp' then 'on WhatsApp' else 'at the visit' end
             || coalesce(' by ' || l.approved_name, ''), p_lead => l.lead_id,
             p_detail => jsonb_build_object('design', l.code, 'rev', l.rev, 'plan', l.plan_id, 'how', p_how, 'signed', p_sign is not null));
+  perform private.design_tell(l, 'design_approved', 'Design approved', 'Design ' || l.rev
+            || case p_how when 'paper' then ' approved on paper' when 'whatsapp' then ' approved on WhatsApp' else ' approved at the visit' end
+            || coalesce(', recorded by ' || (select name from public.staff where id = p_by), '') || '.', p_by);
   return private.design_state(l, true);
 end $$;
 
@@ -486,6 +490,7 @@ begin
   select * into l from public.design_links where code = upper(btrim(coalesce(p_code, ''))) and off_at is null for update;
   perform private.need(found, 'not_found');
   perform private.need(length(v_text) between 2 and 1000 and (v_name is null or length(v_name) <= 80), 'invalid_value');
+  if jsonb_typeof(p_pin) = 'null' then p_pin := null; end if;
   perform private.need(p_pin is null or (jsonb_typeof(p_pin) = 'object' and octet_length(p_pin::text) <= 1000), 'invalid_value');
   perform private.need((select count(*) from public.design_requests where code = l.code) < 20, 'too_many');
   insert into public.design_requests (code, lead_id, at, name, text, pin) values (l.code, l.lead_id, p_at, v_name, v_text, p_pin);
