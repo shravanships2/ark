@@ -132,6 +132,13 @@ language sql stable security definer set search_path = public as $$
    order by n.rev desc limit 1
 $$;
 
+-- A signature as the page draws it: { w, h, s: [[x, y, x, y, ...], ...] }, the strokes of a finger. None is fine.
+create or replace function private.design_sign_ok(p_sign jsonb) returns boolean
+language sql immutable as $$
+  select p_sign is null or jsonb_typeof(p_sign) = 'null'
+      or (jsonb_typeof(p_sign) = 'object' and coalesce(jsonb_typeof(p_sign->'s') = 'array', false) and octet_length(p_sign::text) <= 60000)
+$$;
+
 -- A link as the staff see it. viewing: the page is on a screen now (it says so every half minute). p_full: with the
 -- signature.
 create or replace function private.design_state(l public.design_links, p_full boolean default false) returns jsonb
@@ -313,10 +320,10 @@ language sql security definer set search_path = public as $$
   select private.design_link_off(public.current_staff_id(), now(), p_code, p_off)
 $$;
 
--- An approval that did not come by the link: on the paper form, by a WhatsApp reply, or said at the visit. Written
--- with the name of whoever writes it. p_how null takes such an approval back (written on the wrong plan); one given
--- by the customer on the page stays.
-create or replace function private.design_link_approve(p_by uuid, p_at timestamptz, p_code text, p_how text, p_name text) returns jsonb
+-- An approval that did not come by the link: given at the visit on the executive's phone (with the customer's
+-- signature when he draws one), on the paper form, or by a WhatsApp reply. Written with the name of whoever writes it.
+-- p_how null takes such an approval back (written on the wrong plan); one given by the customer on the page stays.
+create or replace function private.design_link_approve(p_by uuid, p_at timestamptz, p_code text, p_how text, p_name text, p_sign jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   l      public.design_links := private.design_link_for(p_by, p_code);
@@ -326,27 +333,30 @@ begin
   if p_how is null then
     if l.approved_at is null then return private.design_state(l, true); end if;
     update public.design_links set approved_at = null, approved_name = null, approved_how = null, approved_by = null where code = l.code returning * into l;
+    update public.design_pages set sign = null where code = l.code;
     perform private.log_event(p_by, p_at, 'document', 'Approval of Design ' || l.rev || ' taken back', p_lead => l.lead_id,
               p_detail => jsonb_build_object('design', l.code, 'rev', l.rev, 'plan', l.plan_id));
     return private.design_state(l, true);
   end if;
   perform private.need(p_how in ('visit', 'paper', 'whatsapp'), 'invalid_value');
   perform private.need(v_name is null or length(v_name) <= 80, 'invalid_value');
+  perform private.need(private.design_sign_ok(p_sign), 'invalid_value');
   perform private.need((private.design_newer(l)).code is null, 'replaced');
   if l.approved_at is not null then return private.design_state(l, true); end if;
   update public.design_links set approved_at = p_at, approved_how = p_how, approved_by = p_by,
          approved_name = coalesce(v_name, (select name from public.leads where id = l.lead_id))
    where code = l.code returning * into l;
+  update public.design_pages set sign = p_sign where code = l.code;
   perform private.log_event(p_by, p_at, 'document', 'Design ' || l.rev || ' approved '
             || case p_how when 'paper' then 'on paper' when 'whatsapp' then 'on WhatsApp' else 'at the visit' end
             || coalesce(' by ' || l.approved_name, ''), p_lead => l.lead_id,
-            p_detail => jsonb_build_object('design', l.code, 'rev', l.rev, 'plan', l.plan_id, 'how', p_how));
+            p_detail => jsonb_build_object('design', l.code, 'rev', l.rev, 'plan', l.plan_id, 'how', p_how, 'signed', p_sign is not null));
   return private.design_state(l, true);
 end $$;
 
-create or replace function public.design_link_approve(p_code text, p_how text, p_name text default null) returns jsonb
+create or replace function public.design_link_approve(p_code text, p_how text, p_name text default null, p_sign jsonb default null) returns jsonb
 language sql security definer set search_path = public as $$
-  select private.design_link_approve(public.current_staff_id(), now(), p_code, p_how, p_name)
+  select private.design_link_approve(public.current_staff_id(), now(), p_code, p_how, p_name, p_sign)
 $$;
 
 -- A change the customer asked for: done (answered, or not to be made), or open again.
@@ -447,8 +457,7 @@ begin
   if l.approved_at is not null then return private.design_public(l, p_at); end if;
   perform private.need((private.design_newer(l)).code is null, 'replaced');
   perform private.need(length(v_name) between 2 and 80, 'invalid_value');
-  perform private.need(p_sign is null or (jsonb_typeof(p_sign) = 'object' and jsonb_typeof(p_sign->'s') = 'array'
-                       and octet_length(p_sign::text) <= 60000), 'invalid_value');
+  perform private.need(private.design_sign_ok(p_sign), 'invalid_value');
   update public.design_links set approved_at = p_at, approved_name = v_name, approved_how = 'link', approved_by = null
    where code = l.code returning * into l;
   update public.design_pages set sign = p_sign where code = l.code;
@@ -514,7 +523,7 @@ begin
     execute format('grant execute on function %s to anon, authenticated', f);
   end loop;
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'private' and p.proname in ('design_code', 'design_newer', 'design_state', 'design_public', 'design_tell',
+            where n.nspname = 'private' and p.proname in ('design_code', 'design_newer', 'design_sign_ok', 'design_state', 'design_public', 'design_tell',
               'design_link_make', 'design_links_of', 'design_links_mine', 'design_link_for', 'design_link_sent', 'design_link_off', 'design_link_approve',
               'design_request_done', 'design_page', 'design_page_seen', 'design_page_approve', 'design_page_request', 'push_kinds')
   loop
